@@ -70,6 +70,55 @@ const shifted = differences(0x11d, moved.product);
 assert.equal(shifted, 64781);
 console.log({ afterGrowth: 0, largerInitial: 0, shifted });
 
+// All possible byte inputs and all possible entry values of the accumulator.
+// The independent oracle never reads the module's lookup tables.
+const state = load('accumulate');
+const cell = offset + 768;
+let bytes = new Uint8Array(state.memory.buffer);
+assert.equal(bytes[cell], 0);
+const original = bytes.slice();
+let triples = 0;
+for (let a = 0; a < 256; a++) {
+  for (let b = 0; b < 256; b++) {
+    const expected = polynomial(a, b, 0x11d);
+    for (let seed = 0; seed < 256; seed++) {
+      bytes[cell] = seed;
+      const actual = state.accumulate(a, b);
+      assert.equal(actual, seed ^ expected);
+      assert.equal(bytes[cell], actual);
+      triples++;
+    }
+  }
+}
+assert.equal(triples, 16777216);
+bytes[cell] = 0;
+assert.deepEqual(bytes, original);
+
+// Do not reset between these calls. Preserve high bits at the ABI boundary,
+// grow the memory and write a neighbouring byte between the two phases.
+let rolling = 0, calls = 0;
+for (let a = 0; a < 256; a++) {
+  if (a === 128) {
+    assert.equal(state.memory.grow(1), 17);
+    bytes = new Uint8Array(state.memory.buffer);
+    bytes[cell + 1] = 77;
+  }
+  for (let b = 0; b < 256; b++) {
+    rolling ^= polynomial(a, b, 0x11d);
+    assert.equal(state.accumulate(a | 0x80000100, b | 0x7fffff00), rolling);
+    assert.equal(bytes[cell], rolling);
+    calls++;
+  }
+}
+assert.equal(bytes[cell + 1], 77);
+assert.equal(rolling, 0);
+assert.equal(state.accumulate(128, 2), 29);
+bytes[offset] = 0;
+assert.equal(state.accumulate(1, 1), 29);
+bytes[offset] = 1;
+assert.equal(state.accumulate(1, 1), 28);
+console.log({ triples, calls, afterGrowthAndWrite: rolling, corrupt: 29, repaired: 28 });
+
 const { triangle } = load('triangle');
 let valid = 0, accepted = 0, invalid = 0, optima = 0, unsoundWithoutBalance = 0;
 for (let bits = 0; bits < 2 ** 18; bits++) {

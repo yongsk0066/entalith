@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// This is a pinned observation of two builds, never an execution proof.
+// This is a pinned observation of three builds, never an execution proof.
 const dir = process.argv[2];
 const digest = data => createHash('sha256').update(data).digest('hex');
 const input = file => readFileSync(join(dir, file));
@@ -48,14 +48,19 @@ function inspect(name) {
   assert.deepEqual(imports, []);
   const { exports } = new WebAssembly.Instance(module);
   assert.equal(typeof exports[name], 'function');
-  if (name === 'product') {
+  if (name !== 'triangle') {
     const initial = Buffer.from(exports.memory.buffer, 1048576, 768);
     assert.ok(initial.equals(table), 'MIR table differs from initialized Wasm memory');
     // Mirror the observed lookup with the extracted MIR allocation.
     for (let a = 0; a < 256; a++) {
       for (let b = 0; b < 256; b++) {
         const expected = a && b ? table[table[512 + a] + table[512 + b]] : 0;
-        assert.equal(exports.product(a, b), expected);
+        if (name === 'product') {
+          assert.equal(exports.product(a, b), expected);
+        } else {
+          const before = new Uint8Array(exports.memory.buffer)[1049344];
+          assert.equal(exports.accumulate(a, b), before ^ expected);
+        }
       }
     }
   }
@@ -64,7 +69,7 @@ function inspect(name) {
     imports, exports: Object.keys(exports), memoryBytes: exports.memory.buffer.byteLength,
     instructions: code.length, disassemblySha256: digest(code.join('\n')),
     histogram: Object.fromEntries(Object.entries(histogram).sort()),
-    ...(name === 'product' ? { code } : {}),
+    ...(name !== 'triangle' ? { code } : {}),
   };
 }
 
@@ -77,12 +82,12 @@ const snapshot = {
     bodySha256: digest(body.replaceAll(allocation, 'TABLE')),
     tableSha256: digest(table),
   },
-  product: inspect('product'), triangle: inspect('triangle'),
+  product: inspect('product'), accumulate: inspect('accumulate'), triangle: inspect('triangle'),
 };
 if (process.argv[3] === '--print') {
   console.log(JSON.stringify(snapshot, null, 2));
 } else {
   const locked = JSON.parse(readFileSync(new URL('inspection.json', import.meta.url)));
   assert.deepEqual(snapshot, locked);
-  console.log('Matched the pinned MIR, initialized table, 65536 products and both Wasm inventories.');
+  console.log('Matched the pinned MIR, initialized table, 65536 products per field export and three Wasm inventories.');
 }

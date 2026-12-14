@@ -32,6 +32,7 @@ path = "probe.rs"
 crate-type = ["cdylib"]
 
 [features]
+accumulate = []
 graph = ["dep:qristal-vision"]
 
 [dependencies]
@@ -50,6 +51,8 @@ compile() {
 }
 compile
 cp "build/$target/release/measurement.wasm" ../product.wasm
+compile --features accumulate
+cp "build/$target/release/measurement.wasm" ../accumulate.wasm
 compile --features graph
 cp "build/$target/release/measurement.wasm" ../triangle.wasm
 

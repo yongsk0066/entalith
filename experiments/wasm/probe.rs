@@ -1,8 +1,21 @@
 // Standalone measurement harness. Each build exports just one probe.
-#[cfg(not(feature = "graph"))]
+#[cfg(not(any(feature = "graph", feature = "accumulate")))]
 #[unsafe(no_mangle)]
 pub extern "C" fn product(a: u32, b: u32) -> u32 {
     u32::from(qristal_codec::gf_rs::gf_mul(a as u8, b as u8))
+}
+
+// The unshared wasm32 build lowers relaxed byte accesses to ordinary
+// loads and stores. The exported memory makes the cell visible to a caller.
+#[cfg(feature = "accumulate")]
+#[unsafe(no_mangle)]
+pub extern "C" fn accumulate(a: u32, b: u32) -> u32 {
+    use core::sync::atomic::{AtomicU8, Ordering};
+    static CELL: AtomicU8 = AtomicU8::new(0);
+    let product = qristal_codec::gf_rs::gf_mul(a as u8, b as u8);
+    let next = CELL.load(Ordering::Relaxed) ^ product;
+    CELL.store(next, Ordering::Relaxed);
+    u32::from(next)
 }
 
 // A directed triangle. The order is 0 -> 1 -> 2 -> 0.
