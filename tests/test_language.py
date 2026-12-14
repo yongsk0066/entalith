@@ -157,6 +157,13 @@ class LanguageTests(unittest.TestCase):
 
     def test_locations_and_meaning(self):
         r = self.reports
+        for form in ("iterate", "reverse-certificates"):
+            for key in ("checked", "used", "statement", "dependencies", "axioms"):
+                self.assertEqual(r[form][key], r["recovery"][key])
+        self.assertEqual(r["family"]["statement"], r["telemetry"]["statement"])
+        self.assertEqual([s["generated"] for s in r["family"]["derivation"]], [True]*3 + [False])
+        self.assertEqual(r["missing-first"]["checked"], [])
+        self.assertEqual(r["missing-last"]["checked"], r["recovery"]["checked"][:2])
         self.assertEqual(r["paused"]["required"], "Reader.Right")
         self.assertIn("right", r["paused"]["hint"])
         self.assertEqual(r["paused"]["affected"], ["answer", "payload"])

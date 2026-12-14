@@ -10,7 +10,7 @@ private def runPlan (env : Environment) (req : Request) (statement : Closure) : 
       | .error e => pure (diagnostic e (some doc))
       | .ok proof => do
         let checked ← replay env req.goal statement proof.assembly req.typesOnly
-        pure (annotate env req doc proof checked)
+        pure (annotate env req proof checked)
     return (report.setObjVal! "module" (toJson doc.name)).setObjVal!
       "contract" (toJson doc.contract.words[1]?)
 

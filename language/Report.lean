@@ -24,6 +24,7 @@ private def trace (doc : Document) (assembly : Assembly) : Json :=
       Json.mkObj [("slot", toJson slot), ("argument", toJson name), ("type", toJson ty.label)]
     Json.mkObj [
       ("span", location l.source.span), ("label", toJson l.label),
+      ("generated", toJson (l.origin == .generated)),
       ("form", toJson l.form), ("rule", toJson l.rule), ("theorem", toJson proof.app.name.toString),
       ("arguments", toJson l.args), ("premises", Json.arr inputs.toArray),
       ("result", toJson proof.app.conclusion.label)])
@@ -83,8 +84,9 @@ private def badEvidence (model : Model) (line : Nat) : Option (Span × String) :
   | .projection => diagnose c "projection" b.source.system (c.witness.data b.source)
   | .observation => diagnose c "observation" b.observed (c.witness.data b.source b.view.rows.length)
 
-def annotate (env : Environment) (req : Request) (doc : Document) (proof : Derivation)
+def annotate (env : Environment) (req : Request) (proof : Derivation)
     (report : Json) : Json := Id.run do
+  let doc := proof.source
   let assembly := proof.assembly
   let mut result := report.setObjVal! "derivation" (trace doc assembly)
   if let some model := proof.model then result := result.setObjVal! "model" (modelView model)

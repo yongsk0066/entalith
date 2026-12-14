@@ -12,12 +12,19 @@ structure Block where
   header : Row
   body : Array Row := #[]
 
+inductive Origin where
+  | written
+  | family
+  | generated
+  deriving BEq
+
 structure Line where
   source : Row
   form : String
   label : String
   rule : String
   args : List String
+  origin : Origin
 
 structure Document where
   name : String
@@ -47,8 +54,12 @@ private def instruction (r : Row) : Checked Line := do
     invalid (r.pos 0) "expected claim, bridge or compose"
   checkName r 1 label
   checkName r 3 rule
+  if rest == ["over", "branches", ";"] then
+    unless form == "compose" && rule == "agree" do
+      invalid (r.pos 3) "only agree can range over branches"
+    return ⟨r, form, label, rule, [], .family⟩
   let some args := arguments rest | invalid (r.pos 4) "malformed rule arguments"
-  return ⟨r, form, label, rule, args⟩
+  return ⟨r, form, label, rule, args, .written⟩
 
 def parseDocument (text : String) : Checked Document := do
   let rows ← tokenize text
@@ -96,7 +107,10 @@ def parseDocument (text : String) : Checked Document := do
         current := some {header := r}
       else
         if steps.size ≥ 64 then invalid r.span "more than 64 proof steps"
-        steps := steps.push (← instruction r)
+        let l ← instruction r
+        if l.origin == .family && profile != .affine then
+          invalid (r.pos 4) "over branches requires the affine import"
+        steps := steps.push l
     | _ => invalid r.span "unexpected record"
   if let some b := current then invalid b.header.span "unclosed declaration"
   return ⟨name, profile, h, contract, blocks, steps, conclusion⟩

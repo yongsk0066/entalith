@@ -55,7 +55,36 @@ private def specialized (model : Model) (doc : Document) (step : Step) :
   | "compose", "agree" => return Terms.agree model
   | _, _ => throw ⟨.invalid, step.line, s!"unsupported affine step {l.form} using {l.rule}"⟩
 
+/-- Expand a family before proof checking. The reviewed branch list fixes
+    the order. A missing certificate leaves the corresponding premise of
+    agree open. No evidence after the gap is treated as established. -/
+private def expand (model : Model) (doc : Document) : Checked Document := do
+  if let some join := doc.steps.find? (·.origin == .family) then
+    if doc.steps.size != 1 then
+      invalid join.source.span "over branches must be the only proof step"
+    let mut lines := #[]
+    let mut args := #[]
+    for a in model.subjects do
+      let some c := model.certificates.find? (·.subject.name == a.name) | break
+      let fact := a.name ++ ".factor"
+      let view := a.name ++ ".observe"
+      lines := lines.push (⟨c.block.header, "claim", fact, "factor", [c.name], .generated⟩ : Line)
+      if c.stage == .observation then
+        args := args.push fact
+      else
+        lines := lines.push ⟨c.block.header, "bridge", view, "observe", [fact], .generated⟩
+        args := args.push view
+    return {doc with steps := lines.push {join with args := args.toList}}
+  for l in doc.steps do
+    if l.form == "claim" && l.rule == "factor" && (evidenceFor model l).isNone then
+      invalid (l.source.pos 5) "factor requires one declared certificate"
+  for c in model.certificates do
+    unless doc.steps.any (fun l => l.rule == "factor" && l.args.contains c.name) do
+      invalid (c.block.header.pos 1) s!"unused certificate {c.name}"
+  return doc
+
 structure Derivation where
+  source : Document
   assembly : Assembly
   model : Option Model
 
@@ -68,15 +97,13 @@ def elaborate (env : Environment) (req : Request) (doc : Document) : Checked Der
       invalid doc.contract.span "expected the exact reviewed goal name"
     unless interpretation == req.review.goal do
       denied (doc.contract.pos 3) s!"expected interpretation {req.review.goal}"
-    return ⟨assemble req.goal (imported env req.review doc) (← proofPlan doc), none⟩
+    return ⟨doc, assemble req.goal (imported env req.review doc) (← proofPlan doc), none⟩
   | .affine, some expected =>
     let model ← readModel doc
     checkModel doc model expected
-    let plan ← proofPlan doc
-    for c in model.certificates do
-      unless doc.steps.any (fun l => l.rule == "factor" && l.args.contains c.name) do
-        invalid (c.block.header.pos 1) s!"unused certificate {c.name}"
-    return ⟨assemble req.goal (specialized model doc) plan, some model⟩
+    let expanded ← expand model doc
+    let plan ← proofPlan expanded
+    return ⟨expanded, assemble req.goal (specialized model expanded) plan, some model⟩
   | .reviewed _, some _ => denied doc.header.span "expected import affine"
   | .affine, none => denied doc.header.span s!"expected import reviewed {req.review.target}"
 

@@ -62,6 +62,8 @@ def cases(review: Review, upstream: bool, image: bytes):
                          ("recovery", "recovery"), ("parity", "parity"),
                          ("telemetry", "telemetry"), ("product", "product")):
         case(name, target, contract(name), group="example")
+    family = contract("family")
+    case("family", "telemetry", family, group="example")
     case("paused", "reader17", contract("paused"), 2, "join.branchB requires Reader.Right", ")",
          group="example")
     case("stale", "reader17", contract("stale"), 1, "b proves Reader.RightLater", "b",
@@ -114,7 +116,7 @@ def cases(review: Review, upstream: bool, image: bytes):
     case("duplicate-id", "recovery", replace(r, "east id 18", "east id 17"),
          3, "duplicate branch identifier", "17")
     case("unknown-certificate", "recovery", replace(r, "factor(l)", "factor(missing)"),
-         3, "unused certificate l", "l")
+         3, "one declared certificate", "missing")
     case("no-certificate", "parity", p[:p.index("certificate")] + p[p.index("claim stable"):],
          3, "requires one declared certificate")
     case("solver-import", "reader17", replace(c, "import reviewed reader17", "import Lean"),
@@ -124,6 +126,26 @@ def cases(review: Review, upstream: bool, image: bytes):
     case("step-limit", "reader17", c.split("claim seen")[0] +
          "".join(f"claim x{i} using witness;\n" for i in range(65)), 3, "more than 64")
     case("image", "product", f, artifact=image)
+
+    joined = r[:r.index("claim a")] + "compose result using agree over branches;\nconclude result;\n"
+    case("iterate", "recovery", joined)
+    case("reverse-certificates", "recovery",
+         joined[:joined.index("certificate l")] +
+         joined[joined.index("certificate r"):joined.index("compose result")] +
+         joined[joined.index("certificate l"):joined.index("certificate r")] +
+         joined[joined.index("compose result"):])
+    case("missing-first", "recovery", joined[:joined.index("certificate l")] +
+         joined[joined.index("certificate r"):], 2, "agree.west requires", "branches")
+    case("missing-last", "recovery", joined[:joined.index("certificate r")] +
+         joined[joined.index("compose result"):], 2, "agree.east requires", "branches")
+    case("unused-certificate", "recovery", r[:r.index("claim b")] +
+         "compose result using agree(left);\nconclude result;\n", 3, "unused certificate r", "r")
+    case("mixed-forms", "recovery", replace(r, "agree(left, right)", "agree over branches"),
+         3, "only proof step")
+    case("unknown-iterator", "reader17", replace(c, "join(seen, real, all, parts, a, b)",
+         "agree over branches"), 3, "requires the affine import", "over")
+    case("generated-bad-witness", "telemetry", replace(family, "witness 011", "witness 001"),
+         1, "witness does not satisfy", "001", group="semantic")
 
     # Mutations preserve the grammar. Some also change the independent
     # target to exercise the mathematical check past the identity gate.
