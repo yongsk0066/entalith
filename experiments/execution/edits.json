@@ -1,0 +1,114 @@
+[
+  {
+    "from": "neighbor",
+    "to": "neighbor",
+    "proposed_events": 9,
+    "route": "resume",
+    "verdict": "ACCEPTED",
+    "original_packet_matches": true
+  },
+  {
+    "from": "neighbor",
+    "to": "relabeled",
+    "proposed_events": 2,
+    "route": "clean",
+    "verdict": "ACCEPTED",
+    "original_packet_matches": false
+  },
+  {
+    "from": "neighbor",
+    "to": "wasm-build",
+    "proposed_events": 2,
+    "route": "input",
+    "verdict": "REJECTED",
+    "original_packet_matches": false
+  },
+  {
+    "from": "neighbor",
+    "to": "wasm-abi",
+    "proposed_events": 2,
+    "route": "input",
+    "verdict": "REJECTED",
+    "original_packet_matches": false
+  },
+  {
+    "from": "neighbor",
+    "to": "wasm-data",
+    "proposed_events": 2,
+    "route": "clean",
+    "verdict": "REJECTED",
+    "original_packet_matches": false
+  },
+  {
+    "from": "neighbor",
+    "to": "wasm-new-byte",
+    "proposed_events": 2,
+    "route": "clean",
+    "verdict": "ACCEPTED",
+    "original_packet_matches": false
+  },
+  {
+    "from": "neighbor",
+    "to": "wasm-unsupported",
+    "proposed_events": 2,
+    "route": "clean",
+    "verdict": "REJECTED",
+    "original_packet_matches": false
+  },
+  {
+    "from": "neighbor",
+    "to": "wasm-rollback",
+    "proposed_events": 3,
+    "route": "resume",
+    "verdict": "REJECTED",
+    "original_packet_matches": false
+  },
+  {
+    "from": "neighbor",
+    "to": "wasm-rollback",
+    "proposed_events": 4,
+    "route": "clean",
+    "verdict": "REJECTED",
+    "original_packet_matches": false
+  },
+  {
+    "from": "session",
+    "to": "session",
+    "proposed_events": 7,
+    "route": "resume",
+    "verdict": "ACCEPTED",
+    "original_packet_matches": true
+  },
+  {
+    "from": "session",
+    "to": "wasm-table",
+    "proposed_events": 7,
+    "route": "resume",
+    "verdict": "REJECTED",
+    "original_packet_matches": false
+  },
+  {
+    "from": "session",
+    "to": "wasm-table",
+    "proposed_events": 8,
+    "route": "clean",
+    "verdict": "REJECTED",
+    "original_packet_matches": false
+  },
+  {
+    "from": "session",
+    "to": "wasm-actual",
+    "proposed_events": 7,
+    "route": "resume",
+    "verdict": "ACCEPTED",
+    "original_packet_matches": false
+  },
+  {
+    "from": "session",
+    "to": "wasm-actual",
+    "proposed_events": 8,
+    "route": "clean",
+    "verdict": "ACCEPTED",
+    "original_packet_matches": false
+  }
+]
