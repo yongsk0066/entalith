@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from graphlib import TopologicalSorter
 from hashlib import sha256
 import json
 import os
@@ -147,35 +149,56 @@ class Workspace:
         if self.commit != review.lock["lean_commit"]:
             raise ReviewError(f"unexpected Lean revision {self.commit}")
 
-    def stage(self, module: str, *, main: bool = False) -> None:
-        if module in self.built:
-            return
+    def _source(self, module: str) -> bytes:
         path = module.replace(".", "/") + ".lean"
-        upstream = module in self.review.lock["qristal"]["modules"]
-        if upstream and self.offline:
+        upstream = self.review.lock["qristal"]["modules"]
+        if module in upstream:
+            if not self.offline:
+                return self.review.upstream(self.checkout, module)
             if self.approved_imports is None:
                 raise ValueError(f"{module} requires --imports with approved source files")
             source = self.approved_imports / (module + ".lean")
-            data = inspect_source(module, bounded_read(source, "import", 4_194_304),
-                                  self.review.lock["qristal"]["modules"][module])
-        elif upstream:
-            data = self.review.upstream(self.checkout, module)
-        elif path in self.review.sources:
-            data = self.review.sources[path]
-        else:
+            return inspect_source(module, bounded_read(source, "import", 4_194_304), upstream[module])
+        if path not in self.review.sources:
             raise ReviewError(f"unreviewed module {module}")
-        # No package manager or build script from an application is invoked.
-        for name in imports(data):
-            if name.split(".")[0] not in ("Init", "Std", "Lean"):
-                self.stage(name)
-        dest = self.work / path
-        dest.parent.mkdir(exist_ok=True, parents=True)
-        dest.write_bytes(data)
-        if not main:
-            flags = [] if upstream else ["-DautoImplicit=false"]
-            call([self.lean, "-DwarningAsError=true", *flags, "-o", dest.with_suffix(".olean"),
-                  path], self.work, self.env)
-        self.built.add(module)
+        return self.review.sources[path]
+
+    def stage(self, module: str, *, main: bool = False) -> None:
+        if module in self.built:
+            return
+        graph = TopologicalSorter()
+        sources: dict[str, bytes] = {}
+
+        def visit(name):
+            if name in sources:
+                return
+            data = sources[name] = self._source(name)
+            needs = [dep for dep in imports(data) if dep not in self.built
+                     and dep.split(".")[0] not in ("Init", "Std", "Lean")]
+            graph.add(name, *needs)
+            for dep in needs:
+                visit(dep)
+
+        def compile_module(name):
+            path = name.replace(".", "/") + ".lean"
+            dest = self.work / path
+            dest.parent.mkdir(exist_ok=True, parents=True)
+            dest.write_bytes(sources[name])
+            if not (main and name == module):
+                flags = [] if name in self.review.lock["qristal"]["modules"] else ["-DautoImplicit=false"]
+                call([self.lean, "-DwarningAsError=true", *flags, "-o", dest.with_suffix(".olean"),
+                      path], self.work, self.env)
+
+        # Load and check every source before starting independent Lean
+        # processes. Dependents see only completely built prerequisites.
+        visit(module)
+        graph.prepare()
+        with ThreadPoolExecutor(max_workers=3) as workers:
+            while graph.is_active():
+                ready = graph.get_ready()
+                list(workers.map(compile_module, ready))
+                graph.done(*ready)
+                self.built.update(ready)
 
     def run_requests(self, requests: list[dict], *, language: bool) -> list[dict]:
         driver = "language.Main" if language else "audit.Main"

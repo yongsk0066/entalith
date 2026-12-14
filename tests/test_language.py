@@ -101,6 +101,44 @@ class InputTests(unittest.TestCase):
         raw["branches"][0].update(equations=b["equations"][:-1], rhs="0"*15)
         self.assertEqual(len(observation(raw)["branches"]), 4)
 
+    def test_staging_dependencies(self):
+        review = Review.load()
+        # Exercise the scheduler with an isolated graph. No experimental
+        # sources pass to Lean or to a production review.
+        review.sources.update({
+            "Test/A.lean": b"import Test.B\nimport Test.C\n",
+            "Test/B.lean": b"import Test.D\n",
+            "Test/C.lean": b"import Test.D\n",
+            "Test/D.lean": b"import Init\n",
+            "Test/Cycle.lean": b"import Test.Cycle\n",
+            "Test/Missing.lean": b"import Test.D\nimport Test.Unknown\n",
+        })
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Workspace(review, Path(tmp), installed=installed())
+
+            def compiler(args, cwd, env):
+                name = Path(args[-1]).stem
+                if name in ("B", "C"):
+                    self.assertIn("Test.D", ws.built)
+                elif name == "A":
+                    self.assertTrue({"Test.B", "Test.C"} <= ws.built)
+                self.assertEqual((cwd / args[-1]).read_bytes(), review.sources[args[-1]])
+
+            with patch("replay.call", side_effect=compiler) as process:
+                with self.assertRaises(ValueError):
+                    ws.stage("Test.Cycle")
+                with self.assertRaises(ReviewError):
+                    ws.stage("Test.Missing")
+                process.assert_not_called()
+                ws.stage("Test.A")
+                ws.stage("Test.C")
+                self.assertEqual(process.call_count, 4)
+            failed = Workspace(review, Path(tmp), installed=installed())
+            with patch("replay.call", side_effect=RuntimeError("build failed")):
+                with self.assertRaises(RuntimeError):
+                    failed.stage("Test.A")
+                self.assertEqual(failed.built, set())
+
     def test_never_select_tools_from_a_submission(self):
         review = Review.load()
         g = goal(review, "recovery")
