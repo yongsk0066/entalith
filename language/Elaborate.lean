@@ -9,13 +9,15 @@ structure Request where
   plan : String
   artifact : Option (List Nat) := none
   expected : Option Expectation := none
+  execution : Option Invocation.Input := none
   typesOnly : Bool := false
   deriving FromJson
 
 def Request.goal (r : Request) : Judgment :=
-  match r.expected with
-  | some expected => Terms.goal expected
-  | none => named r.review.goal.toName
+  match r.execution, r.expected with
+  | some g, _ => Terms.invocation g.target (Octets.pack g.image)
+  | none, some expected => Terms.goal expected
+  | none, none => named r.review.goal.toName
 
 private def instruction (doc : Document) (step : Step) : Result Line := do
   let some l := doc.steps.find? (·.label == step.label) |
@@ -88,28 +90,39 @@ private def expand (model : Model) (doc : Document) : Checked Document := do
       invalid (c.block.header.pos 1) s!"unused certificate {c.name}"
   return doc
 
+inductive Interpretation where
+  | reviewed
+  | affine (model : Model)
+  | wasm (model : Invocation.Model)
+
 structure Derivation where
   source : Document
   assembly : Assembly
-  model : Option Model
+  interpretation : Interpretation
 
 def elaborate (env : Environment) (req : Request) (doc : Document) : Checked Derivation := do
-  match doc.profile, req.expected with
-  | .reviewed key, none =>
+  match doc.profile, req.expected, req.execution with
+  | .reviewed key, none, none =>
     unless key == req.review.target do
       denied (doc.header.pos 2) s!"expected import reviewed {req.review.target}"
     let ["contract", _, "=", interpretation, ";"] := doc.contract.words |
       invalid doc.contract.span "expected the exact reviewed goal name"
     unless interpretation == req.review.goal do
       denied (doc.contract.pos 3) s!"expected interpretation {req.review.goal}"
-    return ⟨doc, assemble req.goal (imported env req.review doc) (← proofPlan doc), none⟩
-  | .affine, some expected =>
+    return ⟨doc, assemble req.goal (imported env req.review doc) (← proofPlan doc), .reviewed⟩
+  | .affine, some expected, none =>
     let model ← readModel doc
     checkModel doc model expected
     let expanded ← expand model doc
     let plan ← proofPlan expanded
-    return ⟨expanded, assemble req.goal (specialized model expanded) plan, some model⟩
-  | .reviewed _, some _ => denied doc.header.span "expected import affine"
-  | .affine, none => denied doc.header.span s!"expected import reviewed {req.review.target}"
+    return ⟨expanded, assemble req.goal (specialized model expanded) plan, .affine model⟩
+  | .wasm, none, some input =>
+    let model ← Invocation.read doc input
+    let plan ← proofPlan doc
+    let rule := fun (step : Step) => .ok (Terms.execute model step.line)
+    return ⟨doc, assemble req.goal rule plan, .wasm model⟩
+  | _, _, some _ => denied doc.header.span "expected import wasm"
+  | _, some _, none => denied doc.header.span "expected import affine"
+  | _, none, none => denied doc.header.span s!"expected import reviewed {req.review.target}"
 
 end Entalith.Language

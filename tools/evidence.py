@@ -46,8 +46,14 @@ def _finish(ws: Workspace, item: Submission, result: dict) -> dict:
             raise ReviewError("incomplete derivation from the kernel driver")
     if item.artifact is not None:
         report.update(artifact_sha256=digest(item.artifact), artifact_bytes=len(item.artifact))
-        image = ws.review.challenges[target]["image"]
-        if not code and result.get("matched_image") != image:
+        if item.goal.wasm:
+            # Cross-check the actual marked integer used by the elaborator.
+            # The marker is the highest byte, including for a final zero.
+            packed = "1" + item.artifact[::-1].hex()
+            if not code and result["model"]["packed_hex"] != packed:
+                raise ReviewError("elaborated image differs from the supplied bytes")
+            report["matched_image"] = "goal SHA-256"
+        elif not code and result.get("matched_image") != ws.review.challenges[target]["image"]:
             raise ReviewError("missing artifact comparison")
     return report
 

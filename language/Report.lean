@@ -124,7 +124,7 @@ private def laterIssues (model : Model) (gap : Nat) (typesOnly : Bool) : Array J
 private def remedy (env : Environment) (req : Request) (proof : Derivation)
     (required : Judgment) (slot : Option Nat) (result : Json) : Json := Id.run do
   let fallback := result.setObjVal! "hint" (toJson (hint env req required))
-  let some model := proof.model | return fallback
+  let .affine model := proof.interpretation | return fallback
   unless proof.source.steps.any (·.origin == .family) do return fallback
   let some gap := slot | return fallback
   let some a := model.subjects[gap]? | return fallback
@@ -138,10 +138,23 @@ def annotate (env : Environment) (req : Request) (proof : Derivation)
   let doc := proof.source
   let assembly := proof.assembly
   let mut result := report.setObjVal! "derivation" (trace doc assembly)
-  if let some model := proof.model then result := result.setObjVal! "model" (modelView model)
+  match proof.interpretation with
+  | .reviewed => pure ()
+  | .affine m => result := result.setObjVal! "model" (modelView m)
+  | .wasm m =>
+    let packed := String.ofList (Nat.toDigits 16 m.image)
+    let view := Json.mkObj [("target", toJson m.target), ("packed_hex", toJson packed)]
+    result := result.setObjVal! "model" view
   let .ok line := report.getObjValAs? Nat "line" | return result
   if line == 0 then return result
-  if let some (evidence, reason) := proof.model.bind (badEvidence · line) then
+  let diagnosis := match proof.interpretation with
+    | .affine m => badEvidence m line
+    | .wasm m =>
+      if (report.getObjValAs? String "reason").toOption == some Invocation.failure then
+        some (Invocation.diagnose doc m)
+      else none
+    | .reviewed => none
+  if let some (evidence, reason) := diagnosis then
     result := (result.setObjVal! "reason" (toJson reason)).setObjVal! "line" (toJson evidence.line)
     return atSpan result evidence (affected doc evidence.line)
   let row := doc.row line

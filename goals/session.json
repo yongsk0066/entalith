@@ -1,0 +1,20 @@
+{
+  "format": "entalith.wasm/1",
+  "build": "qristal32a1f7a_rust1100",
+  "export": "accumulate",
+  "abi": "i32_i32_to_i32",
+  "image_sha256": "6c5670f0602d2eaabf69b27dec5661472e1a034b0aa5f72cf86dd30efe4e16de",
+  "events": [
+    ["pages", 17],
+    ["byte", 1049344, 0],
+    ["call", 128, 2, 29],
+    ["byte", 1049344, 29],
+    ["grow", 1],
+    ["pages", 18],
+    ["byte", 1114112, 0],
+    ["write", 1049345, 77],
+    ["call", 1, 1, 28],
+    ["byte", 1049344, 28],
+    ["byte", 1049345, 77]
+  ]
+}

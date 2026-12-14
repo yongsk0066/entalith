@@ -9,10 +9,11 @@ open Lean Entalith.Language Entalith.Audit
 def main (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected reference requests")
   let requests : List Request ← IO.ofExcept (Json.parse (← IO.FS.readFile path) >>= fromJson?)
-  let refs := [`Reference.twoViews, `Reference.publicParity, `Reference.mixed, `Reference.lateSample]
+  let refs := [`Reference.twoViews, `Reference.publicParity, `Reference.mixed, `Reference.lateSample,
+    `Reference.session, `Reference.neighbor, `Reference.relabeled]
   unless requests.length == refs.length do throw (IO.userError "unexpected reference count")
   initSearchPath (← findSysroot)
-  let env ← importModules #[{ module := `proofs.Observation }] {}
+  let env ← importModules #[{ module := `proofs.Observation }, { module := `tests.TraceReference }] {}
   let .ok deps := dependencies env refs.toArray | throw (IO.userError "missing reference")
   unless (forbiddenAxioms deps).isEmpty do throw (IO.userError "unexpected reference assumption")
   let kernel ← replayClosure deps

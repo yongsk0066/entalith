@@ -6,8 +6,8 @@ from dataclasses import dataclass
 import re
 
 from evidence import Submission
-from goals import Goal, observation
-from replay import ROOT, Review, read_plan
+from goals import Goal, invocation, observation
+from replay import ROOT, Review, digest, read_plan
 
 
 def contract(name):
@@ -44,7 +44,7 @@ def replace(text, before, after):
     return text.replace(before, after, 1)
 
 
-def cases(review: Review, upstream: bool, image: bytes):
+def cases(review: Review, upstream: bool, image: bytes, tiny: bytes):
     rows = []
 
     def case(name, target, source, code=0, reason="", token="", *, group="syntax",
@@ -73,6 +73,7 @@ def cases(review: Review, upstream: bool, image: bytes):
              1, f"compose.frame requires {subject}.Stable", group="semantic")
         case(key + "-artifact", key, source, 1, "artifact differs", group="semantic",
              artifact=data[:-1] + bytes([data[-1] ^ 1]))
+    trace_cases(review, case, tiny)
     gate = contract("gate")
     case("gate", "gate", gate, group="example")
     family = contract("family")
@@ -273,3 +274,70 @@ def cases(review: Review, upstream: bool, image: bytes):
     case("forged-header", "product", "not a proof", 1, "artifact differs", group="semantic",
          artifact=image + b"\0")
     return rows
+
+
+def trace_cases(review, case, tiny):
+    """Change just the source, then change both it and the independent goal."""
+    data = image_bytes(review, "Accumulator")
+    s, n = contract("session"), contract("neighbor")
+    session, edge = goal(review, "session"), goal(review, "neighbor")
+    case("session", session, s, group="example", artifact=data)
+    case("neighbor", edge, n, group="example", artifact=tiny)
+
+    def change(key, old, new, code, reason):
+        case(key, edge, replace(n, old, new), code, reason, group="trace", artifact=tiny)
+
+    change("wasm-import", "import wasm;", "import affine;", 3, "trace requires import wasm")
+    change("wasm-export", "invoke neighbor", "invoke other", 1, "export differs")
+    change("wasm-abi", "i32_i32_to_i32", "i64_to_i32", 1, "expected ABI")
+    change("wasm-build", "hand_v1", "hand_v2", 1, "build label differs")
+    change("wasm-step", "execute(edge)", "execute(other)", 3, "execute(edge)")
+    change("wasm-certificate", "trace edge", "certificate edge", 3, "affine declarations")
+    change("wasm-trailing", "trace edge", "trace edge more", 3, "expected trace name")
+    change("wasm-number", "grow 1", "grow 01", 3, "canonical decimal")
+    change("wasm-word", "trap 65535", "trap 4294967296", 3, "canonical decimal")
+    change("wasm-byte", "value 255", "value 256", 3, "canonical decimal")
+    change("wasm-reordered", "grow 1;", "pages 1;", 1, "event differs")
+    change("wasm-gap", "grow 1;", "", 1, "event count differs")
+    change("wasm-short", "conclude evidence;", "", 2, "missing conclusion")
+    change("wasm-syntax", "trap 65535", "jump 65535", 3, "expected call")
+    case("wasm-wrong-profile", edge, contract("product"), 1, "expected import wasm",
+         group="trace", artifact=tiny)
+
+    def submit(key, source, target, binary, code=0, reason="", *, check=False):
+        obj = dict(target, image_sha256=digest(binary))
+        case(key, Goal(obj, invocation(obj)), source, code, reason, check=check,
+             group="trace", artifact=binary)
+
+    submit("relabeled", n.replace("hand_v1", "hand_v2"), dict(edge.description, build="hand_v2"), tiny)
+    submit("wasm-magic", n, edge.description, b"!" + tiny[1:], 1, "does not decode")
+    submit("wasm-trailing-zero", n, edge.description, tiny + b"\0", 1, "does not decode")
+    submit("wasm-unsupported", n, edge.description, tiny.replace(b"\x3a", b"\x36"), 1,
+           "does not decode")
+    submit("wasm-data", n, edge.description, tiny[:-1] + b"+", 1, "expected return")
+    fixed = deepcopy(edge.description)
+    fixed["events"][0][3] = 43
+    submit("wasm-new-byte", n.replace("returns 42", "returns 43"), fixed, tiny[:-1] + b"+")
+    for key, index, old, new, event, reason in [
+        ("wasm-rollback", 3, "equals 3", "equals 0", ["byte", 65535, 0], "byte is out"),
+        ("wasm-no-trap", 2, "trap 65535 259", "call 65535 259 returns 0",
+         ["call", 65535, 259, 0], "expected return"),
+        ("wasm-false-trap", 0, "call 0 12 returns 42", "trap 0 12", ["trap", 0, 12], "did not trap"),
+        ("wasm-grow", 4, "grow 1", "grow 65536", ["grow", 65536], "growth exceeds"),
+        ("wasm-oob", 6, "write 65536", "write 131072", ["write", 131072, 255], "write is out"),
+        ("wasm-pages", 4, "grow 1", "pages 2", ["pages", 2], "page count"),
+    ]:
+        raw = deepcopy(edge.description)
+        raw["events"][index] = event
+        submit(key, replace(n, old, new), raw, tiny, 1, reason)
+    submit("wasm-typed", n, edge.description, tiny[:-1] + b"+", check=True)
+
+    broken = deepcopy(session.description)
+    broken["events"][7] = ["write", 1048576, 0]
+    broken_source = replace(s, "write 1049345 value 77", "write 1048576 value 0")
+    submit("wasm-table", broken_source, broken, data, 1, "expected return")
+    for i in (8, 9):
+        broken["events"][i][-1] = 29
+    broken["events"][10][-1] = 0
+    submit("wasm-actual", broken_source.replace(" 28;", " 29;").replace("equals 77", "equals 0"),
+           broken, data)

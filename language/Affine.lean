@@ -50,12 +50,6 @@ structure Model where
   subjects : Array Alternative
   certificates : Array Certificate
 
-private def natural (pos : Span) (s : String) (bound : Nat) : Checked Nat := do
-  let some n := s.toNat? | invalid pos "expected a decimal natural number"
-  unless s == toString n && n ≤ bound do
-    invalid pos s!"expected canonical decimal notation in 0..{bound}"
-  return n
-
 /-- Position zero is written first, consistently for rows, inputs, outputs
     and row combinations. An implicit width conversion is never performed. -/
 def readBits (pos : Span) (s : String) (width : Nat) : Checked Nat := do

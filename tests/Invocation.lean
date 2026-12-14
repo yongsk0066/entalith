@@ -1,4 +1,5 @@
 import proofs.Invocation
+import library.wasm.Resume
 
 namespace InvocationControls
 open Entalith Wasm FieldABI

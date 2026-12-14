@@ -1,0 +1,18 @@
+{
+  "format": "entalith.wasm/1",
+  "build": "hand_v1",
+  "export": "neighbor",
+  "abi": "i32_i32_to_i32",
+  "image_sha256": "7944da5f495658c7120da9d87ca1c1dd73a1f06a30115f73081b3593a059db9c",
+  "events": [
+    ["call", 0, 12, 42],
+    ["byte", 0, 12],
+    ["trap", 65535, 259],
+    ["byte", 65535, 3],
+    ["grow", 1],
+    ["call", 65535, 259, 0],
+    ["write", 65536, 255],
+    ["call", 65535, 7, 255],
+    ["byte", 65535, 7]
+  ]
+}

@@ -41,6 +41,12 @@ def denied {α : Type} (s : Span) (message : String) : Checked α :=
 def checkName (r : Row) (i : Nat) (name : String) : Checked Unit := do
   unless ident name do invalid (r.pos i) "expected an ASCII name of at most 64 characters"
 
+def natural (pos : Span) (s : String) (bound : Nat) : Checked Nat := do
+  let some n := s.toNat? | invalid pos "expected a decimal natural number"
+  unless s == toString n && n ≤ bound do
+    invalid pos s!"expected canonical decimal notation in 0..{bound}"
+  return n
+
 private def word (c : Char) : Bool := c.isAlphanum || c == '_' || c == '.'
 
 private def lex (n : Nat) (raw : String) (hasLF : Bool) : Checked (Option Row) := do

@@ -110,6 +110,10 @@ class ReviewTests(unittest.TestCase):
                 ("encoding/Grammar.lean", "drop src n = r", "True"),
                 ("library/wasm/Execution.lean", "cost ≤ fuel", "cost < fuel"),
                 ("review/Invocation.lean", "cell ≤ i", "Layout.expBase ≤ i"),
+                ("library/wasm/Trace.lean", "observe want (invoke", "observe none (invoke"),
+                ("library/wasm/Resume.lean", "s.build = build", "True"),
+                ("language/Invocation.lean", "actual != want", "false"),
+                ("tools/goals.py", "digest(artifact) !=", "digest(artifact) =="),
                 ("library/wasm/Machine.lean", "off.val + x.val", "(off.val + x.val) % (2^32)"),
                 ("review/Reader.lean", ".twin => 0x00", ".twin => 0x11"),
                 ("review/challenges.toml", "Reader.GlobalBytes", "Reader.Left"),
@@ -474,7 +478,8 @@ class ReplayTests(unittest.TestCase):
             requests = [req for _, req, _, _ in cases]
             reports = ws.replay(requests)
             approvals = [req["review"] for req in requests]
-            modules = sorted({"proofs.Initializer", "proofs.Observation", "tests.Invocation"} | {a["moduleName"] for a in approvals})
+            modules = sorted({"proofs.Initializer", "proofs.Observation", "tests.Invocation"} |
+                             {a["moduleName"] for a in approvals})
             names = {name for approval in approvals for _, name in approval["rules"]}
             # The partial dependency must stop traversal before axiom collection.
             # Boundary.lean checks the wrapper and both underlying declarations.
@@ -509,7 +514,8 @@ class ReplayTests(unittest.TestCase):
                           "Entalith.Wasm.evaluation_iff", "Entalith.Wasm.Executes.unique",
                           "Entalith.Wasm.Interface.Return.forces", "InvocationControls.product",
                           "InvocationControls.accumulate", "InvocationControls.allowed",
-                          "InvocationControls.counterexample"})
+                          "InvocationControls.counterexample", "Entalith.Wasm.Trace.recheck_iff",
+                          "Entalith.Wasm.Trace.extend_preserves", "Entalith.Wasm.Trace.extend_zero"})
             if CHECKOUT is not None:
                 names.update({"Graph.refuteChanged", "Graph.unbalanced"})
             shutil.copyfile(ROOT / "tests/Kernel.lean", Path(tmp) / "Boundary.lean")

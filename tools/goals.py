@@ -4,13 +4,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 from pathlib import Path
+import re
 
-from replay import Review, bounded_read, digest
+from replay import Review, ReviewError, bounded_read, digest
 
 GOAL_LIMIT = 65_536
 RECORD_LIMIT = 256
 OBSERVATION = "entalith.observation/1"
 REVIEWED = "entalith.reviewed/1"
+WASM = "entalith.wasm/1"
+IMAGE_LIMIT = 1024
 
 
 def canonical(value) -> bytes:
@@ -105,6 +108,47 @@ def observation(obj: dict) -> dict:
     return {"epoch": epoch, "width": width, "answer": answer, "branches": branches}
 
 
+def invocation(obj: dict) -> dict:
+    fields(obj, {"format", "abi", "build", "export", "image_sha256", "events"}, "invocation")
+    if obj["format"] != WASM or obj["abi"] != "i32_i32_to_i32":
+        raise ValueError(f"expected {WASM} with ABI i32_i32_to_i32")
+    for field in ("build", "export"):
+        if type(obj[field]) is not str or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,63}", obj[field]):
+            raise ValueError(f"{field} needs an ASCII identifier of at most 64 characters")
+    if obj["export"] == "memory":
+        raise ValueError("memory is reserved for the memory export")
+    sha = obj["image_sha256"]
+    if type(sha) is not str or not re.fullmatch(r"[0-9a-f]{64}", sha):
+        raise ValueError("expected a lowercase SHA-256 for image_sha256")
+    if type(obj["events"]) is not list or not 1 <= len(obj["events"]) <= 16:
+        raise ValueError("expected 1..16 events")
+
+    # Different encodings in the independent JSON and the source. Field
+    # names here are the wire protocol of the fixed Lean constructors.
+    word = 2**32 - 1
+    shapes = {
+        "call": (("x", word), ("y", word), ("value", word)),
+        "trap": (("x", word), ("y", word)),
+        "write": (("addr", word), ("value", 255)),
+        "byte": (("addr", word), ("value", 255)),
+        "grow": (("pages", 65536),),
+        "pages": (("count", 65536),),
+    }
+    events = []
+    for i, row in enumerate(obj["events"]):
+        if type(row) is not list or not row or type(row[0]) is not str or row[0] not in shapes:
+            raise ValueError(f"unknown event at events[{i}]")
+        key, *args = row
+        if len(args) != len(shapes[key]):
+            raise ValueError(f"wrong argument count at events[{i}]")
+        values = {k: _number(v, f"events[{i}].{k}", high=bound)
+                  for v, (k, bound) in zip(args, shapes[key], strict=True)}
+        events.append({key: values})
+    if not any("call" in e or "trap" in e for e in events):
+        raise ValueError("an invocation goal needs a call or trap")
+    return {"name": obj["export"], "build": obj["build"], "events": events}
+
+
 @dataclass(frozen=True)
 class Goal:
     description: dict
@@ -115,27 +159,42 @@ class Goal:
         if selector in review.challenges:
             return cls({"format": REVIEWED, "challenge": selector}, None)
         if not selector.endswith(".json"):
-            raise ValueError("expected a registered challenge name or an observation .json file")
+            raise ValueError("expected a registered challenge name or a goal .json file")
         obj = decode(bounded_read(Path(selector), "goal", GOAL_LIMIT))
-        return cls(obj, observation(obj))
+        return cls(obj, invocation(obj) if obj.get("format") == WASM else observation(obj))
 
     @property
     def identity(self) -> str:
         return digest(canonical(self.description))
 
     @property
+    def wasm(self) -> bool:
+        return self.description["format"] == WASM
+
+    @property
     def target(self) -> str:
-        return self.description.get("challenge", "observation")
+        return "wasm" if self.wasm else self.description.get("challenge", "observation")
 
     def scope(self, review: Review) -> str:
         if self.expected is None:
             return review.challenges[self.target]["scope"]
+        if self.wasm:
+            return ("One finite trace from a fresh instance in the supported Wasm fragment. "
+                    "Growth is assumed successful. The build label does not prove provenance.")
         return ("All binary solutions in the declared branches at the selected epoch. "
                 "The model assumes these alternatives cover the intended cases.")
 
     def request(self, review: Review, source: str, artifact: bytes | None, *, check: bool) -> dict:
         if self.expected is None:
             req = review.request(self.target, source, artifact)
+        elif self.wasm:
+            if artifact is None or not 1 <= len(artifact) <= IMAGE_LIMIT:
+                raise ValueError(f"an invocation requires --artifact with 1..{IMAGE_LIMIT} bytes")
+            if digest(artifact) != self.description["image_sha256"]:
+                raise ReviewError("artifact differs from the goal SHA-256")
+            req = {"review": {"target": self.target, "moduleName": "library.wasm.Trace",
+                              "goal": "Entalith.Wasm.Trace.Contract", "rules": [], "bindings": []},
+                   "plan": source, "execution": {"target": self.expected, "image": list(artifact)}}
         else:
             if artifact is not None:
                 raise ValueError("observation goals have no executable image")

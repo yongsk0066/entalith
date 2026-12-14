@@ -22,7 +22,7 @@ def arguments():
     p.add_argument("command", choices=("check", "verify", "explain", "audit"))
     p.add_argument("inputs", type=Path, nargs="+", help="one or more .ent files, or a .vproof for audit")
     p.add_argument("--expect", required=True, help="independent goal .json or reviewed challenge name")
-    p.add_argument("--artifact", type=Path, help="bind exact bytes of a reviewed executable image")
+    p.add_argument("--artifact", type=Path, help="bind exact Wasm bytes (required for invocation goals outside audit)")
     p.add_argument("--source", type=Path, help="audit against an independently supplied source file")
     p.add_argument("--bundle", type=Path, help="write a new .vproof after successful verification")
     p.add_argument("--imports", type=Path, help="directory with separately installed upstream .lean files")

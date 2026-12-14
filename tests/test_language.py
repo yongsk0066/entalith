@@ -16,9 +16,11 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "experiments/wasm"))
+from images import neighbor
 from contract_cases import cases, goal, image_bytes
 from evidence import BUNDLE_LIMIT, STATUSES, Packet, Submission, pack, run
-from goals import Goal, canonical, decode, observation
+from goals import Goal, canonical, decode, invocation, observation
 import observation_oracle as oracle
 from replay import PLAN_LIMIT, Review, ReviewError, Workspace, call, digest
 
@@ -63,6 +65,28 @@ class InputTests(unittest.TestCase):
         self.assertEqual(parsed["branches"][0]["source"]["rhs"], 1)
         self.assertEqual(parsed["branches"][1]["view"]["offset"], 3)
         self.assertEqual(observation(decode(canonical(raw))), parsed)
+
+    def test_invocation(self):
+        review = Review.load()
+        g = goal(review, "neighbor")
+        for key, value in [
+            ("format", "entalith.wasm/0"), ("export", "memory"), ("build", ".file"),
+            ("export", "a"*65), ("export", "é"), ("abi", "i64_i64_to_i32"),
+            ("image_sha256", "A"*64), ("events", []), ("events", [["grow", 1]]),
+            ("events", [["call", False, 1, 2]]), ("events", [["trap", 2**32, 0]]),
+            ("events", [["trap", 0, 0], ["write", 1, 256]]), ("events", [["call", 1, 2]]),
+            ("events", [["trap", 1, 2]]*17), ("events", [["jump", 0]]), ("events", [{}]),
+            ("events", [[[]]]), ("events", [None]), ("moduleName", "proofs.Product"),
+        ]:
+            with self.subTest(field=key, value=value), self.assertRaises(ValueError):
+                invocation(dict(g.description, **{key: value}))
+        for binary in (None, b"", b"x"*1025):
+            with self.assertRaisesRegex(ValueError, "artifact"):
+                g.request(review, "", binary, check=False)
+        for binary in (neighbor() + b"\0", neighbor()[:-1], b"x"*1024):
+            with self.assertRaisesRegex(ReviewError, "SHA-256"):
+                g.request(review, "", binary, check=False)
+        self.assertEqual(invocation(decode(canonical(g.description))), g.expected)
 
     def test_goal_budget(self):
         # Each branch has 37 fixed records for a 16-bit answer plus one
@@ -119,7 +143,7 @@ class LanguageTests(unittest.TestCase):
         cls.work.mkdir()
         cls.ws = Workspace(review, cls.work, installed=cls.prefix, approved_imports=imports)
         cls.image = image_bytes(review)
-        matrix = cases(review, CHECKOUT is not None, cls.image)
+        matrix = cases(review, CHECKOUT is not None, cls.image, neighbor())
         cls.rows = {c.name: c for c in matrix}
         if len(matrix) != len(cls.rows):
             raise AssertionError("duplicate case")
@@ -143,7 +167,7 @@ class LanguageTests(unittest.TestCase):
                 if item.check:
                     self.assertNotIn("checked", r)
                     self.assertIn("typed", r)
-                if c.code and item.artifact is None:
+                if c.code and (item.artifact is None or item.goal.wasm):
                     pos = r["span"]
                     self.assertGreaterEqual(pos["line"], 1)
                     self.assertGreaterEqual(pos["column"], 1)
@@ -165,7 +189,7 @@ class LanguageTests(unittest.TestCase):
         self.assertEqual({n for n, c in self.rows.items() if c.group == "example"}, example_names)
         page = (ROOT / "docs/VALIDATION.md").read_text().splitlines()
         labels = {"example": "Contracts with Qristal" if CHECKOUT else "Local contracts",
-                  "syntax": "Syntax and typing", "semantic": "Semantic edits"}
+                  "syntax": "Syntax and typing", "semantic": "Semantic edits", "trace": "Execution edits"}
         for group, title in labels.items():
             row = [counts[group, s] for s in (*STATUSES, "TYPED")]
             expected = f"| {title} | {sum(row)} | " + " | ".join(map(str, row)) + " |"
@@ -224,19 +248,64 @@ class LanguageTests(unittest.TestCase):
             self.assertEqual(r["upstream"]["statement"], r["covered"]["statement"])
             self.assertIn("Qristal.Recovery.geometry_cover_payload", r["upstream"]["dependencies"])
 
+    def test_trace_boundary(self):
+        r = self.reports
+        for name in ("session", "neighbor", "wasm-new-byte", "relabeled", "wasm-actual"):
+            report = r[name]
+            self.assertIn("Entalith.Wasm.Trace.Contract", report["statement"])
+            self.assertNotIn("Entalith.Wasm.Trace.verified", report["statement"])
+            self.assertIn("Entalith.Wasm.Trace.verified", report["dependencies"])
+            self.assertFalse(any(n.startswith(("Accumulator.", "Product.", "Reference."))
+                                 for n in report["dependencies"]))
+            self.assertEqual(report["model"]["target"], self.rows[name].submission.goal.expected)
+        self.assertEqual(r["session"]["artifact_sha256"], r["accumulate"]["artifact_sha256"])
+        self.assertEqual(r["wasm-table"]["span"]["line"], 14)
+        self.assertEqual(r["wasm-table"]["affected"], ["rounds", "checked", "result"])
+        self.assertEqual(r["wasm-rollback"]["span"]["line"], 9)
+        self.assertEqual(r["wasm-rollback"]["checked"], [])
+        self.assertEqual(r["wasm-typed"]["status"], "TYPED")
+        item = self.rows["neighbor"].submission
+        data = pack(item, r["neighbor"])
+        for name in ("relabeled", "wasm-new-byte", "wasm-rollback"):
+            with self.assertRaisesRegex(ReviewError, "independent goal"):
+                Packet.read(self.review, self.rows[name].submission.goal, data)
+        envelope = decode(data)
+        envelope["image_hex"] = (neighbor()[:-1] + b"+").hex()
+        forged = Packet.read(self.review, item.goal, canonical(envelope))
+        with self.assertRaisesRegex(ReviewError, "SHA-256"):
+            forged.item.request(self.review)
+        # A corrupt rendering of the independently selected input cannot pass.
+        for field, value in (("packed_hex", "1"), ("target", r["relabeled"]["model"]["target"])):
+            bad = deepcopy(r["neighbor"])
+            bad["model"][field] = value
+            with patch.object(self.ws, "run_requests", return_value=[bad]):
+                with self.assertRaisesRegex(ReviewError, "elaborated"):
+                    run(self.ws, [item])
+
     def test_reference_types(self):
         # Compare the actual goal reader and term builder with fixed reference
         # theorems. No source text, certificate or submitted result is needed.
         targets = ["recovery", "parity", "gate", "gate-swapped"]
         requests = [self.rows[name].submission.goal.request(self.review, "", None, check=False)
                     for name in targets]
+        for name in ("session", "neighbor", "relabeled"):
+            item = self.rows[name].submission
+            requests.append(item.goal.request(self.review, "", item.artifact, check=False))
         self.ws.stage("proofs.Observation")
+        self.ws.stage("review.AccumulatorImage")
+        self.ws.stage("library.wasm.Trace")
+        (self.work / "tests").mkdir(exist_ok=True)
+        path = Path("tests/TraceReference.lean")
+        (self.work / path).write_bytes((ROOT / path).read_bytes())
+        call([self.ws.lean, "-DwarningAsError=true", "-DautoImplicit=false",
+              "-o", str(path.with_suffix(".olean")), str(path)], self.work, self.ws.env)
         (self.work / "references.json").write_bytes(canonical(requests))
         (self.work / "Reference.lean").write_bytes((ROOT / "tests/Reference.lean").read_bytes())
         output = call([self.ws.lean, "-DwarningAsError=true", "-DautoImplicit=false",
                        "--run", "Reference.lean", "references.json"], self.work, self.ws.env)
         self.assertEqual(output.decode().splitlines(), [
-            "Reference.twoViews", "Reference.publicParity", "Reference.mixed", "Reference.lateSample"])
+            "Reference.twoViews", "Reference.publicParity", "Reference.mixed", "Reference.lateSample",
+            "Reference.session", "Reference.neighbor", "Reference.relabeled"])
 
     def test_mixed_feasibility(self):
         r = self.reports
@@ -277,7 +346,8 @@ class LanguageTests(unittest.TestCase):
                   flush=True)
 
     def test_packet(self):
-        for name in ("covered", "recovery", "telemetry", "parity", "gate", "image"):
+        for name in ("covered", "recovery", "telemetry", "parity", "gate", "image",
+                     "repeat", "accumulate", "session", "neighbor"):
             item = self.rows[name].submission
             data = pack(item, self.reports[name])
             packet = Packet.read(self.review, item.goal, data, source=item.source, artifact=item.artifact)
@@ -392,6 +462,16 @@ class LanguageTests(unittest.TestCase):
                 self.assertIn(fragment, pair)
             excerpt = "\n".join(pair[pair.index("OPEN  reader17"):].splitlines()[:5])
             self.assertIn(f"```text\n{excerpt}\n```", (ROOT / "README.md").read_text())
+            edge, identity = paths / "neighbor.ent", ROOT / "goals/neighbor.json"
+            image = outside / "neighbor.wasm"
+            image.write_bytes(neighbor())
+            packet = outside / "edge.vproof"
+            cli(3, "verify", edge, "--expect", identity)
+            cli(0, "verify", edge, "--expect", identity, "--artifact", image, "--bundle", packet)
+            self.assertIn("matched embedded image", cli(0, "audit", packet, "--expect", identity))
+            image.write_bytes(neighbor()[:-1])
+            cli(1, "verify", edge, "--expect", identity, "--artifact", image)
+            cli(1, "audit", packet, "--expect", identity, "--artifact", image)
             source = paths / "recovery.ent"
             expect = ROOT / "goals/recovery.json"
             bundle = outside / "audit.vproof"

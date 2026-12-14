@@ -1,0 +1,19 @@
+module AccumulatorSession;
+import wasm;
+contract result = invoke accumulate abi i32_i32_to_i32 build qristal32a1f7a_rust1100;
+
+trace rounds {
+  pages 17;
+  byte 1049344 equals 0;
+  call 128 2 returns 29;
+  byte 1049344 equals 29;
+  grow 1;
+  pages 18;
+  byte 1114112 equals 0;
+  write 1049345 value 77;
+  call 1 1 returns 28;
+  byte 1049344 equals 28;
+  byte 1049345 equals 77;
+}
+claim checked using execute(rounds);
+conclude checked;
