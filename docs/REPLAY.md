@@ -18,7 +18,14 @@ The last command intentionally exits with code 2. The reviewer chose `reader17` 
 OPEN  reader17  Reader.GlobalBytes
 Exposure 17, two permitted words, one byte under Reader.parse
 line 8  join.branchB requires Reader.Right
+rules   Reader.witness, Reader.realizeLeft, Reader.cover, Reader.partition, Reader.left
+closure 35 statement, 107 total declarations
+axioms  none
+checked prefix  Reader.Witness, Reader.Realization, Reader.Coverage, Reader.Split, Reader.Left
+review  <sha256>  strict-constructive
 ```
+
+Line 8 refers to the join in [paused.ent](../examples/paused.ent). The last line shows the actual SHA-256 digest of [review/inputs.toml](../review/inputs.toml) in place of `<sha256>`. A changed review or policy requires another check.
 
 [Reader.GlobalBytes](../review/Reader.lean) requires at least one feasible world and a byte of zero for every feasible world. [The prefix](../examples/paused.ent) proves that the left witness is real, that the upper set covers every accepted word, that two regions cover that set and that the left region agrees. Nothing yet proves agreement on the right. A checked prefix is useful for diagnosis. The requested conclusion stays open.
 

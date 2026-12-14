@@ -30,6 +30,20 @@ reviewer selects challenge + source lock          candidate supplies .ent bytes
 
 Build dependencies and proof dependencies differ. The launcher checks the whole local lock on each run. The audit traverses only the goal and the rules applied in the derivation. The first is deliberately conservative. The second exposes the assumptions behind a particular result. Neither enables incremental reuse today. See the [negative controls](VALIDATION.md#failure-controls).
 
+### Repository layout
+
+```text
+Entalith/Core/  Claims, bridges and rules built on Lean Init
+library/        Reusable projection and interval laws plus the GraphFace flow lemma
+review/         Reviewer-owned models, goals, source digests (inputs.toml) and rule tables
+proofs/         Theorems for the models in review/, independent of the plan parser
+audit/          Data-only .ent reader, nominal assembler, dependency crawler and kernel replay
+tools/          Isolated staging launcher (replay.py) and local test runner (check.sh)
+examples/       Candidate .ent derivations (11 public cases, including open and conflict plans)
+tests/          Core counterexamples, policy controls and end-to-end replay tests
+experiments/    Reproducible finite-model, Rust MIR/Wasm, Why3 and Loom research studies
+```
+
 ## Three connections
 
 1. **Statement.** The theorem must express the reviewed contract. Compare the elaborated declaration and its definitions. A changed helper can silently change an unchanged theorem statement.

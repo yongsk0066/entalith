@@ -6,7 +6,7 @@ Write public documentation in English. Use a short example before introducing no
 
 | Reader's question | Source of truth |
 | --- | --- |
-| What can I use today? | [README](README.md) and [changes](CHANGELOG.md) |
+| What can I use today? | [README](README.md), [documentation guide](docs/README.md) and [changes](CHANGELOG.md) |
 | How do I run and repair a plan? | [Replay](docs/REPLAY.md), [Core](docs/CORE.md) and [validation](docs/VALIDATION.md) |
 | What does an assertion mean? | [Semantics](docs/SEMANTICS.md) and [language](docs/LANGUAGE.md) |
 | What did a run establish? | [Measurement record](docs/MEASUREMENTS.md) and [replay](experiments/README.md) |
@@ -53,3 +53,7 @@ python3 .github/scripts/check_docs.py
 The checker reads the Git index. Use Python 3.11 or later. It checks the documented inline link style, simple heading anchors, fenced blocks and selected publication hazards. It cannot approve a mathematical argument, detect all sensitive content or test remote links. Use relative inline links to tracked files and simple headings for anchors. Review rendered tables and formulas in the target viewer.
 
 Report which checks you ran and list any skipped cases. Review changes to a verifier, a locked statement or its acceptance policy separately from a proposed proof.
+
+## License of contributions
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in Entalith by you, as defined in the Apache-2.0 license, shall be dual licensed under [Apache-2.0](LICENSE-APACHE) and [MIT](LICENSE-MIT), without any additional terms or conditions.

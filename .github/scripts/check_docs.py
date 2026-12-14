@@ -3,6 +3,7 @@ from pathlib import Path
 import posixpath
 import re
 import subprocess
+import tomllib
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -25,9 +26,24 @@ def headings(body):
 
 
 def check(files):
-    for required in ("README.md", "SECURITY.md", "CONTRIBUTING.md", "CHANGELOG.md", ".gitignore"):
+    for required in (
+        "README.md",
+        "docs/README.md",
+        "lakefile.toml",
+        "SECURITY.md",
+        "CONTRIBUTING.md",
+        "CHANGELOG.md",
+        "LICENSE-APACHE",
+        "LICENSE-MIT",
+        ".gitignore",
+    ):
         require(required in files, f"Missing {required}")
     require(".personal_docs/" in files[".gitignore"].splitlines(), "Missing private directory rule")
+    package = tomllib.loads(files["lakefile.toml"])
+    require(package.get("license") == "Apache-2.0 OR MIT", "Unexpected Lake license expression")
+    require(package.get("licenseFiles") == ["LICENSE-APACHE", "LICENSE-MIT"],
+            "Lake must list both license files")
+    require(package.get("reservoir") is False, "Review package indexing before enabling Reservoir")
     links = 0
     for name, body in files.items():
         require(not re.search(r"/(?:Users|home)/[^/\s]+/|file:/\/|chatgpt\.com/share/", body),

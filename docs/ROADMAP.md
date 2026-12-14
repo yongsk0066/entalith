@@ -25,7 +25,7 @@ S identifiers are stable work references. Follow the dependencies below. The pla
 
 | ID | Evidence so far | Next acceptance check |
 | --- | --- | --- |
-| A01 | Standalone repository and [isolated Core](CORE.md) | Review licensing before publication |
+| A01 | Standalone repository, [isolated Core](CORE.md) and dual [Apache-2.0](../LICENSE-APACHE) / [MIT](../LICENSE-MIT) licensing | Check distribution names and review Reservoir indexing before the first package release |
 | A02 | [Default and full upstream checks](MEASUREMENTS.md#upstream-checks) reproduced | Refresh on each revision change |
 | A03 | [Nine claims](QRISTAL.md#claims-and-missing-evidence) mapped. Two mathematical applications replayed | Bind implementation and result identities |
 | A04 | Typed claims, validity, realization and typed checker interface | Supply actual checker-specific proofs |
@@ -87,7 +87,7 @@ Start from the existing [lookup models](../review/Layout.lean). First bind the e
 - **S21.** Apply every [controlled change](ARCHITECTURE.md#what-can-change-independently). Require agreement with independent clean replay on conclusions, assumptions and policy. Show at least one unaffected proof reused and one affected proof rejected. Disable unsound reuse.
 - **S22.** Deliver two distinct Qristal cases tied to real callers. Candidates are a one-way persistence guarantee and an interrupted recovery decision. Document the entry point, actual return, scope and negative case for each. Add an independently buildable non-QR crate with different data and a user-authored contract. A suggested case is several sensor fault explanations producing the same public status. No QR imports or Core edits for this case.
 - **S23.** Publish the [comparison protocol and results](RESEARCH.md), including failures, unsupported inputs, total authoring and repair work, and exact trusted dependencies. Obtain an independent installation and replay. Demonstrate a repeatable reduction in integration or repair work on both domains with equivalent guarantees. If the only saving is shorter surface text, keep the interface experimental.
-- **S24.** Freeze the supported grammar, interpretation defaults, inference rules, diagnostics, policy profiles, bundle schema and compatibility matrix. Supply a migration or explicit rejection test for an earlier bundle. Resolve licensing, installation, vulnerability reporting and release provenance before distribution.
+- **S24.** Freeze the supported grammar, interpretation defaults, inference rules, diagnostics, policy profiles, bundle schema and compatibility matrix. Supply a migration or explicit rejection test for an earlier bundle. Recheck licensing and the reporting channel, then verify installation and release provenance before distribution.
 
 **Release test.** A reviewer with the public repository, documented input revisions, approved toolchain and independent challenge can reproduce the three application results without private files. The reviewer changes one dependency, sees the precise broken obligation and checks the repaired result. Require zero false approvals in the published negative suite and successful positive controls. A finite qualification suite does not establish general soundness.
 

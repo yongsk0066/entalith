@@ -37,6 +37,7 @@ The following sketches describe a future frontend. They cannot be submitted to t
 A person verifying a program should be able to name an external subject, state a property and see which arguments remain open. The implementation stays in its original language. The smallest useful example combines two facts about the same invocation.
 
 ```text
+-- Proposed for 0.1. This sketch requires the future contract frontend.
 module study.field;
 import lean "Field" as F;
 target mul = wasm "locked:product";
@@ -80,6 +81,7 @@ For the [measured module](MEASUREMENTS.md#field-multiplication), the ABI takes t
 **Proposed behavior.** The example above describes a library author's work. For an application author the unit of reuse is a law with typed parameters. Consider this smaller sketch. The imported library supplies the proof of the split rule.
 
 ```text
+-- Proposed for 0.1. This sketch requires the future contract frontend.
 apply Recovery.covered_output to GlobalBytes {
     model current;
     project parse_bytes;
