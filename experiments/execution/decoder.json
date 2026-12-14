@@ -1,0 +1,38 @@
+{
+  "product": {
+    "files": 7225,
+    "bothInvalid": 754,
+    "outsideButValid": 146,
+    "instantiationFailed": 13,
+    "executed": 6312,
+    "returned": 31370,
+    "trapped": 190
+  },
+  "accumulate": {
+    "files": 7497,
+    "bothInvalid": 884,
+    "outsideButValid": 184,
+    "instantiationFailed": 13,
+    "executed": 6416,
+    "returned": 31730,
+    "trapped": 350
+  },
+  "neighbor": {
+    "files": 705,
+    "bothInvalid": 528,
+    "outsideButValid": 135,
+    "instantiationFailed": 2,
+    "executed": 40,
+    "returned": 129,
+    "trapped": 71
+  },
+  "boundaries": {
+    "files": 274,
+    "bothInvalid": 230,
+    "outsideButValid": 0,
+    "instantiationFailed": 0,
+    "executed": 44,
+    "returned": 144,
+    "trapped": 76
+  }
+}
