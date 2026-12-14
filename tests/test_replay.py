@@ -244,6 +244,14 @@ class ReplayTests(unittest.TestCase):
         self.product_cases(case, review)
         self.binding_cases(case, review)
         self.protocol_cases(case)
+        case("bounded", "bounded", example("bounded"))
+        case("bounded_direct", "bounded", example("bounded_direct"))
+        for name in ("bounded", "bounded_direct"):
+            case(name + "-total-success", "bounded", example(name), 1, "expected Bounded.NoError",
+                 override={"goal": "Bounded.NoError"})
+        case("missing-down", "bounded",
+             example("bounded").replace("derive minus using down;\n", "").replace(", minus)", ")"),
+             2, "join.decrease requires Bounded.Down")
         case("bounds-alone", "layout", example("layout").replace(
             "derive lookup using whenIntact;\n", "").replace("addresses, lookup", "addresses"),
             2, "combine.contents requires Layout.Preserves")
@@ -348,6 +356,7 @@ class ReplayTests(unittest.TestCase):
                     names.update(binding["premises"])
                     names.add(binding["result"])
             names.update({"Reader.noUniqueAt18", "Layout.withoutIntegrity",
+                          "Bounded.boundaryErrors",
                           "Publication.exactSet", "Publication.noProgress", "Publication.pendingThird",
                           "Product.wrongPolynomial", "Product.changedTable", "Product.badPrestate",
                           "Entalith.Projection.forced_unique_iff",
@@ -379,6 +388,8 @@ class ReplayTests(unittest.TestCase):
                 self.assertIn(reason, report.get("reason", ""))
                 if not code:
                     expected = {"graph": ["propext", "Quot.sound"], "layout": ["propext"]}
+                    if report["target"] == "bounded":
+                        expected[name] = ["propext"]
                     if report["target"] in {"product", "unique", "ambiguous", "inconsistent", "net", "protocol"}:
                         expected[name] = ["propext", "Quot.sound"]
                     self.assertEqual(report["axioms"], expected.get(name, []))
@@ -395,6 +406,9 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(by_name["hidden-argument"]["path"],
                          ["Adversarial.hiddenInput", "Adversarial.retainedLaw"])
         self.assertIn("Adversarial.cleanInput", by_name["clean-argument"]["dependencies"])
+        self.assertEqual(by_name["bounded"]["statement"], by_name["bounded_direct"]["statement"])
+        self.assertNotIn("Bounded.direct", by_name["bounded"]["dependencies"])
+        self.assertNotIn("Bounded.join", by_name["bounded_direct"]["dependencies"])
         protocol = by_name["protocol"]
         self.assertEqual(protocol["imports"][0]["binding"]["universes"], [0])
         for dep in ["Entalith.Protocol.sound", "Entalith.Core.Holds.discharge",
@@ -454,7 +468,8 @@ class ReplayTests(unittest.TestCase):
             self.assertEqual(by_name["upstream"]["statement"], by_name["covered"]["statement"])
         print(f"{len(reports)} replay cases", sorted(Counter(r["code"] for r in reports).items()))
         for label in ("hand", "direct", "repair", "covered", "upstream", "paused", "loose",
-                      "conflict", "sensor", "layout", "product", "unique", "ambiguous", "inconsistent", "graph", "net", "protocol"):
+                      "conflict", "sensor", "layout", "product", "unique", "ambiguous", "inconsistent", "graph", "net", "protocol",
+                      "bounded", "bounded_direct"):
             if label in by_name:
                 row = by_name[label]
                 print(label, *(len(row[k]) for k in ("used", "statement", "dependencies")),

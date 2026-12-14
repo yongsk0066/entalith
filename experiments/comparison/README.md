@@ -30,11 +30,17 @@ curl -fsSL https://why3.org/try/why3_worker.js -o "$work/why3_worker.js"
 node experiments/comparison/why3.mjs "$work/why3_worker.js"
 ```
 
-Expect ten rows with depth, strategy, character count and applications, then two specialization counts of one and zero. Compare all character counts with the table. No external solver is needed.
+Expect ten branch rows, two specialization counts of one and zero, then four [bounded update](Bounded.mlw) rows. Each update row prints strategy, policy, character count, copies of the final state equality, solver status and SHA-256 of the exact task before a final newline. Without a solver the status is `unchecked`. To reproduce the solver comparison, supply a reviewed Z3 4.15.4 executable as the last argument.
+
+```sh
+node experiments/comparison/why3.mjs "$work/why3_worker.js" "$(command -v z3)"
+```
+
+Compare the four sizes and results with [the table](../../docs/COMPARISON.md#whyml-translation). The solver result is a control outside the trusted path.
 
 ## Loom
 
-Use Git, Python 3.11 or later and Lean 4.24.0 with its matching Lake. Prepare Mathlib separately, using the revision in Loom's manifest. The cache command downloads compiled dependencies. The [runner](loom.py) reads committed Loom files into a fresh directory and compiles only the imports required by [Choice.lean](Choice.lean). It bypasses the top-level Loom build and needs no external SMT solver.
+Use Git, Python 3.11 or later and Lean 4.24.0 with its matching Lake. Prepare Mathlib separately, using the revision in Loom's manifest. The cache command downloads compiled dependencies. The [runner](loom.py) reads committed Loom files into a fresh directory and compiles the imports for [Choice.lean](Choice.lean) and [BoundedLoom.lean](BoundedLoom.lean), including the local reference, rule type and direct proof. It bypasses the top-level Loom build and needs no external SMT solver.
 
 ```sh
 work=$(mktemp -d)
@@ -52,4 +58,4 @@ git clone --depth 1 --branch v4.24.0 https://github.com/leanprover-community/mat
 python3 experiments/comparison/loom.py "$work/loom" "$work/mathlib"
 ```
 
-Expect 17 modules, four checked declarations with exactly the three dependencies in the report and no proof errors. The upstream unused-variable warning is expected. These scripts are for inspecting research outputs. They do not authorize evidence for a release.
+Expect 17 Loom modules and nine dependency reports. The operational correspondence needs no axioms. The other eight report the three dependencies in [the comparison](../../docs/COMPARISON.md#loom-local-rule). The upstream unused-variable warning is expected. These scripts are for inspecting research outputs. They do not authorize evidence for a release.

@@ -1,0 +1,19 @@
+module Bounded
+  use int.Int
+  use ref.Ref
+
+  exception Outside int
+
+  let change (x: int) (up: bool) (state: ref int) : int
+    requires { 0 <= x <= 3 /\ !state = x }
+    ensures  { result = (if up then x + 1 else x - 1) /\
+               !state = result /\ 0 <= !state <= 3 }
+    raises   { Outside e -> e = (if up then x + 1 else x - 1) /\
+                             (e = -1 \/ e = 4) }
+  = [@vc:wp]
+    let ref y = !state in
+    if up then y <- y + 1 else y <- y - 1;
+    if y < 0 || y > 3 then raise (Outside y);
+    state := y;
+    !state
+end

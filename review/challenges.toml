@@ -165,3 +165,13 @@ universes = [0]
 arguments = ["Publication.State", "Publication.Event", "Publication.protocol", "Publication.certificate"]
 premises = ["Publication.Start", "Publication.Closure", "Publication.Permission"]
 result = "Publication.Safety"
+
+[bounded]
+module = "proofs.Bounded"
+goal = "Bounded.Valid"
+scope = "States 0 through 3, both directions, exact return and next state or an explicit boundary error"
+[bounded.rules]
+direct = "Bounded.direct"
+up = "Bounded.up"
+down = "Bounded.down"
+join = "Bounded.join"

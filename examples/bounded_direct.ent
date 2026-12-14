@@ -1,0 +1,3 @@
+target bounded;
+derive result using direct;
+conclude result;

@@ -27,7 +27,7 @@ We varied the number of sequential conditionals in one integer function. Each st
 
 **Control.** Specializing the law `f(x) = x` to integer successor generated one false goal. Explicitly retaining the axiom generated zero tasks. Successor at zero refutes the law. This is the documented effect of trusting an axiom. Counting remaining tasks alone cannot tell whether a user discharged or assumed it.
 
-The [probe](../experiments/comparison/why3.mjs) used Node 26.15.0 on Apple Silicon and worker SHA-256 `b7644de7d8e3ee5657a27e650065eb4e5332848efb5773c5fa4c74488b2c4902`. All 12 inputs produced the expected counts. We measured printed input to a solver. We did not run that solver, compare proof times, or exercise desktop session migration. A compact but imprecise join can leave a harder proof. Require comparable results and measure total check time before choosing a default.
+The [probe](../experiments/comparison/why3.mjs) used Node 26.15.0 on Apple Silicon and worker SHA-256 `b7644de7d8e3ee5657a27e650065eb4e5332848efb5773c5fa4c74488b2c4902`. All 12 inputs produced the expected counts. We measured printed input to a solver. This branch series measured generation only. The separate bounded study below also runs a solver. Neither study compares proof times or exercises desktop session migration. A compact but imprecise join can leave a harder proof. Require comparable results and measure total check time before choosing a default.
 
 ## Loom
 
@@ -49,6 +49,35 @@ The [POPL paper](https://ilyasergey.net/assets/pdf/papers/loom-popl26.pdf) deriv
 | No allowed Boolean | Total demonic | WP fails | No choice exists |
 
 All four reported propext, Classical.choice and Quot.sound. They exceed the constructive allowlist in the [current replayer](REPLAY.md). This run checks a mathematical interpretation in a separate environment. It establishes no import into Lean 4.36, runtime behavior or identity between nondeterministic programs and physical explanations. A feasible QR world and a terminating machine execution require different witnesses.
+
+## One bounded computation
+
+The [reference](../review/Bounded.lean) takes a state in 0 through 3 and a direction. Add one for up or subtract one for down, using mathematical integers. Success returns the proposed value and sets the state to that value. Crossing a boundary exposes only the attempted value, −1 or 4. The specification quantifies over all eight inputs. There is no scheduling choice, divergence or post-error state in this observation. A second specification forbids all errors without changing the computation. At 0, down must fail. At 3, up must fail.
+
+### Composed and direct proofs
+
+[Direct Lean](../proofs/Bounded.lean) splits on the four states and both directions. It proves the valid contract and refutes the no-error contract. The [composed plan](../examples/bounded.ent) has two independently proved direction facts and one `Core.Rule` that combines them by Boolean elimination. Both it and the [one-step baseline](../examples/bounded_direct.ent) reach exactly `Bounded.Valid` under Lean 4.36.0, using only `propext`. Their selected closures have 159 statement dependencies each and 368 and 375 declarations in total, respectively. Each excludes the other proof. Asking either for `Bounded.NoError` fails at the root. Removing the down fact leaves an open premise. Only the separate counterexample establishes falsity.
+
+There is one custom combining rule, two branch proofs and one wrapper theorem in addition to the common specification and four-state eliminator. The direct route needs no custom rule. This is a small control for changes in interpretation. We have no evidence of a recurring authoring advantage here.
+
+### WhyML translation
+
+The [hand translation](../experiments/comparison/Bounded.mlw) uses a fresh integer reference initialized to the input state, a temporary for the branch result and an exception carrying that result. The error postcondition ignores the reference. The [runner](../experiments/comparison/why3.mjs) varies the annotation and replaces just the exception condition for the negative control. It checks one task per variant, counts copies of the final state equality, and passes the emitted text to Z3 4.15.4. The solver checks the **negation** of each VC.
+
+| Strategy | Error policy | SMT characters | Final state equalities | Solver |
+| --- | --- | ---: | ---: | --- |
+| WP | Permit boundary errors | 1,611 | 2 | unsat |
+| WP | Forbid errors | 1,401 | 2 | sat |
+| SP | Permit boundary errors | 977 | 1 | unsat |
+| SP | Forbid errors | 876 | 1 | sat |
+
+The compact version shares the continuation after the update. We inspected the emitted bounds, exceptional branch and postconditions. The correspondence of this translation with the reference, generation and solver results remain outside replay. No proof term or reconstruction from the solver returned to the root.
+
+### Loom local rule
+
+The [Lean comparison](../experiments/comparison/BoundedLoom.lean) imports the same reference and direct proof, recompiled in the isolated Loom environment. Its `StateT Int (ExceptT Int Id)` program agrees with the reference on every input by `operational`, with no axioms. The `adequate` theorem derives the observation rule for any computation in this stack, state, success predicate and handler from Loom's state and exception WP laws. The local rule specializes that result, then transports the direct proof and its counterexample. This checks the interpretation and its use. It does not measure independent proof automation.
+
+The adequacy, local rule, positive and negative theorems all report `propext`, `Classical.choice` and `Quot.sound`. The local rule therefore stays outside strict replay. Keep state updates and error interpretation explicit in future execution rules. A backend needs both a correspondence proof and admissible dependencies.
 
 ## Architecture choice
 

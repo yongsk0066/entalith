@@ -1,0 +1,5 @@
+target bounded;
+derive plus using up;
+derive minus using down;
+derive result using join(plus, minus);
+conclude result;

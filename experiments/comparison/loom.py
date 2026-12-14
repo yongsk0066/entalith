@@ -1,4 +1,4 @@
-"""Compile only the Loom modules needed for Choice, using a prepared Mathlib checkout."""
+"""Compile the required Loom modules and replay two isolated WP comparisons."""
 from pathlib import Path
 import os
 import re
@@ -9,7 +9,7 @@ import tempfile
 LOOM = "78928abc9054b31d0bea85985496490baae95244"
 MATHLIB = "f897ebcf72cd16f89ab4577d0c826cd14afaafc7"
 loom, mathlib = (Path(x).resolve() for x in sys.argv[1:])
-probe = Path(__file__).with_name("Choice.lean").resolve()
+here = Path(__file__).resolve().parent
 
 
 def read(root, *args):
@@ -44,4 +44,21 @@ with tempfile.TemporaryDirectory() as tmp:
 
     build("Loom.MonadAlgebras.NonDetT.Basic")
     print(f"Built {len(built)} Loom modules", flush=True)
-    subprocess.run([compiler, probe], cwd=work, env=env, check=True)
+    for module in ("Entalith/Core/Rule", "review/Bounded", "proofs/Bounded"):
+        path = Path(module + ".lean")
+        (work / path).parent.mkdir(exist_ok=True, parents=True)
+        (work / path).write_bytes((here.parents[1] / path).read_bytes())
+        subprocess.run([compiler, "-o", path.with_suffix(".olean"), path],
+                       cwd=work, env=env, check=True)
+
+    for name in ("Choice.lean", "BoundedLoom.lean"):
+        result = subprocess.check_output([compiler, here / name], cwd=work, env=env, text=True)
+        print(result, end="")
+        if name == "BoundedLoom.lean":
+            assert_free = "'BoundedLoom.operational' does not depend on any axioms"
+            if assert_free not in result:
+                raise SystemExit("Recheck the operational correspondence")
+            for lemma in ("adequate", "localRule", "valid", "invalid"):
+                line = next((s for s in result.splitlines() if f"'BoundedLoom.{lemma}'" in s), "")
+                if "Classical.choice" not in line:
+                    raise SystemExit("Reassess Loom dependency policy")

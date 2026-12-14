@@ -40,7 +40,7 @@ This is a targeted comparison. Novelty remains open. A useful first research res
 
 ## Backend adoption
 
-The [Why3 and Loom studies](COMPARISON.md) test different mechanisms. Their numbers cannot rank the tools. A follow-up must fix one computation and the same mathematical claim across routes. Use a two-way branch that updates a bounded integer and can signal an out-of-range result. Specify the exact input interval, failure representation, choice interpretation and totality. Test both valid and invalid contracts. Implement a direct Lean reference first.
+The [bounded update](COMPARISON.md#one-bounded-computation) fixes the inputs, deterministic computation, failure representation and both contracts across routes. Direct Lean supplies the reference. Why3 returns task and solver data. Loom provides a checked local equivalence in its own environment. Only the direct and composed local proofs meet the current admission policy. The numbers do not rank the tools.
 
 | Route | Required comparison | Reason to stop adoption |
 | --- | --- | --- |

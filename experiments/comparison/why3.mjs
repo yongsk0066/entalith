@@ -1,4 +1,5 @@
 import vm from "node:vm";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 const worker = fs.readFileSync(process.argv[2]);
@@ -91,4 +92,34 @@ end`;
       (!keep && !tasks[0].includes("(= (+ x 1) x)")))
     throw Error("Unexpected clone obligations");
   console.log("retain axiom", keep, "tasks", tasks.length);
+}
+
+// Compare one total computation, varying only the VC strategy and error law.
+// The optional solver consumes the emitted SMT text directly.
+const program = fs.readFileSync(new URL("Bounded.mlw", import.meta.url), "utf8");
+for (const mode of ["wp", "sp"]) {
+  for (const allow of [true, false]) {
+    const encoded = program.replace("@vc:wp", "@vc:" + mode);
+    const input = allow
+      ? encoded
+      : encoded.replace(/Outside e ->[^}]+/, "Outside e -> false ");
+    tasks = [];
+    ctx.onmessage({ data: request(input) });
+    if (tasks.length !== 1) throw Error("Expected one change VC");
+    const [task] = tasks;
+    const copies = (task.match(/\(= state1 y\)/g) ?? []).length;
+    if (copies !== (mode === "wp" ? 2 : 1) ||
+        !task.includes(allow ? "(or (= y (- 1)) (= y 4))" : "(not (= o true))"))
+      throw Error("Recheck the branch join and exception encoding");
+    let status = "unchecked";
+    if (process.argv[3]) {
+      status = execFileSync(process.argv[3], ["-in", "-smt2"], {
+        input: task + "\n", encoding: "utf8", timeout: 15000,
+      }).trim();
+      if (status !== (allow ? "unsat" : "sat"))
+        throw Error("Unexpected solver result: " + status);
+    }
+    console.log("change", mode, allow ? "bounded" : "no-error",
+      task.length, copies, status, createHash("sha256").update(task).digest("hex"));
+  }
 }
