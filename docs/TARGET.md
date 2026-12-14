@@ -18,6 +18,8 @@ python3 tools/replay.py product examples/product.ent --artifact "$module" --json
 
 Require exit 0, goal `Product.Contract`, policy `strict-constructive` and, for the second command, `matched_image` equal to `Product.image`. The [reviewed bytes](../review/ProductImage.lean) have SHA-256 `c33aacc10c185aa4d94d5c7e25ac2b0952cbfb971e262099b5bac814bcf9911a`. The launcher reads a supplied file once and reports its size and digest. The [kernel comparison](../audit/Kernel.lean) checks reflexivity at an equality between the reachable image declaration and the input packed as a natural number. Low bytes come first. A high 01 marker distinguishes trailing zeros. The command never executes the file. Without `--artifact` the claim covers the embedded image alone.
 
+The [shared encoding](../encoding/Octets.lean) rejects non-bytes. Lean proves that two lists encoded successfully to the same number are equal. It also proves the length check, agreement of sequential and indexed reads after every valid prefix, and recovery of the next byte. These theorems apply to arbitrary lengths. They are checked separately from the product theorem. Reading the host file, transporting the list and running the approved encoder still belong to the trusted [launcher and auditor](../SECURITY.md#current-replay-boundary).
+
 ## Statement
 
 **Proved in Lean 4.36.0** with `propext` and `Quot.sound`. [The root](../review/Product.lean) requires successful decoding, validation and a concrete initial memory satisfying the call precondition. In **every** 17-page memory containing the same 768 bytes at 1,048,576, and for every pair of i32 bit patterns, evaluation with 22 operation units returns normally, preserves the entire memory and returns the following natural value as an i32.

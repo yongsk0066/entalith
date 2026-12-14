@@ -4,9 +4,6 @@ namespace Entalith.Wasm
 
 open Octets
 
-def octet (input : Nat) : Option (Nat × Nat) :=
-  if input ≥ 256 then some (input % 256, input >>> 8) else none
-
 /-- The actual offsets include redundant zero groups. A u32 uses at most five
     groups and must still fit after the groups have been joined. -/
 def unsigned : Nat → Nat → Option (Nat × Nat)

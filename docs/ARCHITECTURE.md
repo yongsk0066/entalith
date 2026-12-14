@@ -21,6 +21,7 @@ reviewer selects challenge + source lock          candidate supplies .ent and op
 | Component | Responsibility |
 | --- | --- |
 | [Core](CORE.md) | Claims and their implications, bridges and reconstruction. Only Lean's implicit Init and local Core modules enter the library |
+| [Encoding](../encoding/Octets.lean) | One checked byte representation for the auditor, decoder and table reads. Depends only on Init |
 | [Projection](../library/Projection.lean), [intervals](../library/Intervals.lean) and [flow](../library/Flow.lean) | Domain laws. Flow alone imports Qristal in this layer |
 | [Binary](../library/binary/Certificates.lean), [flow](../library/FlowCertificate.lean) and [invariants](../library/Protocol.lean) | Sound checks over separate models. The first two instantiate [one certificate rule](../library/Certificate.lean). The third discharges safety by induction |
 | [Wasm](../library/wasm/Machine.lean) and [polynomials](../library/Polynomial.lean) | Executable instructions and arithmetic with independent meanings. The [product proof](../proofs/Product.lean) connects them through the actual table |
@@ -36,6 +37,7 @@ Build dependencies and proof dependencies differ. The launcher checks the whole 
 
 ```text
 Entalith/Core/  Claims, bridges and rules built on Lean Init
+encoding/       Target-independent byte operations and uniqueness proofs
 library/        Projection laws, binary and flow certificates, protocols, Wasm and arithmetic
 review/         Reviewer-owned models, goals, source digests (inputs.toml) and rule tables
 proofs/         Theorems for the models in review/, independent of the plan parser
@@ -46,7 +48,7 @@ tests/          Core counterexamples, policy controls and end-to-end replay test
 experiments/    Reproducible finite-model, Rust MIR/Wasm, Why3 and Loom research studies
 ```
 
-The [layer test](../tests/test_replay.py) compares every local Lean header in these five implementation directories with the lock and the launcher's view of its imports. [Lean's parser](../tests/Imports.lean) reads the headers without loading upstream modules. Core depends only on itself and Init. Library modules cannot import review models or application proofs. Review models cannot import proofs. The auditor can use Lean and its standard library but cannot import a target. Proofs have no dependency on the auditor. These checks constrain source organization. The fresh kernel separately checks proof dependencies.
+The [layer test](../tests/test_replay.py) compares every local Lean header in the six implementation directories with the lock and the launcher's view of its imports. [Lean's parser](../tests/Imports.lean) reads the headers without loading upstream modules. Core depends only on itself and Init. Library modules cannot import review models or application proofs. Review models cannot import proofs. The auditor can use Lean, its standard library and the shared byte encoding but cannot import a target. Proofs have no dependency on the auditor. These checks constrain source organization. The fresh kernel separately checks proof dependencies.
 
 ## Three connections
 

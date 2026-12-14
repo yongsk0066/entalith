@@ -41,10 +41,11 @@ class ReviewTests(unittest.TestCase):
         upstream = set(review.lock["qristal"]["modules"])
         allowed = {
             "Entalith": {"Entalith", "Init"},
-            "library": {"Entalith", "library", "Init", "Std", *upstream},
-            "review": {"Entalith", "library", "review", "Init", "Std", *upstream},
-            "proofs": {"Entalith", "library", "review", "proofs", "Init", "Std", *upstream},
-            "audit": {"audit", "Init", "Std", "Lean"},
+            "encoding": {"encoding", "Init"},
+            "library": {"Entalith", "encoding", "library", "Init", "Std", *upstream},
+            "review": {"Entalith", "encoding", "library", "review", "Init", "Std", *upstream},
+            "proofs": {"Entalith", "encoding", "library", "review", "proofs", "Init", "Std", *upstream},
+            "audit": {"audit", "encoding", "Init", "Std", "Lean"},
         }
         files = sorted(f for f in review.sources if f.endswith(".lean"))
         tree = {str(p.relative_to(ROOT)) for layer in allowed
@@ -390,6 +391,8 @@ class ReplayTests(unittest.TestCase):
                     names.update(binding["premises"])
                     names.add(binding["result"])
             names.update({"Reader.noUniqueAt18", "Layout.withoutIntegrity",
+                          "Entalith.Octets.encode_injective", "Entalith.Octets.readPrefix",
+                          "Entalith.Octets.readAfter", "Entalith.Octets.sized_encode",
                           "Bounded.boundaryErrors",
                           "Publication.exactSet", "Publication.noProgress", "Publication.pendingThird",
                           "Product.wrongPolynomial", "Product.changedTable", "Product.badPrestate",

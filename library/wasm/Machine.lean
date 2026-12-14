@@ -1,4 +1,4 @@
-import library.Octets
+import encoding.Octets
 
 namespace Entalith.Wasm
 

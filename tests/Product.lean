@@ -5,6 +5,13 @@ namespace Product.Controls
 open Entalith Wasm
 set_option maxRecDepth 4096
 
+-- Packing uses the same range check as the artifact comparison.
+example : Octets.encode [] = some 1 := rfl
+example : Octets.encode [1, 0] = some 65537 := rfl
+example : Octets.encode [1] = some 257 := rfl
+example : Octets.encode [256] = none := rfl
+example : Octets.encode [0, 256, 0] = none := rfl
+
 example : decode (image ^^^ 1) = none := rfl
 example : decode (image ^^^ (1 <<< (8 * 48))) = none := rfl  -- export name
 example : decode (image ^^^ (1 <<< (8 * 58))) = none := rfl  -- body length

@@ -1,7 +1,7 @@
 import review.Layout
 import review.ProductImage
 import library.Polynomial
-import library.Octets
+import encoding.Octets
 
 namespace Product
 
