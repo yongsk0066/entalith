@@ -75,15 +75,36 @@ private def lex (n : Nat) (raw : String) (hasLF : Bool) : Checked (Option Row) :
   let some last := tokens.back? | return none
   return some ⟨⟨n, first.span.column, last.span.endColumn⟩, tokens⟩
 
-def tokenize (text : String) : Checked (Array Row) := do
-  if text.utf8ByteSize > 16384 then invalid ⟨1, 1, 2⟩ "source exceeds 16384 bytes"
+structure Scan where
+  rows : Array Row
+  issues : Array Diagnostic
+
+/-- A bad line is a recovery boundary for navigation only. The strict
+    reader below always fails on the first issue, including in comments. -/
+def scan (text : String) : Scan := Id.run do
+  if text.utf8ByteSize > 16384 then
+    return ⟨#[], #[⟨.invalid, ⟨1, 1, 2⟩, "source exceeds 16384 bytes"⟩]⟩
   let mut rows := #[]
+  let mut issues := #[]
   let lines := text.splitOn "\n"
   let count := lines.length
   for (line, i) in lines.zipIdx do
-    if let some row ← lex (i+1) line (decide (i+1 < count)) then
-      if rows.size ≥ 256 then invalid row.span "more than 256 records"
+    match lex (i+1) line (decide (i+1 < count)) with
+    | .error e =>
+      issues := issues.push e
+      if issues.size ≥ 32 then break
+    | .ok none => continue
+    | .ok (some row) =>
+      if rows.size ≥ 256 then
+        issues := issues.push ⟨.invalid, row.span, "more than 256 records"⟩
+        break
       rows := rows.push row
-  return rows
+  return ⟨rows, issues⟩
+
+def Scan.strict (s : Scan) : Checked (Array Row) := do
+  if let some first := s.issues[0]? then throw first
+  return s.rows
+
+def tokenize (text : String) : Checked (Array Row) := (scan text).strict
 
 end Entalith.Language

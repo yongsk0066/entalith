@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "experiments/wasm"))
 sys.path.insert(2, str(ROOT / "experiments/execution"))
 from assembled import PROGRAMS
+import analysis_cases
 from images import neighbor
 from contract_cases import cases, goal, image_bytes
 from evidence import BUNDLE_LIMIT, STATUSES, Packet, Snapshot, Submission, pack, run
@@ -262,6 +263,9 @@ class LanguageTests(unittest.TestCase):
             print(expected, flush=True)
         self.assertGreaterEqual(sum(c.group == "syntax" for c in self.rows.values()), 20)
         self.assertGreaterEqual(sum(c.group == "semantic" for c in self.rows.values()), 10)
+
+    def test_shared_analysis(self):
+        analysis_cases.exercise(self)
 
     def test_locations_and_meaning(self):
         r = self.reports

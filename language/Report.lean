@@ -4,7 +4,7 @@ import audit.Replay
 namespace Entalith.Language
 open Lean Audit
 
-private def location (span : Span) : Json :=
+def location (span : Span) : Json :=
   Json.mkObj [("line", toJson span.line), ("column", toJson span.column),
               ("end_column", toJson span.endColumn)]
 
@@ -39,7 +39,7 @@ private def trace (doc : Document) (assembly : Assembly) : Json :=
 
 /-- Walk forward through the declared data and proof edges. This describes
     the submitted plan, independent of the checked prefix in the report. -/
-private def affected (doc : Document) (line : Nat) : List String := Id.run do
+def affected (doc : Document) (line : Nat) : List String := Id.run do
   let mut names : List String := []
   for b in doc.blocks do
     if b.header.span.line == line || b.body.any (·.span.line == line) ||
@@ -163,9 +163,7 @@ def annotate (env : Environment) (req : Request) (proof : Derivation)
     if stop.issue.line == line then
       span := row.pos 3
       if let some i := stop.argument then
-        -- Highlight the mismatched argument or the closing delimiter.
-        let isBare := row.tokens.size == 5
-        span := row.pos (if isBare then 4 else min (5 + 2*i) (row.tokens.size - 2))
+        span := row.argumentSpan i
       if let some needed := stop.required then
         result := result.setObjVal! "required" (toJson needed.label)
         result := remedy env req proof needed stop.argument result

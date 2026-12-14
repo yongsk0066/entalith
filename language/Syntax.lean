@@ -48,7 +48,7 @@ def Document.row (d : Document) (line : Nat) : Row := Id.run do
     if r.span.line == line then return r
   return d.contract
 
-private def instruction (r : Row) : Checked Line := do
+def parseInstruction (r : Row) : Checked Line := do
   let form :: label :: "using" :: rule :: rest := r.words |
     invalid r.span "expected claim, bridge, compose or conclude"
   unless ["claim", "bridge", "compose"].contains form do
@@ -62,8 +62,7 @@ private def instruction (r : Row) : Checked Line := do
   let some args := arguments rest | invalid (r.pos 4) "malformed rule arguments"
   return ⟨r, form, label, rule, args, .written⟩
 
-def parseDocument (text : String) : Checked Document := do
-  let rows ← tokenize text
+def parseRows (rows : Array Row) : Checked Document := do
   let some m := rows[0]? | invalid ⟨1, 1, 1⟩ "expected module name;"
   let ["module", name, ";"] := m.words | invalid m.span "expected module name;"
   checkName m 1 name
@@ -116,13 +115,19 @@ def parseDocument (text : String) : Checked Document := do
         current := some {header := r}
       else
         if steps.size ≥ 64 then invalid r.span "more than 64 proof steps"
-        let l ← instruction r
+        let l ← parseInstruction r
         if l.origin == .family && profile != .affine then
           invalid (r.pos 4) "over branches requires the affine import"
         steps := steps.push l
     | _ => invalid r.span "unexpected record"
   if let some b := current then invalid b.header.span "unclosed declaration"
   return ⟨name, profile, h, contract, blocks, steps, conclusion⟩
+
+def parseDocument (text : String) : Checked Document := tokenize text >>= parseRows
+
+/-- The first missing argument points to the closing delimiter. -/
+def Row.argumentSpan (row : Row) (i : Nat) : Span :=
+  row.pos (if row.tokens.size == 5 then 4 else min (5 + 2*i) (row.tokens.size - 2))
 
 def Line.takesCertificate (l : Line) : Bool :=
   l.form == "claim" && (l.rule == "factor" || l.rule == "contradiction")

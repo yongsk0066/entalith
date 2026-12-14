@@ -54,6 +54,7 @@ structure Obstacle where
   issue : Issue
   argument : Option Nat := none
   required : Option Judgment := none
+  application : Option Application := none
 
 private def applyRule (prior : List (String × Proof)) (step : Step)
     (rule : Application) : Except Obstacle Proof := do
@@ -93,7 +94,9 @@ def assemble (goal : Judgment) (elaborate : Step → Result Application)
   for step in plan.steps do
     let app := (elaborate step).mapError fun issue => ({ issue } : Obstacle)
     match app.bind (applyRule prior step) with
-    | .error obstacle => return ⟨proofs, .error obstacle.issue, some obstacle⟩
+    | .error obstacle =>
+      let blocked := {obstacle with application := app.toOption}
+      return ⟨proofs, .error obstacle.issue, some blocked⟩
     | .ok proof =>
       prior := (step.label, proof) :: prior
       proofs := proofs.push proof

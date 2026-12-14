@@ -108,3 +108,5 @@ The [comparison](COMPARISON.md) records the alternatives and evidence. These dec
 ## Decisions exercised in 0.3
 
 **ADR-049 · Identify one immutable goal.** A frozen wrapper around mutable lists allowed a [goal and model to diverge](VALIDATION.md#compare-with-02). Copying the list in one generator would leave other callers exposed. Keep the canonical value once, derive every view from it and compare the entire decoded Lean input before reporting even a refusal. Bind the review, policy and toolchain outside the source. Reopen the wire representation if large inputs justify streaming and the new decoder can demonstrate the same identity check on every exit.
+
+**ADR-050 · Share the strict frontend and isolate recovery.** A second parser in each client would have to predict branch expansion, slot ownership and theorem specialization. Project the same [typed applications](ANALYSIS.md) and preserve the first blocked rule. Index declarations from the surviving records for navigation. No recovered record enters replay. Revisit incremental parsing after a measured latency problem and require agreement on the [current controls](VALIDATION.md#analysis-and-replay).

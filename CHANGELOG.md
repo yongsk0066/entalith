@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added [shared analysis](docs/ANALYSIS.md) for contracts and registered plans. Inspect unresolved slots, generated steps and trace events before requesting verification.
+
 - Fixed a shared event list in the execution controls. [One rejected case](docs/VALIDATION.md#compare-with-02) reported the identifier of a later goal. Bind each verified or rejected reply to the entire request decoded by Lean. The [new review](docs/AUDIT.md#identify-a-submission) requires fresh bundles.
 
 ## 0.2.0

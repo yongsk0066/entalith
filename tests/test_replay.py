@@ -73,7 +73,8 @@ class ReviewTests(unittest.TestCase):
             "audit": {"audit", "encoding", "Init", "Std", "Lean"},
             "language": {"language", "audit", "library", "Init", "Std", "Lean"},
         }
-        drivers = {"bin/entalith", "tools/replay.py", "tools/evidence.py", "tools/goals.py"}
+        drivers = {"bin/entalith", "tools/replay.py", "tools/evidence.py", "tools/goals.py",
+                   "tools/frontend.py"}
         self.assertTrue(drivers <= review.sources.keys())
         files = sorted(f for f in review.sources if f.endswith(".lean"))
         tree = {str(p.relative_to(ROOT)) for layer in allowed

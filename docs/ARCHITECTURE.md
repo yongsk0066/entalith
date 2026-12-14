@@ -38,6 +38,7 @@ reviewer selects goal + source lock + policy
 | [Observation laws](../library/binary/Observation.lean) and [view composition](../library/binary/View.lean) | Check agreement or impossibility per branch, then establish existence and agreement over the declared union |
 | [Elaborator](../language/Elaborate.lean) and [term construction](../language/Terms.lean) | Lower facts and branch families to applications of a fixed set of constructors and theorems. Candidate text cannot name host commands |
 | [Plan reader](../audit/Plan.lean) and [assembler](../audit/Assemble.lean) | Read a bounded acyclic plan. [Resolve](../audit/Resolve.lean) typed data arguments and instantiated laws, then apply theorems at named propositions. A failed step retains its well-typed prefix |
+| [Analysis](../language/Analysis.lean) | Use the strict frontend and its [typed obligations](../language/Obligations.lean) for queries. The [index](../language/Index.lean) can recover names after an error. No replay or approval path consumes this view |
 | [Kernel interface](../audit/Kernel.lean) | Follow dependencies, inspect axioms, replay into an empty kernel and check a term at a supplied proposition. Compare a file to a reachable image declaration for registered goals. A trace instead places the marked bytes directly in the proposition |
 | [Replay](../audit/Replay.lean) | Check the independent root, enforce policy, check the prefix and any complete proof in fresh kernels |
 | [Contract coordinator](../language/Main.lean) and [plan coordinator](../audit/Main.lean) | Import only driver-selected modules and return result data. [Contract reports](../language/Report.lean) include spans, normalized inputs, typed premises and affected conclusions |
@@ -55,7 +56,7 @@ adapters/       Qristal-specific net flow, balance and witness checking
 review/         Reviewer-owned models, goals, source digests (inputs.toml) and rule tables
 proofs/         Theorems for the models in review/, independent of the plan parser
 audit/          Legacy plan grammar, reviewed specialization, assembly and kernel replay
-language/       Contract grammar, typed specialization, expansion, locations and diagnostics
+language/       Contract grammar, typed applications, analysis, expansion and diagnostics
 bin/entalith    Public command line for contracts
 tools/          Staging, reviewer input decoder, bundle handling, plan launcher and test runner
 goals/          Independent mathematical inputs for authored contract examples

@@ -125,6 +125,16 @@ class Review:
         return inspect_source(obj, data, pin["modules"][module])
 
 
+def installation(prefix: Path | None, review: Review) -> Path:
+    if prefix is None:
+        home = Path(os.environ.get("ELAN_HOME", Path.home() / ".elan"))
+        toolchain = review.sources["lean-toolchain"].decode("ascii").strip()
+        prefix = home / "toolchains" / toolchain.replace("/", "--").replace(":", "---")
+    if not (prefix / "bin/lean").is_file():
+        raise ValueError("pinned Lean is not installed here, supply --lean-prefix")
+    return prefix
+
+
 class Workspace:
     """No reuse of local build products or search paths between reviews."""
 
@@ -163,7 +173,7 @@ class Workspace:
             raise ReviewError(f"unreviewed module {module}")
         return self.review.sources[path]
 
-    def stage(self, module: str, *, main: bool = False) -> None:
+    def stage(self, module: str, *, main: bool = False, emit_c: bool = False) -> None:
         if module in self.built:
             return
         graph = TopologicalSorter()
@@ -186,6 +196,8 @@ class Workspace:
             dest.write_bytes(sources[name])
             if not (main and name == module):
                 flags = [] if name in self.review.lock["qristal"]["modules"] else ["-DautoImplicit=false"]
+                if emit_c:
+                    flags.extend(["-c", dest.with_suffix(".c")])
                 call([self.lean, "-DwarningAsError=true", *flags, "-o", dest.with_suffix(".olean"),
                       path], self.work, self.env)
 

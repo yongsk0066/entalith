@@ -16,7 +16,7 @@ sh tools/check.sh --individual --report "$work/local.json"
 sh tools/check.sh --qristal "$q" --individual --report "$work/full.json"
 ```
 
-The [review lock](../review/inputs.toml) has SHA-256 `692251057e3f17b5916ad44e56b67fffb495022e0760c64c9e86414275a2e212`. It covers 85 local inputs, including 77 Lean modules. The [registry](../review/challenges.toml) contains 16 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
+The [review lock](../review/inputs.toml) has SHA-256 `56bdaaec09b3870d102f9e57c1c72508b32c1d39c3e3c2e94ece171b0e20c9bc`. It covers 90 local inputs, including 81 Lean modules. The [registry](../review/challenges.toml) contains 16 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
 
 [The runner](../tools/check.sh) builds the library, checks [Core controls](../tests/Core.lean), replays Core with `leanchecker --fresh` and runs the plan suite, contract suite, paired authoring experiments, [checksum study](../experiments/checksum/README.md) and [join and checkpoint controls](../experiments/execution/README.md). The two JSON reports for the full run are `full.json` and `full.json.contracts.json`. The launcher compiles the remaining reviewed modules on demand. The suite replays the relevant declarations in fresh kernels and checks the CLI in separate processes. The local plan suite checks 16 public plans and the full run checks 19. Both add five `--artifact` invocations using real files, including the text output for a match and a mismatch. We also extracted [Core alone](CORE.md#build-and-check) from the committed tree, built it and repeated its checks. The Core sources are identical to the 0.0.1 baseline. No adjacent application tree or extra Lake package is needed.
 
@@ -40,6 +40,19 @@ The full run used a fresh local clone and Git objects from the public upstream r
 | S15 | [Compiled accumulator](MEASUREMENTS.md#stateful-accumulation) stores a byte. An unregistered [boundary trace](LANGUAGE.md#write-an-execution-trace) observes a store before a trap | No compiler refinement or production QR invocation |
 | S16 | [Checkpoint theorem](../library/wasm/Resume.lean), [14 edit comparisons](../experiments/execution/README.md#editing-a-trace), stale packets rejected | Fixed ABI and review. Cross-version proof reuse remains open |
 | S25 | [Bind every decoded request](AUDIT.md#identify-a-submission) and [reverse the two event cases](#compare-with-02) | The installed tools, lock and hash function remain trusted |
+| S26 | [Compare assembly to strict reports](#analysis-and-replay) and inspect four public examples | No proof approval by analysis |
+
+## Analysis and replay
+
+[Compare the two paths](../tests/analysis_cases.py) using the same independent goals and bytes in the full contract suite. The three states in [the analysis view](ANALYSIS.md) describe the frontend. The columns describe the subsequent strict command including type-only controls.
+
+| Analysis | Accepted | Rejected | Open | Invalid | Typed | Total |
+| --- | --- | --- | --- | --- | --- | --- |
+| Assembled | 28 | 23 | 0 | 0 | 3 | 54 |
+| Blocked | 0 | 13 | 9 | 3 | 0 | 25 |
+| Incomplete | 0 | 22 | 5 | 38 | 0 | 65 |
+
+The strict driver reaches the frontend in 140 of the 144 cases. For those cases the test compares the labels, rules, instantiated signatures, arguments, source spans, generated nodes and first frontend issue when present. Four reviewed image mismatches fail before parsing. Three of their sources assemble. The fourth also has a broken header and analysis reports it. Of the other 20 assembled rejections, each fails a proof condition. All 19 original plans are also analyzed, including the open reader. Tests with broken records retain independent later definitions without assembling a recovered file.
 
 ## Contract controls
 

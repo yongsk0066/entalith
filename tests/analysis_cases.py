@@ -1,0 +1,105 @@
+"""Compare the shared analyzer with the strict pipeline, including failures."""
+import asyncio
+from collections import Counter
+
+from contract_cases import contract
+from frontend import Analyzer, Prepared, catalogue
+from replay import ROOT
+
+
+def exercise(test):
+    modules = catalogue(test.review, test.imports is not None)
+    ws = test.ws
+    ws.stage("language.Service", main=True)
+    for entry in modules:
+        ws.stage(entry["moduleName"])
+    asyncio.run(compare(test, Analyzer(Prepared(ws, modules))))
+
+
+async def compare(test, analyzer):
+    matrix = Counter()
+    try:
+        for name, case in test.rows.items():
+            item = case.submission
+            view = await analyzer.query(item.source, item.request(test.review))
+            report = test.reports[name]
+            matrix[view["state"], report["status"]] += 1
+            with test.subTest(case=name):
+                test.assertEqual(view["grammar"], "contract")
+                test.assertEqual(view["binding"], "independent")
+                test.assertIs(view["approved"], False)
+                for key in ("checked", "typed", "dependencies", "axioms"):
+                    test.assertNotIn(key, view)
+                # A reviewed image comparison runs before parsing in replay.
+                # The analysis process performs no kernel work, even here.
+                if report.get("line") == 0:
+                    test.assertIn("artifact differs from reviewed", report["reason"])
+                    test.assertEqual(view["state"], "incomplete" if name == "forged-header" else "assembled")
+                    continue
+                if view["issues"]:
+                    issue, = view["issues"]
+                    for key in ("code", "span", "reason", "required", "affected", "advisories"):
+                        test.assertEqual(issue.get(key), report.get(key), key)
+                elif report["code"]:
+                    test.assertEqual(report["status"], "REJECTED")
+                    test.assertLess(len(report["checked"]), len(report["derivation"]))
+                nodes = [n for n in view["applications"] if n["state"] == "assembled"]
+                for node, step in zip(nodes, report.get("derivation", []), strict=True):
+                    for key in ("rule", "label", "theorem", "arguments", "result", "generated", "span"):
+                        test.assertEqual(node[key], step[key], key)
+                    for slot, old in zip(node["premises"], step["premises"], strict=True):
+                        test.assertEqual(slot["state"], "matched")
+                        test.assertEqual((slot["slot"], slot["argument"], slot["required"]),
+                                         (old["slot"], old["argument"], old["type"]))
+        print("analysis/strict pairs", sorted(matrix.items()), flush=True)
+        plans = sorted((ROOT / "examples").glob("*.ent"))
+        for p in plans:
+            if test.imports is None and p.stem in ("upstream", "graph", "net"):
+                continue
+            view = await analyzer.query(p.read_text())
+            test.assertEqual(view["grammar"], "plan")
+            test.assertEqual(view["state"], "blocked" if p.stem == "paused" else "assembled")
+            test.assertFalse(view["approved"])
+        await inspect_examples(test, analyzer)
+    finally:
+        await analyzer.close()
+
+
+async def inspect_examples(test, analyzer):
+    paused = await analyzer.query(contract("paused"))
+    test.assertEqual(paused["binding"], "preview")
+    test.assertEqual([a["state"] for a in paused["applications"]], ["assembled"]*5 + ["blocked"])
+    gap = paused["applications"][-1]["premises"][-1]
+    test.assertEqual((gap["slot"], gap["required"], gap["argument"], gap["state"]),
+                     ("branchB", "Reader.Right", None, "missing"))
+    test.assertEqual(gap["span"], {"line": 11, "column": 52, "end_column": 53})
+    test.assertEqual(paused["issues"][0]["affected"], ["answer", "payload"])
+    stale = await analyzer.query(contract("stale"))
+    bad = stale["applications"][-1]["premises"][-1]
+    test.assertEqual((bad["argument"], bad["supplied"], bad["state"]),
+                     ("b", "Reader.RightLater", "mismatch"))
+    family = await analyzer.query(contract("family"))
+    generated = [a for a in family["applications"] if a["span"]["line"] == 19 and a["generated"]]
+    test.assertEqual([a["rule"] for a in generated], ["factor", "observe"])
+    test.assertEqual(generated[1]["premises"][0]["argument"], generated[0]["label"])
+    later = await analyzer.query(test.rows["bad-after-gap"].submission.source)
+    test.assertIn("east", later["issues"][0]["advisories"][0]["reason"])
+    test.assertEqual([a["state"] for a in later["applications"]], ["blocked"])
+    neighbor = await analyzer.query(contract("neighbor"))
+    test.assertEqual([a["rule"] for a in neighbor["applications"]], ["execute"])
+    test.assertEqual([e["applications"] for e in neighbor["events"]], [["evidence"]]*9)
+    test.assertEqual(neighbor["events"][3]["span"]["line"], 9)
+    repeat = await analyzer.query(contract("repeat"))
+    uses = [r for r in repeat["index"]["references"] if r["name"] == "call"]
+    test.assertEqual([u["index"] for u in uses], [0, 2])
+    test.assertEqual([u["definition"]["line"] for u in uses], [12, 12])
+    slots = repeat["applications"][-2]["premises"]
+    test.assertEqual([p["slot"] for p in slots], ["first", "frame", "second"])
+    test.assertEqual(slots[1]["required"], "Product.Stable")
+    for broken in ("claim a using", "claim a using left", "claim a using @", "claim a using 😀;"):
+        view = await analyzer.query(contract("covered").replace("claim a using left;", broken))
+        test.assertEqual(view["state"], "incomplete")
+        test.assertFalse(view["applications"])
+        test.assertIn("b", [s["name"] for s in view["index"]["symbols"]])
+        ref = next(r for r in view["index"]["references"] if r["name"] == "b")
+        test.assertEqual(ref["definition"]["line"], 10)

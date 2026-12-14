@@ -1,0 +1,39 @@
+# Inspect an obligation
+
+An author opens the [paused reader](../contracts/paused.ent). The last application has five arguments and needs six. The following command locates the missing premise before checking a proof.
+
+```sh
+bin/entalith analyze contracts/paused.ent --expect reader17
+```
+
+The command exits with 2. The last slot is `branchB`. It requires `Reader.Right` at the closing parenthesis on line 11, column 52. In the [stale version](../contracts/stale.ent) there is a sixth argument, but it supplies `Reader.RightLater`. Now run [verification](AUDIT.md#inspect-and-repair) to find out which steps pass the kernel.
+
+## How to read an analysis
+
+```sh
+bin/entalith analyze contracts/family.ent contracts/neighbor.ent contracts/repeat.ent --json
+bin/entalith analyze examples/direct.ent --expect reader17 --json
+```
+
+`analyze` uses the [pinned installation](AUDIT.md#prepare-once). Without a prepared frontend it builds the approved analysis modules once in a temporary directory for the invocation. It accepts both [.ent grammars](LANGUAGE.md#plan-grammar). `target` selects the plan reader. A contract starts with `module`. The separate verification commands keep their respective grammars.
+
+Every `entalith.analysis/1` object has `approved: false`. Exit 0 means assembly completed. A blocked or incomplete result uses the first reported issue's code. A successful analysis can precede a failed proof.
+
+| Field | Question it answers |
+| --- | --- |
+| `binding` | `preview` infers the proposed interpretation from the source. `independent` uses `--expect` and the selected model. A selected Wasm goal requires `--artifact`. The analyzer performs no kernel check of registered images or proof conditions |
+| `index` | Which names were declared? Where does a reference point? Which tokens and completion positions survived recovery? |
+| `rules` | What are the resolved signatures? Reviewed rules use the installed table. Data-specialized signatures follow the concrete applications. `templates` give grammar roles when specialization is incomplete |
+| `applications` | Which steps assembled? Which one blocked? Each premise has a zero-based index, required type, supplied argument and type, state, location and earlier candidates of the exact type |
+| `events` | Which source events belong to each trace application? A single `execute` can depend on many observations |
+| `issues` | What went wrong, where, and which declarations depend on that line? Later `advisories` are outside the assembled prefix |
+
+Positions count from one. The end column is exclusive. See the [source limits](LANGUAGE.md#contract-grammar). Recovery can preserve declarations after a damaged line. Only a clean scan and strict parse can enter elaboration. Syntax and model errors can occur before any proof nodes exist.
+
+## Follow one source location
+
+- At [line 19](../contracts/family.ent#L19), `pair` contributes a raw `factor` and a separate `observe` bridge. Both nodes point to the certificate. Their labels and results differ.
+- At [line 14](../contracts/repeat.ent#L14), the first and third arguments resolve to the same proof `call` on line 12. Slots 0 and 2 require `Product.OneCall`. Slot 1 requires the frame `Product.Stable`. Type agreement here uses Lean expressions. The displayed names alone cannot establish it.
+- In the [boundary trace](../contracts/neighbor.ent), nine events feed one `execute`. Changing the fourth event in both source and goal to expect zero still assembles. [Verification](AUDIT.md#bind-executable-bytes) observes 3 on line 9 because the preceding trap preserves the store. The whole application fails. There are no separately approved event steps.
+
+The [differential test](../tests/analysis_cases.py) compares assembly with the [strict reports](VALIDATION.md#analysis-and-replay). Editor data never supplies a proof term to the verifier.

@@ -40,27 +40,34 @@ private def event (r : Row) : Checked Event := do
   | ["pages", n, ";"] => return .pages (← natural (r.pos 1) n 65536)
   | _ => invalid r.span "expected call, trap, write, byte, grow or pages"
 
-def read (doc : Document) (input : Input) : Checked Model := do
+/-- Unbound analysis can inspect a trace without receiving any image.
+    The strict entry point below always supplies the independent target. -/
+def describe (doc : Document) (expected : Option Target) : Checked (Target × Block) := do
   let r := doc.contract
   let ["contract", _, "=", "invoke", name, "abi", abi, "build", build, ";"] := r.words |
     invalid r.span "expected invoke export abi i32_i32_to_i32 build label;"
   checkName r 4 name
   checkName r 8 build
-  if name != input.target.name then denied (r.pos 4) "export differs from the goal"
+  if expected.any (·.name != name) then denied (r.pos 4) "export differs from the goal"
   if abi != "i32_i32_to_i32" then denied (r.pos 6) "expected ABI i32_i32_to_i32"
-  if build != input.target.build then denied (r.pos 8) "build label differs from the goal"
+  if expected.any (·.build != build) then denied (r.pos 8) "build label differs from the goal"
   let [b] := doc.blocks.toList | invalid r.span "expected one trace block"
   let ["trace", id, "{"] := b.header.words | invalid b.header.span "expected trace name {"
   unless 1 ≤ b.body.size && b.body.size ≤ 16 do invalid b.header.span "expected 1..16 events"
   let events ← b.body.toList.mapM event
-  if events.length != input.target.events.length then
-    denied b.header.span "event count differs from the goal"
-  for ((actual,want),row) in (events.zip input.target.events).zip b.body.toList do
-    if actual != want then denied row.span "event differs from the goal"
+  if let some target := expected then
+    if events.length != target.events.length then
+      denied b.header.span "event count differs from the goal"
+    for ((actual,want),row) in (events.zip target.events).zip b.body.toList do
+      if actual != want then denied row.span "event differs from the goal"
   for l in doc.steps do
     unless l.form == "claim" && l.rule == "execute" && l.args == [id] do
       invalid (l.source.pos 3) s!"expected claim using execute({id})"
-  return ⟨⟨name,build,events⟩,b,Octets.pack input.image⟩
+  return (⟨name,build,events⟩,b)
+
+def read (doc : Document) (input : Input) : Checked Model := do
+  let (target, block) ← describe doc (some input.target)
+  return ⟨target, block, Octets.pack input.image⟩
 
 def failure := "trace verification failed"
 
