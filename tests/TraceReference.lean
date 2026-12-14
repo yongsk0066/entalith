@@ -1,4 +1,5 @@
 import library.wasm.Trace
+import language.Invocation
 import review.AccumulatorImage
 
 namespace Reference
@@ -27,5 +28,17 @@ theorem neighbor : Contract [104,97,110,100,95,118,49] [110,101,105,103,104,98,1
 -- The same binary and trace under a different build label are a different root.
 theorem relabeled : Contract [104,97,110,100,95,118,50] [110,101,105,103,104,98,111,114] tiny edge :=
   verified _ _ _ _ rfl
+
+-- A client calling the diagnostic directly can construct malformed
+-- events that the public source and goal readers already reject.
+open Entalith.Language in
+private def writeIssue (a v : Nat) : String :=
+  let doc : Document := ⟨"Check", .wasm, default, default, #[], #[], none⟩
+  let model : Invocation.Model :=
+    ⟨⟨"neighbor", "test", [.write a v]⟩, ⟨default, #[default]⟩, tiny⟩
+  (Invocation.diagnose doc model).2
+
+#guard writeIssue 0 256 == "write value 256 exceeds 255"
+#guard writeIssue 65536 0 == "write is out of bounds, address 65536 in 65536 bytes"
 
 end Reference

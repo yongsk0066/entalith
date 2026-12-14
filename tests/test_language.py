@@ -289,6 +289,20 @@ class LanguageTests(unittest.TestCase):
             self.assertEqual(r["upstream"]["statement"], r["covered"]["statement"])
             self.assertIn("Qristal.Recovery.geometry_cover_payload", r["upstream"]["dependencies"])
 
+    def test_execution_records(self):
+        text = (ROOT / "docs/VALIDATION.md").read_text()
+        table = text.split("### Execution proofs\n", 1)[1].split("\n### ", 1)[0]
+        expected = []
+        for name in ("product", "repeat", "accumulate", "session", "neighbor"):
+            r = self.reports[name]
+            self.assertTrue(r["approved"])
+            self.assertEqual(set(r["axioms"]), {"propext", "Quot.sound"})
+            expected.append(f"| [{name}](../contracts/{name}.ent) | {len(r['derivation'])} "
+                            f"| {len(r['statement']):,} | {len(r['dependencies']):,} |")
+        self.assertEqual([line for line in table.splitlines() if line.startswith("| [")], expected)
+        for key in ("statement", "dependencies"):
+            self.assertEqual(self.reports["session"][key], self.reports["neighbor"][key])
+
     def test_assembled_traces(self):
         # Programs from a separate assembler. They have no registered
         # goals, image constants in Lean or application-specific rules.

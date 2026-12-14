@@ -1,0 +1,60 @@
+{
+  "corpus_sha256": "caadcb8a1d0d4684d90b935d0d529ec009f3a054c09d073c45d05a844c1b8e33",
+  "predictions_sha256": "ce6c987f61bd3ee11cced1f444a6e0180606b3bfd460094fcbb35f0e840fa91c",
+  "series": {
+    "product": {
+      "files": 7225,
+      "bothInvalid": 750,
+      "outsideButValid": 150,
+      "instantiationFailed": 13,
+      "executed": 6312,
+      "returned": 31370,
+      "trapped": 190
+    },
+    "accumulate": {
+      "files": 7497,
+      "bothInvalid": 874,
+      "outsideButValid": 194,
+      "instantiationFailed": 13,
+      "executed": 6416,
+      "returned": 31730,
+      "trapped": 350
+    },
+    "neighbor": {
+      "files": 705,
+      "bothInvalid": 529,
+      "outsideButValid": 134,
+      "instantiationFailed": 2,
+      "executed": 40,
+      "returned": 129,
+      "trapped": 71
+    },
+    "nextByte": {
+      "files": 537,
+      "bothInvalid": 400,
+      "outsideButValid": 112,
+      "instantiationFailed": 0,
+      "executed": 25,
+      "returned": 80,
+      "trapped": 45
+    },
+    "peek": {
+      "files": 745,
+      "bothInvalid": 593,
+      "outsideButValid": 107,
+      "instantiationFailed": 2,
+      "executed": 43,
+      "returned": 138,
+      "trapped": 77
+    },
+    "boundaries": {
+      "files": 307,
+      "bothInvalid": 245,
+      "outsideButValid": 2,
+      "instantiationFailed": 0,
+      "executed": 60,
+      "returned": 224,
+      "trapped": 76
+    }
+  }
+}

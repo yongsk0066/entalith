@@ -1,4 +1,4 @@
-"""Compare a deterministic corpus of supported and unsupported binaries with Node."""
+"""Compare a deterministic corpus of supported and unsupported binaries with a Wasm engine."""
 from __future__ import annotations
 
 import argparse
@@ -13,7 +13,7 @@ ROOT = HERE.parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "experiments/wasm"), str(HERE)]
 from assembled import PROGRAMS
 from images import measured, neighbor
-from replay import Review, Workspace, call
+from replay import Review, Workspace, call, digest
 
 
 def shape_cases(tiny):
@@ -82,35 +82,50 @@ def corpus(review):
         yield expression(bytes.fromhex(code))
 
 
+def supported(record):
+    # Engines may validate different programs outside the formal fragment.
+    # Pin the ordered inputs and the model's output on every file, as well
+    # as the supported counts. Equal totals alone could hide substitutions.
+    fields = ("files", "instantiationFailed", "executed", "returned", "trapped")
+    groups = record["series"]
+    for row in groups.values():
+        if row["files"] != (row["bothInvalid"] + row["outsideButValid"] +
+                            row["instantiationFailed"] + row["executed"]):
+            raise ValueError("inconsistent file count")
+        if row["returned"] + row["trapped"] != 5 * row["executed"]:
+            raise ValueError("inconsistent invocation count")
+    return (record["corpus_sha256"], record["predictions_sha256"],
+            {k: tuple(row[f] for f in fields) for k, row in groups.items()})
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="compare supported outcomes with the record")
+    parser.add_argument("--engine", choices=("node", "bun"), default="node",
+                        help="host for the independent WebAssembly comparison")
     args = parser.parse_args()
     review = Review.load()
     with TemporaryDirectory() as d:
         tmp = Path(d)
         families = list(corpus(review))
-        (tmp / "families.json").write_text(json.dumps(families))
+        encoded = json.dumps(families, sort_keys=True, separators=(",", ":")).encode("ascii")
+        (tmp / "families.json").write_bytes(encoded)
         ws = Workspace(review, tmp)
         ws.stage("library.wasm.Module")
         (tmp / "Probe.lean").write_bytes((HERE / "Probe.lean").read_bytes())
         values = call([ws.lean, "-DautoImplicit=false", "-DwarningAsError=true", "--run",
                        "Probe.lean", "families.json"], tmp, ws.env, timeout=900)
         (tmp / "lean.txt").write_bytes(values)
-        result = call(["node", HERE / "engine.mjs", "families.json", "lean.txt"], tmp,
+        result = call([args.engine, HERE / "engine.mjs", "families.json", "lean.txt"], tmp,
                       timeout=300)
-        print(result.decode(), end="")
+        record = {"corpus_sha256": digest(encoded), "predictions_sha256": digest(values),
+                  "series": json.loads(result)}
+        print(json.dumps(record, indent=2))
         if args.check:
-            # Host versions may disagree on features outside the fragment.
-            # They must still agree on every accepted binary and observation.
-            def supported(groups):
-                return {name: tuple(row[k] for k in ("files", "instantiationFailed", "executed",
-                                                     "returned", "trapped"))
-                        for name, row in groups.items()}
-
-            stored = json.loads((HERE / "decoder.json").read_bytes())
-            if supported(json.loads(result)) != supported(stored):
-                raise ValueError("supported outcomes changed")
+            for filename in ("decoder.json", "decoder-bun.json"):
+                stored = json.loads((HERE / filename).read_bytes())
+                if supported(record) != supported(stored):
+                    raise ValueError(f"supported outcomes differ from {filename}")
 
 
 if __name__ == "__main__":

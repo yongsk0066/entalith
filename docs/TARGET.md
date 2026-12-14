@@ -116,6 +116,12 @@ The [two assembler examples](../experiments/execution/README.md#assemble-your-ow
 
 Each executed instruction costs one unit. Block delimiters and ends cost zero. For every derivation `Executes.budget` gives the exact outcome at **any** fuel, including early exits. At most the static number of operations suffices. `evaluation_iff` reconstructs a derivation from a completed run. `Executes.unique` fixes both cost and outcome. The [trace contract](../library/wasm/Trace.lean) chains these derivations with host events, even across traps. `Trace.checked` proves both the observation contract and admission to the 128-operation profile. `Trace.complete` requires both. The observation contract itself contains no operation limit.
 
+## Alternative histories
+
+The [branch rule](../library/wasm/Branch.lean) asks if **both** events at each fork can occur as specified, with each one starting from the incoming memory. Every leaf must satisfy the same continuation. A failed alternative remains an obligation even if its sibling succeeds. An expected trap can satisfy an event and pass its actual memory to the continuation. This rule compares alternatives. It does not claim that one host executed both in a single history or that the implementation is nondeterministic.
+
+[One application](../tests/Invocation.lean) gives two possible first calls and two writes to different adjacent bytes. The second invocation must work in all four resulting states. The [timings](../experiments/execution/README.md#branch-joins) use an independent integer fixture. Branching currently requires a Lean proof.
+
 ## Interpretation and limits
 
 The model follows the WebAssembly Core [binary sections](https://webassembly.github.io/spec/core/binary/modules.html), [integer encodings](https://webassembly.github.io/spec/core/binary/values.html), [instructions](https://webassembly.github.io/spec/core/binary/instructions.html), [validation](https://webassembly.github.io/spec/core/valid/instructions.html), [instantiation](https://webassembly.github.io/spec/core/exec/modules.html) and [execution rules](https://webassembly.github.io/spec/core/exec/instructions.html). Relating those standards to these Lean definitions remains a human review boundary. The [engine comparison](../experiments/execution/README.md#binary-comparison) samples that boundary.

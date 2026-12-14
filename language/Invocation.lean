@@ -108,7 +108,9 @@ private def eventIssue (code : Code) (m : Memory) (e : Event) : String := Id.run
     | .byte a v =>
       if a < m.size then return s!"byte {a} differs from memory, expected {v}, observed {(m.data a).val}"
       return s!"byte is out of bounds, address {a} in {m.size} bytes"
-    | .write a _ => return s!"write is out of bounds, address {a} in {m.size} bytes"
+    | .write a v =>
+      if a < m.size then return s!"write value {v} exceeds 255"
+      return s!"write is out of bounds, address {a} in {m.size} bytes"
     | _ => return failure
 
 /-- Locate a failed check. This explanation runs only after rejection.

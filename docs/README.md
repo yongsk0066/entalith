@@ -25,7 +25,7 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 | [Assemble a program](../experiments/execution/README.md#assemble-your-own-file) | Supply independent bytes and replay two different effects of a trap |
 | [Check a Wasm trace](LANGUAGE.md#write-an-execution-trace) | Try a store followed by a trap on an unregistered file |
 | [Wasm invocation](TARGET.md) | Compare the finite and universal claims, the binary grammar and the two-call frame condition |
-| [Execution studies](../experiments/execution/README.md) | Recheck edits, measure proof sharing and compare against another engine |
+| [Execution studies](../experiments/execution/README.md) | Recheck edits, measure proof sharing and compare against two engines |
 | [Reproducing the studies](../experiments/README.md) | Run the finite Python exhaustive checks and optional Qristal Lean/Wasm probes |
 | [Architecture study replay](../experiments/comparison/README.md) | Reproduce the standalone Lean refinement controls and the isolated Why3 and Loom probes |
 | [Rust translation replay](../experiments/source/README.md) | Reproduce the shared Rust assertion fixture and the hax, F* and Anneal trials |
