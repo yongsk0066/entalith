@@ -2,6 +2,8 @@
 
 2026-12-15 · Development checks · Apple Silicon · Lean 4.36.0
 
+**0.3 analysis and review.** The [same Lean frontend](ANALYSIS.md) supports the CLI and two experimental clients. A [delivery invariant](../experiments/editor/README.md#what-the-delivery-proof-establishes) excludes revival of invalidated requests in a model. [The editor study](#editor-controls) tests real clients, delayed successful responses and independent audits.
+
 **Continuity.** The [0.2 release](VALIDATION-020.md) introduced execution contracts. The [comparison](#compare-with-02) records one incorrect goal identifier in its test generator. The [0.1 development record](VALIDATION-010.md) covers authored contracts and the [first authoring study](../experiments/authoring/README.md).
 
 **Proved.** The [observation library](../library/binary/Observation.lean) composes evidence across branches with distinct input widths and output maps. The [direct reference](../proofs/Observation.lean) proves equivalence to the fixed affine example, then combines it with a second branch. The existing plan suite remains a regression control. See the [0.0.5 record](VALIDATION-005.md) and [0.0.1 record](VALIDATION-001.md) for previous measurements.
@@ -22,6 +24,8 @@ The [review lock](../review/inputs.toml) has SHA-256 `56bdaaec09b3870d102f9e57c1
 
 The full run used a fresh local clone and Git objects from the public upstream revision. The individual processes ran from outside the checkout with deliberately unrelated Lean paths. The local run used Python 3.11.17 and the full run used 3.15.3. We compare all 97 shared plan reports and 143 shared contract reports across the two runs. This is a single-host result. The [CI jobs](../.github/workflows/verification.yml) check the same source on Ubuntu. Independent user reproduction remains open.
 
+Run the [editor checks](../experiments/editor/README.md#repeat-the-checks) separately. They use a prepared installation for navigation and a fresh verifier for each explicit review. A release checkout and the CLI alone suffice to audit packets.
+
 ## Milestone evidence
 
 | Roadmap | Checked result | Boundary |
@@ -41,6 +45,8 @@ The full run used a fresh local clone and Git objects from the public upstream r
 | S16 | [Checkpoint theorem](../library/wasm/Resume.lean), [14 edit comparisons](../experiments/execution/README.md#editing-a-trace), stale packets rejected | Fixed ABI and review. Cross-version proof reuse remains open |
 | S25 | [Bind every decoded request](AUDIT.md#identify-a-submission) and [reverse the two event cases](#compare-with-02) | The installed tools, lock and hash function remain trusted |
 | S26 | [Compare assembly to strict reports](#analysis-and-replay) and inspect four public examples | No proof approval by analysis |
+| S27 | [Two clients](#editor-controls) exercise syntax, recovery, diagnostics, navigation and review during edits | Full document updates on local desktop clients |
+| S28 | [Prove the delivery invariant](../experiments/editor/README.md#what-the-delivery-proof-establishes) and hold real approvals past four invalidations | Assumes observed changes. Host scheduling, arbitrary filesystem races and M8 remain open |
 
 ## Analysis and replay
 
@@ -53,6 +59,14 @@ The full run used a fresh local clone and Git objects from the public upstream r
 | Incomplete | 0 | 22 | 5 | 38 | 0 | 65 |
 
 The strict driver reaches the frontend in 140 of the 144 cases. For those cases the test compares the labels, rules, instantiated signatures, arguments, source spans, generated nodes and first frontend issue when present. Four reviewed image mismatches fail before parsing. Three of their sources assemble. The fourth also has a broken header and analysis reports it. Of the other 20 assembled rejections, each fails a proof condition. All 19 original plans are also analyzed, including the open reader. Tests with broken records retain independent later definitions without assembling a recovered file.
+
+## Editor controls
+
+[The protocol tests](../tests/test_lsp.py) use a disposable working directory and the installed server. The navigation adapter also visits 15,456 indexed tokens in 144 contract cases and 19 plans with upstream sources installed. It exercises symbols, diagnostics, range bounds, hover, definitions and completions. Specific expectations check the two references to `call`, branches with different specializations and recovery across malformed lines. Visiting each token is a coverage count. It cannot establish that every offered completion is useful.
+
+The [two-client test](../experiments/editor/README.md#how-the-clients-are-tested) compares all 16 reports per session to 15 distinct fresh CLI references. [Client timings](../experiments/editor/README.md#client-measurements) include editor activity. A separate [warm stdio measurement](../experiments/editor/README.md#warm-server-timings) checks 500 replacements at each of four sizes. The [delivery proof](../experiments/editor/README.md#what-the-delivery-proof-establishes) is supplemented by 22,620 matched transitions across 20,736 histories of length four. Neither test establishes a productivity gain or a refinement theorem for an application scheduler.
+
+A separate [ready flag](../experiments/editor/flag/README.md) uses two 73-byte programs assembled outside the checker. The production server withdraws approval after replacing the local image. Each of Node and Bun observes 256 inputs per implementation. With input 42 the marker-first version leaves 1 after the trap, contradicting line 9. A separate packet establishes this counterexample. The payload-first version satisfies the original observations. A fresh Python 3.11 process with network access denied audited both accepted packets against their respective sources, goals and image files. Each proof has one step, 2,269 statement declarations and 2,402 total declarations.
 
 ## Contract controls
 
@@ -174,6 +188,8 @@ The [original partial-definition regression](VALIDATION-001.md#a-policy-change-f
 ## Compare with 0.2
 
 The 0.2 case generator shared a mutable list of events across two submissions. `wasm-table` retained the model with expected return 28, but its description changed to 29 before the report was written. Its digest then matched `wasm-actual`. This affected a generated rejection. The standalone CLI reads one independent goal per invocation.
+
+The full comparison has 102 plans and 144 contract reports in each release. All verdicts, checked prefixes, derivations and dependencies are unchanged. The plan test lock identifier changed. Every contract report has the new review identity and an additional `inputs_sha256` field. Only `wasm-table` changes its `goal_sha256`.
 
 The [regression test](../tests/test_language.py) generates the pair in both orders and replays from two distinct JSON files. `wasm-table` now has goal SHA-256 `0b5ba8de449f97aa5ff659875df0721586bbea26d63557f52f0b60a585fc9652`. It fails at line 14 with expected return 28 and observed 29. `wasm-actual` expects 29 with revised observations, keeps `75a897995c036f543645132937b9379f9be20ba80ab156d11db3c5b72c5f5507` and passes. Both orders give identical per-case reports. The test also substitutes the goal, source, check mode and registry in a rejected reply. Each substitution must fail the [input comparison](AUDIT.md#identify-a-submission).
 

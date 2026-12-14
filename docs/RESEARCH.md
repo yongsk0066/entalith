@@ -30,7 +30,9 @@ The [checksum exercise](../experiments/checksum/README.md) applies the same rule
 
 **0.2.0.** A user can specify a [finite trace](LANGUAGE.md#write-an-execution-trace) on a previously unregistered module. Two compiled field exports also support a universal rule for repeated calls. The [join study](../experiments/execution/README.md#branch-joins) measures reconstruction cost and a precision loss. The [edit study](../experiments/execution/README.md#editing-a-trace) distinguishes exact state reuse, recomputation and stale evidence. A new source language, compiler or ABI still needs an interpretation and a checked link.
 
-The demonstrated benefit is a bounded data interface with independently reviewable goals, source locations and repeatable reconstruction. A human productivity claim still needs timed trials and independent users. Test the next version on an application caller, including changes that invalidate a bridge and changes that leave most evidence usable.
+**0.3.0.** The [editor study](../experiments/editor/README.md) distinguishes navigation, assembly, type checking, a kernel-checked prefix and full approval. The same checksum reading supports another witness. The same required observations distinguish [two unregistered implementations](../experiments/editor/flag/README.md). A reviewer can reconstruct the evidence after both editors have exited. Repeated automated runs test behavior and latency under these edits. They cannot establish how quickly a person can identify or repair an unfamiliar defect.
+
+The demonstrated benefit is a bounded data interface with independently reviewable goals, source locations and repeatable reconstruction. The next [repair study](ROADMAP.md#04--repair-a-proof-without-changing-the-claim) must hold the claim fixed, count incorrect proposals and include an independent user. Retain the [application caller](ROADMAP.md#05--cross-the-application-boundary) as a separate test of the implementation link.
 
 ## Prior work and what to reuse
 

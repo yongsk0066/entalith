@@ -2,9 +2,9 @@
 
 The first five steps in [a reader proof](../contracts/paused.ent) pass, but `join` still needs evidence for branch B. Where should the author supply it? Now change a [Wasm program](LANGUAGE.md#write-an-execution-trace) without touching its contract. Which observation fails first?
 
-**Available in [0.2.0](../CHANGELOG.md#020).** The CLI can [explain the missing branch](../README.md#try-a-repair), [verify a finite execution](LANGUAGE.md#write-an-execution-trace) and [replay a bundle offline](AUDIT.md#hand-off-a-proof). See the [current checks](VALIDATION.md) and [earlier milestones](#evidence-through-02).
+**Available in [0.3](#03--share-language-analysis).** The [shared analysis service](ANALYSIS.md) answers the first question before verification. The saved program and independent goal are needed to answer the second. Follow the [editor walkthrough](EDITOR.md), [current checks](VALIDATION.md) or [earlier milestones](#evidence-through-02).
 
-**Next in [0.3](#03--share-language-analysis).** Answer both questions while editing. Build a common analysis service for the CLI and an experimental language server using the Language Server Protocol (LSP). The CLI must still verify and audit a submission on its own. All milestones from 0.3 onward are planned work.
+**Next in [0.4](#04--repair-a-proof-without-changing-the-claim).** Help an author compare repairs while keeping the independent goal fixed. All milestones from 0.4 onward are planned work.
 
 ## The release promise
 
@@ -30,13 +30,11 @@ Work IDs stay fixed when the schedule changes. S25–S29 cover analysis and repa
 
 ## 0.3 — Share language analysis
 
-The CLI and server should answer the same questions about a complete contract. Keep the editor's error recovery and the verifier's strict acceptance rules separate.
+The CLI and the experimental [Language Server Protocol (LSP) service](EDITOR.md#connect-another-client) share Lean analysis. The CLI remains the independent route for proof checking and audit.
 
-**S25. Bind a submission to one immutable set of inputs.** Capture the source, reviewer-selected goal, program bytes when required, review lock, approved imports, toolchain and policy. Derive the goal identifier and the model from one immutable representation. For every decoded goal, check that the reported identifier names the goal actually sent for verification, including on rejection.
+**S25 complete for the current driver.** Capture one [immutable submission](AUDIT.md#identify-a-submission). Compare the entire decoded Lean request before reporting a result, including a rejection. The [execution test generator](../tests/contract_cases.py) isolates the event lists. In both orders and from separate files, `wasm-table` expects 28 and rejects the observed 29 at line 14. `wasm-actual` passes with revised observations and a different identifier. See the [0.2 report comparison](VALIDATION.md#compare-with-02) and [14 checkpoint controls](../experiments/execution/README.md#editing-a-trace).
 
-First fix the shared event list in the [execution test generator](../tests/contract_cases.py). Generate `wasm-table` and `wasm-actual` in both orders and replay them from separate goal files. `wasm-table` must still expect 28 and reject the observed 29 at line 14. `wasm-actual` must pass with its revised observations and a distinct goal identifier. Rerun the [0.2 contract controls](VALIDATION.md#contract-controls) and the [14 replay comparisons](../experiments/execution/README.md#editing-a-trace). Account for changes in identifiers separately from changes in decisions.
-
-**S26. Expose obligations through the frontend.** Start with the existing Lean frontend. Keep the [plan reader](REPLAY.md) and [contract grammar](LANGUAGE.md#contract-grammar) distinct even though both use `.ent`. For each of `reviewed`, `affine` and `wasm`, let both clients query the same names, rule signatures, source ranges and typed applications. Return the required premise, supplied evidence, blocking reason and affected roots as structured data. Keep file access, LSP messages and editor settings outside Core and proof rules.
+**S26 complete for the three profiles.** The [frontend](ANALYSIS.md) exposes typed applications, evidence and open slots for `reviewed`, `affine` and `wasm`. The [plan reader](REPLAY.md) and [contract grammar](LANGUAGE.md#contract-grammar) keep separate entry points. The [differential test](VALIDATION.md#analysis-and-replay) compares complete inputs with strict elaboration. File access and editor settings stay outside Core and the proof rules.
 
 | Public control | Required explanation |
 | --- | --- |
@@ -45,25 +43,19 @@ First fix the shared event list in the [execution test generator](../tests/contr
 | [Boundary trace](../contracts/neighbor.ent) | Map nine events to one `execute` proof. Change the fourth event to expect 0 after the trap in both inputs. Locate the observed 3 at [line 9](../contracts/neighbor.ent#L9) and leave the whole proof unapproved |
 | [Repeated calls](../contracts/repeat.ent) | Resolve both uses of `call` to the same declaration, distinguish the two argument slots and identify the intervening frame requirement |
 
-**S27. Provide interactive analysis.** Begin with full document synchronization over standard input and output. Recover at declaration boundaries so an incomplete edit leaves independent declarations navigable. Compare complete inputs against strict parsing and elaboration. Distinguish an assembled step, a type-checked step and a step checked by the kernel. Keep diagnostics after a gap separate from the checked prefix.
+**S27 exercised in two clients.** [VS Code and Neovim](EDITOR.md) provide standalone syntax highlighting and use standard diagnostics, hover, definition, document symbols and completion over full-document stdio. Surviving declarations remain navigable after an incomplete edit. The clients separate advisory diagnostics, assembled steps, type checks and the kernel-checked prefix. [Client tests](../experiments/editor/README.md#how-the-clients-are-tested) cover `call` in two roles, tabs, CRLF, invalid non-ASCII input, clearing errors and navigating during replay.
 
-Provide syntax highlighting without a running server in VS Code and Neovim. Use standard LSP diagnostics, hover, definition, document symbols and contextual completion. Resolve `call` as a proof name or a trace keyword according to context. Test tabs, CRLF and invalid non-ASCII input when converting [source spans](LANGUAGE.md#contract-grammar) to editor positions. Clear obsolete diagnostics and keep navigation responsive while verification runs.
-
-**S28. Show only results that still apply.** Analyze unsaved text locally. Run verification separately on explicit request against a saved source and the selected review inputs. Opening a document must never launch a workspace build or execute submitted code. Keep session identifiers and display data outside the [proof bundle](AUDIT.md#hand-off-a-proof).
-
-Bind the response to the document revision, open session, request, command and inputs actually read. Clear stale results on edits, changes to external files or policy, cancellation and worker restarts. Recheck the inputs and active request before displaying an approval. If freshness is uncertain, label the result as historical.
-
-Preserve the [command's verdict](AUDIT.md#inspect-and-repair). Distinguish `ACCEPTED` from `AUDITED`. State whether the auditor checked embedded bytes or also compared a selected local file.
+**S28 exercised for local files.** [Delivery](ARCHITECTURE.md#editor-and-verifier) binds the saved input capture, document lifetime, revision, request, command and worker. Unsaved text supplies analysis only. Opening a document runs the installed analyzer. A separate explicit action invokes the CLI. Clients preserve `ACCEPTED` versus `AUDITED` and distinguish an embedded image from a local comparison. No session identity enters a proof bundle. [The proof](../experiments/editor/README.md#what-the-delivery-proof-establishes) assumes observed invalidations. File changes, host scheduling and actual client delivery require separate tests.
 
 ### 0.3 exit test
 
-Run the following in VS Code and Neovim using only public fixtures and standard LSP features for navigation and diagnostics.
+**Passed on the tested clients and fixtures.** Repeat the [two-client study](../experiments/editor/README.md). Its records separate first feedback, navigation, verification and cancellation. The [audit measurements](../experiments/authoring/README.md#audit-cost-and-limits) measure replay separately.
 
-1. Repair the paused reader under `reader17`, verify the [repaired source](../contracts/covered.ent) and reject the [wrong exposure](../contracts/stale.ent). Have a second process audit the bundle with the server stopped.
-2. Verify [the boundary trace](../contracts/neighbor.ent). Replace the image at the same path, changing the data byte from 42 to 43. Withdraw the old approval. The old digest must fail at input comparison. With a reviewer-selected new digest and the old expected return, `check` yields `TYPED` but verification must reject the first call at line 6.
-3. Deliver responses after cancellation, a worker failure, a document close and reopen, and an edit followed by an undo. Keep editing usable. Require zero stale approvals and successful positive controls. Compare the goal, outcome, checked steps, dependencies and policy with [clean CLI verification](AUDIT.md#inspect-and-repair).
+1. Repair the reader under `reader17`. [Coverage](../contracts/covered.ent) verifies. The [wrong exposure](../contracts/stale.ent) fails. Another process audits the packet after server shutdown. A [checksum repair](../experiments/editor/README.md#why-the-witness-matters) also preserves an independently supplied goal.
+2. Verify [the boundary trace](../contracts/neighbor.ent). Replacing the image at the same path, changing 42 to 43, withdraws approval. The old digest fails. With the updated digest and unchanged expected return, `check` reports `TYPED` and verification refuses the first call at line 6.
+3. Delay genuine approvals past cancellation, worker failure, close and reopen, and edit and undo. No stale approval or output packet appeared in those tests. A fresh positive control succeeded. Compare the entire reports against [clean CLI invocations](../experiments/editor/reference.py), including goals, steps, dependencies and policy.
 
-Record client versions, diagnostic locations, time to first useful feedback, verification time and cancellation cost separately. Use the [audit measurements](../experiments/authoring/README.md#audit-cost-and-limits) only as a baseline for replay. Test semantic highlighting and event navigation in 0.3.x. Consider protocol extensions only for tasks the standard features cannot express.
+**Open for 0.3.x.** Test semantic highlighting and richer event navigation. Consider protocol extensions only where standard features cannot express a required operation. [Human effort](RESEARCH.md#authoring-and-repair) and application-level scheduling guarantees remain separate questions.
 
 ## 0.4 — Repair a proof without changing the claim
 
@@ -105,7 +97,7 @@ Use these milestones to collect evidence for S21–S24. Keep a clean, independen
 
 ## Scope limits
 
-The CLI and offline audit remain the reference workflow. Editor support begins experimentally in 0.3. At 1.0, list a client feature as stable only where the two-client tests, stale-result controls, compatibility checks and independent repair study support that claim. Keep unqualified features experimental. Editor adoption cannot satisfy a missing application proof or waive S21–S24.
+The CLI and offline audit remain the reference workflow. Editor support is experimental in 0.3. At 1.0, list a client feature as stable only where the two-client tests, stale-result controls, compatibility checks and independent repair study support that claim. Keep unqualified features experimental. Editor adoption cannot satisfy a missing application proof or waive S21–S24.
 
 Native instructions, unrestricted Rust or LLVM refinement, general IEEE arithmetic, whole-camera correctness and distributed liveness remain outside the first stable scope. A missing release condition stays open until satisfied or explicitly revised in a [reviewed decision](DECISIONS.md).
 

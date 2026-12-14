@@ -31,6 +31,8 @@ jobs:
           python3 -ISB experiments/editor/check.py
           bin/entalith-lsp prepare --prepared "$RUNNER_TEMP/frontend"
           python3 -ISB tests/test_lsp.py --prepared "$RUNNER_TEMP/frontend"
+          python3 -ISB experiments/editor/latency.py "$RUNNER_TEMP/latency.json" \
+            --prepared "$RUNNER_TEMP/frontend" --starts 1 --repetitions 3
           npm ci --prefix editors/vscode --ignore-scripts --no-audit --no-fund
           node --check editors/vscode/extension.cjs
           node --check experiments/editor/vscode.cjs

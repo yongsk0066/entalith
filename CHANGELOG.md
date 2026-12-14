@@ -2,8 +2,9 @@
 
 ## Unreleased
 
+- Added [experimental VS Code and Neovim clients](docs/EDITOR.md). Inspect a proof while editing and request fresh checking, verification or audit on a saved contract. A separate [delivery model and client experiment](experiments/editor/README.md) cover stale responses and independent replay.
+- Added a [two-byte record](experiments/editor/flag/README.md) whose ready flag depends on store order, plus an editor exercise that replaces a bad checksum witness under a fixed goal.
 - Added [shared analysis](docs/ANALYSIS.md) for contracts and registered plans. Inspect unresolved slots, generated steps and trace events before requesting verification.
-
 - Fixed a shared event list in the execution controls. [One rejected case](docs/VALIDATION.md#compare-with-02) reported the identifier of a later goal. Bind each verified or rejected reply to the entire request decoded by Lean. The [new review](docs/AUDIT.md#identify-a-submission) requires fresh bundles.
 
 ## 0.2.0

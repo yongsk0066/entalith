@@ -7,9 +7,11 @@ Entalith is an experimental verification language for composing evidence about e
 
 **Two different words can justify one answer.** Suppose the possible readings are `01` and `10`. Neither bit is fixed, yet their XOR is always `1`. [This contract](contracts/parity.ent) proves the public answer and supplies a feasible input. A [separate Lean proof](proofs/Observation.lean) shows why claiming a unique word would fail.
 
-**0.2.0.** You can now check a [sequence of calls](docs/LANGUAGE.md#write-an-execution-trace) on your own Wasm file within a [small, specified fragment](docs/TARGET.md#supported-binary-grammar). [Two short programs](experiments/execution/README.md#assemble-your-own-file) show why the order of a load and a store matters when a call traps. [Change a Rust program](experiments/status/README.md) and see where the old trace fails. Two Qristal wrappers also have proofs for every input under explicit host assumptions. The language and bundle format remain experimental.
+**0.3.0.** Find a missing premise in the [CLI](docs/ANALYSIS.md), [VS Code or Neovim](docs/EDITOR.md). Edit the proof, verify the saved version and close the editor. Someone else can audit the result with the CLI alone. The editor integrations, language and proof format are experimental.
 
-[Language](docs/LANGUAGE.md) · [Offline audit](docs/AUDIT.md) · [Validation](docs/VALIDATION.md) · [Roadmap](docs/ROADMAP.md) · [All documentation](docs/README.md)
+**Try a program change.** Two [73-byte Wasm files](experiments/editor/flag/README.md) write a ready flag and a payload. If the payload write traps, will the flag already be set? One order of stores violates the required observation. Entalith points to the fourth event. A separate proof can certify the failure itself.
+
+[Language](docs/LANGUAGE.md) · [Editor setup](docs/EDITOR.md) · [Offline audit](docs/AUDIT.md) · [Validation](docs/VALIDATION.md) · [Roadmap](docs/ROADMAP.md) · [All documentation](docs/README.md)
 
 ## Verify a contract
 
@@ -22,15 +24,21 @@ elan run --install "$(cat lean-toolchain)" lean --version
 bin/entalith explain contracts/parity.ent --expect goals/parity.json
 ```
 
-The commands use the default branch. For a reproducible release checkout, run `git switch --detach v0.2.0` after cloning and before installing Lean. An older bundle needs its original reviewed checkout.
+The commands use the default branch. For the previous release run `git switch --detach v0.2.0` after cloning and before installing Lean. An older bundle needs [its original reviewed checkout](docs/AUDIT.md#upgrade-from-02).
 
-Each invocation compiles the reviewed modules in a fresh directory. On our test machine this can take tens of seconds before the first result appears. See [audit timings](experiments/authoring/README.md#audit-cost-and-limits).
+Each proof review compiles the reviewed modules in a fresh directory. On our test machine this can take tens of seconds before the first result appears. See [audit timings](experiments/authoring/README.md#audit-cost-and-limits).
 
 The [goal](goals/parity.json) fixes the alternatives, equations, interpretation and answer. The [source](contracts/parity.ent) must agree and provide a proof. `ACCEPTED` covers all satisfying binary assignments at epoch 6. The model cannot establish which physical readings are possible.
 
 ## Try a repair
 
-A reader has a witness under alignment A. Work on B stopped. The following command intentionally returns `OPEN` with exit code 2.
+A reader has a witness under alignment A. Work on B stopped. To see the open slots without checking a proof, use the [shared analyzer](docs/ANALYSIS.md). Its result is advisory. The following command exits with code 2.
+
+```sh
+bin/entalith analyze contracts/paused.ent --expect reader17
+```
+
+Now check the prefix. The following command intentionally returns `OPEN` with exit code 2.
 
 ```sh
 bin/entalith explain contracts/paused.ent --expect reader17
@@ -52,7 +60,7 @@ Insert `claim b using right;` before the join and pass `b` as its last argument.
 bin/entalith verify contracts/covered.ent contracts/exclude.ent --expect reader17
 ```
 
-Both proofs establish the same goal. The [older plan reader](docs/REPLAY.md) remains available for `examples/`.
+Both proofs establish the same goal. You can [repeat the repair in an editor](docs/EDITOR.md#repair-and-hand-off), then audit the packet after the server has stopped. The [older plan reader](docs/REPLAY.md) remains available for `examples/`.
 
 ## Hand off evidence
 
@@ -104,7 +112,7 @@ The [seven steps](contracts/product.ent) reconstruct a [contract for a 903-byte 
 
 The [paired edit study](experiments/authoring/README.md) checks direct Lean and `.ent` at the same goals. Explicit contracts cost more lines to extend on these fixtures. [Branch expansion](contracts/family.ent) removes repeated proof wiring. A broader authoring advantage remains an [open research question](docs/RESEARCH.md#authoring-and-repair).
 
-Run `sh tools/check.sh` for the local suite. See [validation](docs/VALIDATION.md) for controls, upstream tests and measured limits. Review the [security boundary](SECURITY.md) before relying on a result. The host, Python driver, approved source lock, reviewed definitions and installed Lean toolchain must be trusted.
+Run `sh tools/check.sh` for the local proof suite. [The editor tests](experiments/editor/README.md#repeat-the-checks) compare the reports from both clients with clean CLI results. See [validation](docs/VALIDATION.md) for controls, upstream tests and measured limits. Review the [security boundary](SECURITY.md) before relying on a result. The host, Python driver, approved source lock, reviewed definitions and installed Lean toolchain must be trusted.
 
 [Architecture](docs/ARCHITECTURE.md) · [Core](docs/CORE.md) · [Contributing](CONTRIBUTING.md) · [Changes](CHANGELOG.md)
 

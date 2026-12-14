@@ -78,3 +78,32 @@ The [reference generator](reference.py) checks the two readings with Python's `z
 [The check](check.py) rebuilds the model with Lean 4.36.0, replays it with `leanchecker --fresh` and checks [the axiom lists](Compare.lean). The first two theorems use `propext` and `Quot.sound`. The other three use `propext`. A separate finite comparison runs the [Python ledger](../../server/lifetime.py) and the Lean transition function on 12 actions to depth four. It compares serial, active context class and displayed outcome at 22,620 nonempty prefixes of 20,736 complete histories.
 
 The model assumes faithful observations and invalidation events. It cannot establish the correctness of file sampling, the CLI, OS process delivery or editor event handling. The finite comparison checks selected contexts and outcomes. [The scheduling refinement in M8](../../docs/ROADMAP.md#05--cross-the-application-boundary) remains open.
+
+## Client measurements
+
+Use [the paired procedure](#repeat-the-checks) with a prepared native analyzer. The timed interval for first feedback starts with the request to open the reader in an already running editor and ends with the first matching diagnostic. It includes service startup. The edit interval starts just before replacing the buffer and ends after observing both a fresh hover and cleared diagnostics. Navigation during verification measures a symbol query and a hover together while a verifier is running. Verification intervals include the command request, compilation, replay and delivery. Cancellation starts with the client action on a running process and ends when the client has an error response and the runner has finished cleanup.
+
+Each duration includes the controller polling interval. The times labeled `late_*` also include deliberate delays and are useful only for checking that the scenarios completed. The [audit baseline](../authoring/README.md#audit-cost-and-limits) covers a different workload. Keep the application windows, host scheduling, analysis process and command-line replay costs separate when comparing results.
+
+## Warm server timings
+
+Use the prepared native environment and the public server. [The measurement client](latency.py) starts five independent processes. It opens one document at a time, warms it with a symbol request, then sends 100 full replacements per size in each process. Each edit alternates between two module names. The client waits for the matching version's diagnostics and a symbol response and checks the new name. It separately times navigation to the second certificate of [the recovery proof](../../contracts/recovery.ent#L37). The [raw samples](warm.json) are in microseconds.
+
+```sh
+python3 -ISB experiments/editor/latency.py "$work/warm.json" --prepared "$work/frontend"
+```
+
+**Measured** on Apple M2 Max, macOS 27.3, Python 3.15.3 and Lean 4.36.0 under the [current review](../../docs/VALIDATION.md#repeat-the-checks). Other proof and editor checks ran concurrently. Each row has 500 observations, including serialization, stdio, server work and response decoding. The percentiles use the nearest rank across the five runs. No samples timed out.
+
+| Source bytes | Operation | Median (ms) | p95 (ms) | Maximum (ms) |
+| ---: | --- | ---: | ---: | ---: |
+| 324 | Edit paused reader and request symbols | 2.561 | 9.454 | 16.086 |
+| 816 | Edit recovery and request symbols | 3.269 | 10.743 | 43.541 |
+| 816 | Symbols only | 0.449 | 3.354 | 11.147 |
+| 816 | Hover | 0.330 | 2.852 | 12.018 |
+| 816 | Definition | 0.303 | 2.778 | 30.871 |
+| 816 | Completion | 0.285 | 2.742 | 16.219 |
+| 16,384 | Edit padded recovery and request symbols | 4.775 | 21.660 | 85.421 |
+| 16,385 | Reject oversized document and return no symbols | 0.914 | 5.280 | 46.952 |
+
+The two large documents use whitespace padding to vary bytes without adding declarations. They cannot bound the cost of a dense document. These times omit preparation, startup, editor scheduling, rendering and kernel verification. They do not measure user effort.

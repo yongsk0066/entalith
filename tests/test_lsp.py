@@ -7,14 +7,11 @@ from dataclasses import fields, replace
 import json
 import os
 from pathlib import Path
-import queue
 import shutil
 import subprocess
 import sys
 import tempfile
-import threading
 import tomllib
-import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,6 +20,7 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT), str(ROOT / "experiments/wasm"),
 from contract_cases import cases, image_bytes
 from frontend import Analyzer, Prepared
 from images import neighbor
+from lsp_client import Wire, launcher
 from replay import Review, ReviewError, digest, installation
 from server.lifetime import Context, Ledger, agrees
 from server.navigation import View, progress
@@ -35,86 +33,8 @@ def contract(name):
     return (ROOT / f"contracts/{name}.ent").read_text()
 
 
-def launcher(*args):
-    return [sys.executable, "-ISB", ROOT / "bin/entalith-lsp", *args]
-
-
 def server_args():
     return ["--prepared", PREPARED, *(["--imports", IMPORTS] if IMPORTS else [])]
-
-
-class Wire:
-    def __init__(self, folder):
-        self.log = []
-        self.responses = {}
-        self.queue = queue.Queue()
-        self.seq = 0
-        self.process = subprocess.Popen(launcher(*server_args()), cwd=folder,
-                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-        self.thread = threading.Thread(target=self.read, daemon=True)
-        self.thread.start()
-
-    def read(self):
-        try:
-            while True:
-                header = self.process.stdout.readline()
-                if not header:
-                    break
-                length = int(header.split(b":")[1])
-                if self.process.stdout.readline() != b"\r\n":
-                    raise ValueError("invalid server frame")
-                self.queue.put(json.loads(self.process.stdout.read(length)))
-        finally:
-            self.queue.put(None)
-
-    def write(self, body):
-        payload = f"Content-Length: {len(body)}\r\nContent-Type: application/vscode-jsonrpc; charset=utf-8\r\n\r\n"
-        self.process.stdin.write(payload.encode() + body)
-        self.process.stdin.flush()
-
-    def send(self, method, params=None, *, notify=False):
-        data = dict(jsonrpc="2.0", method=method, params=params or {})
-        if not notify:
-            self.seq += 1
-            data["id"] = self.seq
-        self.write(json.dumps(data, ensure_ascii=False).encode())
-        return self.seq
-
-    def notify(self, method, params):
-        self.send(method, params, notify=True)
-
-    def receive(self, request, timeout=90):
-        deadline = time.monotonic() + timeout
-        while request not in self.responses:
-            m = self.queue.get(timeout=max(0, deadline-time.monotonic()))
-            if m is None:
-                raise RuntimeError("server exited without a response")
-            if "id" not in m:
-                self.log.append(m)
-            else:
-                self.responses[m["id"]] = m
-        return self.responses.pop(request)
-
-    def call(self, *args, timeout=90):
-        m = self.receive(self.send(*args), timeout)
-        if "error" in m:
-            raise AssertionError(m)
-        return m["result"]
-
-    def stop(self):
-        try:
-            if self.process.poll() is None:
-                self.call("shutdown")
-                self.notify("exit", {})
-                if self.process.wait(timeout=20):
-                    raise AssertionError("nonzero server exit")
-        finally:
-            if self.process.poll() is None:
-                self.process.kill()
-                self.process.wait()
-            self.process.stdin.close()
-            self.thread.join(timeout=5)
-            self.process.stdout.close()
 
 
 class Protocol(unittest.TestCase):
@@ -124,7 +44,7 @@ class Protocol(unittest.TestCase):
         self.cwd = Path(tmp.name)
         self.path = self.cwd / "reader file.ent"
         self.doc = {"uri": self.path.as_uri(), "version": 1}
-        self.s = Wire(self.cwd)
+        self.s = Wire(self.cwd, *server_args())
         self.addCleanup(self.s.stop)
         self.s.write(b"{")
         self.assertEqual(self.s.receive(None)["error"]["code"], -32700)
