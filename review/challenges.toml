@@ -77,3 +77,17 @@ lift = "Reader.liftSeen"
 noRival = "Reader.noRival"
 exclude = "Reader.exclude"
 limit = "Reader.insufficient"
+
+[product]
+module = "proofs.Product"
+goal = "Product.Contract"
+scope = "Pinned product.wasm, two i32 arguments narrowed to bytes, 17 pages, intact table at each call"
+image = "Product.image"
+[product.rules]
+decode = "Product.decoded"
+initialize = "Product.installed"
+bounds = "Layout.fits"
+run = "Product.executes"
+whenIntact = "Layout.preserves"
+field = "Product.arithmetic"
+contract = "Product.contract"

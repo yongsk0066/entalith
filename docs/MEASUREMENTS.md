@@ -64,7 +64,7 @@ The MIR allocation and the 768 initial Wasm bytes starting at 1,048,576 matched 
 
 **Proved.** For any 512-byte exponent and 256-byte logarithm tables, [a packing function](../proofs/Layout.lean) constructs a mathematical memory that contains them. For any memory of byte values, the modeled lookup addresses lie within 17 pages and below the i32 limit. For any two bytes, the [array and address functions](../review/Layout.lean) agree if the memory contains those tables at the call. A counterexample at (1, 1) refutes agreement for arbitrary contents. Replay with `python3 tools/replay.py layout examples/layout.ent`.
 
-**Open.** The two functions were transcribed by hand. The proof uses natural addresses and total memory. It establishes neither field multiplication nor an execution contract from MIR or Wasm. The first target remains the small product export. Its complete observed instruction set fits the [proposed fragment](ARCHITECTURE.md#first-artifact-contract).
+**Follow-up.** The two functions were transcribed by hand. The layout proof uses natural addresses and total memory. The [0.0.5 product proof](TARGET.md) adds an independent arithmetic specification, byte decoding, initialization and invocation in a restricted Wasm model. A Rust or MIR refinement remains open.
 
 ### Triangle acceptance
 

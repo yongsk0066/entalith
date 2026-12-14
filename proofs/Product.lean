@@ -1,0 +1,108 @@
+import review.Product
+import proofs.Field
+import proofs.Layout
+
+namespace Product
+
+open Entalith Wasm Core
+
+def code : Code where
+  setup := [.const 0, .set .l2]
+  body := [
+    .get .l0, .const 255, .band, .tee .l0, .eqz, .brIf,
+    .get .l1, .const 255, .band, .tee .l1, .eqz, .brIf,
+    .get .l0, .load8 1049088, .get .l1, .load8 1049088,
+    .add, .load8 1048576, .set .l2]
+  finish := [.get .l2]
+
+def subject : Module := ⟨code, segment⟩
+
+def Decoded : Prop := decode image = some subject ∧ valid code = true
+def Installed : Prop := ∃ m, instantiate subject = some m ∧ (calls code).applies m
+def Executes : Prop := ∀ m : Memory, m.size = Layout.endAddress → ∀ x y : Word,
+  invoke code m 22 x y = .returned (widen (Layout.byAddress m.data (narrow x) (narrow y))) m
+
+set_option maxRecDepth 4096 in
+theorem decoded : Decoded := ⟨rfl, rfl⟩
+
+def fresh : Memory := ⟨17 * 65536, fun addr =>
+  if 1048576 ≤ addr ∧ addr - 1048576 < 768
+    then Octets.atOffset segment (addr - 1048576) else 0⟩
+
+theorem contents (i : Nat) (bound : i < 768) :
+    fresh.data (1048576 + i) = Octets.atOffset segment i := by
+  simp [fresh, Nat.add_sub_cancel_left, Nat.le_add_right, bound]
+
+theorem installed : Installed := by
+  refine ⟨fresh, rfl, rfl, ?_, ?_⟩
+  · exact fun i => contents i.val (Nat.lt_trans i.isLt (by decide))
+  · intro i
+    have h : 512 + i.val < 768 := Nat.add_lt_add_left i.isLt 512
+    exact (congrArg fresh.data (Nat.add_assoc 1048576 512 i.val)).trans (contents _ h)
+
+-- The standard general mask theorem uses choice in this Lean revision.
+-- Prove the eight-bit specialization by bit extensionality.
+theorem mask (x : Word) : band x 255 = widen (narrow x) := by
+  apply Fin.ext
+  change x.val &&& 255 = x.val % 2^8
+  apply Nat.eq_of_testBit_eq
+  intro i
+  rw [Nat.testBit_and, Nat.testBit_mod_two_pow]
+  by_cases h : i < 8
+  · have on := Finite.of_below (p := Nat.testBit 255) (n := 8) (by decide) i h
+    simp [h, on]
+  · have lt : 255 < 2^i := Nat.lt_of_lt_of_le (by decide : 255 < 2^8)
+      (Nat.pow_le_pow_right (by decide) (Nat.le_of_not_lt h))
+    simp [h, Nat.testBit_lt_two_pow lt]
+
+theorem sum (a b : Byte) : (add (widen a) (widen b)).val = a.val + b.val :=
+  Nat.mod_eq_of_lt (Nat.lt_trans (Nat.add_lt_add a.isLt b.isLt) (by decide : 256+256 < 2^32))
+
+theorem widen_val (b : Byte) : (widen b).val = b.val := rfl
+
+theorem executes (bounds : Layout.Fits) : Executes := by
+  intro m size x y
+  obtain ⟨first, second, _, last, _⟩ := bounds m.data (narrow x) (narrow y)
+  rw [← size] at first second last
+  change 1049088 + (narrow x).val < m.size at first
+  change 1049088 + (narrow y).val < m.size at second
+  change 1048576 + ((m.data (1049088 + (narrow x).val)).val +
+    (m.data (1049088 + (narrow y).val)).val) < m.size at last
+  by_cases hx : narrow x = 0
+  · simp [invoke, code, run, step, Frame.read, Frame.write, finishCall, mask,
+      Layout.byAddress, hx, widen_val]
+    rfl
+  by_cases hy : narrow y = 0
+  · simp [invoke, code, run, step, Frame.read, Frame.write, finishCall, mask,
+      Layout.byAddress, hx, hy, widen_val]
+    rfl
+  have logAddr : (1049088 : Word).val = 1049088 := rfl
+  have expAddr : (1048576 : Word).val = 1048576 := rfl
+  simp [invoke, code, run, step, Frame.read, Frame.write, finishCall, mask, sum, logAddr, expAddr,
+    Layout.byAddress, hx, hy, widen_val, first, second, last]
+  rfl
+
+theorem contract (parsed : Decoded) (initial : Installed) (machine : Executes)
+    (agreement : Layout.Preserves) (field : Arithmetic) : Contract := by
+  obtain ⟨mem, start, allowed⟩ := initial
+  refine ⟨subject, mem, parsed.1, parsed.2, start, allowed, ?_⟩
+  intro m size intact x y
+  refine ⟨_, machine m size x y, ?_⟩
+  rw [widen_val, ← agreement _ _ intact]
+  exact field (narrow x) (narrow y)
+
+def corrupt : Memory :=
+  {fresh with data := fun i => if i = 1048576 then 0 else fresh.data i}
+
+theorem badPrestate :
+    (calls code).domain corrupt ∧ ¬ (calls code).assumes corrupt ∧
+    invoke code corrupt 22 1 1 = .returned 0 corrupt ∧ ¬ (calls code).guarantees corrupt := by
+  have call : invoke code corrupt 22 1 1 = .returned 0 corrupt := rfl
+  refine ⟨rfl, fun h => (by decide : (0 : Byte) ≠ 1) (h.1 0), call, ?_⟩
+  intro all
+  obtain ⟨value, result, expected⟩ := all 1 1
+  rw [call] at result
+  cases result
+  exact (by decide : (0 : Nat) ≠ 1) expected
+
+end Product

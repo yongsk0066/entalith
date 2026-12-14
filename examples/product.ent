@@ -1,0 +1,9 @@
+target product;
+derive module using decode;
+derive start using initialize;
+derive addresses using bounds;
+derive calls using run(addresses);
+derive lookup using whenIntact;
+derive polynomial using field;
+derive result using contract(module, start, calls, lookup, polynomial);
+conclude result;

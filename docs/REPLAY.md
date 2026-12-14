@@ -63,6 +63,7 @@ Try replacing `using right` with `using later` in a copy. The proposed theorem a
 | `reader18` | [conflict](../examples/conflict.ent) | Two feasible explanations yield different bytes |
 | `sensor` | [sensor](../examples/sensor.ent) | Every natural value within one of 42 activates the threshold at 40 |
 | `layout` | [layout](../examples/layout.ent) | A mathematical array lookup agrees with a byte-addressed lookup when the table is intact |
+| `product` | [product](../examples/product.ent) | [Exact Wasm product](TARGET.md) with initialization and table integrity at invocation |
 | `graph` | [graph](../examples/graph.ent) | Optimality and an exact gap on a fixed two-edge cycle using Qristal |
 | `qristal17` | [upstream](../examples/upstream.ent) | The exposure 17 result through Qristal's geometry cover theorem |
 

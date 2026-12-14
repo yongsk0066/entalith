@@ -13,6 +13,7 @@ structure Challenge where
   goal : String
   moduleName : String
   rules : List (String × String)
+  image : Option String := none
   deriving FromJson
 
 structure Proof where

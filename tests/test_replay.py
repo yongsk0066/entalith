@@ -7,6 +7,7 @@ from dataclasses import replace
 from hashlib import sha256
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -16,7 +17,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from replay import PLAN_LIMIT, Review, ReviewError, Workspace, call, read_plan, render
+from replay import (
+    ARTIFACT_LIMIT, PLAN_LIMIT, Review, ReviewError, Workspace, bounded_read, call, read_plan, render,
+)
 
 CHECKOUT = None
 REPORT = None
@@ -65,6 +68,15 @@ class ReviewTests(unittest.TestCase):
             with self.assertRaises(UnicodeDecodeError):
                 read_plan(path)
 
+    def test_artifact_scope_and_bounds(self):
+        with self.assertRaisesRegex(ValueError, "has no image"):
+            Review.load().request("reader17", example("covered"), b"")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "untrusted.wasm"
+            path.write_bytes(bytes(ARTIFACT_LIMIT + 1))
+            with self.assertRaisesRegex(ValueError, "artifact exceeds"):
+                bounded_read(path, "artifact", ARTIFACT_LIMIT)
+
     def test_cli_usage(self):
         result = subprocess.run([sys.executable, ROOT / "tools/replay.py"], capture_output=True)
         self.assertEqual(result.returncode, 3)
@@ -81,6 +93,34 @@ class ReviewTests(unittest.TestCase):
 
 
 class ReplayTests(unittest.TestCase):
+    def product_cases(self, case, review):
+        # Recover a candidate from the literal rows. Independently bind the measured
+        # digest, then require the kernel to compare the file and the declaration.
+        rows = re.findall(rb"^  0x([0-9a-f]+)", review.sources["review/ProductImage.lean"], re.M)
+        marked = b"".join(bytes.fromhex(row.decode())[::-1] for row in rows)
+        self.assertEqual(marked[-1], 1)
+        data = marked[:-1]
+        measured = json.loads((ROOT / "experiments/wasm/inspection.json").read_bytes())
+        self.assertEqual(len(data), measured["product"]["bytes"])
+        self.assertEqual(sha256(data).hexdigest(), measured["product"]["sha256"])
+        self.assertEqual(sha256(data[135:]).hexdigest(), measured["gfMul"]["tableSha256"])
+        plan = example("product")
+        case("product", "product", plan)
+        case("match", "product", plan, artifact=data)
+        for label, altered in [
+            ("code-edit", data[:63] + b"\x01" + data[64:]),
+            ("data-edit", data[:135] + b"\x00" + data[136:]),
+            ("trailing", data + b"\x00"),
+            ("short", data[:-1]),
+            ("empty-image", b""),
+        ]:
+            case(label, "product", plan, 1, "artifact differs from reviewed Product.image",
+                 artifact=altered)
+        case("no-field", "product", plan.replace("derive polynomial using field;\n", "")
+             .replace(", polynomial)", ")"), 2, "contract.field requires Product.Arithmetic")
+        case("wrong-binding", "product", plan, 1, "artifact differs",
+             override={"image": "Product.exp"}, artifact=data)
+
     def compare_individual(self, cases, batch):
         # A fresh process per plan. No added module, modified registry, prior
         # environment or build product may be necessary for a public example.
@@ -129,8 +169,8 @@ class ReplayTests(unittest.TestCase):
                             "viaOpaque", "throughOpaque", "viaPartial", "viaNative")}})
         cases = []
 
-        def case(name, target, plan, code=0, reason="", *, override=None):
-            request = review.request(target, plan)
+        def case(name, target, plan, code=0, reason="", *, override=None, artifact=None):
+            request = review.request(target, plan, artifact)
             if override:
                 request["review"].update(override)
             cases.append((name, request, code, reason))
@@ -144,6 +184,7 @@ class ReplayTests(unittest.TestCase):
              2, "limit.answer requires Reader.GlobalBytes")
         case("sensor", "sensor", example("sensor"))
         case("layout", "layout", example("layout"))
+        self.product_cases(case, review)
         case("bounds-alone", "layout", example("layout").replace(
             "derive lookup using whenIntact;\n", "").replace("addresses, lookup", "addresses"),
             2, "combine.contents requires Layout.Preserves")
@@ -211,9 +252,11 @@ class ReplayTests(unittest.TestCase):
             case("upstream", "qristal17", example("upstream"))
 
         with tempfile.TemporaryDirectory(prefix="entalith test ") as tmp:
-            extra = "tests/Adversarial.lean"
-            test_review = replace(review, sources={**review.sources, extra: (ROOT / extra).read_bytes()})
+            fixtures = ["tests/Adversarial.lean", "tests/Product.lean"]
+            test_sources = {path: (ROOT / path).read_bytes() for path in fixtures}
+            test_review = replace(review, sources={**review.sources, **test_sources})
             ws = Workspace(test_review, Path(tmp), CHECKOUT)
+            ws.stage("tests.Product")
             requests = [req for _, req, _, _ in cases]
             reports = ws.replay(requests)
             approvals = [req["review"] for req in requests]
@@ -224,6 +267,7 @@ class ReplayTests(unittest.TestCase):
             names.remove("Adversarial.viaPartial")
             names.update(approval["goal"] for approval in approvals)
             names.update({"Reader.noUniqueAt18", "Layout.withoutIntegrity",
+                          "Product.wrongPolynomial", "Product.changedTable", "Product.badPrestate",
                           "Entalith.Projection.forced_unique_iff",
                           "Entalith.Projection.forced_conflict_iff",
                           "Entalith.Projection.forced_empty_iff"})
@@ -253,9 +297,22 @@ class ReplayTests(unittest.TestCase):
                 self.assertIn(reason, report.get("reason", ""))
                 if not code:
                     expected = {"graph": ["propext", "Quot.sound"], "layout": ["propext"]}
+                    if report["target"] == "product":
+                        expected[name] = ["propext", "Quot.sound"]
                     self.assertEqual(report["axioms"], expected.get(name, []))
                     self.assertIn(report["goal"], report["statement"])
                     self.assertLessEqual(set(report["statement"]), set(report["dependencies"]))
+        self.assertNotIn("matched_image", by_name["product"])
+        self.assertEqual(by_name["match"]["matched_image"], "Product.image")
+        self.assertEqual(by_name["match"]["artifact_bytes"], 903)
+        self.assertNotIn("matched_image", by_name["data-edit"])
+        for dep in ["Product.image", "Product.decode", "Entalith.Wasm.invoke",
+                    "Entalith.Polynomial.remainder"]:
+            self.assertIn(dep, by_name["product"]["statement"])
+        for dep in ["Entalith.Polynomial.product_correct", "Entalith.LogTable.sound",
+                    "Product.certified", "Layout.preserves"]:
+            self.assertIn(dep, by_name["product"]["dependencies"])
+            self.assertNotIn(dep, by_name["product"]["statement"])
         self.assertIn("Entalith.Projection.forced_unique_iff", by_name["loose"]["dependencies"])
         self.assertIn("Reader.witness", by_name["repair"]["dependencies"])
         self.assertIn("Reader.exclude", by_name["repair"]["dependencies"])
@@ -294,7 +351,7 @@ class ReplayTests(unittest.TestCase):
             self.assertEqual(by_name["upstream"]["statement"], by_name["covered"]["statement"])
         print(f"{len(reports)} replay cases", sorted(Counter(r["code"] for r in reports).items()))
         for label in ("hand", "direct", "repair", "covered", "upstream", "paused", "loose",
-                      "conflict", "sensor", "layout", "graph"):
+                      "conflict", "sensor", "layout", "product", "graph"):
             if label in by_name:
                 row = by_name[label]
                 print(label, *(len(row[k]) for k in ("used", "statement", "dependencies")),

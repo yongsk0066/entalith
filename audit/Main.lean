@@ -6,6 +6,7 @@ open Lean Entalith.Audit
 structure Request where
   review : Challenge
   plan : String
+  artifact : Option (List Nat) := none
   deriving FromJson
 
 def issueReport (issue : Issue) (extra : List (String × Json) := []) : Json :=
@@ -46,10 +47,17 @@ def checkRequest (env : Environment) (request : Request) : IO Json := do
       return Json.mkObj (("code", toJson 1) :: ("path", toJson path) ::
         ("reason", toJson s!"unapproved axioms: {forbidden}") :: details)
     let kernel ← replayClosure deps
+    if let some bytes := request.artifact then
+      let some name := review.image |
+        return issueReport ⟨.invalid, 0, "challenge has no image"⟩ details
+      unless statement.contains name.toName && matchesImage kernel name.toName bytes do
+        return issueReport ⟨.denied, 0, s!"artifact differs from reviewed {name}"⟩ details
     for step in assembly.steps do
       checkAt kernel step.conclusion step.term
     if let .ok term := assembly.root then
       checkAt kernel review.goal.toName term
+    let details := if request.artifact.isSome then
+        ("matched_image", toJson review.image) :: details else details
     let checked := ("checked", toJson (assembly.steps.map (fun p : Proof => p.conclusion.toString))) :: details
     match assembly.root with
     | .error issue => return issueReport issue checked

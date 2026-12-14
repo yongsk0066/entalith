@@ -16,6 +16,7 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 POLICY = "strict-constructive"
 PLAN_LIMIT = 16_384
+ARTIFACT_LIMIT = 16_384
 
 
 class CommandLine(argparse.ArgumentParser):
@@ -39,14 +40,18 @@ def inspect_source(label: str, data: bytes, expected: str) -> bytes:
     return data
 
 
-def read_plan(path: Path) -> str:
+def bounded_read(path: Path, kind: str, limit: int) -> bytes:
     if not path.is_file():
-        raise ValueError("expected a regular plan file")
+        raise ValueError(f"expected a regular {kind} file")
     with path.open("rb") as stream:
-        data = stream.read(PLAN_LIMIT + 1)
-    if len(data) > PLAN_LIMIT:
-        raise ValueError(f"plan exceeds {PLAN_LIMIT} bytes")
-    return data.decode("ascii")
+        data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f"{kind} exceeds {limit} bytes")
+    return data
+
+
+def read_plan(path: Path) -> str:
+    return bounded_read(path, "plan", PLAN_LIMIT).decode("ascii")
 
 
 def call(args, cwd, env=None, timeout=180) -> bytes:
@@ -79,13 +84,17 @@ class Review:
         challenges = tomllib.loads(sources["review/challenges.toml"].decode())
         return cls(root, lock, digest(data), sources, challenges)
 
-    def request(self, target: str, plan: str) -> dict:
+    def request(self, target: str, plan: str, artifact: bytes | None = None) -> dict:
         if target not in self.challenges:
             raise ValueError(f"unknown challenge {target}")
         case = self.challenges[target]
+        if artifact is not None and "image" not in case:
+            raise ValueError(f"challenge {target} has no image")
         return {"review": {"target": target, "goal": case["goal"],
                            "moduleName": case["module"],
-                           "rules": list(case["rules"].items())}, "plan": plan}
+                           "image": case.get("image"),
+                           "rules": list(case["rules"].items())}, "plan": plan,
+                "artifact": list(artifact) if artifact is not None else None}
 
     def upstream(self, checkout: Path | None, module: str) -> bytes:
         pin = self.lock["qristal"]
@@ -156,6 +165,11 @@ class Workspace:
                           scope=self.review.challenges[target]["scope"],
                           policy=POLICY, lean=self.commit, review_sha256=self.review.identity,
                           plan_sha256=digest(item["plan"].encode()))
+            if item["artifact"] is not None:
+                report.update(artifact_sha256=digest(bytes(item["artifact"])),
+                              artifact_bytes=len(item["artifact"]))
+                if not report["code"] and report.get("matched_image") != item["review"]["image"]:
+                    raise ReviewError("missing artifact comparison")
         return reports
 
 
@@ -167,6 +181,8 @@ def render(report: dict) -> str:
         lines.append(prefix + reason)
     if report.get("path"):
         lines.append("via     " + " -> ".join(report["path"]))
+    if image := report.get("matched_image"):
+        lines.append(f"matched {image}  {report['artifact_sha256']}")
     if "dependencies" in report:
         lines.extend(["rules   " + ", ".join(report["used"]),
                       f"closure {len(report['statement'])} statement, "
@@ -183,11 +199,13 @@ def main() -> int:
     parser.add_argument("challenge", help="reviewer-selected name from review/challenges.toml")
     parser.add_argument("plan", type=Path, help="restricted derivation file")
     parser.add_argument("--qristal", type=Path, help="local Git object source for optional cases")
+    parser.add_argument("--artifact", type=Path, help="compare exact file bytes with a reviewed image")
     parser.add_argument("--json", action="store_true", help="include full dependency lists")
     args = parser.parse_args()
     try:
         review = Review.load()
-        request = review.request(args.challenge, read_plan(args.plan))
+        data = bounded_read(args.artifact, "artifact", ARTIFACT_LIMIT) if args.artifact else None
+        request = review.request(args.challenge, read_plan(args.plan), data)
         with tempfile.TemporaryDirectory(prefix="entalith-") as tmp:
             [report] = Workspace(review, Path(tmp), args.qristal).replay([request])
         print(json.dumps(report, sort_keys=True) if args.json else render(report))

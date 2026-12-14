@@ -72,6 +72,20 @@ def checkAt (kernel : Kernel.Environment) (root : Name) (proof : Expr) : IO Unit
   | .ok _ => pure ()
   | .error err => throw (IO.userError (← (err.toMessageData {} |>.toString)))
 
+/-- Bind an external byte stream by kernel conversion against the exact declaration
+    reachable from the reviewed statement. A final marker binds trailing zeros.
+    No code from the supplied file is imported or run. -/
+def matchesImage (kernel : Kernel.Environment) (name : Name) (bytes : List Nat) : Bool :=
+  if bytes.length > 16384 || bytes.any (· > 255) then false else
+  let packed := bytes.reverse.foldl (fun n b => b + (n <<< 8)) 1
+  let value := mkNatLit packed
+  let decl := Declaration.thmDecl {
+    name := `Entalith.Checked.image, levelParams := [],
+    type := mkApp3 (mkConst ``Eq [.succ .zero]) (mkConst ``Nat) (mkConst name) value,
+    value := mkApp2 (mkConst ``Eq.refl [.succ .zero]) (mkConst ``Nat) value
+  }
+  (kernel.addDeclCore 0 0 decl none).isOk
+
 /-- Replay only reachable declarations into an initially empty kernel. -/
 def replayClosure (deps : Closure) : IO Kernel.Environment := do
   -- The primitive Quot declaration creates the other three constants together.

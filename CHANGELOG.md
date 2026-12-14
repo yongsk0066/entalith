@@ -15,3 +15,4 @@
 - Added Apache-2.0 and MIT dual-license files, a documentation index, a repository codemap and full replay prefix diagnostics in the public walkthroughs.
 - Strengthened the replay policy for recursive partial definitions. Added controls for ordinary and axiom-dependent opaque proofs, native evaluation and partial implementations. Check the walkthrough output against the CLI renderer.
 - Added public issue forms for replay problems and language proposals, with a separate route for private reports.
+- Proved a contract for the measured Wasm product export from its exact bytes, including initialization, execution and a separate polynomial long-division proof. Added optional kernel comparison with a supplied file and negative controls.
