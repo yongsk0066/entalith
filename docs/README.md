@@ -29,7 +29,7 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 
 | Document | Purpose |
 | --- | --- |
-| [Writing contracts](LANGUAGE.md) | Authored statements, evidence, two factor routes, contradictions, reviewed imports, limits and the earlier plan grammar |
+| [Writing contracts](LANGUAGE.md) | Authored statements, `gives`, `observes` and `impossible` certificates, reviewed imports, limits and the earlier plan grammar |
 | [What a claim means](SEMANTICS.md) | Mathematical meaning of `Claim`, `Holds`, `Realized`, `Bridge`, incomplete-search bounds, binary certificates and finite safety |
 
 ## Architecture, trust and roadmap
@@ -38,7 +38,7 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 | --- | --- |
 | [Verification architecture](ARCHITECTURE.md) | Current checker boundary, repository layout, three identity connections, change matrix and obligations `M1`–`M9` |
 | [Security and trust](../SECURITY.md) | Untrusted contracts, bundles and executable bytes, axiom allowlist, trusted computing base and vulnerability reporting |
-| [Design decisions](DECISIONS.md) | Numbered decisions `ADR-001`–`ADR-041`, rejected shortcuts and conditions for reopening each choice |
+| [Design decisions](DECISIONS.md) | Stable decision IDs, alternatives considered and conditions for reopening each choice |
 | [Roadmap to 1.0](ROADMAP.md) | Evidence-ordered milestones from `0.0.1` through `1.0`, exit tests and scope limits |
 
 ## Empirical and comparative studies
