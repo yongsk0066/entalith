@@ -1,6 +1,6 @@
 # Roadmap to 1.0
 
-**[0.1.0 development version](../CHANGELOG.md#unreleased).** The [first record](VALIDATION-001.md) covers S01–S03 and the [0.0.5 record](VALIDATION-005.md) covers S04–S08. The [current checks](VALIDATION.md) cover S09–S12. [Write a contract](LANGUAGE.md), [repair an interrupted proof](../README.md#try-a-repair) or [audit it offline](AUDIT.md). The next implementation milestone is a reusable execution fragment. Independent human trials and distribution qualification remain open.
+**[0.2.0](../CHANGELOG.md#020).** The [current checks](VALIDATION.md) cover the execution fragment and carry forward the [0.1 language](VALIDATION-010.md), [0.0.5 proofs](VALIDATION-005.md) and [first Core checks](VALIDATION-001.md). [Write an execution trace](LANGUAGE.md#write-an-execution-trace), [repair an interrupted proof](../README.md#try-a-repair) or [audit a bundle](AUDIT.md). Next, test a quantitative bound and real scheduling and search transitions. Independent human trials and distribution qualification remain open.
 
 ## The release promise
 
@@ -27,13 +27,13 @@ S identifiers are stable work references. Follow the dependencies below. The tel
 | --- | --- | --- |
 | A01 | Standalone repository, [isolated Core](CORE.md) and dual [Apache-2.0](../LICENSE-APACHE) / [MIT](../LICENSE-MIT) licensing | Check distribution names and review Reservoir indexing before the first package release |
 | A02 | [Default and full upstream checks](MEASUREMENTS.md#upstream-checks) reproduced | Refresh on each revision change |
-| A03 | [Nine claims](QRISTAL.md#claims-and-missing-evidence) mapped. Two mathematical applications and one compiled wrapper replayed | Bind caller and result identities |
+| A03 | [Nine claims](QRISTAL.md#claims-and-missing-evidence) mapped. Two mathematical applications and two compiled field wrappers replayed | Bind real caller and result identities |
 | A04 | Typed claims, validity, realization and sound binary and net-flow checkers | Connect one checker to a caller's concrete data |
-| A05 | General entailment, restriction, discharge, transfer and closed specialization | Apply data-dependent specialization to a second execution target |
-| A06 | [Pinned cases](REPLAY.md#inspect-other-challenges), typed bindings, changed helpers and transitive axiom checks | Compare dependency-aware reuse with clean replay |
+| A05 | General entailment, restriction, discharge, transfer, closed specialization and [one execution interface](TARGET.md#two-calls) | Exercise an application-level postcondition |
+| A06 | Pinned cases, typed bindings, transitive axiom checks and [safe state reuse](../experiments/execution/README.md#editing-a-trace) | Extend comparison to changed definitions and policies |
 | A07 | Graph call path recorded and net flow linked to mathematical balance | Relate the actual accumulator and budgeted calls to those definitions |
-| A08 | [MIR and Wasm](MEASUREMENTS.md#two-views-of-the-lookup), [Rust tools](SOURCE.md) and [Why3 and Loom](COMPARISON.md) | Test the execution fragment on a second target |
-| A09 | [Plan, identity, byte, interpretation and kernel controls](VALIDATION.md#failure-controls) | Extend the contract controls to a changed ABI and state join |
+| A08 | [MIR and Wasm](MEASUREMENTS.md#two-views-of-the-lookup), [Rust tools](SOURCE.md) and [Why3 and Loom](COMPARISON.md) | Identify an execution boundary for an actual caller |
+| A09 | [Plan and kernel controls](VALIDATION.md#failure-controls), changed ABI, traps, frame edits and [joins](../experiments/execution/README.md#branch-joins) | Challenge reuse across a change of interpretation |
 | A10 | Fresh kernel checks, upstream replay and offline bundles | Independent installation and cross-host replay |
 
 ## 0.0.1 — Reconstruct one decision
@@ -63,7 +63,7 @@ The [recovery contract](../contracts/recovery.ent) states the equations and witn
 - **S09 implemented.** The [restricted Lean-hosted parser](LANGUAGE.md#contract-grammar) preserves line and column spans. Controls reject host syntax, duplicate names, incomplete interpretations and width changes.
 - **S10 implemented.** Typed rules construct contract, import, certificate, observation and composition judgments. [Branch families](LANGUAGE.md#combine-branches) expand to individual proof steps against an independently decoded goal. A branch can establish the answer or [prove impossibility](LANGUAGE.md#account-for-an-impossible-branch). No registration edit is needed for new binary data. Adding a new kind of judgment still requires a library proof, data decoder and term builder in Lean.
 - **S11 implemented.** [Check, verify, explain and audit](AUDIT.md) separate typing from proof. The offline auditor reconstructs the submitted derivation in a preinstalled approved environment with no solver, search or package installation.
-- **S12 exercised.** [Recovery and telemetry](../experiments/authoring/README.md) are two models of the same affine profile. Both take new inputs as source and goal data. The [13 examples, 55 syntax and typing cases and 36 semantic changes](VALIDATION.md#contract-controls) exceed the initial 20 and 10 control thresholds. The first edit comparison records additional work and missed answers as well as successes. Replay includes the real 903-byte product. A separate [CRC32 experiment](../experiments/checksum/README.md) proves a flag recoverable from seven selected checksum bits and exhibits a failure with the lowest fifteen. Independent human authoring time and usability remain unmeasured.
+- **S12 exercised.** [Recovery and telemetry](../experiments/authoring/README.md) are two models of the same affine profile. Both take new inputs as source and goal data. The [13 examples, 55 syntax and typing cases and 36 semantic changes](VALIDATION-010.md#contract-controls) exceed the initial 20 and 10 control thresholds. The first edit comparison records additional work and missed answers as well as successes. Replay includes the real 903-byte product. A separate [CRC32 experiment](../experiments/checksum/README.md) proves a flag recoverable from seven selected checksum bits and exhibits a failure with the lowest fifteen. Independent human authoring time and usability remain unmeasured.
 
 **Engineering exit test.** From a clean checkout, locate the missing branch, supply the reviewed law, reject stale evidence and reject a forged approval. Report the affected conclusion and source location. These operations require no edits to the foundational library. [Reproduction steps](VALIDATION.md#repeat-the-checks) cover the positive and negative cases. The proofs establish results about the declared model. Physical realization and broader maintenance savings remain open.
 
@@ -71,12 +71,14 @@ The [recovery contract](../contracts/recovery.ent) states the equations and witn
 
 ## 0.2 — Prove the supported execution fragment
 
-- **S13.** Generalize the [single-module shape](TARGET.md) to a specified fragment. Prove correspondence for decoding and stack validation across the fragment. Define the ABI, effects, host assumptions and permitted prestates. Reject unsupported bytes before approval.
-- **S14.** Prove M5 and M9 through a checked evaluator or a sound local VC generator. [Compose two calls](ARCHITECTURE.md#composing-state-changes) with an intervening memory change. Separate normal return, trap, divergence and evaluator exhaustion. Exercise a state join and compare against direct expansion on the [branch family](COMPARISON.md#measured-generation-cost).
-- **S15.** Apply the fragment to a second compiled module with an operation or effect beyond the S04 product export. Record the gap to the production caller.
-- **S16.** Replay independently after changes to bytes, build identity, ABI and table state. Compare incremental and clean decisions.
+- **S13 complete for the specified fragment.** [Decoder correspondence and stack checking](TARGET.md#supported-binary-grammar) relate packed bytes to a list grammar and inductive typing. Unsupported images fail verification. [Finite engine comparisons](../experiments/execution/README.md#binary-comparison) test the human mapping to Wasm.
+- **S14 complete for the fragment.** [M5 and M9](ARCHITECTURE.md#proof-obligations) separate cost from the unbudgeted result and compose calls through a checked frame. [Exact joins](../experiments/execution/README.md#branch-joins) preserve arbitrary postconditions. Direct expansion is still competitive for short paths.
+- **S15 complete for two compiled wrappers.** The [accumulator](MEASUREMENTS.md#stateful-accumulation) shares the product block and adds a visible load, XOR and store. The caller, compiler and 66-function graph probe need separate work.
+- **S16 exercised.** [Fourteen comparisons](../experiments/execution/README.md#editing-a-trace) change bytes, build, ABI or state and compare eligible prefixes, stale prefixes and fresh replay. The [unregistered example](LANGUAGE.md#write-an-execution-trace) needs only bytes and two data files. Broader proof reuse remains S21.
 
-**Exit test.** Use the same proved decoder, validator and invocation rules on both compiled modules. Exercise a second call and reject evidence carried across a prestate change that breaks the contract. Keep the supported subset small. An unproved decoder or an implicit reliance on the host blocks this milestone.
+**Exit test passed within this scope.** [Both repeated-call derivations](TARGET.md#two-calls) use the same decoder, validator and generic rules. A second call is unconditional only within the frame. A table edit can invalidate the universal reasoning even when a [finite trace](../contracts/session.ent) proves a specific changed result after revising its events.
+
+**Constraint for 0.5.** Make the next rule name its input state, ownership, result identity and failure mode. Keep the execution and observation layers separate until a concrete refinement relates the caller's returned data to the feasible set. Carry the failed premise, early exit and stale-evidence controls into that new interface.
 
 ## 0.5 — Cross the application boundary
 

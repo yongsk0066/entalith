@@ -1,6 +1,6 @@
 # Evidence from the first experiments
 
-2026-12-14 · Research snapshot · [Reproduction instructions](../experiments/README.md)
+2026-12-14 · Initial snapshot · Compiled probes extended 2026-12-15 · [Reproduction instructions](../experiments/README.md)
 
 Can a checked theorem about a model, a successful run of a compiled checker and a correct answer for this input be distinguished in practice? We studied all three boundaries. The mathematical bridge checked in Lean. The initial executable evidence consisted of finite comparisons. The [subsequent product contract](TARGET.md) checks the exact image in a restricted model. The question about a particular camera image remains open.
 
@@ -26,14 +26,15 @@ The key step writes any integer vertex function as a sum of weighted indicator f
 
 ## Compiled probes
 
-**Measured.** Two independent builds in separate output directories produced the following modules after path remapping. Both exported memory, started with 17 pages and had no imports. The functions below are the total defined in each module. Reachability of every graph instruction was not established.
+**Measured.** Two builds in separate output directories produced identical modules after path remapping. All three exported memory, started with 17 pages and had no imports. The counts cover all defined functions. Reachability of every graph instruction was not established.
 
 | Module | Bytes | Functions | SHA-256 |
 | --- | ---: | ---: | --- |
 | product | 903 | 1 | `c33aacc10c185aa4d94d5c7e25ac2b0952cbfb971e262099b5bac814bcf9911a` |
+| accumulate | 937 | 1 | `6c5670f0602d2eaabf69b27dec5661472e1a034b0aa5f72cf86dd30efe4e16de` |
 | triangle | 19,617 | 66 | `6bd7a02cf3406429097c717cad7c97a1bcf56958b7528cc35f02176f00541837` |
 
-Both runs gave identical counts. They use [small exports](../experiments/wasm/probe.rs) calling real functions. Neither module is the distributed Web SDK. Without path remapping, two earlier 19,673-byte triangle builds differed at a single byte in a source path. The observed behavior agreed. Publishing raw binaries or treating their hashes as semantic proofs would each introduce a different problem.
+These are [small exports](../experiments/wasm/probe.rs) calling real functions. The distributed Web SDK has a different build and caller. Without path remapping, two earlier 19,673-byte triangle builds differed at a single byte in a source path. The observed behavior agreed. Reproducing a digest identifies a file. It gives no result about its semantics.
 
 ### Field multiplication
 
@@ -50,21 +51,30 @@ The product export masks both i32 arguments to eight bits. Either zero operand e
 
 The changed answer was `product(1,1) = 0`. The host changed the memory after instantiation. A digest of the module would still match. An additional call outside the byte sweep, `product(256,1)`, returned zero through truncation. The [subsequent contract](TARGET.md#which-changes-matter) covers all i32 inputs, their low-byte projection and prefix-preserving memory growth. Each invocation requires an intact table. An exhaustive VM comparison leaves the decoder, execution semantics, implementation of the VM and reference relation unproved.
 
+### Stateful accumulation
+
+**Measured.** The second arithmetic wrapper reads and writes the byte at 1,049,344. On the unshared wasm32 build, Rust's relaxed byte operations became ordinary loads and stores. The [host comparison](../experiments/wasm/check.mjs) reset that byte for every pair of inputs and every possible initial byte. All 16,777,216 triples agreed on both the returned value and the stored byte with the independent polynomial calculation followed by XOR.
+
+A further 65,536 successive calls kept nonzero high bits in the arguments and used the previous result as the next seed. The run included a one-page growth and a write of 77 to the adjacent byte. The final cell was zero and the adjacent byte remained 77. After `accumulate(128, 2)` returned 29, corrupting the first exponent byte changed the next `accumulate(1, 1)` from 28 to 29. Restoring the table allowed the following call to return 28.
+
+**Proved.** The [two-call contracts](TARGET.md#two-calls) cover arbitrary i32 inputs and the entire modeled memory under explicit preconditions. The [corruption counterexample](../tests/Invocation.lean) rules out a particular host change. A caller still needs to establish the table and connect its own inputs to this specific wrapper.
+
 ### Two views of the lookup
 
-**Measured.** We emitted optimized textual MIR for the actual dependency and disassembled both Wasm probes. A second build in a different directory matched the [pinned inventory](../experiments/wasm/inspection.json). The [inspection script](../experiments/wasm/inspect.mjs) checks the compiler revision, harness lock, MIR function and allocation, binaries and normalized instruction streams. It records the full product instruction list and both opcode counts.
+**Measured.** We emitted optimized textual MIR for the actual dependency and disassembled all three Wasm probes. A second build in a different directory matched the [pinned inventory](../experiments/wasm/inspection.json). The [inspection script](../experiments/wasm/inspect.mjs) checks the compiler revision, harness lock, MIR function and allocation, binaries and normalized instruction streams. It records both field wrappers' full instruction lists and all three opcode counts.
 
 | View | Observation | Missing link |
 | --- | --- | --- |
 | Rust MIR of `gf_mul` | Two u8 arguments, eight blocks, two zero switches, two indices into 256 bytes and a sum into 512 bytes, each access guarded by a bounds assertion | No export ABI, memory addresses, host writes or proof of translation |
-| Product Wasm | 25 instruction lines including the two ends, two masks, two conditional branches and three unsigned byte loads | Array types and assertions are absent. Prove byte interpretation, bounds, invocation and table identity |
+| Product Wasm | 25 instruction lines including the two ends, two masks, two conditional branches and three unsigned byte loads | The proof supplies byte interpretation, bounds, invocation and table identity under the stated precondition |
+| Accumulator Wasm | 36 lines including the two ends, four unsigned byte loads, one XOR and one byte store | Relate the cell to an intended production data structure and host protocol |
 | Triangle Wasm | 7,955 instruction lines across 66 functions, 120 direct and 22 indirect call sites, one memory growth instruction | A module-wide inventory gives no proof of reachability or runtime call counts |
 
 The MIR allocation and the 768 initial Wasm bytes starting at 1,048,576 matched byte for byte. Their SHA-256 is `3a88fa7dbaaebe5689457daf12c72900842d08a85e8dbf4d576972bc8c4c581e`. A JavaScript transcription using those MIR bytes agreed with the export on all 65,536 byte pairs. The comparison used the printed allocation only. Flipping the first byte of a temporary MIR copy made the table comparison fail before running the product loop. The polynomial comparison above uses a separate algorithm.
 
 **Proved.** For any 512-byte exponent and 256-byte logarithm tables, [a packing function](../proofs/Layout.lean) constructs a mathematical memory that contains them. For any memory of byte values, the modeled lookup addresses lie within 17 pages and below the i32 limit. For any two bytes, the [array and address functions](../review/Layout.lean) agree if the memory contains those tables at the call. A counterexample at (1, 1) refutes agreement for arbitrary contents. Replay with `python3 tools/replay.py layout examples/layout.ent`.
 
-**Follow-up.** The two functions were transcribed by hand. The layout proof uses natural addresses and total memory. The [0.0.5 product proof](TARGET.md) adds an independent arithmetic specification, byte decoding, initialization and invocation in a restricted Wasm model. A Rust or MIR refinement remains open.
+**Follow-up.** The original layout proof uses mathematical functions transcribed by hand. Both [compiled contracts](TARGET.md#two-calls) now check decoding, initialization and execution of the exact images and use an independent polynomial specification. The Rust to MIR to Wasm translation and its relation to a production caller remain open.
 
 ### Triangle acceptance
 

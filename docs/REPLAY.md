@@ -58,6 +58,8 @@ Try replacing `using right` with `using later` in a copy. The proposed theorem a
 
 ## Inspect other challenges
 
+These are the challenges with public files in `examples/`. The registry also supports `repeat` and `accumulate` through [two-call contracts](TARGET.md#two-calls) in `contracts/`. Use [the contract driver](AUDIT.md) for those files and for [a new trace](LANGUAGE.md#write-an-execution-trace).
+
 | Reviewer input | Plan | What acceptance establishes |
 | --- | --- | --- |
 | `reader17` | [hand](../examples/hand.ent) or [direct](../examples/direct.ent) | The same root via two baseline proofs |

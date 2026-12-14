@@ -18,6 +18,10 @@ Python 3.11 or later suffices. This study uses only the Python standard library.
 python3 experiments/finite.py
 ```
 
+## Execution studies
+
+Follow the [execution instructions](execution/README.md) to replay exact joins, compare changed traces and exercise 15,701 binaries against Node. To write a first contract without compiling Rust, try an [unregistered module](../docs/LANGUAGE.md#write-an-execution-trace) or [extract either measured image](../docs/TARGET.md#replay).
+
 ## Architecture studies
 
 See the [isolated replay instructions](comparison/README.md) for a standalone Lean composition study and separate Why3 and Loom probes. The [Rust translation trials](source/README.md) use one source fixture for hax with Lean, hax with F* and Anneal.
@@ -47,7 +51,7 @@ node experiments/wasm/check.mjs "$work/wasm"
 node experiments/wasm/inspect.mjs "$work/wasm"
 ```
 
-The second check compares `codec.mir`, the table, both modules and their disassembly with the [reviewed inventory](wasm/inspection.json). It also compares all byte products against a lookup using the MIR allocation. Use `--print` after the directory to inspect a new inventory without approving it. Repeat the build in another new directory and run both checks there. To inspect the instruction streams and the source-side function directly, use the commands below.
+The second check compares `codec.mir`, the table, all three modules and their disassembly with the [reviewed inventory](wasm/inspection.json). It compares both field wrappers with a lookup using the MIR allocation on all byte pairs. Use `--print` after the directory to inspect a new inventory without approving it. Repeat the build in another new directory and run both checks there. Inspect the instruction streams and the source-side function directly with the following commands.
 
 ```sh
 sed -n '/^fn gf_mul(/,/^}/p' "$work/wasm/codec.mir"

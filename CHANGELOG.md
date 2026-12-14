@@ -1,13 +1,27 @@
 # Changes
 
-## Unreleased
+## 0.2.0
 
-Development version 0.1.0 keeps the [0.0.5 plan reader](docs/REPLAY.md) and adds a separate [contract driver](docs/AUDIT.md) in the source checkout. The grammar and offline evidence format remain experimental.
+2026-12-15 · [Validation](docs/VALIDATION.md) · [Upgrade from 0.0.5](docs/AUDIT.md#prepare-once)
+
+This release includes the 0.1 development milestone and a [verified execution fragment](docs/TARGET.md). Use Python 3.11 or later and Lean 4.36.0. The grammar and proof bundles are experimental. Existing plan sources keep their original launcher. Bundle version 1 requires an exact review match. Audit older packets with their original approved checkout, or issue a new packet under this review.
+
+### Execution and evidence
+
+- Added `import wasm` with an independent `entalith.wasm/1` goal and an exact file. [Prove a store survives a trap](docs/LANGUAGE.md#write-an-execution-trace) without writing Lean or registering a module.
+- Proved [decoder and typing correspondence](docs/TARGET.md#supported-binary-grammar), totality of the typed fragment, evaluator correspondence and the effect of an insufficient budget. Compared supported cases with a [separate engine](experiments/execution/README.md#binary-comparison).
+- Composed [two calls](docs/TARGET.md#two-calls) on a read-only product and a stateful byte accumulator built from Qristal field arithmetic. Checked permitted writes, growth and a broken table. The proof excludes the compiler, production caller and graph module.
+- Proved [exact state joins](experiments/execution/README.md#branch-joins) and [safe prefix reuse](experiments/execution/README.md#editing-a-trace). A public audit still replays the entire proof. Independent modules may build in parallel in the same fresh workspace.
+- Retained all earlier plan and contract decisions. [The comparison](docs/VALIDATION.md#compare-with-01) records the changed closures and diagnostics.
+
+### Contract language introduced during 0.1 development
+
+The [0.1 record](docs/VALIDATION-010.md) covers the first [contract driver](docs/AUDIT.md) and the following results. This development milestone had no separate release tag.
 
 - Added [authored contracts](docs/LANGUAGE.md) with explicit epochs, branch identity, interpretation, certificate data, checked bridges, composition and source spans. Independent JSON goals can describe new observations without a registry change.
 - Proved agreement across branches of different widths. A [second certificate route](docs/SEMANTICS.md#public-observations) determines the observed value when raw values differ. Checked the original affine claim by a direct Lean equivalence proof. A [contradiction certificate](contracts/gate.ent) accounts for impossible branches while retaining the requirement for a feasible sample overall.
 - Shared typed proof reconstruction and dependency checking between both drivers. New `check`, `verify`, `explain` and `audit` commands distinguish a well-typed contract from an accepted proof. Bundle version 1 requires the matching review. Legacy plans still use the separate plan driver.
-- Added [conformance, mutation, offline and artifact controls](docs/VALIDATION.md#contract-controls). Matched the 0.0.5 reports under the revised lock and retained [the previous measurements](docs/VALIDATION-005.md).
+- Added [conformance, mutation, offline and artifact controls](docs/VALIDATION-010.md#contract-controls). Matched the 0.0.5 reports under the revised lock and retained [the previous measurements](docs/VALIDATION-005.md).
 - Exercised an unregistered [partial-checksum contract](experiments/checksum/README.md). Enumerated the entire record domain and tested how losing one bit changes the answer.
 - Published a [paired edit study](experiments/authoring/README.md), explicit branch expansion and an optional external certificate producer. The producer and bundle reports never authorize a proof.
 
@@ -32,7 +46,7 @@ The first tagged source release builds on the 0.0.1 milestone. Use Python 3.11 o
 
 ### Compatibility
 
-The [review schema](docs/LANGUAGE.md#reviewed-specializations) advances to version 2. Use the original launcher for schema 1. The plan grammar and Core sources are unchanged. All [47 baseline reports](docs/VALIDATION.md#compare-with-001) retained their decisions, diagnostics and dependencies.
+The [review schema](docs/LANGUAGE.md#reviewed-specializations) advances to version 2. Use the original launcher for schema 1. The plan grammar and Core sources are unchanged. All [47 baseline reports](docs/VALIDATION-005.md#compare-with-001) retained their decisions, diagnostics and dependencies.
 
 ### Earlier work included in this release
 

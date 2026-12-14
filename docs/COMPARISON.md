@@ -29,6 +29,8 @@ We varied the number of sequential conditionals in one integer function. Each st
 
 The [probe](../experiments/comparison/why3.mjs) used Node 26.15.0 on Apple Silicon and worker SHA-256 `b7644de7d8e3ee5657a27e650065eb4e5332848efb5773c5fa4c74488b2c4902`. All 12 inputs produced the expected counts. We measured printed input to a solver. This branch series measured generation only. The separate bounded study below also runs a solver. Neither study compares proof times or exercises desktop session migration. A compact but imprecise join can leave a harder proof. Require comparable results and measure total check time before choosing a default.
 
+The [Entalith follow-up](../experiments/execution/README.md#branch-joins) uses the same depths and integer updates with explicit memory and epoch. Its two proofs establish the same conditional goal in Lean. Replaying the general theorem costs more on the smallest inputs. At depth ten, the joined route uses the final hypothesis once and the direct route uses it 1,024 times. These counts describe Lean proof terms. The table above counts predicates in Why3 output.
+
 ## Loom
 
 The [POPL paper](https://ilyasergey.net/assets/pdf/papers/loom-popl26.pdf) derives verification from executable monadic semantics. Our implementation observations refer to [the public snapshot 78928ab](https://github.com/verse-lab/loom/tree/78928abc9054b31d0bea85985496490baae95244).

@@ -21,7 +21,9 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 | [Validation for 0.1.0](VALIDATION-010.md) | First authored contracts, independent goals and offline review |
 | [Validation for 0.0.5](VALIDATION-005.md) | First tagged source release and replay controls |
 | [Validation for 0.0.1](VALIDATION-001.md) | Original baseline and policy controls |
-| [A Wasm export](TARGET.md) | Verify the embedded image or compare a file against it and inspect the call precondition |
+| [Check a Wasm trace](LANGUAGE.md#write-an-execution-trace) | Try a store followed by a trap on an unregistered file |
+| [Wasm invocation](TARGET.md) | Compare the finite and universal claims, the binary grammar and the two-call frame condition |
+| [Execution studies](../experiments/execution/README.md) | Recheck edits, measure proof sharing and compare against another engine |
 | [Reproducing the studies](../experiments/README.md) | Run the finite Python exhaustive checks and optional Qristal Lean/Wasm probes |
 | [Architecture study replay](../experiments/comparison/README.md) | Reproduce the standalone Lean refinement controls and the isolated Why3 and Loom probes |
 | [Rust translation replay](../experiments/source/README.md) | Reproduce the shared Rust assertion fixture and the hax, F* and Anneal trials |
@@ -30,7 +32,7 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 
 | Document | Purpose |
 | --- | --- |
-| [Writing contracts](LANGUAGE.md) | Authored statements, `gives`, `observes` and `impossible` certificates, reviewed imports, limits and the earlier plan grammar |
+| [Writing contracts](LANGUAGE.md) | Authored observations and traces, certificate rules, reviewed imports, limits and the earlier plan grammar |
 | [What a claim means](SEMANTICS.md) | Mathematical meaning of `Claim`, `Holds`, `Realized`, `Bridge`, incomplete-search bounds, binary certificates and finite safety |
 
 ## Architecture, trust and roadmap

@@ -1,6 +1,6 @@
 # Verification architecture
 
-The [contract driver](AUDIT.md) reconstructs typed proof applications from a user-written observation model or a reviewed import. The [earlier plan driver](REPLAY.md) shares the same assembler and fresh-kernel replay. Each target owns its interpretation. The common checker knows how to apply a proof at a specified proposition without knowing the target's domain.
+The [contract driver](AUDIT.md) reconstructs proof applications from an observation model, an execution trace or a reviewed import. The [earlier plan driver](REPLAY.md) shares the assembler and fresh-kernel replay. Each target owns its interpretation. The common checker applies a proof at a specified proposition without knowing the target's domain.
 
 ## Implemented boundary
 
@@ -9,7 +9,7 @@ reviewer selects goal + source lock + policy
                    |
       collect statement dependencies
                    |
-      optional image equality in a fresh kernel <--- file bytes
+      bind registered or goal-selected bytes <----- file snapshot
                    |
       compare interpretation and type steps <------- .ent or bundle source
                    |
@@ -29,19 +29,21 @@ reviewer selects goal + source lock + policy
 | [Projection](../library/Projection.lean) and [intervals](../library/Intervals.lean) | Domain laws independent of the application and its checkout |
 | [Qristal flow](../adapters/qristal/Flow.lean) | A separate integration layer relates a mathematical net flow to the upstream balance predicate |
 | [Binary](../library/binary/Certificates.lean), [flow](../adapters/qristal/FlowCertificate.lean) and [invariants](../library/Protocol.lean) | Sound checks over separate models. The first two instantiate [one certificate rule](../library/Certificate.lean). The third discharges safety by induction |
-| [Wasm](../library/wasm/Machine.lean) and [polynomials](../library/Polynomial.lean) | Executable instructions and arithmetic with independent meanings. The [product proof](../proofs/Product.lean) connects them through the actual table |
+| [Binary grammar](../encoding/Grammar.lean), [typing](../library/wasm/Typing.lean) and [machine](../library/wasm/Machine.lean) | Two readings of the grammar, a checked stack discipline and concrete operations over memory |
+| [Execution](../library/wasm/Execution.lean) and [contracts](../library/wasm/Contract.lean) | Connect the fuel evaluator to unbudgeted behavior. Reuse one call and frame rule across the compiled images |
+| [Trace](../library/wasm/Trace.lean) and [source frontend](../language/Invocation.lean) | Reconstruct one sequence on independently selected bytes. Supply the full marked integer as a term argument |
 | [Review](../review/challenges.toml) | Independently selected roots, models, rule names and scope. [Proofs](../proofs/Reader.lean) supply the registered theorems |
 | [Launcher](../tools/replay.py) | Match the source digests and Lean revision, build required modules from reviewed bytes and pass a request to Lean |
 | [Goal decoder](../tools/goals.py) and [contract reader](../language/Syntax.lean) | Decode approved JSON and authored ASCII independently. Check every semantic field, preserve source spans and reject unrecognized syntax |
 | [Observation laws](../library/binary/Observation.lean) and [view composition](../library/binary/View.lean) | Check agreement or impossibility per branch, then establish existence and agreement over the declared union |
 | [Elaborator](../language/Elaborate.lean) and [term construction](../language/Terms.lean) | Lower facts and branch families to applications of a fixed set of constructors and theorems. Candidate text cannot name host commands |
 | [Plan reader](../audit/Plan.lean) and [assembler](../audit/Assemble.lean) | Read a bounded acyclic plan. [Resolve](../audit/Resolve.lean) typed data arguments and instantiated laws, then apply theorems at named propositions. A failed step retains its well-typed prefix |
-| [Kernel interface](../audit/Kernel.lean) | Follow declaration dependencies, inspect axioms, replay into an empty kernel and check an expression at a supplied proposition. A supplied image adds an equality check against a definition reachable from the statement. No plan grammar or application types |
+| [Kernel interface](../audit/Kernel.lean) | Follow dependencies, inspect axioms, replay into an empty kernel and check a term at a supplied proposition. Compare a file to a reachable image declaration for registered goals. A trace instead places the marked bytes directly in the proposition |
 | [Replay](../audit/Replay.lean) | Check the independent root, enforce policy, check the prefix and any complete proof in fresh kernels |
 | [Contract coordinator](../language/Main.lean) and [plan coordinator](../audit/Main.lean) | Import only driver-selected modules and return result data. [Contract reports](../language/Report.lean) include spans, normalized inputs, typed premises and affected conclusions |
 | [Bundle driver](../tools/evidence.py) | Reconstruct from bounded data under the selected expectation and compare the complete canonical packet. A saved report alone has no authority |
 
-Build dependencies and proof dependencies differ. The launcher checks the whole local lock on each run. The audit traverses the goal, applied rules, arguments and their laws. For opaque declarations it also checks the [partial implementation flag](../SECURITY.md#current-replay-boundary) in the pinned environment. The first is deliberately conservative. The second exposes the assumptions behind a particular result. Neither enables incremental reuse today. See the [negative controls](VALIDATION.md#failure-controls).
+Build dependencies and proof dependencies differ. The launcher checks the whole local lock. It constructs a dependency graph and builds up to three ready modules together in a new directory. The auditor follows the goal, applied rules, arguments and their laws. For opaque declarations it also checks the [partial implementation flag](../SECURITY.md#current-replay-boundary). The [prefix experiment](../experiments/execution/README.md#editing-a-trace) reuses a reached state in the fixed semantics. Public approval still requires fresh kernel replay.
 
 ### Repository layout
 
@@ -120,13 +122,13 @@ For a fixed goal G, an admissible rule supplies premises N and a Lean term of ty
 
 A producer may propose only a rule identifier, checked parameters and premise references. The auditor instantiates the registered rule to recover the expected premises and conclusion. Reject cycles, omitted children, wrong instantiations, out-of-scope variables and swapped witnesses. The producer cannot supply raw Lean commands. Recursive computations require an induction or loop rule with explicit hypotheses. A cyclic derivation is never an induction proof.
 
-Keep native Lean propositions for general mathematics. Reify the small executable fragments needed for interpretation or checking. Share a continuation at a branch join by proving that each predecessor satisfies a common relation, then proving the continuation under that relation. Include captured parameters, memory and epoch. If abstraction loses a fact, refine the summary or try another derivation. Compare printed size, unique nodes, hypotheses, replay and lost decisions against direct expansion.
+Keep native Lean propositions for general mathematics. Reify small executable fragments when interpretation is needed. The [exact join](../library/Join.lean) transfers a continuation over every reachable state to the expanded path obligations. The [comparison](../experiments/execution/README.md#branch-joins) includes memory and epoch, measures the cost of carrying the general theorem and exposes a loss of precision for a weaker summary. The separate [compiled block proof](../proofs/Product.lean) joins both early exits and fallthrough before the caller-specific continuation.
 
 ### Composing state changes
 
-**Proposed for 0.2.** A [claim](CORE.md#checked-interfaces) can quantify over an invocation with a prestate. It supplies no frame condition or rule for passing the resulting memory to another invocation. For M5 and M9, define an execution relation in the target library over the prestate, arguments and observed outcome. Prove that every normal return establishes the next call's precondition. Identify the regions that must stay unchanged and describe any permitted updates. Propagate traps explicitly. Exhausting a checking budget gives no evidence of a program trap or divergence.
+**Implemented for a single ABI.** [An interface](../library/wasm/Contract.lean) fixes an export, initial layout, ready predicate and postcondition over input and output states. `verify` lifts a local condition through the evaluation theorem. `compose` uses the first actual result and state, requires stability across the host change, and applies the second call rule at the resulting state. `link` establishes the byte and initialization contract. Together these rules handle [both field wrappers](TARGET.md#two-calls) without changing Core.
 
-Exercise this rule first on two [product calls](TARGET.md). An intervening growth operation must preserve the original prefix. A write inside the table requires a fresh integrity proof. A write elsewhere should be admissible from a disjointness proof. Then test the same rule on a second module with a visible effect before considering a new Core interface.
+The [trace relation](../library/wasm/Trace.lean) serves a separate purpose. It starts from the specified bytes and a new instance. It records observations of memory before or after calls, including traps. Typed events cannot turn exhaustion into a trap. The [checkpoint law](../library/wasm/Resume.lean) justifies reuse when an exact prefix still applies. It never supplies a new root without verification.
 
 ### Two paths through one interface
 
@@ -179,14 +181,14 @@ Only the first profile is implemented. Its name denotes an allowlist. It does no
 | M2 | Transfer guarantees through a covering, preserving relation | [Bridge.trans and bridge_sound](../Entalith/Core/Bridge.lean), exercised by the graph transfer |
 | M3 | Prove soundness for each witness checker | [Three GF(2) theorems](SEMANTICS.md#binary-certificates) at arbitrary dimensions and [net flow](../adapters/qristal/FlowCertificate.lean) with a complete vertex enumeration |
 | M4 | Restrict scope and discharge assumptions explicitly | [Restriction and discharge](CORE.md#checked-interfaces) proved. [Closed specialization](LANGUAGE.md#reviewed-specializations) and [authored observations](SEMANTICS.md#public-observations) implemented. Arbitrary user substitutions remain open |
-| M5 | Derive an execution contract from generated conditions | [Product-specific execution](TARGET.md) proved by symbolic evaluation. A reusable evaluator proof or VC generator remains open |
+| M5 | Derive an execution contract from generated conditions | [Evaluator correspondence](TARGET.md#evaluation-and-traps), finite trace reconstruction and discharge of universal call conditions for the fragment |
 | M6 | Compose quantitative bounds on a common domain | Proposed |
 | M7 | Preserve feasible-world coverage through search | [Static decision rules and limits](SEMANTICS.md#what-the-bounds-determine) proved. Operational preservation open |
 | M8 | Simulate concrete transitions and preserve safety | [Two-job safety](SEMANTICS.md#publication-safety) by induction. Simulation of actual scheduling code remains open |
-| M9 | Connect exact bytes and permitted prestates to invocation behavior | [Decoding through execution](TARGET.md) proved for one compiled image. General fragment and second target open |
+| M9 | Connect exact bytes and permitted prestates to invocation behavior | [Two compiled images](TARGET.md#two-calls) and independently selected finite traces under the specified ABI. Compiler and production caller open |
 
 ## First artifact contract
 
 [Product.Contract](../review/Product.lean) binds a pinned image to a valid instantiation and every permitted later call. For each pair of i32 inputs it requires normal return, unchanged memory and the product of the low bytes modulo 0x11D. The [plan](../examples/product.ent) separates bounds, table integrity and arithmetic so that each can fail independently. Repeated calls must still meet the precondition after any host write.
 
-The [current evaluator](../library/wasm/Machine.lean) uses i32 constants and locals, bit masking, zero tests, structured blocks, conditional branches, addition and unsigned byte loads. It distinguishes return, trap and exhaustion. The restricted [module decoder](../library/wasm/Module.lean) passes parsed sizes and the segment offset to the initializer. It excludes imports, indirect calls and unmodeled side effects. A proof for this module alone leaves the original Rust source, production application and host runtime outside its scope.
+The [machine](../library/wasm/Machine.lean) now also models XOR and byte stores. [The full fragment](TARGET.md#supported-binary-grammar) specifies the limits. The read-only claim keeps its original formulation. [New contracts](../review/Invocation.lean) require page-sized prestates and a proved normal result for two calls separated by a permitted change. Their observable effects differ. Both use one block summary and share arithmetic and layout lemmas.

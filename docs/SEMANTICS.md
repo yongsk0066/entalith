@@ -157,6 +157,14 @@ The [general rule](../library/Protocol.lean) takes proven covers of the state an
 
 The [fixture](../proofs/Protocol.lean) covers 150 states and 13 events. Each slot has five possibilities including absence. The invariant admits 17 states. All 17 have constructive paths, including one issued state. The remaining 133 are unreachable. A [separate enumeration](../tests/protocol_oracle.py) checks all 1,950 transitions and recomputes reachability from the initial state. An indefinitely idle execution refutes unconditional progress. Reusing the guard while adding a third job permits issuance with that job pending. The stronger claims are refuted in Lean and rejected as alternate replay goals. Concrete scheduling, host ordering, repeated epochs and fairness remain outside the proof.
 
+## Execution claims
+
+For the [specified Wasm fragment](TARGET.md#supported-binary-grammar), decoding and instantiation are separate judgments. The bytes identify a well-typed program. Installation must also produce an initial state with the required layout. An [execution derivation](../library/wasm/Execution.lean) relates a prestate and two operands to a normal return or a trap, its actual memory and its operation count. A budget belongs to the evaluator. An exhausted run establishes neither result.
+
+A [two-call claim](../library/wasm/Contract.lean) requires a normal first call on every ready state. For **every** permitted change of its output memory, readiness must hold again and a normal second call must exist for every next pair of arguments. The [frame proof](../proofs/Invocation.lean) is a distinct obligation. The external contract also has an initial-state witness.
+
+A [trace](../library/wasm/Trace.lean) instead fixes a new instance and a sequence of events. It requires a path through the exact outcomes and host transitions in that order. A trap advances the trace with the memory at the fault. The caller can continue. In the [boundary example](LANGUAGE.md#write-an-execution-trace) this exposes an earlier store. A single successful trace leaves all other inputs and histories unquantified.
+
 ## Numerical and temporal extensions
 
 For approximations with errors $\epsilon$ and $\delta$, a downstream function with Lipschitz constant K gives a combined bound $\delta + K\epsilon$ only on a domain containing the exact and approximated intermediate values. State the norm, units, rounding and exceptional behavior. The first numerical target is a bounded rational or fixed-point sampler. IEEE arithmetic needs its own refinement.

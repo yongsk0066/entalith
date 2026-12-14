@@ -28,7 +28,9 @@ The sensor example reuses the same projection law with a different data type and
 
 The [checksum exercise](../experiments/checksum/README.md) applies the same rules to a partial checksum, with an observed program boundary checked by finite enumeration. It was selected after inspecting which bits were recoverable. It is outside the paired edit study and does not qualify as an independent crate.
 
-The language's demonstrated benefit is a bounded data interface with independently reviewable goals, locations and repeatable reconstruction. A human productivity claim still needs timed trials and independent users. Test the next version on a different program, including changes that invalidate the bridge and changes that leave most of the evidence usable.
+**0.2.0.** A user can specify a [finite trace](LANGUAGE.md#write-an-execution-trace) on a previously unregistered module. Two compiled field exports also support a universal rule for repeated calls. The [join study](../experiments/execution/README.md#branch-joins) measures reconstruction cost and a precision loss. The [edit study](../experiments/execution/README.md#editing-a-trace) distinguishes exact state reuse, recomputation and stale evidence. A new source language, compiler or ABI still needs an interpretation and a checked link.
+
+The demonstrated benefit is a bounded data interface with independently reviewable goals, source locations and repeatable reconstruction. A human productivity claim still needs timed trials and independent users. Test the next version on an application caller, including changes that invalidate a bridge and changes that leave most evidence usable.
 
 ## Prior work and what to reuse
 
