@@ -13,6 +13,8 @@ target mul = wasm "locked:product";
 
 contract Product(a: Bits<8>, b: Bits<8>) {
     target mul;
+    mode all total;
+    on_trap reject;
     requires F.table_intact(mul, pre);
     ensures result == F.polynomial(a, b);
     terminates;
@@ -43,6 +45,25 @@ The names in `F` stand for future declarations. The execution lemma must cover n
 
 For the [measured module](MEASUREMENTS.md#field-multiplication), the ABI takes two i32 values, whereas the contract quantifies over byte values. The bridge must specify zero extension and the interpretation of the return value. A wider input contract needs a truncation rule. The environment must establish table integrity at the call. It cannot be inferred from the digest alone.
 
+## What a user should be able to change
+
+**Proposed behavior.** The example above describes a library author's work. For an application author the unit of reuse is a law with typed parameters. Consider this smaller sketch. The imported library supplies the proof of the split rule.
+
+```text
+apply Recovery.covered_output to GlobalBytes {
+    model current;
+    project parse_bytes;
+    witness seen_A;
+    cover split_AB;
+    agree A using checked_A;
+    agree B using pending_B_summary;
+}
+```
+
+The reviewed goal fixes the observation, permitted worlds, parser and output. Specialization must check that the witness belongs to a feasible world, the split covers that model and both summaries agree on the same bytes. The library may derive realization from an exact witness. Substituting a relaxed witness creates a realization obligation. Replacing the parser reopens agreement and the link to returned bytes. If the chosen summary cannot exclude a rival, a direct exclusion proof can target the same goal. The frontend may suggest that alternative without weakening the contract.
+
+For execution contracts, `all` quantifies over permitted executions and `total` requires termination. The trap clause rules out traps on the declared domain. Require explicit resolution of choice, totality, errors, effects and output equivalence wherever they change the proposition. A missing mode is a diagnostic. Display resolved modes before checking the proof. The observation model has its own feasibility quantifier. The [choice controls](COMPARISON.md#checked-interpretation-changes) show why an implicit change can reverse an answer.
+
 ## Frontend contract
 
 The proposed first surface includes `module`, `import`, `target`, limited `spec` and `assume`, `contract`, `claim`, `certificate`, `bridge`, `compose`, `policy` and proof hints. Begin with Bool, Nat, Int, explicitly sized bit vectors, finite inputs and simple expressions. A claim may refer to reviewed Lean definitions. General matrices and quantified graph syntax can wait. Record operator precedence, binder scope, literal bounds, target selection and diagnostic locations in conformance tests before freezing syntax.
@@ -61,7 +82,9 @@ The proposed first surface includes `module`, `import`, `target`, limited `spec`
 5. Let tactics and external tools search. Replay acceptable proofs, preserve remaining assumptions and compose only by checked rules.
 6. Audit the result against a separate policy. Cache changes invalidate all dependent statements, even if the top-level source text is unchanged.
 
-The planned `check` command resolves syntax and types. `verify` checks required proofs and policy. `explain` reports the first unresolved premise with its source span and affected conclusions. `audit` replays an evidence bundle without repeating proof search. For verification and audit, reserve exit codes 0 for policy satisfaction, 1 for a confirmed violation, 2 for an unresolved requirement and 3 for invalid inputs or tool failures.
+The [reconstruction rules](ARCHITECTURE.md#rules-and-joins) determine what counts as completion. An empty attempt list or a failed proof strategy supplies no counterexample. A goal may be proved under assumptions and still fail the release policy. Display the logical result, exact surviving assumptions and policy decision separately.
+
+The planned `check` command resolves syntax and types. `verify` checks required proofs and policy. `explain` reports the first unresolved premise with its source span and affected conclusions. `audit` replays an evidence bundle without repeating proof search. For verification and audit, reserve exit codes 0 for policy satisfaction, 1 for a confirmed violation of a claim or approval policy, 2 for an unresolved requirement and 3 for invalid inputs or tool failures.
 
 ## Example diagnostic
 

@@ -10,21 +10,80 @@
 
 The [memory mutation](MEASUREMENTS.md#field-multiplication) illustrates why even the second connection needs an initial-state condition. The [two-branch experiment](MEASUREMENTS.md#branch-agreement-and-uncertainty) illustrates why the third needs an account of unfinished work.
 
-## Components and boundaries
+## One route from contract to approval
 
-| Component | Owns | Boundary |
+The public product is an independent language for composing evidence about existing programs. Its first user must be able to replace a parser, discover which guarantees need work and check the new result without editing the proof engine. The [Why3 and Loom studies](COMPARISON.md) motivate one common operation, **turning a claim into sufficient obligations with a checked way back**.
+
+```text
+reviewed purpose + definitions + target + policy    held separately by reviewer
+                       |
+.ent -> typed statement + source map ---- compare with reviewed challenge
+                       |
+             root goal in Lean
+                       |
+       transformations -> residual goals -> candidate evidence
+             |                  |                  |
+             +------- reconstruct the root <-------+
+                                |
+             inspect actual dependencies and compare again
+                                |
+             report scope, assumptions and policy decision
+```
+
+Search can fail, race or use a different solver without changing a goal. An audit starts with the independent challenge and a proposed derivation. It reconstructs each reachable step, checks the root and enforces the selected policy without running the search engine. Only then may it authorize that exact conclusion. The human review of intended meaning, including sensor assumptions, remains explicit.
+
+### Interfaces and allowed dependencies
+
+| Responsibility | Consumes and returns | Invariant |
 | --- | --- | --- |
-| Lang and Compiler | Names, types, source locations, canonical claims and verification conditions | A restricted frontend translates the reviewed surface |
-| Core | Predicates over typed subjects, implication, transport and scope | Lean and Std only, isolated from automation |
-| Evidence IR and Link | Typed references, dependencies, representation relations and proof obligations | Preserve each backend's semantics and track every outstanding premise |
-| Verify | Model adapters, execution semantics and domain-specific checkers | Handle a declared subset, report unsupported cases explicitly |
-| Cert and CLI | Replay, diagnostics, policy and evidence bundles | Keep proof search outside final approval |
+| Core in Lean/Std | Typed propositions, implication, restriction, composition and transfer | Imports no parser, solver, target or application |
+| Semantic libraries | Core plus an explicit domain model, returning laws and checked rules | Each law names its subject and interpretation. No CLI decisions in a proof |
+| Frontend | Restricted source and approved signatures to a typed goal, import obligations and source map | No implicit choice of semantics, hidden imports or weakening by proof hints |
+| Planner and adapters | A goal to alternative derivations, candidate leaves and diagnostics | May be discarded completely after packaging |
+| Replay | Approved environment, challenge and a bounded derivation to a reconstructed theorem or error | Resolve references afresh. Every rule and checked witness is applied at its actual type |
+| Policy and CLI | Theorem, dependency audit, scope, target and policy to a decision and explanation | No authority to manufacture a theorem or hide an assumption |
 
-These are logical responsibilities. Start with a separately buildable Core, one experiment per boundary and a small frontend. A new package needs a concrete interface or dependency isolation requirement.
+Arrows into Core are imports by its consumers. The execution model for a target belongs in its library. That library can depend on another reviewed theory. Keep the total dependency closure visible. Start with these interfaces inside a small workspace, isolate the Core build and the auditor, and split packages only for real dependency boundaries.
 
-Use native Lean propositions for the general rules. Use explicit syntax and semantics for finite arithmetic, matrix witnesses and machine instructions. For each executable checker prove that accepting a given input and witness implies the intended property. A compiled implementation of that checker needs its own refinement argument.
+### Rules and joins
 
-For the evidence graph, keep a claim's semantic identifier, typed statement, domain, assumptions, dependencies, subject, source span and proof reference. A bridge adds a relation, coverage proof and preservation proof. An artifact adds a source revision, lock, compiler, flags, features, target, ABI, bytes and entry point. These records describe proofs. Serialization cannot turn a record into a theorem.
+For a fixed goal G, an admissible rule supplies premises N and a Lean term of type N → G. N may be a conjunction, a dependent family or a proposition containing an existential witness. A solved leaf needs a proof of G even when the planner emits no subgoals. Multiple strategies for G are alternatives. One complete derivation suffices. A split inside a strategy must discharge every premise required by its reconstruction term. A counterexample to a sufficient premise rules out that route only. Refuting G requires evidence against G itself.
+
+A producer may propose only a rule identifier, checked parameters and premise references. The auditor instantiates the registered rule to recover the expected premises and conclusion. Reject cycles, omitted children, wrong instantiations, out-of-scope variables and swapped witnesses. The producer cannot supply raw Lean commands. Recursive computations require an induction or loop rule with explicit hypotheses. A cyclic derivation is never an induction proof.
+
+Keep native Lean propositions for general mathematics. Reify the small executable fragments needed for interpretation or checking. Share a continuation at a branch join by proving that each predecessor satisfies a common relation, then proving the continuation under that relation. Include captured parameters, memory and epoch. If abstraction loses a fact, refine the summary or try another derivation. Compare printed size, unique nodes, hypotheses, replay and lost decisions against direct expansion.
+
+### Two paths through one interface
+
+| Step | Recovery | Wasm product |
+| --- | --- | --- |
+| Reviewed goal | A feasible explanation exists and every feasible explanation yields p | All allowed calls terminate normally with the specified byte |
+| Library interpretation | Feasibility, observation identity, output equivalence and parser | Module, ABI, state, effects, return, trap and divergence |
+| Generate work | Realize one witness and cover all branches, or exclude a rival directly | Establish decoding, initialization, permitted prestate and a local execution rule |
+| Reconstruct | Apply the appropriate [uniqueness rule](SEMANTICS.md#two-derivations-of-the-same-result) | Derive the invocation contract using the representation and arithmetic lemmas |
+| Refuse a shortcut | A stale witness or an unexamined branch without a sufficient summary | A correct lookup table at installation with no proof at invocation |
+
+Execution libraries may generate weakest preconditions locally. Each must specify the interpretation of choice, exception handling, termination and state changes. A proof of the generated condition needs a soundness theorem relating it to that library's operational semantics. Execution coverage and feasible-world coverage have different quantifiers. A relation connecting the two is a separate obligation. No single instruction language is required across all targets.
+
+### What can change independently
+
+Keep three kinds of records. Use versioned encodings and store full objects for comparison. Digests locate candidates. Exact equality of reviewed objects or checked transport justifies reuse.
+
+1. **Statement and subject.** Include the closed proposition, transitive semantic definitions, assumptions, interpretation, scope and subjects it actually mentions. Instantiate abstract laws as goals unless the independent challenge explicitly retains them. Use a conservative invalidation rule for unknown dependencies.
+2. **Derivation.** Record rule versions, actual substitutions, ordered premise references, witness data, proof references, checkers and environment. Separate the search history, source spans and timing. Trace from the selected root to compute the dependencies actually used.
+3. **Decision.** Bind the result to the independently selected challenge, approved environment, target, policy and audited derivation. Check a fresh invocation identity when claiming a particular result. Never inherit approval from a previous run.
+
+| Change | Reuse candidate | Mandatory work |
+| --- | --- | --- |
+| Reformat or move source | Unchanged closed statements | Rebuild locations and compare elaboration |
+| Replace a proof tactic | Same proposition and unrelated proofs | Replay the replacement and audit transitive axioms |
+| Change an imported helper or error handler | Independent arithmetic | Re-elaborate dependents, compare meaning and reapprove affected roots |
+| Change binary, ABI or memory premise | Generic field lemma | Rebuild affected execution links and call evidence |
+| New exposure, same payload | Parser theorem | Re-establish observation identity and feasible cover |
+| Tighten axiom policy | Candidate proofs | Re-evaluate dependency closures and decisions |
+| Unknown schema, missing environment or toolchain change | Reviewed intent and source material | Fail closed and perform a supported migration or clean replay |
+
+Track attempted and detached proofs for repair. A similar goal may suggest a script. Compare incremental results against a fresh audit with caches removed after every controlled edit. A release bundle needs a schema version, root, definitions, target manifest, rules, proof data, dependencies, environment lock and an assumption report. Trusted policy and challenge inputs come from outside the bundle.
 
 ## Policies
 
@@ -41,13 +100,13 @@ The first name denotes an allowlist. It does not promise computational content f
 
 | ID | Rule | Current evidence |
 | --- | --- | --- |
-| M1 | Compose implications under explicit assumptions | General library open |
+| M1 | Compose implications under explicit assumptions | Nested rule reconstruction checked, general library open |
 | M2 | Transfer guarantees through a covering, preserving relation | [Lean study](../experiments/lean/Bridge.lean) |
 | M3 | Prove soundness for each witness checker | Finite controls only |
 | M4 | Restrict scope and discharge assumptions explicitly | One refuted widening, general rules open |
 | M5 | Derive an execution contract from generated conditions | Open |
 | M6 | Compose quantitative bounds on a common domain | Proposed |
-| M7 | Preserve feasible-world coverage through search | Conditional payload result checked, operational preservation open |
+| M7 | Preserve feasible-world coverage through search | Static split and direct exclusion checked, operational preservation open |
 | M8 | Simulate concrete transitions and preserve safety | Upstream finite states checked, implementation bridge open |
 | M9 | Connect exact bytes and permitted prestates to invocation behavior | Wasm comparisons only |
 

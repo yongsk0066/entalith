@@ -5,3 +5,5 @@
 - Established the project scope, evidence vocabulary and publication checks.
 - Added a Lean study of net flow and inhabited recovery, finite output-set comparisons and two optional Wasm probes of pinned Qristal code.
 - Defined proposed composition rules, frontend responsibilities, trust boundaries, research baselines and evidence required at each milestone.
+- Compared Why3 task growth and specialization with Loom's choice interpretations in separate experiments. Checked two derivations of one recovery goal in Lean.
+- Redesigned the proposed architecture around checked reconstruction and independent review. Added release tests for changing a dependency, auditing a result offline and measuring user effort against direct Lean.

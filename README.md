@@ -26,6 +26,10 @@ The script compares binary certificates with exhaustive solutions. It then combi
 
 See [measurements and controls](docs/MEASUREMENTS.md), [reproduction instructions](experiments/README.md) and [the Qristal case study](docs/QRISTAL.md).
 
+## Why a language?
+
+A maintainer should be able to change a parser, keep the proofs that still apply and see exactly what needs to be established again. Our [Why3 and Loom experiments](docs/COMPARISON.md) examine how obligations grow and how a choice of semantics can reverse an answer. The [1.0 release test](docs/ROADMAP.md#the-release-promise) requires an independent user and a second domain. Whether this workflow saves effort over direct Lean remains an [open comparison](docs/RESEARCH.md#authoring-and-repair).
+
 ## Project guide
 
 [Design decisions](docs/DECISIONS.md) explain the current choices. [Research questions](docs/RESEARCH.md) define the comparisons that could change them. Read [contribution and documentation rules](CONTRIBUTING.md), [security and trust](SECURITY.md) and [changes](CHANGELOG.md) before proposing a change.

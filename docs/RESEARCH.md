@@ -29,3 +29,33 @@ If the direct exclusion proof is smaller and equally reusable, support it as an 
 | How do we check statement identity? | [Validating a Lean Proof](https://lean-lang.org/doc/reference/latest/ValidatingProofs/) and [Anneal threat model](https://github.com/google/anneal/blob/main/THREAT_MODEL.md) | Independently review the intended declaration, all definitions it depends on and any trust waivers |
 
 This is a targeted comparison. Novelty remains open. A useful first research result would characterize which summaries preserve projected outputs under interruption, how the actual checker enforces the conditions and when the resulting evidence is smaller than direct exclusion.
+
+## Backend adoption
+
+The [Why3 and Loom studies](COMPARISON.md) test different mechanisms. Their numbers cannot rank the tools. A follow-up must fix one computation and the same mathematical claim across routes. Use a two-way branch that updates a bounded integer and can signal an out-of-range result. Specify the exact input interval, failure representation, choice interpretation and totality. Test both valid and invalid contracts. Implement a direct Lean reference first.
+
+| Route | Required comparison | Reason to stop adoption |
+| --- | --- | --- |
+| Why3 | Compare direct WP and a summarized join. Review translation, driver output, transformed tasks and how each leaf returns to the root | Only a prover status returns or the encoding silently drops failure |
+| Loom | Derive a local WP for state and error, compare it with the operational relation, change the error predicate | No adequacy argument, or the required dependency closure exceeds the chosen policy |
+| Entalith with Lean | Use direct proof and checked reconstruction on identical inputs. Count custom rules, their proof cost and reuse on the next edit | More recurring work with no diagnostic or checking benefit |
+
+If a route fails strict admission, record it as external or advisory with its assumptions. A solver can propose a witness for an independently proved checker. Report generation and checking separately. Upgrading Lean to accommodate an adapter requires replay of all existing inputs.
+
+## Authoring and repair
+
+Before implementing syntax, freeze two repositories or fixtures, a finite oracle, a list of edits, the intended propositions and the accepted assumptions. Start with the interrupted decoder. Select a second independent crate before tuning the abstractions. Preserve failed attempts.
+
+1. Author the same result directly in Lean and through Entalith with the same library lemmas. Include both the partition proof and the rival-exclusion proof where applicable. Keep the two factors separate when attributing savings to the language.
+2. Add a second branch, replace a parser with one equivalent on the active domain, then change its behavior on one valid input. Change an unrelated lemma, a proof tactic, the artifact and the observation epoch independently. Run the [full change matrix](ARCHITECTURE.md#what-can-change-independently).
+3. For each edit record the expected affected claims before running. Record actual affected claims, stale acceptances, avoidable rechecks, missing premises diagnosed, elapsed author time, touched definitions and handwritten proof and integration code. Separate one-time library work, per-target work and recurring edits. Include custom generators. Record generated volume separately.
+4. Repeat cold and warm audits with identical inputs, resource limits and approved tools. Compare actual root statements, assumptions, decisions and counterexamples. Publish raw per-case counts and median times across at least five machine runs when claiming a timing improvement. Count timeouts. Do not treat repeated machine timings as independent user trials.
+5. Report the first-time workflow separately from maintainer edits. Have an independent user attempt the recovery repair using only the public material. Record all assistance. A single participant demonstrates feasibility only.
+
+**Decision rule.** Reject any shortcut that weakens a claim or increases false approvals. Report confirmation coverage among decidable cases, including all abstentions. For equal results compare cumulative authoring cost after each edit, including setup. Report whether and where the initial investment pays back in each domain. Before the run select a primary recurring metric such as manual proof edits per change. Require improvement in that metric on both domains and disclose regressions in time, code size and trust. If the advantage depends on an unusually favorable edit, retain the library and revise the surface before 1.0.
+
+## First decisions to challenge
+
+- Can an independent user close a missing branch using a reviewed summary without changing Lean? If not, identify the missing operation before generalizing the grammar.
+- Does the same summary retain precision on inputs with different codewords but identical parsed bytes? If not, compare direct exclusion before adding more summary forms.
+- Can another crate specialize the same laws without a Core change? If not, isolate the domain-specific assumption and repeat the specialization test.

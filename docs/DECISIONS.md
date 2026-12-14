@@ -38,3 +38,17 @@ These decisions guide experiments. They do not describe shipped features. Keep i
 **ADR-021 · Distinguish lower and upper evidence.** A list of remaining outputs alone cannot distinguish real ambiguity from approximation. Retain feasible witnesses separately from upper bounds. Reassess the cost of explicitly storing lower witnesses when a direct existence proof is available. See the [decision rules](SEMANTICS.md#inference-with-incomplete-search).
 
 **ADR-022 · Separate graph acceptance from production use.** Proving the public constructor alone would leave sign reconstruction and persistence unexamined. Start with the common mathematical invariant and then cover the [actual caller](QRISTAL.md#production-path). Recheck that path whenever updating the input revision.
+
+## Architecture after the comparative studies
+
+The [comparison](COMPARISON.md) records the alternatives and evidence. These decisions constrain the proposed design. They leave the implementation open.
+
+**ADR-023 · Require reconstruction for every transformation.** A list of successful tasks cannot account for a dropped subgoal or a retained law. Use the same checked implication for specialization, decomposition and local execution rules. Revisit the representation if dependent obligations cannot be encoded without a second trusted type checker.
+
+**ADR-024 · Make the interpretation part of the statement.** The Loom study changes the answer by changing only the selected choice or correctness mode. Require explicit modes where relevant and local soundness theorems. Reconsider sharing an execution calculus if two real targets have checked translations into it.
+
+**ADR-025 · Separate a statement, its derivation and an approval decision.** A proof edit can change trusted axioms without changing the statement. A policy edit can change admission without changing either. Test the [change matrix](ARCHITECTURE.md#what-can-change-independently) against clean replay. Disable reuse on any discrepancy.
+
+**ADR-026 · Start with one complete user journey.** Carry one two-branch recovery example from a typed goal through an independently replayed conclusion, alongside the first compiled kernel. Run the direct Lean and direct exclusion controls before investing in multiple backends. If the language saves no repeated work, redesign the authoring path before freezing syntax.
+
+**ADR-027 · Allow checked joins, measure precision.** The Why3 study shows repeated continuations can dominate the printed task. Give each summary an explicit coverage proof. Keep direct expansion for comparison and use it when a summary hides necessary facts or increases total replay cost.
