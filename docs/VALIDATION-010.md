@@ -1,0 +1,189 @@
+# Validation for 0.1.0
+
+Historical record for [the 0.1 development milestone](https://github.com/yongsk0066/entalith/blob/71bcb4d57044257fb4e08296ff48df01bc03fba8/docs/VALIDATION.md). Use that revision to repeat the measurements. Relative links follow the current tree. See [current validation](VALIDATION.md) for later work.
+
+2026-12-15 · Development checks · Apple Silicon · Lean 4.36.0
+
+**0.1 workflow.** The [contract driver](AUDIT.md) verifies a new model, diagnoses missing evidence, replays a compiled target and rejects forged approvals. The [authoring study](../experiments/authoring/README.md) compares 20 edits against direct Lean, including failures. The [source history](https://github.com/yongsk0066/entalith/blob/71bcb4d57044257fb4e08296ff48df01bc03fba8/CHANGELOG.md#unreleased) distinguishes this development version from the last tag.
+
+**Proved.** The [observation library](../library/binary/Observation.lean) composes evidence across branches with distinct input widths and output maps. The [direct reference](../proofs/Observation.lean) proves equivalence to the fixed affine example, then combines it with a second branch. The existing plan suite remains a regression control. See the [0.0.5 record](VALIDATION-005.md) and [0.0.1 record](VALIDATION-001.md) for previous measurements.
+
+## Repeat the checks
+
+Install the [pinned Lean](AUDIT.md#prepare-once). Run the first command from this repository. The second needs an [explicit Qristal checkout](../experiments/README.md#optional-qristal-studies) named `q` containing commit `32a1f7aeb52f8fdc4203a1220038c009104d770a`.
+
+```sh
+work=$(mktemp -d)
+sh tools/check.sh --individual --report "$work/local.json"
+sh tools/check.sh --qristal "$q" --individual --report "$work/full.json"
+```
+
+The [review lock](../review/inputs.toml) has SHA-256 `4503ca063278659346cc955e4e4669498db691bbad9f1fb48bd72e753e3cea8e`. It covers 72 local inputs, including 64 Lean modules. The [registry](../review/challenges.toml) contains 14 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
+
+[The runner](../tools/check.sh) builds the library, checks [Core controls](../tests/Core.lean), replays Core with `leanchecker --fresh` and runs the plan suite, contract suite, paired authoring experiments and [checksum study](../experiments/checksum/README.md). The two JSON reports for the full run are `full.json` and `full.json.contracts.json`. The launcher compiles the remaining reviewed modules on demand. The suite replays the relevant declarations in fresh kernels and checks the CLI in separate processes. The local plan suite checks 16 public plans and the full run checks 19. Both add five `--artifact` invocations using real files, including the text output for a match and a mismatch. We also extracted [Core alone](CORE.md#build-and-check) from the committed tree, built it and repeated its checks. The Core sources are identical to the 0.0.1 baseline. No adjacent application tree or extra Lake package is needed.
+
+The full run used a fresh local clone and Git objects from the public upstream revision. The individual processes ran from outside the checkout with deliberately unrelated Lean paths. The local run used Python 3.11.17 and the full run used 3.15.3. We compare all 97 shared plan reports and 103 shared contract reports across the two runs. This is a single-host result. The [CI jobs](../.github/workflows/verification.yml) check the same source on Ubuntu. Independent user reproduction remains open.
+
+## Milestone evidence
+
+| Roadmap | Checked result | Boundary |
+| --- | --- | --- |
+| S04 | [Decode to normal return](TARGET.md), including realizable initialization and polynomial arithmetic | One 903-byte image, 17 initial pages, at least that much memory and 768 intact bytes at invocation and the modeled instruction set |
+| S05 | [Three sound GF(2) checks](SEMANTICS.md#binary-certificates) for arbitrary finite dimensions. [Net flow](QRISTAL.md#what-005-adds) supplies balance | Supplied system and graph. Physical feasibility and the concrete accumulator remain open |
+| S06 | [Typed specialization](LANGUAGE.md#reviewed-specializations) with ordered laws and full argument dependencies | Closed declarations and explicit level zero. New interpretations still require Lean. User data can specialize an approved one |
+| S07 | [One state change](COMPARISON.md#one-bounded-computation) with two error policies, and [three translation attempts](SOURCE.md) on the same source assertion | No external result entered strict replay |
+| S08 | [Publication safety](SEMANTICS.md#publication-safety) for arbitrary finite traces plus constructive reachability of all 17 invariant states | Exactly two jobs, one possible epoch advance. Progress and an extra job are refuted |
+| S09 | [Bounded declarations](LANGUAGE.md#contract-grammar) and positions, with independent decoding of the expected model | ASCII, explicit bit widths and fixed interpretations |
+| S10 | [Factor and contradiction certificates](SEMANTICS.md#public-observations), a proved observation bridge, branch expansion and reviewed imports | The union must have a sample. Each branch must show agreement or impossibility |
+| S11 | [Check, verify, explain and audit](AUDIT.md), including fresh verification and full packet comparison | Preinstalled approved checkout and toolchain. No proof cache or authorship guarantee |
+| S12 | [Paired authoring](../experiments/authoring/README.md), [exhaustive small models](#contract-controls), real Wasm comparison and missing-branch repair | A finite study. Human effort and independent crate validation remain open |
+
+## Contract controls
+
+The [case definitions](../tests/contract_cases.py) specify the expected reason and, where relevant, the precise token. The [suite](../tests/test_language.py) checks this table and the public parity sources. Each run includes **one** example row and both common control rows. The last column means successful type checking with no proof approval.
+
+| Group | Cases | Accepted | Rejected | Open | Invalid | Typed only |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Local contracts | 12 | 10 | 1 | 1 | 0 | 0 |
+| Contracts with Qristal | 13 | 11 | 1 | 1 | 0 | 0 |
+| Syntax and typing | 55 | 10 | 1 | 9 | 33 | 2 |
+| Semantic edits | 36 | 0 | 35 | 1 | 0 | 0 |
+
+- **Repair.** [An unfinished join](../contracts/paused.ent) retains five checked steps. Its sixth premise is missing at line 11, column 52. [Coverage](../contracts/covered.ent) and [exclusion](../contracts/exclude.ent) close the same root. [A later summary](../contracts/stale.ent) proves a different judgment. [The conflict](../contracts/conflict.ent) positively proves ambiguity under a separate exposure.
+- **Identity and scope.** Vary a branch identifier, equation, right side, projection, offset, view, bias, epoch, witness, combination, order or output. Changing both the goal and one decoder still fails at the actual mathematical bridge when the decoded answer changes. The valid western witness `011` can replace `100`. Reversing certificate declarations preserves the expanded proof. A missing branch remains open.
+- **Meaning.** The [reference check](../tests/Reference.lean) compares four independently decoded goals against the types of four [handwritten theorems](../proofs/Observation.lean), including two with reversed branch order. Kernel conversion matches the intended four and distinguishes all twelve other pairs. A fresh kernel checks each reference proof at the generated type.
+- **Feasibility.** In the [gate](../contracts/gate.ent) the first branch supplies a witness and the second derives $0=1$. Exchanging branch order succeeds only with a matching goal. Omitting the refutation leaves an open slot. A zero combination, an incorrect row, a stale stamp, every branch empty and a claimed contradiction for a real competing answer all fail.
+- **Handoff.** Six forged successes replace a witness, omit a branch, inject a host command, change an exposure, alter image bytes or substitute an invalid contradiction. The controls recompute the submitted digest. Fresh replay refuses all six. Another 21 packet controls change JSON structure, size, format, assumptions, dependencies, types, reported terms or source identity. Exact external goal, source and artifact comparisons are tested separately.
+- **Isolation.** In `--individual` mode the contract CLI runs outside the checkout with an unrelated Lean environment, a decoy Python module and only a Python interpreter on the parent search path. Verification and audit use the selected Lean installation. A macOS run with network access denied audited recovery and a separately rebuilt product image. Tests do not provide a general sandbox.
+- **Execution.** [Product verification](../contracts/product.ent) checks seven rules, 2,061 statement declarations and 2,299 total declarations. The rebuilt 903-byte image matched `Product.image`. A modified last byte and an appended zero failed, including a malformed plan with the wrong image. See [the runtime comparison](TARGET.md) for execution coverage.
+
+### Precision of the proof route
+
+The [independent oracle](../tests/observation_oracle.py) enumerates every possible one-bit equation, projection, observation, their three constants and a proposed output. In 128 combinations exactly 44 goals have a nonempty set of solutions and one observed answer equal to the proposal. We supplied candidates for every case under both routes, making 256 fresh kernel decisions in addition to the source-level table.
+
+| Proof route | True goals established | True goals missed | False goals accepted | False goals refused |
+| --- | ---: | ---: | ---: | ---: |
+| Require a fixed projection first | 40 | 4 | 0 | 84 |
+| Factor the composed observation | 44 | 0 | 0 | 84 |
+
+In all four missed cases the linear projection can vary while the view ignores it. The [two-bit counterexample](../proofs/Observation.lean) also exhibits a nonconstant view that identifies two possible words. These results establish neither general completeness nor a production recovery rate.
+
+For two branches, the [same enumerator](../tests/observation_oracle.py) varies the one-bit equation, right side and observation bias independently on each side and tries both answers. The projection and the linear part of the view are identities. Of 128 goals, eight have the proposed answer with both branches feasible, and 16 have it with one branch empty. The checker accepts all 24. It refuses the other 104, including all eight empty unions. The [producer controls](../experiments/authoring/controls.py) also check a separate proposed proof for each of the 24 true goals.
+
+The [multi-branch study](../experiments/authoring/README.md#generated-branch-combinations) independently enumerates 1,704 candidate assignments across 32 generated models. The checker accepts all 32 proofs and rejects 32 damaged proofs and 32 incorrect answers. Those counts are separate from the one-bit controls.
+
+### A record with a partial checksum
+
+Beyond the table, the [CRC32 case](../experiments/checksum/README.md) uses the public CLI with a new goal, source and two possible headers. On all 131,072 three-byte records in the domain the binary model reproduced the observed low 16 checksum bits from Python zlib and Go. At 16 bits two records remained and agreed on the flag. Verification and audit succeeded. At 15 bits, two additional records disagreed with the flag. The old bundle failed against the changed goal, and the resized proof failed on the second branch. A second contract proves sufficiency for [seven selected bits](../experiments/checksum/README.md#which-seven-bits-suffice) with 1,024 possible records. The study classifies all 65,536 subsets of checksum positions and supplies a counterexample for each necessary position. The default suite runs the zlib comparison. The Go comparison is optional. The correspondence between the model and running code is a finite measurement.
+
+## Same result through different proofs
+
+Each row gives the file, the requested proposition, decision, applied rules, declarations reachable from the statement, total declarations traversed and logical axioms. The total includes the statement. For the open plan it includes the checked prefix and excludes the incomplete join. The suite checks the table against the reports. These counts measure neither runtime nor author effort.
+
+| Plan | Goal | Decision | Rules | Statement | Total | Axioms |
+| --- | --- | --- | ---: | ---: | ---: | --- |
+| [ambiguous](../examples/ambiguous.ent) | `Affine.Split` | Accepted | 2 | 445 | 536 | propext, Quot.sound |
+| [bounded](../examples/bounded.ent) | `Bounded.Valid` | Accepted | 3 | 159 | 368 | propext |
+| [bounded_direct](../examples/bounded_direct.ent) | `Bounded.Valid` | Accepted | 1 | 159 | 375 | propext |
+| [conflict](../examples/conflict.ent) | `Reader.Ambiguous` | Accepted | 1 | 38 | 94 | None |
+| [covered](../examples/covered.ent) | `Reader.GlobalBytes` | Accepted | 7 | 35 | 141 | None |
+| [direct](../examples/direct.ent) | `Reader.GlobalBytes` | Accepted | 3 | 35 | 110 | None |
+| [graph](../examples/graph.ent) | `Graph.Minimum` | Accepted | 3 | 153 | 1,650 | propext, Quot.sound |
+| [hand](../examples/hand.ent) | `Reader.GlobalBytes` | Accepted | 1 | 35 | 46 | None |
+| [inconsistent](../examples/inconsistent.ent) | `Affine.Empty` | Accepted | 2 | 442 | 528 | propext, Quot.sound |
+| [layout](../examples/layout.ent) | `Layout.Agreement` | Accepted | 4 | 349 | 392 | propext |
+| [loose](../examples/loose.ent) | `Reader.BoundsLimit` | Accepted | 6 | 40 | 154 | None |
+| [net](../examples/net.ent) | `Graph.Minimum` | Accepted | 4 | 153 | 1,678 | propext, Quot.sound |
+| [paused](../examples/paused.ent) | `Reader.GlobalBytes` | Open | 5 | 35 | 107 | None |
+| [product](../examples/product.ent) | `Product.Contract` | Accepted | 7 | 2,061 | 2,299 | propext, Quot.sound |
+| [protocol](../examples/protocol.ent) | `Publication.Release` | Accepted | 14 | 509 | 846 | propext, Quot.sound |
+| [repair](../examples/repair.ent) | `Reader.GlobalBytes` | Accepted | 5 | 35 | 122 | None |
+| [sensor](../examples/sensor.ent) | `Sensor.Status` | Accepted | 3 | 114 | 211 | None |
+| [unique](../examples/unique.ent) | `Affine.Fixed` | Accepted | 2 | 451 | 540 | propext, Quot.sound |
+| [upstream](../examples/upstream.ent) | `Reader.GlobalBytes` | Accepted | 7 | 35 | 159 | None |
+
+The five completed reader routes share exactly the same statement dependency set. The two graph plans share another, as do the two bounded plans. The direct reader proof still has the smallest closure for that goal. A new [authoring study](RESEARCH.md#authoring-and-repair) must compare the work of making a change as well as the final proof.
+
+## Failure controls
+
+| Suite | Cases | Accepted | Rejected | Open | Invalid | Axiom checks | Replay roots | Reachable declarations |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Local | 97 | 22 | 41 | 17 | 17 | 139 | 122 | 3,078 |
+| With Qristal | 102 | 25 | 42 | 18 | 17 | 157 | 140 | 3,247 |
+
+The full suite adds three upstream successes, a changed graph and a missing net-flow check. Counts include whitespace variants and test-only registrations. The public files alone yield 18 approvals and one open plan. An accepted conflict is a proof that two distinct outputs are possible. The [four plan exit codes](REPLAY.md#read-a-report) describe the submitted derivation. A rejected derivation does not establish the negation of its goal.
+
+- **Artifact.** Two isolated builds matched the [MIR and Wasm inventory](MEASUREMENTS.md#two-views-of-the-lookup). The command with `--artifact` accepted the rebuilt file and rejected separate low-bit changes at byte offsets 63 and 135. The original image matched even with an empty, unfinished or malformed plan. The first two plans stayed open and the third remained invalid. The original with the arithmetic premise removed left `contract.field` open. A changed image produced a rejection in all four cases. The [Lean controls](../tests/Product.lean) distinguish a malformed program, a different valid table, an invalid prestate, exhaustion and a trap. [Two header changes](TARGET.md#which-changes-matter) alter instantiation even though both files still decode successfully. The unedited instance supports memory growth. [Encoding proofs](../encoding/Octets.lean) check injectivity and indexing separately.
+- **Arithmetic.** The [host probe](../experiments/wasm/check.mjs) agreed on 65,536 byte pairs. The wrong polynomial changed 63,232 results. Flipping the first exponent bit changed one, and restoration eliminated that difference. The [initializer study](../proofs/Initializer.lean) separately establishes the mathematical loop bound and checks the modeled writes. Neither fixture supplies a premise of the product theorem.
+- **Certificates.** The [Python oracle](../tests/affine_oracle.py) and [Lean checks](../tests/Binary.lean) agreed on the acceptance bit of every one of 26,624 candidates across 512 systems. There were 266 unique, 78 ambiguous and 168 inconsistent systems. Tests also change the branch, column order, witness, factorization and output. Relabeling both inputs together still fails the independent index check. A single tight but unbalanced edge has a lowering shift.
+- **Substitution.** Rebinding the input, changing a witness type, changing a law or level and binding a proof directly in a data slot all fail. A record with a valid proof field passes. Replacing that field with a forbidden dependency fails. Even an ignored parameter exposes its retained axiom. Replacing a helper, instruction or transition under its original name breaks its source digest. Schema 1 requires its original launcher.
+- **Publication.** Removing closure, permission, either required branch law or coverage leaves an obligation. A static result fails at the publication goal. [Transition controls](../tests/Protocol.lean) refute three weaker guards. The [independent model](../tests/protocol_oracle.py) agrees with all 1,950 transitions and the exact 17 reachable states. An idle trace and a third pending job independently refute stronger goals.
+- **Interpretation.** Both bounded routes fail when asked to prove that errors are impossible. A separate direct proof gives a counterexample. As in the reader split, dropping one branch leaves the join open.
+
+### Kernel controls
+
+The last three columns of the [suite table](#failure-controls) come from the [boundary tests](../tests/Kernel.lean). For each named declaration, we cross-checked transitive axiom sets against Lean's `collectAxioms`. We then excluded deliberately adversarial declarations and replayed the remaining roots and their dependencies in a fresh kernel, including the mathematical counterexamples. The kernel rejected a genuine proof of `Reader.Left` submitted at `Reader.GlobalBytes`.
+
+Starting with a closure that passed replay, we changed one entry at a time while keeping the declared type of `Reader.left`.
+
+| Change | Enforcement |
+| --- | --- |
+| Replace the proof of `Reader.left` with `Reader.right` | Kernel rejected the type mismatch |
+| Replace the definition of `Reader.Left` with the body of `Reader.Right` | Kernel rejected the original proof |
+| Remove `Reader.Left` | Kernel reported a missing constant |
+| Replace `Reader.left` with an axiom of the same type | Raw kernel replay succeeded in isolation. The separate policy rejected the axiom |
+
+The policy also blocked a proof hole, classical choice, unapproved axioms through aliases and opaque definitions, partial and unsafe declarations and native evaluation evidence. The batch environment includes [deliberately bad rules](../tests/Adversarial.lean). Its saved JSON is test output and has no authority to approve a plan.
+
+### A policy change found during review
+
+The [original partial-definition regression](VALIDATION-001.md#a-policy-change-found-during-review) remains covered. In this Lean revision the auditor checks both the opaque logical name and its compiler companion. A permitted ordinary opaque proof still passes.
+
+## Compare with 0.0.5
+
+The 102 full reports from the previous tag agree on decisions, reasons, checked prefixes, rule bindings, statement dependencies, proof dependencies and axioms after excluding the review digest. The named root census increases with the new [mathematical controls](../proofs/Observation.lean). Use a clone with the old tag and the same `work` and `q` values as above.
+
+```sh
+q=$(cd "$q" && pwd -P)
+mkdir "$work/previous"
+git archive v0.0.5 | tar -xf - -C "$work/previous"
+(cd "$work/previous" && python3 tests/test_replay.py --qristal "$q" --report "$work/previous.json")
+python3 - "$work/previous.json" "$work/full.json" <<'PY'
+from pathlib import Path
+import json, sys
+
+def comparable(path):
+    data = json.loads(Path(path).read_text())
+    assert len(data) == 102
+    for report in data.values():
+        del report["test_base_review_sha256"]
+    return data
+
+assert comparable(sys.argv[1]) == comparable(sys.argv[2])
+PY
+```
+
+## Compare with 0.0.1
+
+We ran the original suite from a Git archive of `6a4a547` with the same Qristal checkout. All 47 earlier cases retained their decisions, diagnostics and reported dependencies. Only the review digest changed and 33 reports gained an empty `imports` array. The other 55 cases are new. To repeat this comparison with local history, use the same `work` and `q` as above.
+
+```sh
+q=$(cd "$q" && pwd -P)
+mkdir "$work/baseline"
+git archive 6a4a547 | tar -xf - -C "$work/baseline"
+(cd "$work/baseline" && python3 tests/test_replay.py --qristal "$q" --report "$work/old.json")
+python3 - "$work/old.json" "$work/full.json" <<'PY'
+from pathlib import Path
+import json, sys
+
+old, new = (json.loads(Path(name).read_text()) for name in sys.argv[1:])
+assert len(old) == 47 and old.keys() <= new.keys()
+for name, previous in old.items():
+    current = new[name]
+    assert current.pop("test_base_review_sha256") != previous.pop("test_base_review_sha256")
+    assert current.pop("imports", []) == []
+    assert current == previous, name
+PY
+```
+
+Agreement on this finite suite leaves general soundness, cross-installation qualification, compiler correctness and independent user testing open. See [security and trust](../SECURITY.md) and the [next gate](ROADMAP.md).
