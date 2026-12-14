@@ -32,18 +32,17 @@ def proofRoots (assembly : Assembly) (goal : Name) : Array Name := Id.run do
     roots := (roots.push step.conclusion) ++ step.term.getUsedConstants
   return roots
 
-def checkRequest (env : Environment) (request : Request) : IO Json := do
-  let review := request.review
+private def checkPlan (env : Environment) (review : Challenge) (statement : Closure)
+    (text : String) : IO Json := do
   let result := do
-    let plan ← parse review.target request.plan
+    let plan ← parse review.target text
     let assembly := assemble env review plan
-    let statement ← collect env #[review.goal.toName]
     let roots := proofRoots assembly review.goal.toName
     let deps ← collect env roots
-    return (assembly, statement, roots, deps)
+    return (assembly, roots, deps)
   match result with
   | .error issue => return issueReport issue
-  | .ok (assembly, statement, roots, deps) =>
+  | .ok (assembly, roots, deps) =>
     let axioms := axiomNames deps
     let forbidden := forbiddenAxioms deps
     let imports := assembly.steps.filterMap fun step =>
@@ -59,21 +58,35 @@ def checkRequest (env : Environment) (request : Request) : IO Json := do
       return Json.mkObj (("code", toJson 1) :: ("path", toJson path) ::
         ("reason", toJson s!"unapproved axioms: {forbidden}") :: details)
     let kernel ← replayClosure deps
-    if let some bytes := request.artifact then
-      let some name := review.image |
-        return issueReport ⟨.invalid, 0, "challenge has no image"⟩ details
-      unless statement.contains name.toName && matchesImage kernel name.toName bytes do
-        return issueReport ⟨.denied, 0, s!"artifact differs from reviewed {name}"⟩ details
     for step in assembly.steps do
       checkAt kernel step.conclusion step.term
     if let .ok term := assembly.root then
       checkAt kernel review.goal.toName term
-    let details := if request.artifact.isSome then
-        ("matched_image", toJson review.image) :: details else details
     let checked := ("checked", toJson (assembly.steps.map (fun p : Proof => p.conclusion.toString))) :: details
     match assembly.root with
     | .error issue => return issueReport issue checked
     | .ok _ => return Json.mkObj (("code", toJson 0) :: checked)
+
+/-- File identity depends only on the selected statement. A bad file must
+    fail even for a missing conclusion. No candidate rule can supply the
+    image declaration or change the kernel used for this comparison. -/
+def checkRequest (env : Environment) (request : Request) : IO Json := do
+  let review := request.review
+  match collect env #[review.goal.toName] with
+  | .error issue => return issueReport issue
+  | .ok statement =>
+    let some bytes := request.artifact |
+      return ← checkPlan env review statement request.plan
+    let some name := review.image |
+      return issueReport ⟨.invalid, 0, "challenge has no image"⟩
+    let forbidden := forbiddenAxioms statement
+    unless forbidden.isEmpty do
+      return issueReport ⟨.denied, 0, s!"unapproved statement axioms: {forbidden}"⟩
+    let kernel ← replayClosure statement
+    unless statement.contains name.toName && matchesImage kernel name.toName bytes do
+      return issueReport ⟨.denied, 0, s!"artifact differs from reviewed {name}"⟩
+    let report ← checkPlan env review statement request.plan
+    return report.setObjVal! "matched_image" (toJson name)
 
 def main (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected one review request file")

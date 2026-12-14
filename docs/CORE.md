@@ -4,7 +4,7 @@ Use a proof of an integer bound for a smaller range by giving a proof of inclusi
 
 ## Build and check
 
-Use the toolchain in [lean-toolchain](../lean-toolchain) with elan. Lake needs no third-party packages. The [package configuration](../lakefile.toml) lists both licenses and opts out of [Reservoir indexing](https://lean-lang.org/doc/reference/latest/Build-Tools-and-Distribution/Lake/) during the prototype stage.
+Use the toolchain in [lean-toolchain](../lean-toolchain) with elan. Lake needs no third-party packages. The [package configuration](../lakefile.toml) lists both licenses and opts out of [Reservoir indexing](https://lean-lang.org/doc/reference/4.36.0/Build-Tools-and-Distribution/Lake/) during the prototype stage.
 
 ```sh
 lake build

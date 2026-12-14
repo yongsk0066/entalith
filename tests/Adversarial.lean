@@ -55,4 +55,14 @@ set_option linter.defProp false in
 def proofInput : Reader.Right := Reader.right
 theorem useInput (proof : Reader.Right) : Reader.Right := proof
 
+-- A record in Type may carry a proof. The dependency policy applies to
+-- the record even when specialization hides the field from the signature.
+structure Evidence where
+  exposure : Nat
+  law : Reader.Right
+
+def cleanBox : Evidence := ⟨17, Reader.right⟩
+def hiddenBox : Evidence := ⟨17, retainedLaw⟩
+theorem unbox (packet : Evidence) : Reader.Right := packet.law
+
 end Adversarial

@@ -5,17 +5,19 @@ The [0.0.5 prototype](REPLAY.md) combines registered theorems at independently c
 ## Implemented boundary
 
 ```text
-reviewer selects challenge + source lock          candidate supplies .ent and optional image
-                  |                                           |
-          approved declarations                            parse plan
-                  |                                           |
-                  +----------- assemble typed steps <---------+
-                                     |
-                   trace types, arguments, bodies and axiom paths
-                                     |
-                 fresh kernel checks steps, root and image equality
-                                     |
-                   scoped result or first blocking issue
+reviewer selects challenge + source lock
+                   |
+      collect statement dependencies
+                   |
+      optional image equality in a fresh kernel <--- file bytes
+                   |
+      parse plan and assemble typed steps <---------- .ent plan
+                   |
+      trace types, arguments, bodies and axiom paths
+                   |
+      fresh kernel checks steps and root
+                   |
+      scoped result or first blocking issue
 ```
 
 | Component | Responsibility |

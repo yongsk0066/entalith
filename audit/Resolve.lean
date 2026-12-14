@@ -49,7 +49,9 @@ private def lawMatches (env : Environment) (law : Expr) (expected : Name) : Bool
 private def parameter (env : Environment) (dom : Expr) (arg : Name) : Bool := Id.run do
   let some info := env.find? arg | return false
   unless info.levelParams.isEmpty && (info matches .defnInfo _ | .inductInfo _) do return false
-  -- Even a proof stored as a def must come through a premise.
+  -- The type of a proof argument lives in Prop. Such arguments must come
+  -- through premises. Data in Type may have proof fields. Main tracks the
+  -- entire argument declaration, including those fields and their proofs.
   let .ok kind := Kernel.check env {} dom | return false
   let .ok false := Kernel.isDefEq env {} kind (.sort .zero) | return false
   let .ok true := Kernel.isDefEq env {} dom info.type | return false

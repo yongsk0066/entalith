@@ -250,9 +250,16 @@ class ReplayTests(unittest.TestCase):
         ]:
             case(label, "product", plan, 1, "artifact differs from reviewed Product.image",
                  artifact=altered)
-        case("no-field", "product", plan.replace("derive polynomial using field;\n", "")
-             .replace(", polynomial)", ")"), 2, "contract.field requires Product.Arithmetic",
-             artifact=data)
+        missing = plan.replace("derive polynomial using field;\n", "").replace(", polynomial)", ")")
+        edited = data[:135] + bytes([data[135] ^ 1]) + data[136:]
+        for name, candidate, code, reason in [
+            ("no-field", missing, 2, "contract.field requires Product.Arithmetic"),
+            ("empty-plan", "", 2, "no derivation"),
+            ("unfinished", plan.split("conclude")[0], 2, "missing conclusion"),
+            ("malformed", "unrecognized;", 3, "expected target"),
+        ]:
+            case(name, "product", candidate, code, reason, artifact=data)
+            case("bad-" + name, "product", candidate, 1, "artifact differs", artifact=edited)
         case("wrong-binding", "product", plan, 1, "artifact differs",
              override={"image": "Product.exp"}, artifact=data)
 
@@ -276,7 +283,35 @@ class ReplayTests(unittest.TestCase):
                     self.assertEqual(report["plan_sha256"], sha256(path.read_bytes()).hexdigest())
                     self.assertEqual(report, batch[name])
                     tested.append(name)
+            # Check real file reads and the text renderer as well as JSON.
+            # These are additional runs of batch cases, not new public plans.
+            requests = {name: request for name, request, *_ in cases}
+            comparisons = [("match", False), ("data-edit", False), ("bad-empty-plan", True),
+                           ("unfinished", True), ("no-field", True)]
+            plan, image = Path(cwd) / "input.ent", Path(cwd) / "input.wasm"
+            for name, as_json in comparisons:
+                with self.subTest(artifact=name):
+                    request = requests[name]
+                    plan.write_text(request["plan"], encoding="ascii")
+                    image.write_bytes(bytes(request["artifact"]))
+                    args = [sys.executable, ROOT / "tools/replay.py", "product", plan, "--artifact", image]
+                    if as_json:
+                        args.append("--json")
+                    proc = subprocess.run(args, capture_output=True, cwd=cwd, env=env, timeout=480)
+                    self.assertEqual(proc.returncode, batch[name]["code"], proc.stderr or proc.stdout[:500])
+                    if as_json:
+                        self.assertEqual(json.loads(proc.stdout), batch[name])
+                    else:
+                        text = proc.stdout.decode()
+                        self.assertEqual(text, render(batch[name]) + "\n")
+                        marker = "matched Product.image  " + sha256(image.read_bytes()).hexdigest()
+                        if name == "match":
+                            self.assertIn(marker, text.splitlines())
+                        else:
+                            self.assertNotIn("matched ", text)
+                            self.assertIn("artifact differs from reviewed Product.image", text)
         print(f"{len(tested)} individual CLI reports match the batch", ", ".join(tested))
+        print(f"{len(comparisons)} additional file CLI controls matched")
 
     def check_walkthrough(self, paused):
         # Document the current diagnostic without pinning a changing review hash.
@@ -385,6 +420,8 @@ class ReplayTests(unittest.TestCase):
             ("hidden-argument", "ignoreInput", "hiddenInput", 1, "Adversarial.retainedLaw"),
             ("clean-argument", "ignoreInput", "cleanInput", 0, ""),
             ("proof-argument", "useInput", "proofInput", 1, "proof cannot bind"),
+            ("boxed-proof", "unbox", "cleanBox", 0, ""),
+            ("boxed-axiom", "unbox", "hiddenBox", 1, "Adversarial.retainedLaw"),
         ]:
             bound = {"universes": [], "arguments": ["Adversarial." + arg], "premises": [], "result": "Reader.Right"}
             case(label, "reader17", covered.replace("using right", "using apply"), status, reason,
@@ -453,6 +490,7 @@ class ReplayTests(unittest.TestCase):
             self.assertIn(f"axiom cross-check: {len(names)} declarations", result)
             self.assertIn("declaration type mismatch", result)
             self.assertIn("hole rejected", result)
+            self.assertIn("changed proof rejected by kernel replay", result)
             print(result.strip())
         by_name = {name: report for (name, *_), report in zip(cases, reports, strict=True)}
         self.check_walkthrough(by_name["paused"])
@@ -488,6 +526,10 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(by_name["hidden-argument"]["path"],
                          ["Adversarial.hiddenInput", "Adversarial.retainedLaw"])
         self.assertIn("Adversarial.cleanInput", by_name["clean-argument"]["dependencies"])
+        self.assertEqual(by_name["boxed-axiom"]["path"],
+                         ["Adversarial.hiddenBox", "Adversarial.retainedLaw"])
+        self.assertIn("Adversarial.cleanBox", by_name["boxed-proof"]["dependencies"])
+        self.assertIn("Reader.right", by_name["boxed-proof"]["dependencies"])
         self.assertEqual(by_name["bounded"]["statement"], by_name["bounded_direct"]["statement"])
         self.assertNotIn("Bounded.direct", by_name["bounded"]["dependencies"])
         self.assertNotIn("Bounded.join", by_name["bounded_direct"]["dependencies"])
@@ -507,7 +549,12 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(by_name["match"]["matched_image"], "Product.image")
         self.assertEqual(by_name["match"]["artifact_bytes"], 903)
         self.assertNotIn("matched_image", by_name["data-edit"])
-        self.assertEqual(by_name["no-field"]["matched_image"], "Product.image")
+        for key in ("no-field", "empty-plan", "unfinished", "malformed"):
+            self.assertEqual(by_name[key]["matched_image"], "Product.image")
+            denied = by_name["bad-" + key]
+            self.assertNotIn("matched_image", denied)
+            self.assertNotIn("checked", denied)
+            self.assertNotIn("used", denied)
         self.assertNotIn("Product.Contract", by_name["no-field"]["checked"])
         for dep in ["Product.image", "Product.decode", "Entalith.Wasm.invoke",
                     "Entalith.Wasm.decodeModule", "Entalith.Wasm.instantiate",

@@ -20,6 +20,7 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 | [A Wasm export](TARGET.md) | Verify the embedded image or compare a file against it and inspect the call precondition |
 | [Reproducing the studies](../experiments/README.md) | Run the finite Python exhaustive checks and optional Qristal Lean/Wasm probes |
 | [Architecture study replay](../experiments/comparison/README.md) | Reproduce the standalone Lean refinement controls and the isolated Why3 and Loom probes |
+| [Rust translation replay](../experiments/source/README.md) | Reproduce the shared Rust assertion fixture and the hax, F* and Anneal trials |
 
 ## Language and semantics
 

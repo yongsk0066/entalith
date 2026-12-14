@@ -58,8 +58,8 @@ The release binary alone lacked the legacy driver. Build the full [hax checkout]
   cd proofs/fstar/extraction
   check_field() {
     fstar.exe --warn_error -331 --include "$hacl/lib" \
-      --include "$hax/proof-libs/fstar/rust_primitives" \
-      --include "$hax/proof-libs/fstar/core" \
+      --include "$hax/hax-lib/proof-libs/fstar/rust_primitives" \
+      --include "$hax/hax-lib/proof-libs/fstar/core" \
       --include "$hax/hax-lib/proofs/fstar/extraction" \
       "$@" Field_study.Gf_rs.fst Field_study.fst
   }
