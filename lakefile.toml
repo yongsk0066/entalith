@@ -1,0 +1,10 @@
+name = "entalith"
+version = "0.0.1"
+defaultTargets = ["Entalith"]
+
+[leanOptions]
+autoImplicit = false
+warningAsError = true
+
+[[lean_lib]]
+name = "Entalith"
