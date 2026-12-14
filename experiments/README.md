@@ -4,11 +4,15 @@ Run from the Entalith root. The [measurement record](../docs/MEASUREMENTS.md) gi
 
 ## Finite models
 
-Python 3.11 or later suffices. This is the only experiment that needs no external project.
+Python 3.11 or later suffices. This study uses only the Python standard library.
 
 ```sh
 python3 experiments/finite.py
 ```
+
+## Architecture studies
+
+See the [isolated replay instructions](comparison/README.md) for a standalone Lean composition study and separate Why3 and Loom probes.
 
 ## Optional Qristal studies
 

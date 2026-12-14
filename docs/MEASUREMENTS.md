@@ -4,7 +4,7 @@
 
 Can a checked theorem about a model, a successful run of a compiled checker and a correct answer for this input be distinguished in practice? We studied all three boundaries. The mathematical bridge checked in Lean. The executable evidence consists of finite comparisons. The question about a particular camera image remains open.
 
-All external inputs come from [Qristal 0.5.0 at 32a1f7a](https://github.com/yongsk0066/qristal/tree/32a1f7aeb52f8fdc4203a1220038c009104d770a). The experiments ran on Apple Silicon with Lean 4.36.0, Python 3.15.3, Rust 1.100.0, Node 26.15.0 and OpenJDK 27.0.1.1. LLVM 22.1.8 provided the disassembler. The Rust compiler reports LLVM 23.1.5. There are no latency or comparative prover performance claims here.
+The [architecture comparison](COMPARISON.md) reports the separate Why3 and Loom studies. All external inputs on this page come from [Qristal 0.5.0 at 32a1f7a](https://github.com/yongsk0066/qristal/tree/32a1f7aeb52f8fdc4203a1220038c009104d770a). The experiments ran on Apple Silicon with Lean 4.36.0, Python 3.15.3, Rust 1.100.0, Node 26.15.0 and OpenJDK 27.0.1.1. LLVM 22.1.8 provided the disassembler. The Rust compiler reports LLVM 23.1.5. There are no latency or comparative prover performance claims here.
 
 ## A fixed graph in Lean
 

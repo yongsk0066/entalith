@@ -69,6 +69,14 @@ If parsing can fail, choose whether failure belongs to the output or whether val
 
 At a split, cover the parent by its children. When dropping a region, exclude all feasible worlds in that region. When pausing, keep its unresolved contribution in U. A new exposure needs a relation between tracks and a new observation model. Carry shared latent variables across frames. Only eliminate variables shown to be local to one exposure.
 
+## Two derivations of the same result
+
+**Proved in a small model.** The [Lean study](../experiments/lean/Refinement.lean) fixes a goal G. Each rule exposes a proposition N and a function from N to G. Replacing N by a new obligation K requires a function from K to N. For two goals, combining their rules retains both premises. These are sufficient conditions. Rejection of one derivation leaves other derivations available.
+
+For an output p the common goal requires a feasible world and agreement over W. The branch derivation accepts one witness in L, a realization into W, a cover from W into U, a split covering U by A and B, and agreement on each child. The direct derivation accepts a feasible world and excludes any differing output given decidable output equality. The first may fail when U includes a spurious rival. This does not invalidate the second. Overlaps and empty children are legal. Requiring existence independently in each child would reject valid covers.
+
+Lean 4.36.0 reported no axiom dependencies for replay, fromBranches, exclude, missingBranch and vacuous. The last two refute closing the goal from a single inspected branch or an empty domain. [Replay instructions](../experiments/comparison/README.md) are independent of Qristal. This covers supplied mathematical premises. Constructing an operational cover, translating syntax and replaying serialized rules remain open.
+
 ## Binary certificates
 
 For one branch over GF(2), write the observation as $Ax=b$ and output as $Fx \oplus c$. Here c can represent the reference word before a correction. All witnesses include the same branch identity, column order and dimensions.
