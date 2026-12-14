@@ -28,6 +28,24 @@ The reviewer selects the [challenge and aliases](../review/challenges.toml) outs
 
 Limits are 16,384 input bytes, 512 bytes per line before LF, 64 steps and 1,024 rule occurrences per expanded term. A shared premise counts at each use for this last limit. These bounds constrain the plan. They do not bound the cost of compiling a reviewed library or checking a theorem. The [exit codes](REPLAY.md#read-a-report) describe this prototype.
 
+## Reviewed specializations
+
+In [unique.ent](../examples/unique.ent), `derive result using certify(accepted);` uses the same [theorem](../library/Certificate.lean) as the [conflict](../examples/ambiguous.ent), [inconsistency](../examples/inconsistent.ent) and [net-flow](../examples/net.ent) plans. The `unique` registration supplies the following declarations in order.
+
+| Parameter | Reviewed argument |
+| --- | --- |
+| Input type and witness type | `Affine.Subject`, `Affine.FactorData` |
+| Desired property and sound checker | `Affine.uniqueOutput`, `Affine.factorCheck` |
+| Input and candidate witness | `Affine.fixed`, `Affine.combination` |
+| Required check | `Affine.FactorOK` |
+| Result | `Affine.Fixed` |
+
+The first six arguments specialize a dependent theorem. The last two declarations independently name the residual premise and the result. A plan still has to supply the premise. Running just `derive result using certify;` under this target leaves `certify.accepted requires Affine.FactorOK` open. A different feasible witness needs its own binding and evidence.
+
+The [resolver](../audit/Resolve.lean) admits a prefix of monomorphic definitions, followed by nondependent proof arguments. It checks each data type after substituting earlier arguments. Passing a proof through a data slot is forbidden. Only explicitly bound universe level zero is supported for polymorphic theorems. A closed named proposition must match by name. For an application, the declaration body must equal the instantiated expression structurally. This can reject a valid reformulation. Introduce a separate reviewed proof to convert it.
+
+The kernel rechecks every assembled proof at its supplied name. The dependency walk includes actual arguments, even an unused value that refers to an axiom. Tests change a helper under the same name, rebind the system, replace the witness type, swap a law, supply a different result or hide a proof in a data slot. Schema 2 rejects schema 1 locks. Replaying a historical checkout requires its matching launcher and lock. The `.ent` grammar remains unchanged.
+
 ## Proposed contract language
 
 The following sketches describe a future frontend. They cannot be submitted to the plan reader.

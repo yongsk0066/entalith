@@ -64,12 +64,17 @@ Try replacing `using right` with `using later` in a copy. The proposed theorem a
 | `sensor` | [sensor](../examples/sensor.ent) | Every natural value within one of 42 activates the threshold at 40 |
 | `layout` | [layout](../examples/layout.ent) | A mathematical array lookup agrees with a byte-addressed lookup when the table is intact |
 | `product` | [product](../examples/product.ent) | [Exact Wasm product](TARGET.md) with initialization and table integrity at invocation |
+| `unique` | [unique](../examples/unique.ent) | All solutions project to 00 and at least one exists |
+| `ambiguous` | [ambiguous](../examples/ambiguous.ent) | Two solutions have different projections |
+| `inconsistent` | [inconsistent](../examples/inconsistent.ent) | The equations have no solution |
+| `net` | [net](../examples/net.ent) | The graph goal via a checked vertex enumeration and mathematical net flow |
 | `graph` | [graph](../examples/graph.ent) | Optimality and an exact gap on a fixed two-edge cycle using Qristal |
 | `qristal17` | [upstream](../examples/upstream.ent) | The exposure 17 result through Qristal's geometry cover theorem |
 
-For the last two cases, set `q` to a Git repository containing the [reviewed revision](../review/inputs.toml). The [optional setup](../experiments/README.md#optional-qristal-studies) obtains it. The launcher reads the selected Git blobs and checks both digests when running both cases. It ignores working tree edits.
+For the last three cases, set `q` to a Git repository containing the [reviewed revision](../review/inputs.toml). The [optional setup](../experiments/README.md#optional-qristal-studies) obtains it. The launcher reads the selected Git blobs and checks both digests when running all three cases. It ignores working tree edits.
 
 ```sh
+python3 tools/replay.py net examples/net.ent --qristal "$q"
 python3 tools/replay.py graph examples/graph.ent --qristal "$q"
 python3 tools/replay.py qristal17 examples/upstream.ent --qristal "$q"
 ```
@@ -83,6 +88,6 @@ python3 tools/replay.py qristal17 examples/upstream.ent --qristal "$q"
 | 2 | OPEN | Supply a missing premise or try another derivation of the same goal |
 | 3 | INVALID | Repair the plan, input path, toolchain or resource failure and run again |
 
-With `--json`, a completed review identifies the challenge, scope, policy, Lean revision, review file digest and plan digest. `statement` lists the transitive declarations of the goal. `dependencies` also includes the rules successfully assembled. `used` names those rules in order. `checked` lists the propositions that passed kernel rechecking after the axiom policy passed. A policy failure can report a dependency `path` without a checked prefix. A parse or setup failure can stop before these fields exist.
+With `--json`, a completed review identifies the challenge, scope, policy, Lean revision, review file digest and plan digest. `statement` lists the transitive declarations of the goal. `dependencies` also includes the rules successfully assembled. `used` names those rules in order. `imports` gives the [typed substitutions](LANGUAGE.md#reviewed-specializations), ordered laws and result for each specialized application. `checked` lists the propositions that passed kernel rechecking after the axiom policy passed. A policy failure can report a dependency `path` without a checked prefix. A parse or setup failure can stop before these fields exist.
 
 This is an experimental diagnostic format. Save the plan, the reviewed sources and the independently selected challenge to repeat a result. The launcher accepts no report as evidence. See the [grammar](LANGUAGE.md#plan-grammar), [validation results](VALIDATION.md) and [trust boundary](../SECURITY.md).

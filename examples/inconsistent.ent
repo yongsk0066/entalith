@@ -1,0 +1,4 @@
+target inconsistent;
+derive accepted using check;
+derive result using certify(accepted);
+conclude result;

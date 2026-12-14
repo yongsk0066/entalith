@@ -101,6 +101,20 @@ For one branch over GF(2), write the observation as $Ax=b$ and output as $Fx \op
 
 These implications concern the stated equations. If the equations only overapproximate a physical branch, their solutions are insufficient as feasible-world witnesses. A separate realization argument must lift each proposed lower witness back to W. Upper bounds need the opposite inclusion. This asymmetry also applies when an optimizer discards an expensive alternative. See the [two-vertex example](QRISTAL.md#a-counterexample-to-pruning).
 
+### Executable binary checks
+
+**Proved in Lean 4.36.0** under the strict policy allowing `propext` and `Quot.sound`. The [linear algebra](../library/binary/Linear.lean) proves that row combinations commute with applying the matrix, and that multiplying an XOR gives the XOR of the two products. The [three soundness theorems](../library/binary/Certificates.lean) work for arbitrary finite dimensions. Input and witness types fix the dimensions they share. Acceptance also implies equality of the branch and each ordered column identifier. A system must supply distinct identifiers. The conclusion concerns the particular equations, offset and projection supplied to the checker.
+
+The [three-column example](../review/Affine.lean) fixes $x_0 \oplus x_1=1$ and $x_1 \oplus x_2=0$. Both 100 and 011 satisfy the observations, written in column order. The [first witness](../proofs/Affine.lean) combines the two rows and repeats the second, then flips the first output bit. Both assignments give 00. Exposing the first and third columns with the same offset gives 00 and 11. Duplicating the first observation with a different right-hand side instead yields a contradiction.
+
+```sh
+python3 tools/replay.py unique examples/unique.ent
+python3 tools/replay.py ambiguous examples/ambiguous.ent
+python3 tools/replay.py inconsistent examples/inconsistent.ent
+```
+
+A [control](../tests/Binary.lean) restricts the physical set to 100. Every physical assignment then satisfies the relaxed equations, even though two physical outputs are impossible. The numbers 17–19 identify toy branches. They carry no implicit transfer to camera exposures. The [independent oracle](../tests/affine_oracle.py) checks each candidate in the smaller [finite study](MEASUREMENTS.md) by enumerating assignments. General soundness leaves completeness and efficient witness generation open.
+
 ## Numerical and temporal extensions
 
 For approximations with errors $\epsilon$ and $\delta$, a downstream function with Lipschitz constant K gives a combined bound $\delta + K\epsilon$ only on a domain containing the exact and approximated intermediate values. State the norm, units, rounding and exceptional behavior. The first numerical target is a bounded rational or fixed-point sampler. IEEE arithmetic needs its own refinement.

@@ -1,68 +1,36 @@
-import Lean.Data.Json
-import Lean.Elab.Deriving.FromToJson
-import Lean.Environment
-import audit.Plan
+import audit.Resolve
 
 namespace Entalith.Audit
 open Lean
-
-/-- The reviewer provides a closed target and the only names available to a plan.
-    The candidate provides neither module names nor Lean terms. -/
-structure Challenge where
-  target : String
-  goal : String
-  moduleName : String
-  rules : List (String × String)
-  image : Option String := none
-  deriving FromJson
 
 structure Proof where
   conclusion : Name
   term : Expr
   size : Nat
   rule : Name
+  binding : Option Binding
 
-private def namedProp (env : Environment) (type : Expr) : Option Name := do
-  let .const name [] := type | none
-  let some (.defnInfo info) := env.find? name | none
-  guard (info.type == .sort .zero && info.levelParams.isEmpty)
-  return name
-
--- Only monomorphic, non-dependent arrows between named propositions cross this
--- boundary. Bindings inside a reviewed theorem may use the full Lean logic.
 private def applyRule (env : Environment) (review : Challenge)
     (prior : List (String × Proof)) (step : Step) : Result Proof := do
-  let some decl := review.rules.lookup step.rule |
-    throw ⟨.denied, step.line, s!"unregistered rule {step.rule}"⟩
-  let name := decl.toName
-  let some (.thmInfo thm) := env.find? name |
-    throw ⟨.denied, step.line, s!"{name} is not a theorem"⟩
-  unless thm.levelParams.isEmpty do
-    throw ⟨.invalid, step.line, s!"{name} needs a closed specialization"⟩
-  let mut term := mkConst name
-  let mut ty := thm.type
-  let mut size := 1
+  let sig ← resolve env review step
+  let mut term := sig.term
+  let mut pending := sig.premises
+  let mut size := 1 + sig.term.getAppNumArgs
   for arg in step.args do
     let some premise := prior.lookup arg |
       throw ⟨.invalid, step.line, s!"unresolved reference {arg}"⟩
-    let .forallE binder dom body _ := ty |
+    let (binder, expected) :: rest := pending |
       throw ⟨.invalid, step.line, s!"{step.rule} has no premise for {arg}"⟩
-    let some expected := namedProp env dom |
-      throw ⟨.invalid, step.line, s!"{name} needs a named premise for {binder}"⟩
     if expected != premise.conclusion then
       throw ⟨.denied, step.line,
         s!"{step.rule}.{binder} requires {expected}, {arg} proves {premise.conclusion}"⟩
-    if body.hasLooseBVars then throw ⟨.invalid, step.line, s!"dependent rule {name}"⟩
     size := size + premise.size
-    if size > 1024 then throw ⟨.invalid, step.line, "expanded proof exceeds 1024 applications"⟩
-    ty := body
+    pending := rest
     term := mkApp term premise.term
-  if let .forallE binder dom _ _ := ty then
-    let expected := (namedProp env dom).getD .anonymous
+  if size > 1024 then throw ⟨.invalid, step.line, "expanded proof exceeds 1024 applications"⟩
+  if let (binder, expected) :: _ := pending then
     throw ⟨.pending, step.line, s!"{step.rule}.{binder} requires {expected}"⟩
-  let some result := namedProp env ty |
-    throw ⟨.invalid, step.line, s!"{name} needs a named conclusion"⟩
-  return ⟨result, term, size, name⟩
+  return ⟨sig.conclusion, term, size, sig.name, sig.binding⟩
 
 structure Assembly where
   steps : Array Proof

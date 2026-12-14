@@ -16,6 +16,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+import affine_oracle
+
 sys.path.insert(0, str(ROOT / "tools"))
 from replay import (
     ARTIFACT_LIMIT, PLAN_LIMIT, Review, ReviewError, Workspace, bounded_read, call, read_plan, render,
@@ -44,6 +46,9 @@ class ReviewTests(unittest.TestCase):
                 ("review/challenges.toml", "Reader.GlobalBytes", "Reader.Left"),
                 ("proofs/Reader.lean", "rightAt 17", "rightAt 19"),
                 ("audit/Assemble.lean", "1024", "4096"),
+                ("audit/Resolve.lean", "info.value == law", "true"),
+                ("review/Affine.lean", "x.testBit i.val", "x.testBit (2 - i.val)"),
+                ("proofs/Affine.lean", "bits 1, bits 7", "bits 1, bits 0"),
                 ("audit/Kernel.lean", "Quot.sound", "Classical.choice"),
             ]:
                 with self.subTest(file=file):
@@ -53,6 +58,15 @@ class ReviewTests(unittest.TestCase):
                     with self.assertRaisesRegex(ReviewError, f"reviewed input changed: {file}"):
                         Review.load(root)
                     (root / file).write_bytes(source)
+
+    def test_schema_migration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lock = (ROOT / "review/inputs.toml").read_text()
+            self.assertIn("schema = 2", lock)
+            (Path(tmp) / "review").mkdir()
+            (Path(tmp) / "review/inputs.toml").write_text(lock.replace("schema = 2", "schema = 1"))
+            with self.assertRaisesRegex(ReviewError, "unsupported review schema"):
+                Review.load(Path(tmp))
 
     def test_unknown_challenge(self):
         with self.assertRaisesRegex(ValueError, "unknown challenge"):
@@ -93,6 +107,31 @@ class ReviewTests(unittest.TestCase):
 
 
 class ReplayTests(unittest.TestCase):
+    def binding_cases(self, case, review):
+        for name in ("unique", "ambiguous", "inconsistent"):
+            case(name, name, example(name))
+        plan = example("unique")
+        case("missing-evidence", "unique", plan.replace("derive accepted using check;\n", "")
+             .replace("certify(accepted)", "certify"), 2, "certify.accepted requires Affine.FactorOK")
+        original = review.challenges["unique"]["bindings"]["certify"]
+        args = original["arguments"]
+
+        def change(label, code, reason, **kw):
+            case(label, "unique", plan, code, reason,
+                 override={"bindings": [("certify", {**original, **kw})]})
+
+        change("wrong-type", 1, "w cannot bind", arguments=[*args[:-1], "Affine.movement"])
+        change("wrong-input", 1, "accepted does not match",
+               arguments=[*args[:-2], "Affine.split", args[-1]])
+        change("wrong-law", 1, "accepted does not match", premises=["Affine.DirectionOK"])
+        change("wrong-conclusion", 1, "conclusion does not match", result="Affine.Split")
+        change("missing-law", 3, "missing declared law", premises=[])
+        change("extra-law", 3, "premise count", premises=original["premises"] * 2)
+        change("open-parameter", 3, "unresolved dependent parameter", arguments=args[:-1])
+        change("wrong-level", 3, "level-zero specialization", universes=[1])
+        case("unbound-type", "unique", plan, 3, "unresolved dependent parameter",
+             override={"bindings": []})
+
     def product_cases(self, case, review):
         # Recover a candidate from the literal rows. Independently bind the measured
         # digest, then require the kernel to compare the file and the declaration.
@@ -131,7 +170,7 @@ class ReplayTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as cwd:
             for path in sorted((ROOT / "examples").glob("*.ent")):
                 name = path.stem
-                optional = name in {"graph", "upstream"}
+                optional = name in {"graph", "net", "upstream"}
                 if optional and CHECKOUT is None:
                     continue
                 with self.subTest(individual=name):
@@ -185,6 +224,7 @@ class ReplayTests(unittest.TestCase):
         case("sensor", "sensor", example("sensor"))
         case("layout", "layout", example("layout"))
         self.product_cases(case, review)
+        self.binding_cases(case, review)
         case("bounds-alone", "layout", example("layout").replace(
             "derive lookup using whenIntact;\n", "").replace("addresses, lookup", "addresses"),
             2, "combine.contents requires Layout.Preserves")
@@ -239,6 +279,15 @@ class ReplayTests(unittest.TestCase):
         ]:
             case(rule, "reader17", covered.replace("using right", "using " + rule),
                  code, reason, override=adversary)
+        for label, rule, arg, status, reason in [
+            ("hidden-argument", "ignoreInput", "hiddenInput", 1, "Adversarial.retainedLaw"),
+            ("clean-argument", "ignoreInput", "cleanInput", 0, ""),
+            ("proof-argument", "useInput", "proofInput", 1, "proof cannot bind"),
+        ]:
+            bound = {"universes": [], "arguments": ["Adversarial." + arg], "premises": [], "result": "Reader.Right"}
+            case(label, "reader17", covered.replace("using right", "using apply"), status, reason,
+                 override={**adversary, "rules": [*adversary["rules"], ("apply", "Adversarial." + rule)],
+                           "bindings": [("apply", bound)]})
         levels = ["derive x0 using right;"]
         levels.extend(f"derive x{i} using duplicate(x{i-1}, x{i-1});" for i in range(1, 11))
         case("expansion-limit", "reader17", "\n".join(["target reader17;", *levels, "conclude x10;"]),
@@ -246,17 +295,24 @@ class ReplayTests(unittest.TestCase):
 
         if CHECKOUT is not None:
             case("graph", "graph", example("graph"))
+            case("net", "net", example("net"))
+            case("unchecked-balance", "net", "target net;\nderive circulation using certify;\n"
+                 "conclude circulation;", 2, "certify.accepted requires Graph.NetOK")
             case("changed-graph", "graph", example("graph"), 1,
                  "expected Graph.ChangedMinimum, received Graph.Minimum",
                  override={"goal": "Graph.ChangedMinimum"})
             case("upstream", "qristal17", example("upstream"))
 
         with tempfile.TemporaryDirectory(prefix="entalith test ") as tmp:
-            fixtures = ["tests/Adversarial.lean", "tests/Product.lean"]
+            fixtures = ["tests/Adversarial.lean", "tests/Product.lean", "tests/Binary.lean"]
             test_sources = {path: (ROOT / path).read_bytes() for path in fixtures}
             test_review = replace(review, sources={**review.sources, **test_sources})
             ws = Workspace(test_review, Path(tmp), CHECKOUT)
             ws.stage("tests.Product")
+            ws.stage("tests.Binary", main=True)
+            oracle = call([ws.lean, "-DautoImplicit=false", "-DwarningAsError=true",
+                           "--run", "tests/Binary.lean"], ws.work, ws.env)
+            affine_oracle.check(oracle.decode())
             requests = [req for _, req, _, _ in cases]
             reports = ws.replay(requests)
             approvals = [req["review"] for req in requests]
@@ -266,13 +322,18 @@ class ReplayTests(unittest.TestCase):
             # Boundary.lean checks the wrapper and both underlying declarations.
             names.remove("Adversarial.viaPartial")
             names.update(approval["goal"] for approval in approvals)
+            for approval in approvals:
+                for _, binding in approval["bindings"]:
+                    names.update(binding["arguments"])
+                    names.update(binding["premises"])
+                    names.add(binding["result"])
             names.update({"Reader.noUniqueAt18", "Layout.withoutIntegrity",
                           "Product.wrongPolynomial", "Product.changedTable", "Product.badPrestate",
                           "Entalith.Projection.forced_unique_iff",
                           "Entalith.Projection.forced_conflict_iff",
                           "Entalith.Projection.forced_empty_iff"})
             if CHECKOUT is not None:
-                names.add("Graph.refuteChanged")
+                names.update({"Graph.refuteChanged", "Graph.unbalanced"})
             shutil.copyfile(ROOT / "tests/Kernel.lean", Path(tmp) / "Boundary.lean")
             result = call([ws.lean, "-DautoImplicit=false", "-DwarningAsError=true",
                            "--run", "Boundary.lean", *modules, "--roots", *sorted(names)],
@@ -297,11 +358,22 @@ class ReplayTests(unittest.TestCase):
                 self.assertIn(reason, report.get("reason", ""))
                 if not code:
                     expected = {"graph": ["propext", "Quot.sound"], "layout": ["propext"]}
-                    if report["target"] == "product":
+                    if report["target"] in {"product", "unique", "ambiguous", "inconsistent", "net"}:
                         expected[name] = ["propext", "Quot.sound"]
                     self.assertEqual(report["axioms"], expected.get(name, []))
                     self.assertIn(report["goal"], report["statement"])
                     self.assertLessEqual(set(report["statement"]), set(report["dependencies"]))
+        for name in ("unique", "ambiguous", "inconsistent"):
+            row = by_name[name]
+            self.assertEqual(row["imports"], [{"rule": "Entalith.certify", "binding": {
+                **review.challenges[name]["bindings"]["certify"], "universes": []}}])
+            self.assertNotIn("Entalith.certify", row["statement"])
+            self.assertNotIn("Affine.combination", row["statement"])
+            self.assertLessEqual(set(row["imports"][0]["binding"]["arguments"]),
+                                 set(row["dependencies"]))
+        self.assertEqual(by_name["hidden-argument"]["path"],
+                         ["Adversarial.hiddenInput", "Adversarial.retainedLaw"])
+        self.assertIn("Adversarial.cleanInput", by_name["clean-argument"]["dependencies"])
         self.assertNotIn("matched_image", by_name["product"])
         self.assertEqual(by_name["match"]["matched_image"], "Product.image")
         self.assertEqual(by_name["match"]["artifact_bytes"], 903)
@@ -344,6 +416,10 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(by_name["covered"]["checked"][-1], "Reader.GlobalBytes")
         if CHECKOUT is not None:
             graph = by_name["graph"]["dependencies"]
+            self.assertEqual(by_name["net"]["statement"], by_name["graph"]["statement"])
+            for dep in ("Entalith.certify", "Entalith.Flow.circulation",
+                        "Entalith.Flow.zero_net_balanced", "Qristal.GraphFace.optimal"):
+                self.assertIn(dep, by_name["net"]["dependencies"])
             for dep in ("Qristal.GraphFace.optimal", "Qristal.GraphFace.exact_gap",
                         "Entalith.Flow.zero_net_balanced", "Entalith.Core.bridge_sound"):
                 self.assertIn(dep, graph)
@@ -351,7 +427,7 @@ class ReplayTests(unittest.TestCase):
             self.assertEqual(by_name["upstream"]["statement"], by_name["covered"]["statement"])
         print(f"{len(reports)} replay cases", sorted(Counter(r["code"] for r in reports).items()))
         for label in ("hand", "direct", "repair", "covered", "upstream", "paused", "loose",
-                      "conflict", "sensor", "layout", "product", "graph"):
+                      "conflict", "sensor", "layout", "product", "unique", "ambiguous", "inconsistent", "graph", "net"):
             if label in by_name:
                 row = by_name[label]
                 print(label, *(len(row[k]) for k in ("used", "statement", "dependencies")),

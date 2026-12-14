@@ -1,0 +1,6 @@
+target net;
+derive tight using tightness;
+derive checked using check;
+derive circulation using certify(checked);
+derive result using minimize(tight, circulation);
+conclude result;

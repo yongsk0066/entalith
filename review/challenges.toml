@@ -91,3 +91,57 @@ run = "Product.executes"
 whenIntact = "Layout.preserves"
 field = "Product.arithmetic"
 contract = "Product.contract"
+
+[unique]
+module = "proofs.Affine"
+goal = "Affine.Fixed"
+scope = "Branch 17, columns 0/1/2, every binary solution projects to 00 and one exists"
+[unique.rules]
+check = "Affine.combined"
+certify = "Entalith.certify"
+[unique.bindings.certify]
+universes = []
+arguments = ["Affine.Subject", "Affine.FactorData", "Affine.uniqueOutput", "Affine.factorCheck", "Affine.fixed", "Affine.combination"]
+premises = ["Affine.FactorOK"]
+result = "Affine.Fixed"
+
+[ambiguous]
+module = "proofs.Affine"
+goal = "Affine.Split"
+scope = "Branch 18, columns 0/1/2, two binary solutions with different projections"
+[ambiguous.rules]
+check = "Affine.moved"
+certify = "Entalith.certify"
+[ambiguous.bindings.certify]
+universes = []
+arguments = ["Affine.Subject", "Affine.DirectionData", "Affine.twoOutputs", "Affine.directionCheck", "Affine.split", "Affine.movement"]
+premises = ["Affine.DirectionOK"]
+result = "Affine.Split"
+
+[inconsistent]
+module = "proofs.Affine"
+goal = "Affine.Empty"
+scope = "Branch 19, columns 0/1/2, no binary solution"
+[inconsistent.rules]
+check = "Affine.cancelled"
+certify = "Entalith.certify"
+[inconsistent.bindings.certify]
+universes = []
+arguments = ["Affine.Subject", "Affine.ContradictionData", "Affine.noInput", "Affine.contradictionCheck", "Affine.empty", "Affine.cancellation"]
+premises = ["Affine.ContradictionOK"]
+result = "Affine.Empty"
+
+[net]
+module = "proofs.GraphFlow"
+goal = "Graph.Minimum"
+scope = "Two-edge cycle, checked mathematical net flow at both vertices, all shifts from zero"
+[net.rules]
+tightness = "Graph.tightCycle"
+check = "Graph.checked"
+certify = "Entalith.certify"
+minimize = "Graph.fromBalance"
+[net.bindings.certify]
+universes = []
+arguments = ["Graph.Edges", "Graph.Vertices", "Graph.balanceLaw", "Graph.test", "Graph.cycle", "Graph.allVertices"]
+premises = ["Graph.NetOK"]
+result = "Graph.Balanced"

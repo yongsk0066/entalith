@@ -42,3 +42,17 @@ theorem viaNative : Reader.Right :=
   (And.intro computed Reader.right).2
 
 end Adversarial
+
+namespace Adversarial
+
+-- The theorem alone is clean. The argument contributes a dependency even
+-- though the theorem discards it. This must be audited at the use site.
+def hiddenInput : Nat := (fun _ : Reader.Right => 17) retainedLaw
+def cleanInput : Nat := 17
+theorem ignoreInput (_epoch : Nat) : Reader.Right := Reader.right
+
+set_option linter.defProp false in
+def proofInput : Reader.Right := Reader.right
+theorem useInput (proof : Reader.Right) : Reader.Right := proof
+
+end Adversarial

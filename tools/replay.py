@@ -75,13 +75,25 @@ class Review:
     def load(cls, root: Path = ROOT) -> Review:
         data = (root / "review/inputs.toml").read_bytes()
         lock = tomllib.loads(data.decode())
-        if lock["schema"] != 1 or lock["policy"] != POLICY:
+        if lock["schema"] != 2 or lock["policy"] != POLICY:
             raise ReviewError("unsupported review schema or policy")
         sources = {
             key: inspect_source(key, (root / key).read_bytes(), value)
             for key, value in lock["local"].items()
         }
         challenges = tomllib.loads(sources["review/challenges.toml"].decode())
+        for name, case in challenges.items():
+            for alias, binding in case.get("bindings", {}).items():
+                fields = {"arguments", "premises", "result", "universes"}
+                if (alias not in case["rules"] or not isinstance(binding, dict)
+                        or set(binding) != fields
+                        or not isinstance(binding["universes"], list)
+                        or not all(type(n) is int and n == 0 for n in binding["universes"])
+                        or not isinstance(binding["arguments"], list)
+                        or not isinstance(binding["premises"], list)
+                        or not all(isinstance(item, str) and item for item in [
+                            *binding["arguments"], *binding["premises"], binding["result"]])):
+                    raise ReviewError(f"invalid binding {name}.{alias}")
         return cls(root, lock, digest(data), sources, challenges)
 
     def request(self, target: str, plan: str, artifact: bytes | None = None) -> dict:
@@ -93,6 +105,7 @@ class Review:
         return {"review": {"target": target, "goal": case["goal"],
                            "moduleName": case["module"],
                            "image": case.get("image"),
+                           "bindings": list(case.get("bindings", {}).items()),
                            "rules": list(case["rules"].items())}, "plan": plan,
                 "artifact": list(artifact) if artifact is not None else None}
 
