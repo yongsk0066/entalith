@@ -64,6 +64,16 @@ bin/entalith audit "$work/recovery.vproof" --expect goals/recovery.json --source
 
 Try [a telemetry model](contracts/telemetry.ent), [an impossible branch](docs/LANGUAGE.md#account-for-an-impossible-branch), [generate a candidate](experiments/authoring/README.md#suggest-a-certificate) or [write your own](docs/LANGUAGE.md#write-a-contract). `check` can report `TYPED` even for an incorrect witness. Use `verify`, `explain` or `audit` for a proof decision.
 
+## Recover a bit from a checksum
+
+A damaged three-byte record has two possible originals. Both set the flag we need. [The CRC32 example](experiments/checksum/README.md) checks a flag certificate for one header and a contradiction for the other. Removing a single checksum bit admits two records with the flag clear.
+
+```sh
+bin/entalith explain experiments/checksum/record.ent --expect experiments/checksum/record.json
+```
+
+The kernel verifies the binary model. An exhaustive experiment relates it to running checksum implementations on 131,072 inputs.
+
 ## Check a compiled function
 
 ```sh

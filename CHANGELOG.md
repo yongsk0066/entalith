@@ -8,6 +8,7 @@ Development version 0.1.0 keeps the [0.0.5 plan reader](docs/REPLAY.md) and adds
 - Proved agreement across branches of different widths. A [second certificate route](docs/SEMANTICS.md#public-observations) determines the observed value when raw values differ. Checked the original affine claim by a direct Lean equivalence proof. A [contradiction certificate](contracts/gate.ent) accounts for impossible branches while retaining the requirement for a feasible sample overall.
 - Shared typed proof reconstruction and dependency checking between both drivers. New `check`, `verify`, `explain` and `audit` commands distinguish a well-typed contract from an accepted proof. Bundle version 1 requires the matching review. Legacy plans still use the separate plan driver.
 - Added [conformance, mutation, offline and artifact controls](docs/VALIDATION.md#contract-controls). Matched the 0.0.5 reports under the revised lock and retained [the previous measurements](docs/VALIDATION-005.md).
+- Exercised an unregistered [partial-checksum contract](experiments/checksum/README.md). Enumerated the entire record domain and tested how losing one bit changes the answer.
 - Published a [paired edit study](experiments/authoring/README.md), explicit branch expansion and an optional external certificate producer. The producer and bundle reports never authorize a proof.
 
 ## 0.0.5

@@ -2,6 +2,14 @@
 
 Run from the Entalith root. The [measurement record](../docs/MEASUREMENTS.md) gives tool versions, expected counts and exclusions. These commands reproduce research fixtures. For contract and Core checks, start with [audit](../docs/AUDIT.md) and [validation](../docs/VALIDATION.md). The [authoring study](authoring/README.md) includes the first paired comparison, a separate candidate generator and a repeatable timing harness.
 
+## Recover a flag from a partial record
+
+The [checksum study](checksum/README.md) checks all records with two allowed headers and two payload bytes against Python zlib. It verifies the original contract, audits the bundle, removes one observed bit and checks the resulting refusals. With a local Go installation, append `--go` to compare a second implementation.
+
+```sh
+python3 -I experiments/checksum/check.py
+```
+
 ## Finite models
 
 Python 3.11 or later suffices. This study uses only the Python standard library.

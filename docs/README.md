@@ -14,6 +14,7 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 | Document | Purpose |
 | --- | --- |
 | [Verify and audit](AUDIT.md) | Install the pinned toolchain, check a contract, inspect assumptions and replay a data-only bundle |
+| [Recover a flag](../experiments/checksum/README.md) | Verify a record with two possible originals and see what changes when one checksum bit is lost |
 | [Earlier plan reader](REPLAY.md) | Inspect a registered proof and compare two repairs using the retained `target` grammar |
 | [Standalone Core](CORE.md) | Build the standalone Lean 4 library, run `leanchecker --fresh` and test an isolated archive |
 | [Current validation](VALIDATION.md) | Repeat the checks and compare statements and dependencies |
@@ -28,7 +29,7 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 
 | Document | Purpose |
 | --- | --- |
-| [Writing contracts](LANGUAGE.md) | Authored statements, evidence, two certificate routes, reviewed imports, limits and the earlier plan grammar |
+| [Writing contracts](LANGUAGE.md) | Authored statements, evidence, two factor routes, contradictions, reviewed imports, limits and the earlier plan grammar |
 | [What a claim means](SEMANTICS.md) | Mathematical meaning of `Claim`, `Holds`, `Realized`, `Bridge`, incomplete-search bounds, binary certificates and finite safety |
 
 ## Architecture, trust and roadmap

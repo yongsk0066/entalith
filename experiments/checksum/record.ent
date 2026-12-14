@@ -1,0 +1,75 @@
+module Record;
+import affine;
+contract highBit = unique bits 1 at 1;
+
+-- The input is two payload bytes, low bits first within each byte.
+-- Each equation fixes one checksum bit after removing the constant.
+branch headerA id 65 inputs 16 {
+  equation 1000101100100000 = 0;
+  equation 0100010110010000 = 1;
+  equation 0010001011001000 = 0;
+  equation 0001000101100100 = 1;
+  equation 0000100010110010 = 1;
+  equation 0000010001011001 = 1;
+  equation 1000100100001100 = 1;
+  equation 0100010010000110 = 1;
+  equation 1010001001000011 = 0;
+  equation 0101101000000001 = 0;
+  equation 0010011000100000 = 0;
+  equation 0001001100010000 = 0;
+  equation 1000100110001000 = 1;
+  equation 1100010011000100 = 0;
+  equation 0110001001100010 = 1;
+  equation 0011000100110001 = 1;
+  project 1000000000000000 xor 0;
+  project 0100000000000000 xor 0;
+  project 0010000000000000 xor 0;
+  project 0001000000000000 xor 0;
+  project 0000100000000000 xor 0;
+  project 0000010000000000 xor 0;
+  project 0000001000000000 xor 0;
+  project 0000000100000000 xor 0;
+  observe 00000001 xor 0;
+}
+
+branch headerB id 66 inputs 16 {
+  equation 1000101100100000 = 1;
+  equation 0100010110010000 = 1;
+  equation 0010001011001000 = 0;
+  equation 0001000101100100 = 0;
+  equation 0000100010110010 = 0;
+  equation 0000010001011001 = 1;
+  equation 1000100100001100 = 0;
+  equation 0100010010000110 = 1;
+  equation 1010001001000011 = 0;
+  equation 0101101000000001 = 1;
+  equation 0010011000100000 = 1;
+  equation 0001001100010000 = 1;
+  equation 1000100110001000 = 0;
+  equation 1100010011000100 = 1;
+  equation 0110001001100010 = 1;
+  equation 0011000100110001 = 0;
+  project 1000000000000000 xor 0;
+  project 0100000000000000 xor 0;
+  project 0010000000000000 xor 0;
+  project 0001000000000000 xor 0;
+  project 0000100000000000 xor 0;
+  project 0000010000000000 xor 0;
+  project 0000001000000000 xor 0;
+  project 0000000100000000 xor 0;
+  observe 00000001 xor 0;
+}
+
+-- The most significant bit of the first byte is fixed across both solutions.
+certificate flag for headerA at 1 observes 1 {
+  witness 1010010100011000;
+  mix 0000110010101000;
+}
+
+-- This row combination rules out the other header.
+certificate excludeB for headerB at 1 impossible {
+  mix 1001011000100001;
+}
+
+compose result using agree over branches;
+conclude result;
