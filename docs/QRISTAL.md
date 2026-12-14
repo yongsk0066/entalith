@@ -18,13 +18,19 @@ The table records what a caller can reuse from the pinned revision. Each row has
 | Recovery protocol | [Two cells and two words](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/formal/tla/RecoveryProtocol.tla#L87) distinguish incomplete search, ambiguity, absence and global acceptance | Check that a pause cannot commit pending evidence and a changed identity invalidates old constraints |
 | Frontier | [Three jobs](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/formal/tla/LatticeFrontier.tla#L15) exercise ownership and budget transitions | Prove a concrete transition preserves the abstract invariant. Wall time needs separate measurements |
 
+## Theorem reuse in 0.0.1
+
+**Proved.** The [flow lemma](../library/Flow.lean) supplies the upstream balance premise from zero net flow on a complete, duplicate-free vertex enumeration. The [graph proof](../proofs/Graph.lean) uses a bridge from a proposed shift h to the assignment z + h. It applies `GraphFace.optimal` and `GraphFace.exact_gap` to [a Boolean two-edge cycle](../review/Graph.lean) with jump −1, weight 2 and flow 2 on both edges. Zero coordinates are optimal and the energy gap equals excess for every integer shift. Each edge carries nonzero flow. A separate proof refutes the analogous conclusion for a single edge of jump 1 and zero flow.
+
+**Proved.** The [recovery proof](../proofs/Upstream.lean) builds a two-region cover for [an idealized exposure](../review/Reader.lean). Its outer sets can include infeasible words. The original `Recovery.geometry_cover_payload` transfers their agreement, and a realized witness supplies existence. The [direct proof](../proofs/Baseline.lean) uses the same `Reader.GlobalBytes` statement. Neither path establishes that a real detector constructed those regions or returned that byte.
+
 ## Production path
 
 [AxisFace::checked](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/crates/qristal-vision/src/lattice_transport/optimal_face.rs#L61) accepts an explicit flow. The direct calls we found in the upstream crates are tests. The [chart path](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/crates/qristal-vision/src/chart_atlas.rs#L2560) obtains a root and calls `CutSolution::pinned`. For each axis, [axis](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/crates/qristal-vision/src/lattice_transport/optimal_face.rs#L445) reconstructs flow from sign and slack, computes a residual and invokes the same `from_rows` check. The two persistence masks are intersected. The result informs an erasure proposal.
 
 The simplest useful production claim runs in one direction. If the reported bit is true, a correction with excess at most five preserves that vertex's address relative to the root in both axes under the fixed objectives. The threshold for each separating integral cut is six. A false bit can mean that a quota or budget stopped the test. It does not establish mobility.
 
-To prove that claim, establish stable row identity across both passes, sign reconstruction, valid indexing, safe arithmetic and an exact incidence tally. Then prove the strong-component reduction and both directed cut bounds. Keep allocation failures and cancellation separate from negative answers. The [current Lean experiment](../experiments/lean/Bridge.lean) addresses just the mathematical passage from net flow to balance.
+To prove that claim, establish stable row identity across both passes, sign reconstruction, valid indexing, safe arithmetic and an exact incidence tally. Then prove the strong-component reduction and both directed cut bounds. Keep allocation failures and cancellation separate from negative answers. The [mathematical transfer](#theorem-reuse-in-001) leaves these representation and caller obligations open.
 
 ## A counterexample to pruning
 

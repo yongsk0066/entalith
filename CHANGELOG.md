@@ -8,3 +8,4 @@
 - Compared Why3 task growth and specialization with Loom's choice interpretations in separate experiments. Checked two derivations of one recovery goal in Lean.
 - Redesigned the proposed architecture around checked reconstruction and independent review. Added release tests for changing a dependency, auditing a result offline and measuring user effort against direct Lean.
 - Implemented the standalone Lean Core, explicit scope and assumption transfer, typed reconstruction and a witness checker interface.
+- Proved exactly what lower and upper sets imply about projected outputs. Added direct and covered proofs, a sensor fixture, two Qristal transfers and a proof relating mathematical array and memory lookups.

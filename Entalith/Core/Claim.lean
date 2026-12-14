@@ -51,7 +51,8 @@ theorem scope_preservation (ha : Holds a) (d s : X → Prop)
     (inside : ∀ x, d x → a.domain x)
     (supply : ∀ x, d x → s x → a.assumes x) :
     Holds ⟨d, s, a.guarantees⟩ :=
-  fun x hd hs => ha x (inside x hd) (supply x hd hs)
+  entailment_sound
+    ⟨fun x h => ⟨inside x h.1, supply x h.1 h.2⟩, fun _ _ g => g⟩ ha
 
 theorem Holds.restrict (ha : Holds a) (d : X → Prop)
     (inside : ∀ x, d x → a.domain x) : Holds ⟨d, a.assumes, a.guarantees⟩ :=

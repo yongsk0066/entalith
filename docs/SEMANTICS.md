@@ -1,6 +1,6 @@
 # What a claim means
 
-**Proposed semantics.** The small [Lean study](../experiments/lean/Bridge.lean) checks the transfer rule and two applications. It does not implement this whole design.
+The [Lean Core](CORE.md) implements claims, explicit assumptions, scope, transfer and reconstruction. The [projection library](../library/Projection.lean) specializes them to decisions about feasible worlds. The binary, numerical and temporal sections below state further obligations.
 
 ## An example with two branches
 
@@ -69,13 +69,25 @@ If parsing can fail, choose whether failure belongs to the output or whether val
 
 At a split, cover the parent by its children. When dropping a region, exclude all feasible worlds in that region. When pausing, keep its unresolved contribution in U. A new exposure needs a relation between tracks and a new observation model. Carry shared latent variables across frames. Only eliminate variables shown to be local to one exposure.
 
+### What the bounds determine
+
+**Proved.** Suppose L is a subset of U and the only information about W is that it lies between them. A decision is forced when it holds for **every** such W. The [interval theorems](../library/Intervals.lean) give three equivalences.
+
+| Forced conclusion | Necessary and sufficient condition | Endpoint giving necessity |
+| --- | --- | --- |
+| The unique output is p | L has a witness and all of U projects to p | W = L for existence, W = U for agreement |
+| Two outputs differ | Two members of L have different outputs | W = L |
+| No explanation exists | U is empty | W = U |
+
+These equivalences require both endpoints to be possible. Additional constraints on W can exclude an endpoint. [A checked example](../proofs/Limits.lean) keeps the exact feasible set at exposure 17 but enlarges the upper set to every word at that exposure. One added word projects to 11. A decision from those bounds alone is impossible even though the exact model proves 00. This is why a direct proof can recover information lost in a summary.
+
 ## Two derivations of the same result
 
-**Proved in a small model.** The [Lean study](../experiments/lean/Refinement.lean) fixes a goal G. Each rule exposes a proposition N and a function from N to G. Replacing N by a new obligation K requires a function from K to N. For two goals, combining their rules retains both premises. These are sufficient conditions. Rejection of one derivation leaves other derivations available.
+**Proved in a small model.** The [Core rule](../Entalith/Core/Rule.lean) generalizes the [original Lean study](../experiments/lean/Refinement.lean). Fix a goal G. Each rule exposes a proposition N and a function from N to G. Replacing N by a new obligation K requires a function from K to N. For two goals, combining their rules retains both premises. These are sufficient conditions. Rejection of one derivation leaves other derivations available.
 
 For an output p the common goal requires a feasible world and agreement over W. The branch derivation accepts one witness in L, a realization into W, a cover from W into U, a split covering U by A and B, and agreement on each child. The direct derivation accepts a feasible world and excludes any differing output given decidable output equality. The first may fail when U includes a spurious rival. This does not invalidate the second. Overlaps and empty children are legal. Requiring existence independently in each child would reject valid covers.
 
-Lean 4.36.0 reported no axiom dependencies for replay, fromBranches, exclude, missingBranch and vacuous. The last two refute closing the goal from a single inspected branch or an empty domain. [Replay instructions](../experiments/comparison/README.md) are independent of Qristal. This covers supplied mathematical premises. Constructing an operational cover, translating syntax and replaying serialized rules remain open.
+Lean 4.36.0 reported no axiom dependencies for replay, fromBranches, exclude, missingBranch and vacuous. The last two refute closing the goal from a single inspected branch or an empty domain. [Replay instructions](../experiments/comparison/README.md) are independent of Qristal. The [reader library](../proofs/Reader.lean) and [baselines](../proofs/Baseline.lean) prove the same independently declared goal. Constructing a cover from operational search, translating contracts and auditing portable proof bundles remain open.
 
 ## Binary certificates
 
