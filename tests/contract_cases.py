@@ -20,8 +20,8 @@ def goal(review, name):
     return Goal.select(review, str(ROOT / "goals" / f"{name}.json"))
 
 
-def image_bytes(review):
-    rows = re.findall(rb"^  0x([0-9a-f]+)", review.sources["review/ProductImage.lean"], re.M)
+def image_bytes(review, subject="Product"):
+    rows = re.findall(rb"^  0x([0-9a-f]+)", review.sources[f"review/{subject}Image.lean"], re.M)
     marked = b"".join(bytes.fromhex(row.decode())[::-1] for row in rows)
     if marked[-1] != 1:
         raise AssertionError("image marker")
@@ -62,6 +62,17 @@ def cases(review: Review, upstream: bool, image: bytes):
                          ("recovery", "recovery"), ("parity", "parity"),
                          ("telemetry", "telemetry"), ("product", "product")):
         case(name, target, contract(name), group="example")
+    for key, subject in (("repeat", "Product"), ("accumulate", "Accumulator")):
+        source = contract(key)
+        data = image_bytes(review, subject)
+        case(key, key, source, group="example", artifact=data)
+        without_frame = source.replace("claim stable using frame;", "")
+        case(key + "-without-frame", key, replace(without_frame, "call, stable, call", "call"),
+             2, f"compose.frame requires {subject}.Stable", group="semantic")
+        case(key + "-frame-mismatch", key, replace(without_frame, "call, stable, call", "call, call, call"),
+             1, f"compose.frame requires {subject}.Stable", group="semantic")
+        case(key + "-artifact", key, source, 1, "artifact differs", group="semantic",
+             artifact=data[:-1] + bytes([data[-1] ^ 1]))
     gate = contract("gate")
     case("gate", "gate", gate, group="example")
     family = contract("family")

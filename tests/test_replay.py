@@ -107,6 +107,9 @@ class ReviewTests(unittest.TestCase):
                 ("review/Publication.lean", "CoveredBy s .zero w", "True"),
                 ("library/wasm/Module.lean", "init m.pages m.base m.length", "init 17 1048576 768"),
                 ("review/Product.lean", "invoke code m 22", "invoke code m 21"),
+                ("encoding/Grammar.lean", "drop src n = r", "True"),
+                ("library/wasm/Execution.lean", "cost ≤ fuel", "cost < fuel"),
+                ("review/Invocation.lean", "cell ≤ i", "Layout.expBase ≤ i"),
                 ("library/wasm/Machine.lean", "off.val + x.val", "(off.val + x.val) % (2^32)"),
                 ("review/Reader.lean", ".twin => 0x00", ".twin => 0x11"),
                 ("review/challenges.toml", "Reader.GlobalBytes", "Reader.Left"),
@@ -454,11 +457,13 @@ class ReplayTests(unittest.TestCase):
             case("upstream", "qristal17", example("upstream"))
 
         with tempfile.TemporaryDirectory(prefix="entalith test ") as tmp:
-            fixtures = ["tests/Adversarial.lean", "tests/Product.lean", "tests/Binary.lean", "tests/Protocol.lean"]
+            fixtures = ["tests/Adversarial.lean", "tests/Product.lean", "tests/Invocation.lean",
+                        "tests/Binary.lean", "tests/Protocol.lean"]
             test_sources = {path: (ROOT / path).read_bytes() for path in fixtures}
             test_review = replace(review, sources={**review.sources, **test_sources})
             ws = Workspace(test_review, Path(tmp), CHECKOUT)
             ws.stage("tests.Product")
+            ws.stage("tests.Invocation")
             ws.stage("proofs.Initializer")
             ws.stage("proofs.Observation")
             for fixture, oracle in [("Protocol", protocol_oracle), ("Binary", affine_oracle)]:
@@ -469,7 +474,7 @@ class ReplayTests(unittest.TestCase):
             requests = [req for _, req, _, _ in cases]
             reports = ws.replay(requests)
             approvals = [req["review"] for req in requests]
-            modules = sorted({"proofs.Initializer", "proofs.Observation"} | {a["moduleName"] for a in approvals})
+            modules = sorted({"proofs.Initializer", "proofs.Observation", "tests.Invocation"} | {a["moduleName"] for a in approvals})
             names = {name for approval in approvals for _, name in approval["rules"]}
             # The partial dependency must stop traversal before axiom collection.
             # Boundary.lean checks the wrapper and both underlying declarations.
@@ -499,6 +504,12 @@ class ReplayTests(unittest.TestCase):
                           "Entalith.Projection.forced_unique_iff",
                           "Entalith.Projection.forced_conflict_iff",
                           "Entalith.Projection.forced_empty_iff"})
+            names.update({"Entalith.Wasm.decoder_correspondence", "Entalith.Wasm.checked_iff",
+                          "Entalith.Wasm.progress", "Entalith.Wasm.terminates",
+                          "Entalith.Wasm.evaluation_iff", "Entalith.Wasm.Executes.unique",
+                          "Entalith.Wasm.Interface.Return.forces", "InvocationControls.product",
+                          "InvocationControls.accumulate", "InvocationControls.allowed",
+                          "InvocationControls.counterexample"})
             if CHECKOUT is not None:
                 names.update({"Graph.refuteChanged", "Graph.unbalanced"})
             shutil.copyfile(ROOT / "tests/Kernel.lean", Path(tmp) / "Boundary.lean")

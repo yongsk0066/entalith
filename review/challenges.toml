@@ -180,3 +180,69 @@ direct = "Bounded.direct"
 up = "Bounded.up"
 down = "Bounded.down"
 join = "Bounded.join"
+
+[repeat]
+module = "proofs.Invocation"
+goal = "Product.Repeated"
+scope = "Two calls to product(i32, i32) -> i32, product with unchanged memory, intact field table and a checked host change between calls"
+image = "Product.image"
+[repeat.rules]
+decode = "Product.parsed"
+initialize = "Product.start"
+bounds = "Layout.fits"
+multiply = "Product.executes"
+whenIntact = "Layout.preserves"
+field = "Product.arithmetic"
+evaluate = "Product.execution"
+frame = "Product.frame"
+verify = "Entalith.Wasm.Interface.verify"
+compose = "Entalith.Wasm.Interface.compose"
+link = "Entalith.Wasm.Interface.link"
+[repeat.bindings.verify]
+universes = []
+arguments = ["Product.api", "Product.image", "Product.subject", "Product.budget"]
+premises = ["Product.Parsed", "Product.Execution"]
+result = "Product.OneCall"
+[repeat.bindings.compose]
+universes = []
+arguments = ["Product.api", "Product.subject", "FieldABI.Host"]
+premises = ["Product.OneCall", "Product.Stable", "Product.OneCall"]
+result = "Product.TwoCalls"
+[repeat.bindings.link]
+universes = []
+arguments = ["Product.api", "Product.image", "Product.subject", "FieldABI.Host"]
+premises = ["Product.Parsed", "Product.Start", "Product.TwoCalls"]
+result = "Product.Repeated"
+
+[accumulate]
+module = "proofs.Invocation"
+goal = "Accumulator.Repeated"
+scope = "Two calls to accumulate(i32, i32) -> i32, XOR into byte 1049344 and return it, intact field table and a checked host change between calls"
+image = "Accumulator.image"
+[accumulate.rules]
+decode = "Accumulator.parsed"
+initialize = "Accumulator.start"
+bounds = "Layout.fits"
+multiply = "Product.join"
+whenIntact = "Layout.preserves"
+field = "Product.arithmetic"
+evaluate = "Accumulator.execution"
+frame = "Accumulator.frame"
+verify = "Entalith.Wasm.Interface.verify"
+compose = "Entalith.Wasm.Interface.compose"
+link = "Entalith.Wasm.Interface.link"
+[accumulate.bindings.verify]
+universes = []
+arguments = ["Accumulator.api", "Accumulator.image", "Accumulator.subject", "Accumulator.budget"]
+premises = ["Accumulator.Parsed", "Accumulator.Execution"]
+result = "Accumulator.OneCall"
+[accumulate.bindings.compose]
+universes = []
+arguments = ["Accumulator.api", "Accumulator.subject", "FieldABI.Host"]
+premises = ["Accumulator.OneCall", "Accumulator.Stable", "Accumulator.OneCall"]
+result = "Accumulator.TwoCalls"
+[accumulate.bindings.link]
+universes = []
+arguments = ["Accumulator.api", "Accumulator.image", "Accumulator.subject", "FieldABI.Host"]
+premises = ["Accumulator.Parsed", "Accumulator.Start", "Accumulator.TwoCalls"]
+result = "Accumulator.Repeated"

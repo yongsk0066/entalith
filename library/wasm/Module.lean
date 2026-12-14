@@ -30,60 +30,86 @@ theorem installed {m : Module} {mem : Memory} (ok : instantiate m = some mem) :
     simp [withSegment, Nat.add_sub_cancel_left, Nat.le_add_right, bound]
   · contradiction
 
-/-- A successful parser must leave the exact suffix indicated by the size.
-    In an encoded stream the final marker makes distinct suffix lengths distinct.
-    Each nested size (including the function body) is checked independently. -/
-private def framed {α : Type} (read : Nat → Nat → Option (α × Nat))
-    (input : Nat) : Option (α × Nat) := do
-  let (len, bytes) ← readU32 input
-  let (value, rest) ← read len bytes
-  guard (rest != 0 && rest == drop bytes len)
-  return (value, rest)
+open Grammar
 
-private def readSection {α : Type} (id : Nat) (read : Nat → Option (α × Nat))
-    (input : Nat) : Option (α × Nat) := do
-  framed (fun _ => read) (← strip input [id])
+def framed {α : Type} (part : Nat → Grammar α) : Grammar α := do
+  let size ← readU32
+  lengthIs size (part size)
 
-private def fixed (id : Nat) (fields : List Nat) (input : Nat) : Option Nat := do
-  let (_, rest) ← readSection id (fun bytes => do return ((), ← strip bytes fields)) input
-  return rest
+def sectionOf {α : Type} (id : Nat) (contents : Grammar α) : Grammar α := do
+  literal [id]
+  framed (fun _ => contents)
 
-private def readMemory (input : Nat) : Option (Nat × Nat) := do
-  let (pages, tail) ← readU32 (← strip input [1, 0])
-  guard (pages ≤ 65536)
-  return (pages, tail)
+/-- Only printable nonempty ASCII export names disjoint from "memory".
+    The calling convention is always (i32, i32) → i32. -/
+def allowedName (name : List Nat) : Bool :=
+  !name.isEmpty && name != [109,101,109,111,114,121] && name.all (fun b => 32 ≤ b && b < 127)
 
-private def readExport (name : List Nat) (input : Nat) : Option (Unit × Nat) := do
-  let bytes ← strip input [2, 6, 109, 101, 109, 111, 114, 121, 2, 0] -- memory 0
-  let (n, tail) ← readU32 bytes
-  guard (n == name.length)
-  return ((), ← strip (← strip tail name) [0, 0]) -- function 0
+/-- The relational interpretation of this grammar uses concatenation,
+    exact lengths and terminal bytes. It never calls the packed decoder.
+    Fixed vectors have one accepted spelling. Numeric immediates, names,
+    section sizes, body size and segment fields have their own grammars. -/
+def binary (name : List Nat) : Grammar Module := do
+  if !allowedName name then reject else pure ()
+  literal [0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]
+  sectionOf 1 (literal [1, 0x60, 2, 0x7f, 0x7f, 1, 0x7f])
+  sectionOf 3 (literal [1, 0])
+  sectionOf 4 (literal [1, 0x70, 1, 1, 1])
+  let pages ← sectionOf 5 do
+    literal [1, 0]
+    let n ← readU32
+    if n ≤ 65536 then pure n else reject
+  sectionOf 7 do
+    literal [2, 6, 109, 101, 109, 111, 114, 121, 2, 0]
+    let size ← readU32
+    lengthIs size (literal name)
+    literal [0, 0]
+  let code ← sectionOf 10 do
+    literal [1]
+    framed fun size => do
+      literal [1, 1, 0x7f]
+      expression size
+  sectionOf 11 do
+    literal [1, 0, 0x41]
+    let base ← readI32
+    literal [0x0b]
+    let len ← readU32
+    let data ← payload len
+    return ⟨pages,code,base,len,data⟩
 
-private def readFunction (input : Nat) : Option (Code × Nat) := do
-  let body ← strip input [1]
-  framed (fun len bytes => do
-    decodeCode len (← strip bytes [1, 1, 0x7f])) body -- one extra i32 local
-
-private def readData (input : Nat) : Option ((Nat × Nat × Nat) × Nat) := do
-  let (base, expr) ← readI32 (← strip input [1, 0, 0x41])
-  let (len, data) ← readU32 (← strip expr [0x0b])
-  -- Only the last section can contain data. Keep the vector's marker.
-  guard (sized data len)
-  return ((base, len, data), drop data len)
-
-/-- Recognize a deliberately small module language. Exact tags and type
-    bytes select one form. Sizes, layout and the instruction stream come
-    from the file. Unsupported encodings can fail even for a valid module. -/
 def decodeModule (name : List Nat) (bytes : Nat) : Option Module := do
-  let header ← strip bytes [0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]
-  let types ← fixed 1 [1, 0x60, 2, 0x7f, 0x7f, 1, 0x7f] header
-  let funcs ← fixed 3 [1, 0] types
-  let tables ← fixed 4 [1, 0x70, 1, 1, 1] funcs
-  let (pages, memory) ← readSection 5 readMemory tables
-  let (_, exports) ← readSection 7 (readExport name) memory
-  let (code, body) ← readSection 10 readFunction exports
-  let ((base, len, data), rest) ← readSection 11 readData body
-  guard (rest == 1)
-  return ⟨pages, code, base, len, data⟩
+  let m ← (binary name).parse bytes
+  if valid m.code then return m else none
+
+/-- A relational specification independent of the packed cursor and
+    of the executable stack checker. -/
+def Describes (name xs : List Nat) (m : Module) : Prop :=
+  (binary name).accepts m xs ∧ WellTyped m.code
+
+theorem decoded_iff (name : List Nat) (src : Nat) (m : Module) :
+    decodeModule name src = some m ↔
+      ∃ xs, Octets.encode xs = some src ∧ Describes name xs m := by
+  constructor
+  · intro h
+    obtain ⟨actual,hdec,hvalid⟩ := Option.bind_eq_some_iff.mp h
+    change (if valid actual.code then some actual else none) = some m at hvalid
+    split at hvalid
+    · have hm := Option.some.inj hvalid
+      subst actual
+      obtain ⟨xs,enc,ok⟩ := ((binary name).recognized src m).mp hdec
+      exact ⟨xs,enc,ok,(checked_iff m.code).mp (by assumption)⟩
+    · contradiction
+  · rintro ⟨xs,enc,syntaxOk,typing⟩
+    exact Option.bind_eq_some_iff.mpr ⟨m, ((binary name).correspondence enc m).mpr syntaxOk,
+      by simp [(checked_iff m.code).mpr typing]⟩
+
+theorem decoder_correspondence (name : List Nat) {xs : List Nat} {src : Nat}
+    (enc : Octets.encode xs = some src) (m : Module) :
+    decodeModule name src = some m ↔ Describes name xs m := by
+  rw [decoded_iff]
+  constructor
+  · rintro ⟨ys,enc',h⟩
+    exact encode_injective enc' enc ▸ h
+  · exact fun h => ⟨xs, enc, h⟩
 
 end Entalith.Wasm

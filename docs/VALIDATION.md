@@ -1,6 +1,8 @@
-# Validation for 0.1.0
+# Validation for 0.2.0
 
 2026-12-15 · Development checks · Apple Silicon · Lean 4.36.0
+
+**0.2 execution.** The [binary grammar](../library/wasm/Module.lean) and [invocation semantics](../library/wasm/Execution.lean) cover both the read-only [product](../contracts/repeat.ent) and a [stateful accumulator](../contracts/accumulate.ent). See the [0.1 record](VALIDATION-010.md) for the previous measurements.
 
 **0.1 workflow.** The [contract driver](AUDIT.md) verifies a new model, diagnoses missing evidence, replays a compiled target and rejects forged approvals. The [authoring study](../experiments/authoring/README.md) compares 20 edits against direct Lean, including failures. The [source history](../CHANGELOG.md#unreleased) distinguishes this development version from the last tag.
 
@@ -16,7 +18,7 @@ sh tools/check.sh --individual --report "$work/local.json"
 sh tools/check.sh --qristal "$q" --individual --report "$work/full.json"
 ```
 
-The [review lock](../review/inputs.toml) has SHA-256 `4503ca063278659346cc955e4e4669498db691bbad9f1fb48bd72e753e3cea8e`. It covers 72 local inputs, including 64 Lean modules. The [registry](../review/challenges.toml) contains 14 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
+The [review lock](../review/inputs.toml) has SHA-256 `718725a9071f5bbe497ea8e6f70eea2d4ab0e9a420b8a791e4b2086374861bf7`. It covers 80 local inputs, including 72 Lean modules. The [registry](../review/challenges.toml) contains 16 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
 
 [The runner](../tools/check.sh) builds the library, checks [Core controls](../tests/Core.lean), replays Core with `leanchecker --fresh` and runs the plan suite, contract suite, paired authoring experiments and [checksum study](../experiments/checksum/README.md). The two JSON reports for the full run are `full.json` and `full.json.contracts.json`. The launcher compiles the remaining reviewed modules on demand. The suite replays the relevant declarations in fresh kernels and checks the CLI in separate processes. The local plan suite checks 16 public plans and the full run checks 19. Both add five `--artifact` invocations using real files, including the text output for a match and a mismatch. We also extracted [Core alone](CORE.md#build-and-check) from the committed tree, built it and repeated its checks. The Core sources are identical to the 0.0.1 baseline. No adjacent application tree or extra Lake package is needed.
 
@@ -42,10 +44,10 @@ The [case definitions](../tests/contract_cases.py) specify the expected reason a
 
 | Group | Cases | Accepted | Rejected | Open | Invalid | Typed only |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Local contracts | 12 | 10 | 1 | 1 | 0 | 0 |
-| Contracts with Qristal | 13 | 11 | 1 | 1 | 0 | 0 |
+| Local contracts | 14 | 12 | 1 | 1 | 0 | 0 |
+| Contracts with Qristal | 15 | 13 | 1 | 1 | 0 | 0 |
 | Syntax and typing | 55 | 10 | 1 | 9 | 33 | 2 |
-| Semantic edits | 36 | 0 | 35 | 1 | 0 | 0 |
+| Semantic edits | 42 | 0 | 39 | 3 | 0 | 0 |
 
 - **Repair.** [An unfinished join](../contracts/paused.ent) retains five checked steps. Its sixth premise is missing at line 11, column 52. [Coverage](../contracts/covered.ent) and [exclusion](../contracts/exclude.ent) close the same root. [A later summary](../contracts/stale.ent) proves a different judgment. [The conflict](../contracts/conflict.ent) positively proves ambiguity under a separate exposure.
 - **Identity and scope.** Vary a branch identifier, equation, right side, projection, offset, view, bias, epoch, witness, combination, order or output. Changing both the goal and one decoder still fails at the actual mathematical bridge when the decoded answer changes. The valid western witness `011` can replace `100`. Reversing certificate declarations preserves the expanded proof. A missing branch remains open.
@@ -93,7 +95,7 @@ Each row gives the file, the requested proposition, decision, applied rules, dec
 | [loose](../examples/loose.ent) | `Reader.BoundsLimit` | Accepted | 6 | 40 | 154 | None |
 | [net](../examples/net.ent) | `Graph.Minimum` | Accepted | 4 | 153 | 1,678 | propext, Quot.sound |
 | [paused](../examples/paused.ent) | `Reader.GlobalBytes` | Open | 5 | 35 | 107 | None |
-| [product](../examples/product.ent) | `Product.Contract` | Accepted | 7 | 2,061 | 2,299 | propext, Quot.sound |
+| [product](../examples/product.ent) | `Product.Contract` | Accepted | 7 | 2,238 | 2,463 | propext, Quot.sound |
 | [protocol](../examples/protocol.ent) | `Publication.Release` | Accepted | 14 | 509 | 846 | propext, Quot.sound |
 | [repair](../examples/repair.ent) | `Reader.GlobalBytes` | Accepted | 5 | 35 | 122 | None |
 | [sensor](../examples/sensor.ent) | `Sensor.Status` | Accepted | 3 | 114 | 211 | None |
@@ -106,8 +108,8 @@ The five completed reader routes share exactly the same statement dependency set
 
 | Suite | Cases | Accepted | Rejected | Open | Invalid | Axiom checks | Replay roots | Reachable declarations |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Local | 97 | 22 | 41 | 17 | 17 | 139 | 122 | 3,078 |
-| With Qristal | 102 | 25 | 42 | 18 | 17 | 157 | 140 | 3,247 |
+| Local | 97 | 22 | 41 | 17 | 17 | 150 | 133 | 3,363 |
+| With Qristal | 102 | 25 | 42 | 18 | 17 | 168 | 151 | 3,531 |
 
 The full suite adds three upstream successes, a changed graph and a missing net-flow check. Counts include whitespace variants and test-only registrations. The public files alone yield 18 approvals and one open plan. An accepted conflict is a proof that two distinct outputs are possible. The [four plan exit codes](REPLAY.md#read-a-report) describe the submitted derivation. A rejected derivation does not establish the negation of its goal.
 

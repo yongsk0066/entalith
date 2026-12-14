@@ -1,0 +1,16 @@
+module ProductCalls;
+import reviewed repeat;
+contract pair = Product.Repeated;
+
+claim parsed using decode;
+claim initial using initialize;
+claim addresses using bounds;
+compose block using multiply(addresses);
+claim lookup using whenIntact;
+claim arithmetic using field;
+compose condition using evaluate(block, lookup, arithmetic);
+compose call using verify(parsed, condition);
+claim stable using frame;
+compose both using compose(call, stable, call);
+compose result using link(parsed, initial, both);
+conclude result;

@@ -6,14 +6,16 @@ namespace Product
 
 open Entalith Wasm Core
 
-def code : Code where
-  setup := [.const 0, .set .l2]
-  body := [
-    .get .l0, .const 255, .band, .tee .l0, .eqz, .brIf,
+/-- The second compiler output resets the temporary a second time.
+    Both exits and fallthrough reach the same state summary. -/
+def multiply (reset : Bool) : List Op :=
+  [.get .l0, .const 255, .band, .tee .l0, .eqz, .brIf] ++
+  (if reset then [.const 0, .set .l2] else []) ++ [
     .get .l1, .const 255, .band, .tee .l1, .eqz, .brIf,
     .get .l0, .load8 1049088, .get .l1, .load8 1049088,
     .add, .load8 1048576, .set .l2]
-  finish := [.get .l2]
+
+def code : Code := ⟨[.const 0, .set .l2], multiply false, [.get .l2]⟩
 
 def subject : Module := ⟨17, code, Layout.expBase, 768, segment⟩
 
@@ -56,8 +58,13 @@ theorem sum (a b : Byte) : (add (widen a) (widen b)).val = a.val + b.val :=
 
 theorem widen_val (b : Byte) : (widen b).val = b.val := rfl
 
-theorem executes (bounds : Layout.Fits) : Executes := by
-  intro m size x y
+def Joined : Prop := ∀ (m : Memory), Layout.endAddress ≤ m.size →
+  ∀ (x y : Word) (reset : Bool) (reserve : Nat), ∃ (spare : Nat) (a b : Word),
+    run true m (multiply reset) (reserve + if reset then 21 else 19) ⟨x,y,0,[]⟩ =
+      .done (reserve + spare) m ⟨a,b,widen (Layout.byAddress m.data (narrow x) (narrow y)),[]⟩
+
+theorem join (bounds : Layout.Fits) : Joined := by
+  intro m size x y reset reserve
   obtain ⟨first, second, _, last, _⟩ := bounds m.data (narrow x) (narrow y)
   have first := Nat.lt_of_lt_of_le first size
   have second := Nat.lt_of_lt_of_le second size
@@ -67,18 +74,27 @@ theorem executes (bounds : Layout.Fits) : Executes := by
   change 1048576 + ((m.data (1049088 + (narrow x).val)).val +
     (m.data (1049088 + (narrow y).val)).val) < m.size at last
   by_cases hx : narrow x = 0
-  · simp [invoke, code, run, step, Frame.read, Frame.write, finishCall, mask,
-      Layout.byAddress, hx, widen_val]
-    rfl
+  · refine ⟨if reset then 15 else 13, 0, y, ?_⟩
+    cases reset <;>
+      simp [multiply, run, step, Frame.read, Frame.write, mask, Layout.byAddress, hx, widen_val] <;> exact ⟨rfl,rfl⟩
   by_cases hy : narrow y = 0
-  · simp [invoke, code, run, step, Frame.read, Frame.write, finishCall, mask,
-      Layout.byAddress, hx, hy, widen_val]
-    rfl
+  · refine ⟨7, widen (narrow x), 0, ?_⟩
+    cases reset <;>
+      simp [multiply, run, step, Frame.read, Frame.write, mask, Layout.byAddress, hx, hy, widen_val] <;> exact ⟨rfl,rfl⟩
   have logAddr : (1049088 : Word).val = 1049088 := rfl
   have expAddr : (1048576 : Word).val = 1048576 := rfl
-  simp [invoke, code, run, step, Frame.read, Frame.write, finishCall, mask, sum, logAddr, expAddr,
-    Layout.byAddress, hx, hy, widen_val, first, second, last]
-  rfl
+  refine ⟨0, widen (narrow x), widen (narrow y), ?_⟩
+  cases reset <;>
+    simp [multiply, run, step, Frame.read, Frame.write, mask, sum, logAddr, expAddr,
+      Layout.byAddress, hx, hy, widen_val, first, second, last] <;> rfl
+
+theorem executes (bounds : Layout.Fits) : Executes := by
+  intro m size x y
+  obtain ⟨extra,a,b,h⟩ := join bounds m size x y false 1
+  change enterBlock code m (1 + 19) ⟨x,y,0,[]⟩ = _
+  change run true m code.body (1 + 19) ⟨x,y,0,[]⟩ = _ at h
+  rw [enterBlock, h]
+  cases extra <;> rfl
 
 theorem contract (parsed : Decoded) (initial : Installed) (machine : Executes)
     (agreement : Layout.Preserves) (field : Arithmetic) : Contract := by
