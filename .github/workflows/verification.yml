@@ -4,6 +4,10 @@ permissions:
   contents: read
 jobs:
   replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [local, upstream]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -18,10 +22,15 @@ jobs:
           tar -xzf elan.tar.gz elan-init
           ./elan-init -y --default-toolchain "$(cat "$GITHUB_WORKSPACE/lean-toolchain")"
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Check the standalone library and local cases
+        if: matrix.suite == 'local'
+        run: sh tools/check.sh
       - name: Fetch reviewed upstream objects
+        if: matrix.suite == 'upstream'
         run: |
           pin=$(python3 -c 'import tomllib; print(tomllib.load(open("review/inputs.toml", "rb"))["qristal"]["commit"])')
           git init -q "$RUNNER_TEMP/qristal"
           git -C "$RUNNER_TEMP/qristal" fetch --no-tags --depth=1 https://github.com/yongsk0066/qristal.git "$pin"
-      - name: Check library and replay examples
-        run: sh tools/check.sh --qristal "$RUNNER_TEMP/qristal"
+      - name: Replay all examples in the batch and in individual processes
+        if: matrix.suite == 'upstream'
+        run: python3 tests/test_replay.py --individual --qristal "$RUNNER_TEMP/qristal"

@@ -52,3 +52,13 @@ The [comparison](COMPARISON.md) records the alternatives and evidence. These dec
 **ADR-026 · Start with one complete user journey.** Carry one two-branch recovery example from a typed goal through an independently replayed conclusion, alongside the first compiled kernel. Run the direct Lean and direct exclusion controls before investing in multiple backends. If the language saves no repeated work, redesign the authoring path before freezing syntax.
 
 **ADR-027 · Allow checked joins, measure precision.** The Why3 study shows repeated continuations can dominate the printed task. Give each summary an explicit coverage proof. Keep direct expansion for comparison and use it when a summary hides necessary facts or increases total replay cost.
+
+## Decisions exercised in 0.0.1
+
+**ADR-028 · Give the reviewer the root.** Select the challenge outside the submitted file. Assemble only registered arrows between named closed propositions, then check the result at that independent root. This rejects an alias even when it unfolds to the same proposition. A more permissive import needs an explicit correspondence, a negative substitution test and a reason to change the [grammar](LANGUAGE.md#plan-grammar).
+
+**ADR-029 · Check source identity and theorem dependencies separately.** An unchanged signature can hide a different parser. Conversely an imported module can contain an axiom that a particular theorem never uses. Match the entire local source lock, then recheck and report the selected dependency closure. This can invalidate unrelated work. Allow finer reuse only after the [change matrix](ARCHITECTURE.md#what-can-change-independently) agrees with clean replay.
+
+**ADR-030 · Keep both repairs.** With only two ordered bounds, [the interval result](SEMANTICS.md#what-the-bounds-determine) makes agreement on the upper set necessary for a forced unique output. The exact model can rule out a spurious rival even when that agreement is false. Keep a direct exclusion rule beside the split. Compare their costs on actual encodings before choosing a default.
+
+**ADR-031 · Start execution work on the product export.** The [two inventories](MEASUREMENTS.md#two-views-of-the-lookup) give a single 25-instruction function with no calls or stores for the product, while the triangle module includes indirect calls and allocation machinery. MIR exposes typed arrays and explicit assertions but leaves host memory outside its model. Start with the product's mathematical lookup and table integrity, then require a checked relation to the selected implementation. Reopen ADR-006 if a source route proves the same contract with fewer unverified assumptions. Keep exact Wasm invocation at 0.2.

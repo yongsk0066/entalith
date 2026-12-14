@@ -14,6 +14,14 @@ lake env leanchecker --fresh --verbose Entalith
 
 The last command replays the library and its imports from an empty environment with Lean's own kernel. It can take longer than elaboration. It does not establish an independent implementation of type theory or the intended meaning of a model.
 
+To check isolation from a committed revision, copy only the package and its tests to a fresh directory. This is also a way to test the library when no application checkout is available.
+
+```sh
+core=$(mktemp -d)
+git archive HEAD Entalith Entalith.lean lakefile.toml lake-manifest.json lean-toolchain tests/Core.lean | tar -xf - -C "$core"
+(cd "$core" && lake build && lake env lean -DautoImplicit=false -DwarningAsError=true tests/Core.lean && lake env leanchecker --fresh --verbose Entalith)
+```
+
 ## A first restriction
 
 ```lean

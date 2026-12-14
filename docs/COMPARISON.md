@@ -48,7 +48,7 @@ The [POPL paper](https://ilyasergey.net/assets/pdf/papers/loom-popl26.pdf) deriv
 | No allowed Boolean | Partial demonic | WP holds | No permitted choice violates the condition |
 | No allowed Boolean | Total demonic | WP fails | No choice exists |
 
-All four reported propext, Classical.choice and Quot.sound. They exceed our proposed constructive allowlist. This run checks a mathematical interpretation in a separate environment. It establishes no import into Lean 4.36, runtime behavior or identity between nondeterministic programs and physical explanations. A feasible QR world and a terminating machine execution require different witnesses.
+All four reported propext, Classical.choice and Quot.sound. They exceed the constructive allowlist in the [current replayer](REPLAY.md). This run checks a mathematical interpretation in a separate environment. It establishes no import into Lean 4.36, runtime behavior or identity between nondeterministic programs and physical explanations. A feasible QR world and a terminating machine execution require different witnesses.
 
 ## Architecture choice
 

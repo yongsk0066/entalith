@@ -10,10 +10,12 @@ Use the [replay setup](REPLAY.md) and run the following from the repository root
 
 ```sh
 sh tools/check.sh
-sh tools/check.sh --qristal "$q" --report "$work/results.json"
+sh tools/check.sh --individual --qristal "$q" --report "$work/results.json"
 ```
 
-[The script](../tools/check.sh) builds the isolated library, checks [Core examples and counterexamples](../tests/Core.lean) and runs `leanchecker --fresh` before the [replay suite](../tests/test_replay.py). All tests use reviewed code. The suite batches requests in a fresh directory and deliberately adds a test-only module, including unsound assumptions. Its JSON file is test output. Run [one plan](REPLAY.md#repair-the-plan) to check a production registration in isolation.
+[The script](../tools/check.sh) builds the isolated library, checks [Core examples and counterexamples](../tests/Core.lean) and runs `leanchecker --fresh` before the [replay suite](../tests/test_replay.py). All tests use reviewed code. The suite batches requests in a fresh directory and deliberately adds a test-only module, including unsound assumptions. Its JSON file is test output. With `--individual`, each example also runs in a fresh process from outside the repository, with unrelated Lean paths and no test-only registrations. The suite compares each full JSON report to the corresponding batch result. All 11 public examples agreed in the full comparison. For a single case, run [one plan](REPLAY.md#repair-the-plan) in isolation.
+
+We also [extracted just the library and tests](CORE.md#build-and-check) into a fresh directory. The build, the restriction example and fresh kernel replay succeeded there. CI defines separate [local and upstream jobs](../.github/workflows/verification.yml) so a failed upstream fetch cannot cancel the local tests.
 
 ## Milestone evidence
 

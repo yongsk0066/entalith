@@ -4,7 +4,9 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from dataclasses import replace
+from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -18,6 +20,7 @@ from replay import PLAN_LIMIT, Review, ReviewError, Workspace, call, read_plan
 
 CHECKOUT = None
 REPORT = None
+INDIVIDUAL = False
 
 
 def example(name):
@@ -67,12 +70,42 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result.returncode, 3)
         self.assertIn(b"usage:", result.stderr)
 
+    def test_documented_plans(self):
+        for doc, name in [("REPLAY", "covered"), ("LANGUAGE", "direct")]:
+            page = (ROOT / "docs" / f"{doc}.md").read_text()
+            self.assertIn(f"```text\n{example(name)}```", page)
+
     def test_upstream_explicit(self):
         with self.assertRaisesRegex(ValueError, "needs --qristal"):
             Review.load().upstream(None, "GraphFace")
 
 
 class ReplayTests(unittest.TestCase):
+    def compare_individual(self, cases, batch):
+        # A fresh process per plan. No added module, modified registry, prior
+        # environment or build product may be necessary for a public example.
+        targets = {name: req["review"]["target"] for name, req, *_ in cases}
+        env = {**os.environ, "LEAN_PATH": "absent", "LEAN_SYSROOT": "absent",
+               "LAKE_HOME": "absent", "ELAN_TOOLCHAIN": "absent"}
+        tested = []
+        with tempfile.TemporaryDirectory() as cwd:
+            for path in sorted((ROOT / "examples").glob("*.ent")):
+                name = path.stem
+                optional = name in {"graph", "upstream"}
+                if optional and CHECKOUT is None:
+                    continue
+                with self.subTest(individual=name):
+                    args = [sys.executable, ROOT / "tools/replay.py", targets[name], path, "--json"]
+                    if optional:
+                        args.extend(["--qristal", CHECKOUT.resolve()])
+                    proc = subprocess.run(args, capture_output=True, cwd=cwd, env=env, timeout=480)
+                    self.assertEqual(proc.returncode, batch[name]["code"], proc.stderr or proc.stdout[:500])
+                    report = json.loads(proc.stdout)
+                    self.assertEqual(report["plan_sha256"], sha256(path.read_bytes()).hexdigest())
+                    self.assertEqual(report, batch[name])
+                    tested.append(name)
+        print(f"{len(tested)} individual CLI reports match the batch", ", ".join(tested))
+
     def test_registered_plans(self):
         review = Review.load()
         # The test harness is a separate reviewer for the adversarial inputs.
@@ -187,6 +220,8 @@ class ReplayTests(unittest.TestCase):
             self.assertIn("hole rejected", result)
             print(result.strip())
         by_name = {name: report for (name, *_), report in zip(cases, reports, strict=True)}
+        if INDIVIDUAL:
+            self.compare_individual(cases, by_name)
         if REPORT:
             # A combined test environment has extra, intentionally bad rules.
             # Do not attach the production review identity to those reports.
@@ -246,6 +281,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--qristal", type=Path)
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--individual", action="store_true",
+                        help="also run each example through the public CLI in a separate process")
     args = parser.parse_args()
-    CHECKOUT, REPORT = args.qristal, args.report
+    CHECKOUT, REPORT, INDIVIDUAL = args.qristal, args.report, args.individual
     unittest.main(argv=[sys.argv[0]], verbosity=2)

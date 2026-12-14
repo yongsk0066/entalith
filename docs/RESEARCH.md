@@ -16,6 +16,14 @@ Report wrong confirmations, correct decisions, unknowns, unsupported inputs, pro
 
 If the direct exclusion proof is smaller and equally reusable, support it as an alternative certificate. If the surface merely renames Lean declarations and leaves all integration work unchanged, the language design still needs work.
 
+## Initial comparison
+
+**0.0.1.** The [common-goal measurements](VALIDATION.md#same-result-through-different-proofs) favor direct Lean on one metric, the number of distinct declarations required for the proof. All five complete routes establish the same root with the same logical axiom set. A plan edit can replace the incomplete split with exclusion while retaining its witness. The tested exclusion lemma was supplied in advance. Its authoring cost belongs in any future comparison.
+
+The [sharp bounds](SEMANTICS.md#what-the-bounds-determine) isolate one source of precision loss. When every intermediate feasible set is possible, no sound decision based solely on the two endpoints can improve the stated tests for uniqueness, conflict and emptiness. An operational search can supply more information, for example a constraint excluding a rival from the upper set. Measure how often that extra constraint restores a decision, the work to check it and the number of exposed assumptions.
+
+The sensor example reuses the same projection law with a different data type and observation function. It is a mathematical control only. The prototype still requires manual Lean specialization for new roots. There is no user-time result, automatic proof reuse or independent crate comparison yet.
+
 ## Prior work and what to reuse
 
 | Question | Reference | Consequence for this study |
@@ -44,7 +52,7 @@ If a route fails strict admission, record it as external or advisory with its as
 
 ## Authoring and repair
 
-Before implementing syntax, freeze two repositories or fixtures, a finite oracle, a list of edits, the intended propositions and the accepted assumptions. Start with the interrupted decoder. Select a second independent crate before tuning the abstractions. Preserve failed attempts.
+Before evaluating the contract language, freeze two repositories or fixtures, a finite oracle, a list of edits, the intended propositions and the accepted assumptions. Start with the interrupted decoder. Select a second independent crate before tuning the abstractions. Preserve failed attempts.
 
 1. Author the same result directly in Lean and through Entalith with the same library lemmas. Include both the partition proof and the rival-exclusion proof where applicable. Keep the two factors separate when attributing savings to the language.
 2. Add a second branch, replace a parser with one equivalent on the active domain, then change its behavior on one valid input. Change an unrelated lemma, a proof tactic, the artifact and the observation epoch independently. Run the [full change matrix](ARCHITECTURE.md#what-can-change-independently).
