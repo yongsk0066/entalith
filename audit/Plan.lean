@@ -40,10 +40,20 @@ private def tailArgs : List String → Option (List String)
   | "," :: x :: rest => if ident x then (tailArgs rest).map (x :: ·) else none
   | _ => none
 
-private def arguments : List String → Option (List String)
+def arguments : List String → Option (List String)
   | [";"] => some []
   | "(" :: x :: rest => if ident x then (tailArgs rest).map (x :: ·) else none
   | _ => none
+
+/-- Common structural gate for the original plan reader and the typed frontend. -/
+def finish (steps : Array Step) (name : String) (line : Nat) : Result Plan := do
+  -- One connected derivation. Even a valid disconnected proof cannot mask a gap.
+  let mut needed := [name]
+  for step in steps.reverse do
+    unless needed.contains step.label do
+      throw ⟨.invalid, step.line, s!"unreachable step {step.label}"⟩
+    needed := step.args ++ needed
+  return ⟨steps, name, line⟩
 
 def parse (expected text : String) : Result Plan := do
   if text.utf8ByteSize > 16384 then throw ⟨.invalid, 0, "plan exceeds 16384 bytes"⟩
@@ -81,12 +91,6 @@ def parse (expected text : String) : Result Plan := do
     | _ => throw ⟨.invalid, line, "expected target, derive or conclude"⟩
   if steps.isEmpty then throw ⟨.pending, 0, "no derivation for the reviewed goal"⟩
   let some (name, line) := root | throw ⟨.pending, 0, "missing conclusion"⟩
-  -- One connected derivation. Even a valid disconnected proof cannot mask a gap.
-  let mut needed := [name]
-  for step in steps.reverse do
-    unless needed.contains step.label do
-      throw ⟨.invalid, step.line, s!"unreachable step {step.label}"⟩
-    needed := step.args ++ needed
-  return ⟨steps, name, line⟩
+  finish steps name line
 
 end Entalith.Audit

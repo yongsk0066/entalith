@@ -65,13 +65,16 @@ def explainAxiom (deps : Closure) (roots : Array Name) (bad : Name) : List Name 
         paths := paths.push (m :: n :: rest)
   return []
 
-def checkAt (kernel : Kernel.Environment) (root : Name) (proof : Expr) : IO Unit := do
+def checkTerm (kernel : Kernel.Environment) (claim proof : Expr) : IO Unit := do
   let decl := Declaration.thmDecl {
-    name := `Entalith.Checked.root, levelParams := [], type := mkConst root, value := proof
+    name := `Entalith.Checked.root, levelParams := [], type := claim, value := proof
   }
   match kernel.addDeclCore 0 0 decl none with
   | .ok _ => pure ()
   | .error err => throw (IO.userError (← (err.toMessageData {} |>.toString)))
+
+def checkAt (kernel : Kernel.Environment) (root : Name) (proof : Expr) : IO Unit :=
+  checkTerm kernel (mkConst root) proof
 
 /-- Bind an external byte stream by kernel conversion against the exact declaration
     reachable from the reviewed statement. A final marker binds trailing zeros.
