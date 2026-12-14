@@ -1,0 +1,33 @@
+# Qristal as a case study
+
+A QR reader can find a valid word on a grid whose estimated positions are wrong. The [upstream measurements](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/docs/BENCHMARKS.md) report a maximum module center error of 30.80 pixels among 627 successful reads in a 768-image simulation. A separate camera run recorded one overrun in 3,380 calls against a 42 ms budget. These are upstream observations. We reran the [formal checks and small probes](MEASUREMENTS.md), not the camera tests.
+
+## Claims and missing evidence
+
+The table records what a caller can reuse from the pinned revision. Each row has a separate proof obligation.
+
+| Subject | Evidence available | Open obligation |
+| --- | --- | --- |
+| Fixed graph | [GraphFace](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/formal/lean4/GraphFace.lean#L162) gives optimality under feasibility and balance | Check that the graph receiving the answer is the one that issued the witness |
+| Relative addresses | [Cut persistence](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/formal/lean4/GraphFace.lean#L304) relates separation cuts to excess energy | Relate the two directed checks and contracted graph to the original edge list |
+| Binary reducer | [Quotient feasibility](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/formal/lean4/Recovery.lean#L53) assumes a linear reducer with change and annihilation laws | Supply those laws for the actual packed elimination |
+| Fixed affine branch | [Rank gain](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/crates/qristal-codec/src/observability.rs#L42) works on up to 64 columns without a right-hand side | Supply feasibility, variable ordering and the output offset |
+| Payload | [Geometry cover](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/formal/lean4/Recovery.lean#L666) transfers agreement through a parser | Construct the cover from the search and bind the parser to returned bytes |
+| Field product | [GF lookup](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/crates/qristal-codec/src/gf_rs.rs#L24) agrees with the polynomial oracle in the probe | Prove the invocation contract for the exact module and initial memory |
+| Observation order | [Common continuations](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/formal/lean4/ObservationOrder.lean#L92) preserve an ordered prefix under the stated step function | Relate actual scheduling, early success and ledger charges to that function |
+| Recovery protocol | [Two cells and two words](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/formal/tla/RecoveryProtocol.tla#L87) distinguish incomplete search, ambiguity, absence and global acceptance | Check that a pause cannot commit pending evidence and a changed identity invalidates old constraints |
+| Frontier | [Three jobs](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/formal/tla/LatticeFrontier.tla#L15) exercise ownership and budget transitions | Prove a concrete transition preserves the abstract invariant. Wall time needs separate measurements |
+
+## Production path
+
+[AxisFace::checked](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/crates/qristal-vision/src/lattice_transport/optimal_face.rs#L61) accepts an explicit flow. The direct calls we found in the upstream crates are tests. The [chart path](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/crates/qristal-vision/src/chart_atlas.rs#L2560) obtains a root and calls `CutSolution::pinned`. For each axis, [axis](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/crates/qristal-vision/src/lattice_transport/optimal_face.rs#L445) reconstructs flow from sign and slack, computes a residual and invokes the same `from_rows` check. The two persistence masks are intersected. The result informs an erasure proposal.
+
+The simplest useful production claim runs in one direction. If the reported bit is true, a correction with excess at most five preserves that vertex's address relative to the root in both axes under the fixed objectives. The threshold for each separating integral cut is six. A false bit can mean that a quota or budget stopped the test. It does not establish mobility.
+
+To prove that claim, establish stable row identity across both passes, sign reconstruction, valid indexing, safe arithmetic and an exact incidence tally. Then prove the strong-component reduction and both directed cut bounds. Keep allocation failures and cancellation separate from negative answers. The [current Lean experiment](../experiments/lean/Bridge.lean) addresses just the mathematical passage from net flow to balance.
+
+## A counterexample to pruning
+
+Take two vertices and one edge with weight six and observed jump zero. The energy is `6 |z₂ − z₁|`. The two addresses agree at every solution within five units of the minimum. A sensor model that allows a one-cell observation error still permits a true difference of one. Pruning that possibility can discard the original while every optimization theorem remains true.
+
+Before using the cut to exclude worlds, prove that every feasible world maps into the protected cost range, or exclude the discarded worlds directly from the observation constraints. Without such evidence, let the graph order the search. This distinction also applies to learned scores and top-k lists.

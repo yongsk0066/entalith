@@ -1,0 +1,53 @@
+#!/bin/sh
+# Run from the Entalith root with a clean, pinned Qristal checkout.
+set -eu
+src=$(cd "${1:?pass the Qristal checkout}" && pwd -P)
+out=${2:?pass a fresh output directory}
+rev=32a1f7aeb52f8fdc4203a1220038c009104d770a
+test "$(git -C "$src" rev-parse HEAD)" = "$rev"
+mkdir "$out"
+out=$(cd "$out" && pwd -P)
+mkdir "$out/input"
+git -C "$src" archive "$rev" Cargo.toml Cargo.lock crates > "$out/input.tar"
+tar -xf "$out/input.tar" -C "$out/input"
+export RUSTUP_TOOLCHAIN=1.100.0
+target=wasm32-unknown-unknown
+unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS
+export RUSTFLAGS="--remap-path-prefix=$out=/study"
+rustc -Vv
+mkdir "$out/harness"
+cp experiments/wasm/probe.rs "$out/harness/probe.rs"
+cat > "$out/harness/Cargo.toml" <<'TOML'
+[workspace]
+
+[package]
+name = "measurement"
+edition = "2024"
+version = "0.0.0"
+publish = false
+
+[lib]
+path = "probe.rs"
+crate-type = ["cdylib"]
+
+[features]
+graph = ["dep:qristal-vision"]
+
+[dependencies]
+qristal-codec = { path = "../input/crates/qristal-codec", default-features = false }
+qristal-vision = { path = "../input/crates/qristal-vision", optional = true }
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+strip = "symbols"
+TOML
+cd "$out/harness"
+cargo generate-lockfile --offline
+compile() {
+    cargo build --offline --locked --release --target "$target" --target-dir build "$@"
+}
+compile
+cp "build/$target/release/measurement.wasm" ../product.wasm
+compile --features graph
+cp "build/$target/release/measurement.wasm" ../triangle.wasm

@@ -1,0 +1,34 @@
+#!/bin/sh
+set -eu
+src=$(cd "${1:?pass the Qristal checkout}" && pwd -P)
+out=${2:?pass a fresh output directory}
+rev=32a1f7aeb52f8fdc4203a1220038c009104d770a
+test "$(git -C "$src" rev-parse HEAD)" = "$rev"
+mkdir "$out"
+cp experiments/lean/Bridge.lean "$out/"
+cd "$out"
+export LEAN_PATH=.
+git -C "$src" show "$rev:formal/lean4/lean-toolchain" > lean-toolchain
+test "$(cat lean-toolchain)" = leanprover/lean4:v4.36.0
+lean --version
+for module in GraphFace Recovery; do
+    git -C "$src" show "$rev:formal/lean4/$module.lean" > "$module.lean"
+    lean -o "$module.olean" "$module.lean"
+done
+lean -DwarningAsError=true Bridge.lean > audit.txt || { cat audit.txt; exit 1; }
+cat audit.txt
+python3 - <<'PY'
+import re
+from pathlib import Path
+
+expected = set("transport zero_net_balanced shifted_minimum inhabited_payload no_widening empty_agreement unbalanced_edge".split())
+for line in Path("audit.txt").read_text().splitlines():
+    m = re.fullmatch(r"'Study\.(\w+)' (?:does not depend on any axioms|depends on axioms: \[(.+)\])", line)
+    if not m or m[1] not in expected:
+        raise SystemExit("Unexpected diagnostic: " + line)
+    expected.remove(m[1])
+    if m[2] and set(m[2].split(", ")) - {"propext", "Quot.sound"}:
+        raise SystemExit("Unapproved dependency: " + line)
+if expected:
+    raise SystemExit("Missing audit entries: " + repr(expected))
+PY

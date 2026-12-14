@@ -7,3 +7,15 @@ A proof about a fixed graph can certify a minimum. A second proof can show that 
 **Research stage.** The language, file format and command line are under design. There is no released verifier.
 
 Read [how we document claims](CONTRIBUTING.md) and the [trust boundaries](SECURITY.md).
+
+## First studies
+
+- [Which Qristal statements can be reused?](docs/QRISTAL.md)
+- [What passed, what changed under a control, and what remains open?](docs/MEASUREMENTS.md)
+- [How to reproduce the studies](experiments/README.md)
+
+Try the finite experiments with Python 3.11 or later.
+
+```sh
+python3 experiments/finite.py
+```
