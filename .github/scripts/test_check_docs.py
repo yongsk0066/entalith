@@ -1,0 +1,58 @@
+"""Controls for the staged publication checks, using synthetic inputs."""
+from contextlib import redirect_stdout
+from hashlib import sha256
+from io import StringIO
+import unittest
+
+import check_docs as docs
+
+
+class DocumentationTests(unittest.TestCase):
+    def test_links_ignore_fenced_examples(self):
+        files = {
+            "docs/start.md": "[Read](../README.md#try-it)\n~~~sh\n[bad](missing)\n~~~",
+            "README.md": "# Try it\n````md\n```\n# Try it\n# Example\n`````",
+        }
+        with redirect_stdout(StringIO()):
+            docs.check_links(files)
+        files["docs/start.md"] = "[hidden](../README.md#example)"
+        with self.assertRaisesRegex(SystemExit, "invalid link"):
+            docs.check_links(files)
+
+    def test_malformed_fence(self):
+        for end in ("~~~", "```", "````extra"):
+            with self.subTest(end=end), self.assertRaisesRegex(SystemExit, "unclosed fence"):
+                docs.check_links({"a.md": "````md\n# Inside\n" + end})
+
+    def test_ambiguous_anchor(self):
+        with self.assertRaisesRegex(SystemExit, "duplicate anchor"):
+            docs.check_links({"a.md": "# Hello!\n### hello"})
+
+    def test_private_references_even_in_code(self):
+        for text in ("/" + "Users/alice/a", "/" + "home/user/a", "/" + "var/folders/x",
+                     "/private/var/" + "folders/x", "C:" + r"\Users\name\x",
+                     "d:" + "/users/example", "file:" + "///tmp/a",
+                     "https://chatgpt." + "com/share/example"):
+            with self.subTest(text=text), self.assertRaisesRegex(SystemExit, "private reference"):
+                docs.check_links({"a.md": f"~~~\n{text}\n~~~"})
+
+    def test_lock_and_record_must_agree_with_inputs(self):
+        files = {"a.lean": "import Init\n", "review/challenges.toml": "[x]\n[y]\n"}
+        lock = "[local]\n" + "".join(
+            f'"{name}" = "{sha256(body.encode()).hexdigest()}"\n' for name, body in files.items()
+        )
+        files["review/inputs.toml"] = lock
+        page = "docs/VALIDATION.md"
+        digest = sha256(lock.encode()).hexdigest()
+        files[page] = f"[review lock] {digest} 2 local inputs, 1 Lean modules, 2 challenges"
+        docs.check_review(files)
+        for phrase in (digest, "2 local", "1 Lean", "2 challenges"):
+            changed = files[page].replace(phrase, "1" + phrase)
+            with self.subTest(phrase=phrase), self.assertRaisesRegex(SystemExit, "summary"):
+                docs.check_review({**files, page: changed})
+        with self.assertRaisesRegex(SystemExit, "staged review lock"):
+            docs.check_review({**files, "a.lean": "import Std\n"})
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -41,11 +41,12 @@ def public_examples():
             yield path, optional
 
 
-def validation_rows(batch):
+def validation_rows(batch, named, roots, reachable):
     """The published measurements must match the reports we actually checked."""
     counts = Counter(report["code"] for report in batch.values())
     label = "With Qristal" if CHECKOUT is not None else "Local"
-    yield f"| {label} | {len(batch)} | {counts[0]} | {counts[1]} | {counts[2]} | {counts[3]} |"
+    yield (f"| {label} | {len(batch)} | {counts[0]} | {counts[1]} | {counts[2]} | {counts[3]} "
+           f"| {named:,} | {roots:,} | {reachable:,} |")
     for path, _ in public_examples():
         row = batch[path.stem]
         result = ("Accepted", "Rejected", "Open", "Invalid")[row["code"]]
@@ -492,6 +493,10 @@ class ReplayTests(unittest.TestCase):
                            "--run", "Boundary.lean", *modules, "--roots", *sorted(names)],
                           ws.work, ws.env).decode()
             self.assertIn(f"axiom cross-check: {len(names)} declarations", result)
+            replay_counts = re.findall(r"^control replay: (\d+) roots, (\d+) declarations$", result, re.M)
+            self.assertEqual(len(replay_counts), 1, result)
+            roots, reachable = map(int, replay_counts[0])
+            named = len(names)
             self.assertIn("declaration type mismatch", result)
             self.assertIn("hole rejected", result)
             self.assertIn("changed proof rejected by kernel replay", result)
@@ -613,7 +618,7 @@ class ReplayTests(unittest.TestCase):
             self.assertEqual(by_name["upstream"]["statement"], by_name["covered"]["statement"])
         print(f"{len(reports)} replay cases", sorted(Counter(r["code"] for r in reports).items()))
         lines = (ROOT / "docs/VALIDATION.md").read_text().splitlines()
-        for row in validation_rows(by_name):
+        for row in validation_rows(by_name, named, roots, reachable):
             print(row)
             key = row.split("|")[1].strip()
             with self.subTest(measurement=key):

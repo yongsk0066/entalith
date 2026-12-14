@@ -60,10 +60,10 @@ The five completed reader routes share exactly the same statement dependency set
 
 ## Failure controls
 
-| Suite | Cases | Accepted | Rejected | Open | Invalid |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Local | 97 | 22 | 41 | 17 | 17 |
-| With Qristal | 102 | 25 | 42 | 18 | 17 |
+| Suite | Cases | Accepted | Rejected | Open | Invalid | Axiom checks | Replay roots | Reachable declarations |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Local | 97 | 22 | 41 | 17 | 17 | 126 | 109 | 2,988 |
+| With Qristal | 102 | 25 | 42 | 18 | 17 | 144 | 127 | 3,162 |
 
 The full suite adds three upstream successes, a changed graph and a missing net-flow check. Counts include whitespace variants and test-only registrations. The public files alone yield 18 approvals and one open plan. An accepted conflict is a proof that two distinct outputs are possible. The [four exit codes](REPLAY.md#read-a-report) describe the submitted derivation. A rejected derivation does not establish the negation of its goal.
 
@@ -76,7 +76,7 @@ The full suite adds three upstream successes, a changed graph and a missing net-
 
 ### Kernel controls
 
-[Boundary tests](../tests/Kernel.lean) cross-checked transitive axiom sets against Lean's `collectAxioms` for 144 named declarations in the full run. Excluding deliberately adversarial declarations, a separate fresh replay covered 127 roots and 3,162 reachable declarations, including the mathematical counterexamples. The kernel rejected a genuine proof of `Reader.Left` submitted at `Reader.GlobalBytes`. Separately, replay failed when the test replaced the body of `Reader.left` with `Reader.right` inside the declaration set and kept the original type. The policy blocked a proof hole, classical choice, unapproved axioms through aliases and opaque definitions, partial and unsafe declarations and native evaluation evidence. The batch environment includes [deliberately bad rules](../tests/Adversarial.lean). Its saved JSON is test output and has no authority to approve a plan.
+The last three columns of the [suite table](#failure-controls) come from the [boundary tests](../tests/Kernel.lean). For each named declaration, we cross-checked transitive axiom sets against Lean's `collectAxioms`. We then excluded deliberately adversarial declarations and replayed the remaining roots and their dependencies in a fresh kernel, including the mathematical counterexamples. The kernel rejected a genuine proof of `Reader.Left` submitted at `Reader.GlobalBytes`. Separately, replay failed when the test replaced the body of `Reader.left` with `Reader.right` inside the declaration set and kept the original type. The policy blocked a proof hole, classical choice, unapproved axioms through aliases and opaque definitions, partial and unsafe declarations and native evaluation evidence. The batch environment includes [deliberately bad rules](../tests/Adversarial.lean). Its saved JSON is test output and has no authority to approve a plan.
 
 ### A policy change found during review
 

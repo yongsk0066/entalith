@@ -1,4 +1,5 @@
 """Review public paths and Markdown as staged, even if the working tree differs."""
+from hashlib import sha256
 from pathlib import Path
 import posixpath
 import re
@@ -18,17 +19,66 @@ def require(ok, message):
         raise SystemExit(message)
 
 
-def headings(body):
-    return {
-        re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-")
-        for h in re.findall(r"^#{1,6} +(.+)$", body, re.M)
-    }
+PRIVATE = re.compile(
+    r"/(?:Users|home)/[^/\s]+/|/(?:private/)?var/folders/|[a-z]:[\\/]Users[\\/]"
+    r"|\bfile:[/\\]|chatgpt\.com/share/",
+    re.IGNORECASE,
+)
+
+
+def prose(name, body):
+    """Line numbers and text outside backtick or tilde blocks."""
+    fence = None
+    for i, line in enumerate(body.splitlines(), 1):
+        if fence:
+            if fence.fullmatch(line):
+                fence = None
+            continue
+        start = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
+        if start:
+            mark = start[1]
+            fence = re.compile(rf" {{0,3}}{mark[0]}{{{len(mark)},}}[ \t]*")
+            continue
+        yield i, line
+    require(fence is None, f"{name} contains an unclosed fence")
+
+
+def headings(name, lines):
+    anchors = set()
+    for i, line in lines:
+        heading = re.match(r"^ {0,3}#{1,6} +(.+)$", line)
+        if heading:
+            slug = re.sub(r"[^\w -]", "", heading[1].strip().lower()).replace(" ", "-")
+            require(slug and slug not in anchors, f"{name}:{i} missing or duplicate anchor {slug}")
+            anchors.add(slug)
+    return anchors
+
+
+def check_review(files):
+    """Compare the staged inputs, lock and current record without running the launcher."""
+    manifest = files["review/inputs.toml"]
+    inputs = tomllib.loads(manifest)["local"]
+    for source, expected in inputs.items():
+        require(source in files and sha256(files[source].encode()).hexdigest() == expected,
+                f"{source} differs from the staged review lock")
+    modules = sum(name.endswith(".lean") for name in inputs)
+    challenges = tomllib.loads(files["review/challenges.toml"])
+    page = "docs/VALIDATION.md"
+    record = [line for _, line in prose(page, files[page]) if "[review lock]" in line]
+    require(len(record) == 1, f"{page} needs one review lock summary")
+    for value in (sha256(manifest.encode()).hexdigest(), f"{len(inputs)} local inputs",
+                  f"{modules} Lean modules", f"{len(challenges)} challenges"):
+        require(re.search(rf"(?<!\w){re.escape(value)}(?!\w)", record[0]),
+                f"{page} review lock summary should include {value}")
 
 
 def check(files):
     for required in (
         "README.md",
         "docs/README.md",
+        "docs/VALIDATION.md",
+        "review/inputs.toml",
+        "review/challenges.toml",
         "lakefile.toml",
         "SECURITY.md",
         "CONTRIBUTING.md",
@@ -44,20 +94,20 @@ def check(files):
     require(package.get("licenseFiles") == ["LICENSE-APACHE", "LICENSE-MIT"],
             "Lake must list both license files")
     require(package.get("reservoir") is False, "Review package indexing before enabling Reservoir")
-    links = 0
+    check_review(files)
+    check_links(files)
+
+
+def check_links(files):
+    pages = {}
     for name, body in files.items():
-        require(not re.search(r"/(?:Users|home)/[^/\s]+/|file:/\/|chatgpt\.com/share/", body),
-                f"{name} contains a private reference")
-        if not name.endswith(".md"):
-            continue
-        fence = None
-        for i, line in enumerate(body.splitlines(), 1):
-            marker = line.lstrip()[:3]
-            if marker in ("```", "~~~") and fence in (None, marker):
-                fence = marker if fence is None else None
-                continue
-            if fence:
-                continue
+        require(not PRIVATE.search(body), f"{name} contains a private reference")
+        if name.endswith(".md"):
+            pages[name] = list(prose(name, body))
+    anchors = {name: headings(name, lines) for name, lines in pages.items()}
+    links = 0
+    for name, lines in pages.items():
+        for i, line in lines:
             for link in re.findall(r"\]\(([^)]*)\)", line):
                 url = urlsplit(link)
                 if url.scheme == "https" and url.netloc:
@@ -67,9 +117,8 @@ def check(files):
                 why = f"{name}:{i} invalid link {link}"
                 require(not url.scheme and not url.netloc and dest in files and link, why)
                 if url.fragment and dest.endswith(".md"):
-                    require(unquote(url.fragment) in headings(files[dest]), why)
+                    require(unquote(url.fragment) in anchors[dest], why)
                 links += 1
-        require(fence is None, f"{name} contains an unclosed fence")
     print(f"{len(files)} staged files, {links} local links checked")
 
 

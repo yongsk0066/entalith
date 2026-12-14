@@ -42,7 +42,7 @@ Keep Core independent of the plan grammar, audit implementation and examples. Pu
 
 ## Keep validation reproducible
 
-Keep [current validation](docs/VALIDATION.md) at the stable path. When replacing a milestone record, preserve the preceding results in a versioned sibling with its source revision. Link both from the [documentation guide](docs/README.md). Report batch decisions separately from public example counts, per-process comparisons and direct kernel controls. State the tested revision or lock digest, host, exclusions and whether any public distribution took place. The replay suite prints and checks the summary row for the active suite and each measured public plan row against the current validation page. Investigate a change in dependencies or status before updating a row.
+Keep [current validation](docs/VALIDATION.md) at the stable path. When replacing a milestone record, preserve the preceding results in a versioned sibling with its source revision. Link both from the [documentation guide](docs/README.md). Report batch decisions separately from public example counts, per-process comparisons and direct kernel controls. State the tested revision or lock digest, host, exclusions and whether any public distribution took place. The replay suite prints and checks the decision and kernel counts for the active suite and each measured public plan row against the current validation page. Investigate a change in dependencies or status before updating a row.
 
 ## Review the public tree
 
@@ -53,10 +53,11 @@ Run these checks from the repository root after staging the intended files.
 ```sh
 git diff --cached --check
 git diff --cached --stat
+python3 -B .github/scripts/test_check_docs.py
 python3 .github/scripts/check_docs.py
 ```
 
-The checker reads the Git index. Use Python 3.11 or later. It checks the documented inline link style, simple heading anchors, fenced blocks and selected publication hazards. It cannot approve a mathematical argument, detect all sensitive content or test remote links. Use relative inline links to tracked files and simple headings for anchors. Review rendered tables and formulas in the target viewer.
+The checker reads the Git index. Use Python 3.11 or later. It checks inline links, unique simple heading anchors, fenced blocks and selected publication hazards. It also compares the staged review inputs with their digests and the lock summary in the current validation record. It cannot approve a mathematical argument, detect all sensitive content or test remote links. Use relative inline links to tracked files and simple headings for anchors. Review rendered tables and formulas in the target viewer.
 
 Report which checks you ran and list any skipped cases. Review changes to a verifier, a locked statement or its acceptance policy separately from a proposed proof.
 
