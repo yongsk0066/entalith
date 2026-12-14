@@ -21,6 +21,8 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 | [Validation for 0.1.0](VALIDATION-010.md) | First authored contracts, independent goals and offline review |
 | [Validation for 0.0.5](VALIDATION-005.md) | First tagged source release and replay controls |
 | [Validation for 0.0.1](VALIDATION-001.md) | Original baseline and policy controls |
+| [Change a Rust program](../experiments/status/README.md) | Build a standalone crate and locate a wrong return after changing one line |
+| [Assemble a program](../experiments/execution/README.md#assemble-your-own-file) | Supply independent bytes and replay two different effects of a trap |
 | [Check a Wasm trace](LANGUAGE.md#write-an-execution-trace) | Try a store followed by a trap on an unregistered file |
 | [Wasm invocation](TARGET.md) | Compare the finite and universal claims, the binary grammar and the two-call frame condition |
 | [Execution studies](../experiments/execution/README.md) | Recheck edits, measure proof sharing and compare against another engine |

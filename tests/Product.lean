@@ -71,10 +71,10 @@ example : readI32.read (Octets.pack [0xff, 0xff, 0xff, 0xff, 0x77]) = none := rf
 example : readU32.read (Octets.pack [0xff, 0xff, 0xff, 0xff, 0x0f]) = some (0xffffffff, 1) := rfl
 example : readU32.read (Octets.pack [0x80]) = none := rfl
 
-example : (instruction 0x2d).read (Octets.pack [0, 128, 128, 128, 128, 16]) = none := rfl
-example : (instruction 0x2d).read (Octets.pack [0, 128, 128, 128, 128, 128, 0]) = none := rfl
-example : (instruction 0x20).read (Octets.pack [3]) = none := rfl
-example : (instruction 0x36).read (Octets.pack [0, 0]) = none := rfl
+example : (instruction true 0x2d).read (Octets.pack [0, 128, 128, 128, 128, 16]) = none := rfl
+example : (instruction true 0x2d).read (Octets.pack [0, 128, 128, 128, 128, 128, 0]) = none := rfl
+example : (instruction true 0x20).read (Octets.pack [3]) = none := rfl
+example : (instruction true 0x36).read (Octets.pack [0, 0]) = none := rfl
 example : valid {code with body := [.add]} = false := rfl
 example : valid {code with setup := [.const 0, .brIf]} = false := rfl
 example : valid {code with finish := []} = false := rfl

@@ -178,5 +178,48 @@ def payload (n : Nat) : Grammar Nat where
     · rintro ⟨xs,ok,⟨rfl,rfl⟩,rfl⟩
       rw [drop_prepend ok, ite_eq_right (Nat.ne_of_gt nz), take_prepend ok]
 
+/-- A document may inspect the end marker. A prefix grammar cannot do
+    this, because its law must hold for *every* nonempty suffix. -/
+structure Document (α : Type) where
+  accepts : α → List Nat → Prop
+  parse : Nat → Option α
+  recognized : ∀ src a, parse src = some a ↔
+    ∃ xs, encode xs = some src ∧ accepts a xs
+
+/-- An optional final production. Absence requires end of input. Once
+    a single byte remains, a failed or partial trailer cannot be ignored. -/
+def withTrailer (start : Grammar α) (absent : α → β) (tail : α → Grammar β)
+    (nonempty : ∀ a, (tail a).parse 1 = none) : Document β where
+  accepts b xs := (∃ a, start.accepts a xs ∧ absent a = b) ∨
+    (thenRead start tail).accepts b xs
+  parse src := do
+    let (a, r) ← start.read src
+    if r = 1 then some (absent a) else (tail a).parse r
+  recognized src b := by
+    have split :
+        (do let (a, r) ← start.read src
+            if r = 1 then some (absent a) else (tail a).parse r) = some b ↔
+        (∃ a, start.parse src = some a ∧ absent a = b) ∨
+          (thenRead start tail).parse src = some b := by
+      cases h : start.read src with
+      | none => simp [parse, thenRead, h]
+      | some pair =>
+        obtain ⟨a, r⟩ := pair
+        by_cases endOfInput : r = 1
+        · subst r
+          have empty := nonempty a
+          unfold parse at empty
+          simp [parse, thenRead, h, empty]
+        · simp [parse, thenRead, h, endOfInput]
+    rw [split, recognized]
+    constructor
+    · rintro (⟨a, ok, eq⟩ | ⟨xs, enc, ok⟩)
+      · obtain ⟨xs, enc, h⟩ := (start.recognized src a).mp ok
+        exact ⟨xs, enc, .inl ⟨a, h, eq⟩⟩
+      · exact ⟨xs, enc, .inr ok⟩
+    · rintro ⟨xs, enc, (⟨a, h, eq⟩ | ok)⟩
+      · exact .inl ⟨a, (start.recognized src a).mpr ⟨xs, enc, h⟩, eq⟩
+      · exact .inr ⟨xs, enc, ok⟩
+
 end Grammar
 end Entalith.Octets

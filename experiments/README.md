@@ -20,7 +20,9 @@ python3 experiments/finite.py
 
 ## Execution studies
 
-Follow the [execution instructions](execution/README.md) to replay exact joins, compare changed traces and exercise 15,701 binaries against Node. To write a first contract without compiling Rust, try an [unregistered module](../docs/LANGUAGE.md#write-an-execution-trace) or [extract either measured image](../docs/TARGET.md#replay).
+Follow the [execution instructions](execution/README.md) to replay exact joins, compare changed traces and exercise 17,016 binaries against Node. To write a first contract without compiling Rust, try an [unregistered module](../docs/LANGUAGE.md#write-an-execution-trace) or [extract either measured image](../docs/TARGET.md#replay).
+
+For a complete source change outside Qristal, [build a standalone Rust crate](status/README.md) and check how changing the order of two operations affects the contract.
 
 ## Architecture studies
 

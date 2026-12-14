@@ -26,25 +26,25 @@ def groups (signed : Bool) : Nat → Grammar Nat
 def readU32 := groups false 5
 def readI32 := groups true 5
 
-def localIndex : Grammar Local := do
+def localIndex (extra : Bool) : Grammar Local := do
   match ← byte with
   | 0 => pure .l0
   | 1 => pure .l1
-  | 2 => pure .l2
+  | 2 => if extra then pure .l2 else reject
   | _ => reject
 
 private def word (p : Grammar Nat) : Grammar Word := do
   let x ← p
   if h : x < 2^32 then pure ⟨x,h⟩ else reject
 
-/-- One unshared memory, natural byte alignment, three i32 locals.
+/-- Two i32 arguments and at most one additional i32 local.
     A label, local index or alignment uses a single byte here. -/
-def instruction (opcode : Nat) : Grammar Op := do
+def instruction (extra : Bool) (opcode : Nat) : Grammar Op := do
   match opcode with
   | 0x41 => return .const (← word readI32)
-  | 0x20 => return .get (← localIndex)
-  | 0x21 => return .set (← localIndex)
-  | 0x22 => return .tee (← localIndex)
+  | 0x20 => return .get (← localIndex extra)
+  | 0x21 => return .set (← localIndex extra)
+  | 0x22 => return .tee (← localIndex extra)
   | 0x71 => return .band
   | 0x6a => return .add
   | 0x73 => return .bxor
@@ -54,23 +54,39 @@ def instruction (opcode : Nat) : Grammar Op := do
   | 0x3a => literal [0]; return .store8 (← word readU32)
   | _ => reject
 
-/-- Body length bounds the number of opcodes including the terminator.
-    Every command consumes at least its opcode, even with no immediate. -/
-def sequence (stop : Nat) : Nat → Grammar (List Op)
+inductive Delimiter where
+  | block | stop
+
+/-- Consume a run of ordinary instructions and its delimiter. Every
+    instruction consumes at least one byte, even with no immediate. -/
+def sequence (extra : Bool) : Nat → Grammar (List Op × Delimiter)
   | 0 => reject
   | fuel+1 => do
-    let opcode ← byte
-    if opcode = stop then return []
-    let op ← instruction opcode
-    return op :: (← sequence stop fuel)
+    match ← byte with
+    | 0x0b => return ([], .stop)
+    | 0x02 => literal [0x40]; return ([], .block)
+    | opcode =>
+      let op ← instruction extra opcode
+      let (rest, delim) ← sequence extra fuel
+      return (op :: rest, delim)
 
-/-- A single empty-typed block between two instruction lists. Stack
-    validation is a separate pass over the resulting syntax tree. -/
+def localVector : Grammar Bool := do
+  match ← byte with
+  | 0 => pure false
+  | 1 => literal [1, 0x7f]; pure true
+  | _ => reject
+
+/-- A straight-line function has empty setup and body. Otherwise
+    there is exactly one empty-typed block. No nested or later block
+    may be mistaken for the end of the body or the function. -/
 def expression (len : Nat) : Grammar Code := do
-  let setup ← sequence 0x02 len
-  literal [0x40]
-  let body ← sequence 0x0b len
-  let finish ← sequence 0x0b len
-  return ⟨setup, body, finish⟩
+  let extra ← localVector
+  let (first, delim) ← sequence extra len
+  match delim with
+  | .stop => return ⟨[], [], first⟩
+  | .block =>
+    let (body, .stop) ← sequence extra len | reject
+    let (finish, .stop) ← sequence extra len | reject
+    return ⟨first, body, finish⟩
 
 end Entalith.Wasm

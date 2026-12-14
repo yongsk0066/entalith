@@ -23,7 +23,8 @@ private def compare (row : Edit) : IO Json := do
     (Invocation.ascii base.target.name) base.image prior |
     throw (IO.userError "could not save prefix")
   let some next := interpret row.changed |
-    return Json.mkObj [("path", toJson "input"),("ok",toJson false)]
+    return Json.mkObj [("path", toJson "input"),("ok",toJson false),
+      ("fresh",toJson 0),("incremental",toJson 0)]
   let build := Invocation.ascii next.target.build
   let name := Invocation.ascii next.target.name
   let events := next.target.events
@@ -32,7 +33,12 @@ private def compare (row : Edit) : IO Json := do
   let actual := recheck point build name next.image events rest
   let clean := check name next.image events
   unless actual == clean do throw (IO.userError "clean and incremental checks disagree")
-  return Json.mkObj [("path", toJson (if reused then "resume" else "clean")),("ok",toJson clean)]
+  let fresh := match start name next.image with
+    | none => 0
+    | some (c, m) => attempts c m events
+  let incremental := if reused then attempts point.code point.current rest else fresh
+  return Json.mkObj [("path", toJson (if reused then "resume" else "clean")),("ok",toJson clean),
+    ("fresh",toJson fresh),("incremental",toJson incremental)]
 
 def main (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected edits file")

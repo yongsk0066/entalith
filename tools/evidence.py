@@ -52,7 +52,8 @@ def _finish(ws: Workspace, item: Submission, result: dict) -> dict:
             packed = "1" + item.artifact[::-1].hex()
             if not code and result["model"]["packed_hex"] != packed:
                 raise ReviewError("elaborated image differs from the supplied bytes")
-            report["matched_image"] = "goal SHA-256"
+            if approved:
+                report["matched_image"] = "goal SHA-256"
         elif not code and result.get("matched_image") != ws.review.challenges[target]["image"]:
             raise ReviewError("missing artifact comparison")
     return report

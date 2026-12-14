@@ -7,7 +7,7 @@ Entalith is an experimental verification language for composing evidence about e
 
 **Two different words can justify one answer.** Suppose the possible readings are `01` and `10`. Neither bit is fixed, yet their XOR is always `1`. [This contract](contracts/parity.ent) proves the public answer and supplies a feasible input. A [separate Lean proof](proofs/Observation.lean) shows why claiming a unique word would fail.
 
-**0.2.0.** You can now check a [sequence of calls](docs/LANGUAGE.md#write-an-execution-trace) on your own Wasm file within a [small, specified fragment](docs/TARGET.md#supported-binary-grammar). The verifier models memory writes, growth, returns and traps. Two compiled examples also have proofs for every input under explicit host assumptions. The language and bundle format remain experimental.
+**0.2.0.** You can now check a [sequence of calls](docs/LANGUAGE.md#write-an-execution-trace) on your own Wasm file within a [small, specified fragment](docs/TARGET.md#supported-binary-grammar). [Two short programs](experiments/execution/README.md#assemble-your-own-file) show why the order of a load and a store matters when a call traps. [Change a Rust program](experiments/status/README.md) and see where the old trace fails. Two Qristal wrappers also have proofs for every input under explicit host assumptions. The language and bundle format remain experimental.
 
 [Language](docs/LANGUAGE.md) · [Offline audit](docs/AUDIT.md) · [Validation](docs/VALIDATION.md) · [Roadmap](docs/ROADMAP.md) · [All documentation](docs/README.md)
 

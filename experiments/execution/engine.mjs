@@ -41,7 +41,7 @@ function exercise(binary, name, tally) {
 
 let index = 0;
 const groups = {};
-for (const {name, bytes, mutate} of inputs) {
+for (const {name, bytes, mutate, accepted} of inputs) {
   const family = mutate ? name : 'boundaries';
   const tally = groups[family] ??= {
     files: 0, bothInvalid: 0, outsideButValid: 0, instantiationFailed: 0,
@@ -54,6 +54,7 @@ for (const {name, bytes, mutate} of inputs) {
     const valid = WebAssembly.validate(binary);
     const location = family + ' bit ' + bit + ' row ' + index;
     if (mutate && bit === -1) assert.match(expected, /^\[/, location);
+    if (accepted !== undefined) assert.equal(expected !== 'outside', accepted, location);
     tally.files++;
     if (expected === 'outside') {
       if (valid) tally.outsideButValid++;

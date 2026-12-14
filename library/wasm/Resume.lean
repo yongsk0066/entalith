@@ -50,8 +50,37 @@ theorem recheck_eq (s : Checkpoint) (build name : List Nat)
 
 theorem recheck_iff (s : Checkpoint) (build name : List Nat)
     (image : Nat) (events rest : List Event) :
-    recheck s build name image events rest = true ↔ Contract build name image events := by
+    recheck s build name image events rest = true ↔
+      InProfile name image ∧ Contract build name image events := by
   rw [recheck_eq]
-  exact ⟨verified build name image events, complete⟩
+  exact ⟨checked build name image events, fun h => complete h.1 h.2⟩
+
+/-- Number of event transitions attempted, including the first failure.
+    This counts neither decoding nor proof checking. -/
+def attempts (c : Code) (m : Memory) : List Event → Nat
+  | [] => 0
+  | e :: es =>
+    match advance c m e with
+    | none => 1
+    | some next => attempts c next es + 1
+
+theorem attempts_append {c : Code} {m mid : Memory} {xs : List Event}
+    (ran : scan c m xs = some mid) (ys : List Event) :
+    attempts c m (xs ++ ys) = xs.length + attempts c mid ys := by
+  induction xs generalizing m with
+  | nil =>
+    have eq := Option.some.inj ran
+    rw [eq, List.nil_append, List.length_nil, Nat.zero_add]
+  | cons e es ih =>
+    obtain ⟨n,h,rest⟩ := Option.bind_eq_some_iff.mp ran
+    simp only [List.cons_append, List.length_cons, attempts, h, ih rest,
+      Nat.succ_add, Nat.add_succ]
+
+/-- A matching checkpoint skips exactly its successful prefix, even
+    when the changed suffix fails before reaching its last event. -/
+theorem Checkpoint.saved (s : Checkpoint) (rest : List Event) :
+    attempts s.code s.initial (s.prior ++ rest) =
+      s.prior.length + attempts s.code s.current rest :=
+  attempts_append s.reached rest
 
 end Entalith.Wasm.Trace

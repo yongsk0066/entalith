@@ -4,7 +4,7 @@ namespace Entalith.Wasm
 open Octets
 
 /-- The supported shape has one binary i32 function, one unshared memory
-    without a maximum and one active segment. No imports or start function. -/
+    without a maximum and at most one active segment. No imports or start function. -/
 structure Module where
   pages : Nat
   code : Code
@@ -45,37 +45,62 @@ def sectionOf {α : Type} (id : Nat) (contents : Grammar α) : Grammar α := do
 def allowedName (name : List Nat) : Bool :=
   !name.isEmpty && name != [109,101,109,111,114,121] && name.all (fun b => 32 ≤ b && b < 127)
 
-/-- The relational interpretation of this grammar uses concatenation,
-    exact lengths and terminal bytes. It never calls the packed decoder.
-    Fixed vectors have one accepted spelling. Numeric immediates, names,
-    section sizes, body size and segment fields have their own grammars. -/
-def binary (name : List Nat) : Grammar Module := do
-  if !allowedName name then reject else pure ()
-  literal [0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]
+def magic : Grammar Unit := literal [0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]
+
+def signature : Grammar Unit := do
   sectionOf 1 (literal [1, 0x60, 2, 0x7f, 0x7f, 1, 0x7f])
   sectionOf 3 (literal [1, 0])
-  sectionOf 4 (literal [1, 0x70, 1, 1, 1])
-  let pages ← sectionOf 5 do
+
+def allocation : Grammar Nat := do
+  -- An unused funcref table is emitted by some compilers.
+  match ← byte with
+  | 4 =>
+    framed (fun _ => literal [1, 0x70, 1, 1, 1])
+    literal [5]
+  | 5 => pure ()
+  | _ => reject
+  framed fun _ => do
     literal [1, 0]
     let n ← readU32
     if n ≤ 65536 then pure n else reject
+
+def exports (name : List Nat) : Grammar Unit := do
+  if !allowedName name then reject else pure ()
   sectionOf 7 do
     literal [2, 6, 109, 101, 109, 111, 114, 121, 2, 0]
     let size ← readU32
     lengthIs size (literal name)
     literal [0, 0]
-  let code ← sectionOf 10 do
+
+def codeSection : Grammar Code :=
+  sectionOf 10 do
     literal [1]
-    framed fun size => do
-      literal [1, 1, 0x7f]
-      expression size
-  sectionOf 11 do
-    literal [1, 0, 0x41]
-    let base ← readI32
-    literal [0x0b]
-    let len ← readU32
-    let data ← payload len
-    return ⟨pages,code,base,len,data⟩
+    framed expression
+
+/-- The relational interpretation of this grammar uses concatenation,
+    exact lengths and terminal bytes. It never calls the packed decoder.
+    Fixed vectors have one accepted spelling. Numeric immediates, names,
+    section sizes, body size and segment fields have their own grammars. -/
+def sections (name : List Nat) : Grammar (Nat × Code) := do
+  magic
+  signature
+  let pages ← allocation
+  exports name
+  return (pages, ← codeSection)
+
+/-- A missing data section leaves zeroed memory. Normalize absence to
+    an empty segment at zero, even when there are zero initial pages. -/
+def binary (name : List Nat) : Document Module :=
+  withTrailer (sections name)
+    (fun (pages, code) => ⟨pages, code, 0, 0, 1⟩)
+    (fun (pages, code) => sectionOf 11 do
+      literal [1, 0, 0x41]
+      let base ← readI32
+      literal [0x0b]
+      let len ← readU32
+      let data ← payload len
+      return ⟨pages, code, base, len, data⟩)
+    (by rintro ⟨_, _⟩; rfl)
 
 def decodeModule (name : List Nat) (bytes : Nat) : Option Module := do
   let m ← (binary name).parse bytes
@@ -100,7 +125,7 @@ theorem decoded_iff (name : List Nat) (src : Nat) (m : Module) :
       exact ⟨xs,enc,ok,(checked_iff m.code).mp (by assumption)⟩
     · contradiction
   · rintro ⟨xs,enc,syntaxOk,typing⟩
-    exact Option.bind_eq_some_iff.mpr ⟨m, ((binary name).correspondence enc m).mpr syntaxOk,
+    exact Option.bind_eq_some_iff.mpr ⟨m, ((binary name).recognized src m).mpr ⟨xs, enc, syntaxOk⟩,
       by simp [(checked_iff m.code).mpr typing]⟩
 
 theorem decoder_correspondence (name : List Nat) {xs : List Nat} {src : Nat}

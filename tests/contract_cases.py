@@ -319,13 +319,13 @@ def trace_cases(review, case, tiny):
     fixed["events"][0][3] = 43
     submit("wasm-new-byte", n.replace("returns 42", "returns 43"), fixed, tiny[:-1] + b"+")
     for key, index, old, new, event, reason in [
-        ("wasm-rollback", 3, "equals 3", "equals 0", ["byte", 65535, 0], "byte is out"),
+        ("wasm-rollback", 3, "equals 3", "equals 0", ["byte", 65535, 0], "expected 0, observed 3"),
         ("wasm-no-trap", 2, "trap 65535 259", "call 65535 259 returns 0",
-         ["call", 65535, 259, 0], "expected return"),
-        ("wasm-false-trap", 0, "call 0 12 returns 42", "trap 0 12", ["trap", 0, 12], "did not trap"),
+         ["call", 65535, 259, 0], "expected return 0, observed a trap"),
+        ("wasm-false-trap", 0, "call 0 12 returns 42", "trap 0 12", ["trap", 0, 12], "did not trap, returned 42"),
         ("wasm-grow", 4, "grow 1", "grow 65536", ["grow", 65536], "growth exceeds"),
         ("wasm-oob", 6, "write 65536", "write 131072", ["write", 131072, 255], "write is out"),
-        ("wasm-pages", 4, "grow 1", "pages 2", ["pages", 2], "page count"),
+        ("wasm-pages", 4, "grow 1", "pages 2", ["pages", 2], "page count 2, observed 1"),
     ]:
         raw = deepcopy(edge.description)
         raw["events"][index] = event
@@ -335,7 +335,7 @@ def trace_cases(review, case, tiny):
     broken = deepcopy(session.description)
     broken["events"][7] = ["write", 1048576, 0]
     broken_source = replace(s, "write 1049345 value 77", "write 1048576 value 0")
-    submit("wasm-table", broken_source, broken, data, 1, "expected return")
+    submit("wasm-table", broken_source, broken, data, 1, "expected return 28, observed 29")
     for i in (8, 9):
         broken["events"][i][-1] = 29
     broken["events"][10][-1] = 0

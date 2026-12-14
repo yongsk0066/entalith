@@ -18,7 +18,7 @@ sh tools/check.sh --individual --report "$work/local.json"
 sh tools/check.sh --qristal "$q" --individual --report "$work/full.json"
 ```
 
-The [review lock](../review/inputs.toml) has SHA-256 `b26809ae56632758264efe164005aabc71cef343fcace007cfc4b9b3b3db0ecd`. It covers 84 local inputs, including 76 Lean modules. The [registry](../review/challenges.toml) contains 16 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
+The [review lock](../review/inputs.toml) has SHA-256 `a8f4f2b080947d9c12e9c6d114f5e0a5b5432be3313cc46d4fe405e41421ad55`. It covers 85 local inputs, including 77 Lean modules. The [registry](../review/challenges.toml) contains 16 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
 
 [The runner](../tools/check.sh) builds the library, checks [Core controls](../tests/Core.lean), replays Core with `leanchecker --fresh` and runs the plan suite, contract suite, paired authoring experiments, [checksum study](../experiments/checksum/README.md) and [join and checkpoint controls](../experiments/execution/README.md). The two JSON reports for the full run are `full.json` and `full.json.contracts.json`. The launcher compiles the remaining reviewed modules on demand. The suite replays the relevant declarations in fresh kernels and checks the CLI in separate processes. The local plan suite checks 16 public plans and the full run checks 19. Both add five `--artifact` invocations using real files, including the text output for a match and a mismatch. We also extracted [Core alone](CORE.md#build-and-check) from the committed tree, built it and repeated its checks. The Core sources are identical to the 0.0.1 baseline. No adjacent application tree or extra Lake package is needed.
 
@@ -37,8 +37,8 @@ The full run used a fresh local clone and Git objects from the public upstream r
 | S10 | [Factor and contradiction certificates](SEMANTICS.md#public-observations), a proved observation bridge, branch expansion and reviewed imports | The union must have a sample. Each branch must show agreement or impossibility |
 | S11 | [Check, verify, explain and audit](AUDIT.md), including fresh verification and full packet comparison | Preinstalled approved checkout and toolchain. No proof cache or authorship guarantee |
 | S12 | [Paired authoring](../experiments/authoring/README.md), [exhaustive small models](#contract-controls), real Wasm comparison and missing-branch repair | A finite study. Human effort and independent crate validation remain open |
-| S13 | [Bidirectional parsing and typing](TARGET.md#supported-binary-grammar). [Engine comparison](../experiments/execution/README.md#binary-comparison) on 15,701 files | The relational grammar and step rules are the formal reference. Conformance to the complete standard remains outside the proof |
-| S14 | [Evaluator correspondence](TARGET.md#evaluation-and-traps), [two-call composition](TARGET.md#two-calls) and [exact joins](../experiments/execution/README.md#branch-joins) | Loop-free code. Growth can succeed. A separate branch fixture measures proof replay |
+| S13 | [Bidirectional parsing and typing](TARGET.md#supported-binary-grammar). [Engine comparison](../experiments/execution/README.md#binary-comparison) on 17,016 files | The relational grammar and step rules are the formal reference. Conformance to the complete standard remains outside the proof |
+| S14 | [Evaluator correspondence](TARGET.md#evaluation-and-traps), [two-call composition](TARGET.md#two-calls) and [exact joins](../experiments/execution/README.md#branch-joins) | Loop-free code. Growth can succeed. [Four Wasm paths](../tests/Invocation.lean) use one continuation. A separate integer fixture measures proof replay |
 | S15 | [Compiled accumulator](MEASUREMENTS.md#stateful-accumulation) stores a byte. An unregistered [boundary trace](LANGUAGE.md#write-an-execution-trace) observes a store before a trap | No compiler refinement or production QR invocation |
 | S16 | [Checkpoint theorem](../library/wasm/Resume.lean), [14 edit comparisons](../experiments/execution/README.md#editing-a-trace), stale packets rejected | Fixed ABI and review. Cross-version proof reuse remains open |
 
@@ -60,7 +60,8 @@ The [case definitions](../tests/contract_cases.py) specify the expected reason a
 - **Feasibility.** In the [gate](../contracts/gate.ent) the first branch supplies a witness and the second derives $0=1$. Exchanging branch order succeeds only with a matching goal. Omitting the refutation leaves an open slot. A zero combination, an incorrect row, a stale stamp, every branch empty and a claimed contradiction for a real competing answer all fail.
 - **Handoff.** Six forged successes replace a witness, omit a branch, inject a host command, change an exposure, alter image bytes or substitute an invalid contradiction. The controls recompute the submitted digest. Fresh replay refuses all six. Another 21 packet controls change JSON structure, size, format, assumptions, dependencies, types, reported terms or source identity. Exact external goal, source and artifact comparisons are tested separately.
 - **Isolation.** In `--individual` mode the contract CLI runs outside the checkout with an unrelated Lean environment, a decoy Python module and only a Python interpreter on the parent search path. Verification and audit use the selected Lean installation. A macOS run with network access denied audited recovery and a separately rebuilt product image. Tests do not provide a general sandbox.
-- **Execution.** [The seven-step proof](../contracts/product.ent) reaches 2,238 statement and 2,463 total declarations. [Repeat](../contracts/repeat.ent) reaches 2,242 and 2,611. [Accumulate](../contracts/accumulate.ent) reaches 2,243 and 2,630. Each two-call derivation has 11 steps. The [session](../contracts/session.ent) and [neighbor](../contracts/neighbor.ent) traces each use one specialized rule with 2,236 statement and 2,371 total declarations. They share declarations but carry different data. No product or accumulator declaration occurs in the trace proofs.
+- **Execution.** [The seven-step proof](../contracts/product.ent) reaches 2,272 statement and 2,495 total declarations. [Repeat](../contracts/repeat.ent) reaches 2,276 and 2,637. [Accumulate](../contracts/accumulate.ent) reaches 2,277 and 2,656. Each two-call derivation has 11 steps. The [session](../contracts/session.ent) and [neighbor](../contracts/neighbor.ent) traces each use one specialized rule with 2,269 statement and 2,402 total declarations. They share declarations but carry different data. No product or accumulator declaration occurs in the trace proofs.
+- **New programs.** In addition to the table, [two assembler outputs](../experiments/execution/README.md#assemble-your-own-file) differ at a page boundary. Both verify and both fail with the other's byte. Eight binary edits check the reported location of a decoding or typing failure. A [standalone Rust crate](../experiments/status/README.md) supplies two more images. The first trace fails on the second image even with an updated digest and label. The revised trace verifies and audits.
 - **Limits.** A valid trace reaches all three limits together with a 1,024-byte image, 128 operations and 16 events. Another operation or event fails, as do an uninstantiable segment and an invalid stack. A changed digest is rejected before execution. Even with a new matching digest an unsupported operation or trailing zero fails. A type-only run can accept the shape of an incorrect return. The [controls](../tests/test_language.py) exercise these separately from the counted matrix.
 
 ### Precision of the proof route
@@ -101,7 +102,7 @@ Each row gives the file, the requested proposition, decision, applied rules, dec
 | [loose](../examples/loose.ent) | `Reader.BoundsLimit` | Accepted | 6 | 40 | 154 | None |
 | [net](../examples/net.ent) | `Graph.Minimum` | Accepted | 4 | 153 | 1,678 | propext, Quot.sound |
 | [paused](../examples/paused.ent) | `Reader.GlobalBytes` | Open | 5 | 35 | 107 | None |
-| [product](../examples/product.ent) | `Product.Contract` | Accepted | 7 | 2,238 | 2,463 | propext, Quot.sound |
+| [product](../examples/product.ent) | `Product.Contract` | Accepted | 7 | 2,272 | 2,495 | propext, Quot.sound |
 | [protocol](../examples/protocol.ent) | `Publication.Release` | Accepted | 14 | 509 | 846 | propext, Quot.sound |
 | [repair](../examples/repair.ent) | `Reader.GlobalBytes` | Accepted | 5 | 35 | 122 | None |
 | [sensor](../examples/sensor.ent) | `Sensor.Status` | Accepted | 3 | 114 | 211 | None |
@@ -114,8 +115,8 @@ The five completed reader routes share exactly the same statement dependency set
 
 | Suite | Cases | Accepted | Rejected | Open | Invalid | Axiom checks | Replay roots | Reachable declarations |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Local | 97 | 22 | 41 | 17 | 17 | 153 | 136 | 3,512 |
-| With Qristal | 102 | 25 | 42 | 18 | 17 | 171 | 154 | 3,680 |
+| Local | 97 | 22 | 41 | 17 | 17 | 158 | 141 | 3,583 |
+| With Qristal | 102 | 25 | 42 | 18 | 17 | 176 | 159 | 3,749 |
 
 The full suite adds three upstream successes, a changed graph and a missing net-flow check. Counts include whitespace variants and test-only registrations. The public files alone yield 18 approvals and one open plan. An accepted conflict is a proof that two distinct outputs are possible. The [four plan exit codes](REPLAY.md#read-a-report) describe the submitted derivation. A rejected derivation does not establish the negation of its goal.
 

@@ -187,7 +187,7 @@ conclude evidence;
 
 Try two changes. Changing `equals 3` to `equals 0` in the source alone disagrees with the independent event. Changing the expectation on both sides asks a new question. The kernel rejects that trace at the fourth event. Neither attempt proves a rollback. [Execution edits](../experiments/execution/README.md#editing-a-trace) also change program bytes, build identity, ABI and table state.
 
-For a compiled example see [an accumulator session](../contracts/session.ent). A finite trace only proves the chosen events. To establish a rule for every permitted prestate and input use a [reviewed two-call contract](TARGET.md#two-calls).
+Try [assembling two programs](../experiments/execution/README.md#assemble-your-own-file) with a different order of reads and writes. The same trap now leaves different bytes. For compiled examples see [an accumulator session](../contracts/session.ent) and [a Rust program changed in one line](../experiments/status/README.md). A finite trace only proves the chosen events. To establish a rule for every permitted prestate and input use a [reviewed two-call contract](TARGET.md#two-calls).
 
 ## Contract grammar
 

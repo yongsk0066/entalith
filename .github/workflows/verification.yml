@@ -55,6 +55,9 @@ jobs:
           bin/entalith audit "$RUNNER_TEMP/session.vproof" --expect goals/session.json \
             --source contracts/session.ent --artifact "$RUNNER_TEMP/wasm/accumulate.wasm"
           node experiments/wasm/check.mjs "$RUNNER_TEMP/wasm"
+      - name: Replay a standalone crate before and after a change of arithmetic
+        if: matrix.suite == 'upstream'
+        run: node experiments/status/check.mjs
       - name: Compare decoded programs with the host engine
         if: matrix.suite == 'upstream'
-        run: python3 -I experiments/execution/decoder.py
+        run: python3 -I experiments/execution/decoder.py --check

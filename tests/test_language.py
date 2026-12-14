@@ -17,6 +17,8 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "experiments/wasm"))
+sys.path.insert(2, str(ROOT / "experiments/execution"))
+from assembled import PROGRAMS
 from images import neighbor
 from contract_cases import cases, goal, image_bytes
 from evidence import BUNDLE_LIMIT, STATUSES, Packet, Submission, pack, run
@@ -287,6 +289,60 @@ class LanguageTests(unittest.TestCase):
             self.assertEqual(r["upstream"]["statement"], r["covered"]["statement"])
             self.assertIn("Qristal.Recovery.geometry_cover_payload", r["upstream"]["dependencies"])
 
+    def test_assembled_traces(self):
+        # Programs from a separate assembler. They have no registered
+        # goals, image constants in Lean or application-specific rules.
+        folder = ROOT / "experiments/execution"
+        items = []
+        for name, (_, binary) in PROGRAMS.items():
+            g = Goal.select(self.review, str(folder / f"{name}.json"))
+            src = (folder / f"{name}.ent").read_text(encoding="ascii")
+            self.assertEqual(g.description["image_sha256"], digest(binary))
+            items.append(Submission(g, src, binary))
+            # Assert the other program's byte after the trap. Editing
+            # both data files gets through matching but fails execution.
+            wrong = deepcopy(g.description)
+            byte = wrong["events"][3]
+            self.assertEqual(byte[:2], ["byte", 65535])
+            old = byte[2]
+            byte[2] = 3 - old
+            new = src.replace(f"byte 65535 equals {old};", f"byte 65535 equals {byte[2]};", 1)
+            items.append(Submission(Goal(wrong, invocation(wrong)), new, binary))
+        reports = run(self.ws, items)
+        for yes, no in zip(reports[::2], reports[1::2], strict=True):
+            self.assertTrue(yes["approved"], yes.get("reason"))
+            self.assertFalse(no["approved"])
+            self.assertEqual(no["span"]["line"], 9)
+            self.assertIn("differs from memory", no["reason"])
+            self.assertNotIn("matched_image", no)
+
+    def test_decode_locations(self):
+        # All files are selected by their own digest. These failures
+        # must come from decoding, independently of the image identity.
+        original = neighbor()
+        item = self.rows["neighbor"].submission
+        requests = []
+        changes = [
+            ("60027f7f", "60027e7f", "sections 1 and 3"),
+            ("0170010101", "0170010102", "section 5"),
+            ("6e65696768", "6e65696769", "section 7"),
+            ("0a150113", "0a150213", "one function body"),
+            ("01017f20", "01017e20", "additional i32 local"),
+            ("20013a", "200136", "instructions"),
+            ("3a0000", "2d0000", "stack height"),
+            ("0b012a", "0b022a", "section 11"),
+        ]
+        for old, new, _ in changes:
+            binary = original.replace(bytes.fromhex(old), bytes.fromhex(new), 1)
+            self.assertNotEqual(binary, original)
+            raw = dict(item.goal.description, image_sha256=digest(binary))
+            requests.append(Submission(Goal(raw, invocation(raw)), item.source, binary))
+        for (_, _, reason), answer in zip(changes, run(self.ws, requests), strict=True):
+            with self.subTest(reason=reason):
+                self.assertEqual(answer["status"], "REJECTED")
+                self.assertIn(reason, answer["reason"])
+                self.assertEqual(answer["span"]["line"], 3)
+
     def test_execution_limits(self):
         # A legal body of 128 operations, and the same program with one
         # extra eqz. Size padding is an actual in-bounds data segment.
@@ -333,6 +389,8 @@ class LanguageTests(unittest.TestCase):
             report = r[name]
             self.assertIn("Entalith.Wasm.Trace.Contract", report["statement"])
             self.assertNotIn("Entalith.Wasm.Trace.verified", report["statement"])
+            self.assertNotIn("Entalith.Wasm.Trace.maxOps", report["statement"])
+            self.assertIn("Entalith.Wasm.Trace.maxOps", report["dependencies"])
             self.assertIn("Entalith.Wasm.Trace.verified", report["dependencies"])
             self.assertFalse(any(n.startswith(("Accumulator.", "Product.", "Reference."))
                                  for n in report["dependencies"]))
@@ -343,6 +401,9 @@ class LanguageTests(unittest.TestCase):
         self.assertEqual(r["wasm-rollback"]["span"]["line"], 9)
         self.assertEqual(r["wasm-rollback"]["checked"], [])
         self.assertEqual(r["wasm-typed"]["status"], "TYPED")
+        self.assertEqual(r["neighbor"]["matched_image"], "goal SHA-256")
+        for key in ("wasm-typed", "wasm-rollback", "wasm-gap", "wasm-short"):
+            self.assertNotIn("matched_image", r[key])
         item = self.rows["neighbor"].submission
         data = pack(item, r["neighbor"])
         for name in ("relabeled", "wasm-new-byte", "wasm-rollback"):
@@ -547,7 +608,10 @@ class LanguageTests(unittest.TestCase):
             packet = outside / "edge.vproof"
             cli(3, "verify", edge, "--expect", identity)
             cli(0, "verify", edge, "--expect", identity, "--artifact", image, "--bundle", packet)
-            self.assertIn("matched embedded image", cli(0, "audit", packet, "--expect", identity))
+            audited = cli(0, "audit", packet, "--expect", identity)
+            self.assertIn("build label hand_v1", audited.splitlines()[0])
+            self.assertIn("matched embedded image", audited.splitlines()[1])
+            self.assertIn(digest(neighbor()), audited.splitlines()[1])
             image.write_bytes(neighbor()[:-1])
             cli(1, "verify", edge, "--expect", identity, "--artifact", image)
             cli(1, "audit", packet, "--expect", identity, "--artifact", image)

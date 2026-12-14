@@ -87,7 +87,14 @@ def execute(args) -> list[dict]:
 
 
 def render(r: dict, explain: bool) -> str:
-    lines = [f"{r['status']}  {r['target']}  {r['goal']}", r["scope"]]
+    lines = [f"{r['status']}  {r['target']}  {r['goal']}"]
+    if "artifact_sha256" in r:
+        origin = r.get("artifact_origin", "supplied")
+        if image := r.get("matched_image"):
+            lines.append(f"matched {origin} image  {image}  {r['artifact_sha256']}")
+        else:
+            lines.append(f"{origin} image SHA-256  {r['artifact_sha256']}")
+    lines.append(r["scope"])
     if r["mode"] == "check":
         lines.append("Types only. Evidence has not been proved.")
     if reason := r.get("reason"):
@@ -111,9 +118,6 @@ def render(r: dict, explain: bool) -> str:
                          f"  ->  {step['result']}")
     elif r["code"] and r.get("checked"):
         lines.append("checked prefix  " + ", ".join(r["checked"]))
-    if image := r.get("matched_image"):
-        origin = r.get("artifact_origin", "supplied")
-        lines.append(f"matched {origin} image  {image}  {r['artifact_sha256']}")
     if "dependencies" in r:
         lines.append(f"closure   {len(r['statement'])} statement, {len(r['dependencies'])} total")
         lines.append("axioms    " + (", ".join(r["axioms"]) or "none"))

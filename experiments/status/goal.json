@@ -1,0 +1,21 @@
+{
+  "format": "entalith.wasm/1",
+  "export": "toggle",
+  "abi": "i32_i32_to_i32",
+  "build": "maskFirst",
+  "image_sha256": "941721552ca339ca44dfcafed614d60b7cf6a81221da25f85b1a88a4a9bb7036",
+  "events": [
+    ["pages", 17],
+    ["byte", 1048576, 0],
+    ["call", 5, 250, 255],
+    ["byte", 1048576, 255],
+    ["call", 256, 1, 0],
+    ["byte", 1048576, 0],
+    ["write", 1048576, 129],
+    ["call", 1, 4294967295, 127],
+    ["byte", 1048576, 127],
+    ["grow", 1],
+    ["call", 128, 1, 0],
+    ["byte", 1048576, 0]
+  ]
+}

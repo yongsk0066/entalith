@@ -1,0 +1,19 @@
+module ConditionalWrite;
+import wasm;
+contract answer = invoke peek abi i32_i32_to_i32 build binaryen134;
+
+trace atEdge {
+  call 0 12 returns 42;
+  byte 0 equals 12;
+  trap 65535 259;
+  byte 65535 equals 0;
+  grow 1;
+  call 65535 259 returns 0;
+  byte 65535 equals 3;
+  write 65536 value 255;
+  call 65535 7 returns 255;
+  call 65535 0 returns 255;
+  byte 65535 equals 7;
+}
+claim done using execute(atEdge);
+conclude done;

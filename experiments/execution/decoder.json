@@ -26,13 +26,31 @@
     "returned": 129,
     "trapped": 71
   },
-  "boundaries": {
-    "files": 274,
-    "bothInvalid": 230,
-    "outsideButValid": 0,
+  "nextByte": {
+    "files": 537,
+    "bothInvalid": 400,
+    "outsideButValid": 112,
     "instantiationFailed": 0,
-    "executed": 44,
-    "returned": 144,
+    "executed": 25,
+    "returned": 80,
+    "trapped": 45
+  },
+  "peek": {
+    "files": 745,
+    "bothInvalid": 592,
+    "outsideButValid": 108,
+    "instantiationFailed": 2,
+    "executed": 43,
+    "returned": 138,
+    "trapped": 77
+  },
+  "boundaries": {
+    "files": 307,
+    "bothInvalid": 245,
+    "outsideButValid": 2,
+    "instantiationFailed": 0,
+    "executed": 60,
+    "returned": 224,
     "trapped": 76
   }
 }

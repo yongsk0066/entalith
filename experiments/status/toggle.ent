@@ -1,0 +1,20 @@
+module Status;
+import wasm;
+contract change = invoke toggle abi i32_i32_to_i32 build maskFirst;
+
+trace updates {
+  pages 17;
+  byte 1048576 equals 0;
+  call 5 250 returns 255;
+  byte 1048576 equals 255;
+  call 256 1 returns 0;
+  byte 1048576 equals 0;
+  write 1048576 value 129;
+  call 1 4294967295 returns 127;
+  byte 1048576 equals 127;
+  grow 1;
+  call 128 1 returns 0;
+  byte 1048576 equals 0;
+}
+claim observed using execute(updates);
+conclude observed;

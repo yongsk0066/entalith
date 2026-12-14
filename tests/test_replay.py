@@ -110,6 +110,8 @@ class ReviewTests(unittest.TestCase):
                 ("encoding/Grammar.lean", "drop src n = r", "True"),
                 ("library/wasm/Execution.lean", "cost ≤ fuel", "cost < fuel"),
                 ("review/Invocation.lean", "cell ≤ i", "Layout.expBase ≤ i"),
+                ("library/wasm/Branch.lean", "| none => False", "| none => True"),
+                ("library/wasm/Decode.lean", "if extra then pure .l2 else reject", "pure .l2"),
                 ("library/wasm/Trace.lean", "observe want (invoke", "observe none (invoke"),
                 ("library/wasm/Resume.lean", "s.build = build", "True"),
                 ("language/Invocation.lean", "actual != want", "false"),
@@ -515,6 +517,9 @@ class ReplayTests(unittest.TestCase):
                           "Entalith.Wasm.Interface.Return.forces", "InvocationControls.product",
                           "InvocationControls.accumulate", "InvocationControls.allowed",
                           "InvocationControls.counterexample", "Entalith.Wasm.Trace.recheck_iff",
+                          "Entalith.Wasm.Trace.Checkpoint.saved", "Entalith.Wasm.Trace.joined_iff",
+                          "InvocationControls.Branch.joined", "InvocationControls.Branch.overwritten",
+                          "InvocationControls.Branch.mismatch",
                           "Entalith.Wasm.Trace.extend_preserves", "Entalith.Wasm.Trace.extend_zero"})
             if CHECKOUT is not None:
                 names.update({"Graph.refuteChanged", "Graph.unbalanced"})

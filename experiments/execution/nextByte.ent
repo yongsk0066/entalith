@@ -1,0 +1,17 @@
+module Boundary;
+import wasm;
+contract next = invoke nextByte abi i32_i32_to_i32 build binaryen134;
+
+trace edge {
+  call 0 12 returns 0;
+  byte 0 equals 12;
+  trap 65535 259;
+  byte 65535 equals 3;
+  grow 1;
+  call 65535 259 returns 0;
+  write 65536 value 255;
+  call 65535 7 returns 255;
+  byte 65535 equals 7;
+}
+claim evidence using execute(edge);
+conclude evidence;

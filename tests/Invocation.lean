@@ -1,5 +1,6 @@
 import proofs.Invocation
 import library.wasm.Resume
+import library.wasm.Branch
 
 namespace InvocationControls
 open Entalith Wasm FieldABI
@@ -72,5 +73,65 @@ example : decodeModule Product.api.name Accumulator.image = none := rfl
 example : decodeModule Accumulator.api.name (Accumulator.image ^^^ (1 <<< (8*143))) = none := rfl
 example : decodeModule Accumulator.api.name (Accumulator.image ^^^ (1 <<< (8*142))) = none := rfl
 example : allowedName [109,101,109,111,114,121] = false := rfl
+
+namespace Branch
+open Trace
+
+-- Two different calls followed by a choice between two distinct writes.
+-- All four paths must support the same second call on their own memory.
+def choices : List Choice :=
+  [(.call 128 2 29, .call 2 128 29), (.write (cell+1) 77, .write (cell+2) 88)]
+
+def second (m : Memory) : Prop :=
+  ∃ last, Effect Accumulator.code m last (.call 1 1 28) ∧ last = m.put cell 28
+
+theorem typed : WellTyped Accumulator.code := (checked_iff _).mp rfl
+
+-- Establish the continuation once, including the entire final memory.
+theorem finish (m : Memory) (pre : Ready m) (amount : m.data cell = 29) : second m := by
+  have run : Accumulator.OneCall := Interface.verify Accumulator.parsed
+    (Accumulator.execution (Product.join Layout.fits) Layout.preserves Product.arithmetic)
+  obtain ⟨v, next, ⟨cost, execution⟩, ⟨value, effect⟩, _⟩ := run m pre 1 1
+  rw [amount] at value
+  have eq : v = 28 := Fin.ext value
+  subst v
+  refine ⟨next, ?_, effect⟩
+  exact ⟨cost, .returned 28 next, execution, rfl⟩
+
+theorem joined : Every Accumulator.code second choices fresh := by
+  apply (joined_iff typed (· = fresh) second choices).mpr _ fresh rfl
+  rintro _ ⟨_, ⟨s, input, call, rfl⟩, write, rfl⟩
+  obtain _ | m := s
+  · exact False.elim input
+  change m = fresh at input
+  subst m
+  have pre : Ready changed := put FieldABI.fresh cell 29 (.inr (Nat.le_refl _))
+  have left := finish _ (put pre (cell+1) 77 (.inr (by omega))) rfl
+  have right := finish _ (put pre (cell+2) 88 (.inr (by omega))) rfl
+  cases call <;> cases write
+  · exact right
+  · exact left
+  · exact right
+  · exact left
+
+-- One infeasible event cannot be discarded. Nor does a write to the
+-- accumulator preserve the same postcondition as a write to a neighbor.
+theorem mismatch : ¬ Every Accumulator.code (fun _ => True)
+    [(.call 128 2 29, .call 128 2 28)] fresh := by
+  rintro ⟨_, n, h, _⟩
+  have impossible := (advance_iff typed _ _ _).mpr h
+  change none = some n at impossible
+  contradiction
+
+theorem overwritten : ¬ Every Accumulator.code second
+    [(.write (cell+1) 77, .write cell 0)] changed := by
+  rintro ⟨_, n, h, last, run, _⟩
+  have eq : changed.put cell 0 = n := Option.some.inj ((advance_iff typed _ _ _).mpr h)
+  subst n
+  have impossible := (advance_iff typed _ _ _).mpr run
+  change none = some last at impossible
+  contradiction
+
+end Branch
 
 end InvocationControls

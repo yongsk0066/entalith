@@ -112,35 +112,49 @@ inductive Contract (build name : List Nat) (image : Nat) (events : List Event) :
   | intro {xs : List Nat} {mod : Module} {m last : Memory}
       (identity : Octets.encode xs = some image)
       (moduleOk : Describes name xs mod)
-      (limit : mod.code.bound ≤ 128)
       (fresh : instantiate mod = some m)
       (observations : Follows mod.code m events last)
 
+/-- The checker has a finite admission policy. The meaning of an
+    execution is independent of that policy. -/
+def maxOps : Nat := 128
+
+def InProfile (name : List Nat) (image : Nat) : Prop :=
+  ∃ mod, decodeModule name image = some mod ∧ mod.code.bound ≤ maxOps
+
 def start (name : List Nat) (image : Nat) : Option (Code × Memory) := do
   let mod ← decodeModule name image
-  if mod.code.bound ≤ 128 then return (mod.code, ← instantiate mod) else none
+  if mod.code.bound ≤ maxOps then return (mod.code, ← instantiate mod) else none
 
 def check (name : List Nat) (image : Nat) (events : List Event) : Bool :=
   ((start name image).bind fun (c,m) => scan c m events).isSome
 
-theorem verified (build name : List Nat) (image : Nat) (events : List Event)
-    (h : check name image events = true) : Contract build name image events := by
+theorem checked (build name : List Nat) (image : Nat) (events : List Event)
+    (h : check name image events = true) : InProfile name image ∧ Contract build name image events := by
   obtain ⟨last,h⟩ := Option.isSome_iff_exists.mp h
   obtain ⟨⟨c,m⟩,init,steps⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨mod,parsed,ready⟩ := Option.bind_eq_some_iff.mp init
   obtain ⟨xs,enc,desc⟩ := (decoded_iff name image mod).mp parsed
-  change (if mod.code.bound ≤ 128 then _ else none) = some (c,m) at ready
+  change (if mod.code.bound ≤ maxOps then _ else none) = some (c,m) at ready
   split at ready
   · obtain ⟨mem,fresh,pair⟩ := Option.bind_eq_some_iff.mp ready
     cases pair
-    exact .intro enc desc (by assumption) fresh ((scan_iff desc.2 _ _ _).mp steps)
+    exact ⟨⟨mod, parsed, by assumption⟩, .intro enc desc fresh ((scan_iff desc.2 _ _ _).mp steps)⟩
   · contradiction
 
+theorem verified (build name : List Nat) (image : Nat) (events : List Event)
+    (h : check name image events = true) : Contract build name image events :=
+  (checked build name image events h).2
+
 theorem complete {build name : List Nat} {image : Nat} {events : List Event}
-    (h : Contract build name image events) : check name image events = true := by
+    (admitImage : InProfile name image) (h : Contract build name image events) :
+    check name image events = true := by
   cases h with
-  | @intro xs mod m last enc desc bound fresh follows =>
+  | @intro xs mod m last enc desc fresh follows =>
+    obtain ⟨decoded, ok, bound⟩ := admitImage
     have accepted := (decoder_correspondence name enc mod).mpr desc
+    have eq := Option.some.inj (ok.symm.trans accepted)
+    subst decoded
     have ran := (scan_iff desc.2 m last events).mpr follows
     simp [check, start, accepted, bound, fresh, ran]
 

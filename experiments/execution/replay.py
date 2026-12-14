@@ -77,6 +77,10 @@ def compare(review, prefix, first, second):
     for (base, edit, keep, route), line in zip(EDITS, lines, strict=True):
         probe = json.loads(line)
         result = clean[edit]
+        full = probe.pop("fresh")
+        incremental = probe.pop("incremental")
+        if full - incremental != (keep if route == "resume" else 0):
+            raise ValueError(f"wrong event count for {edit} at {keep}")
         if probe != {"ok": result["approved"], "path": route}:
             raise ValueError(f"prefix mismatch for {edit} at {keep}")
         item = items[edit].submission
@@ -90,6 +94,7 @@ def compare(review, prefix, first, second):
         if bound != (base == edit):
             raise ValueError(f"stale or missing approval for {edit}")
         rows.append({"from": base, "to": edit, "proposed_events": keep, "route": route,
+                     "fresh_events": full, "incremental_events": incremental,
                      "verdict": result["status"], "original_packet_matches": bound})
     return rows
 

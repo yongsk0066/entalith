@@ -64,25 +64,67 @@ def read (doc : Document) (input : Input) : Checked Model := do
 
 def failure := "trace verification failed"
 
+/-- Reuse the actual productions to locate a rejected section. This
+    path supplies text only and never constructs or accepts a module. -/
+private def imageIssue (name : String) (image : Nat) : String := Id.run do
+  let some (_, cur) := Wasm.magic.read image |
+    return "expected the Wasm magic and version 1"
+  let some (_, cur) := Wasm.signature.read cur |
+    return "expected one (i32, i32) -> i32 function in sections 1 and 3"
+  let some (_, cur) := Wasm.allocation.read cur |
+    return "expected section 5 with one unshared memory, optionally after a one-entry table"
+  let some (_, cur) := (Wasm.exports (ascii name)).read cur |
+    return s!"expected section 7 with only memory and {name} exported, in that order"
+  let some (code, _) := Wasm.codeSection.read cur |
+    let body : Octets.Grammar Nat := do
+      Octets.Grammar.literal [10]
+      let _ ← readU32
+      Octets.Grammar.literal [1]
+      readU32
+    let some (_, atLocals) := body.read cur |
+      return "expected one function body in code section 10"
+    if (localVector.read atLocals).isNone then
+      return "expected zero or one additional i32 local in code section 10"
+    return "check instructions, local indices, block structure and sizes in code section 10"
+  if !valid code then return "invalid stack height or branch in code section 10"
+  return "expected end of file or one complete active data segment in section 11"
+
+private def eventIssue (code : Code) (m : Memory) (e : Event) : String := Id.run do
+  match action m e with
+  | .invoke x y expected =>
+    match invoke code m code.bound x y with
+    | .returned actual _ =>
+      match expected with
+      | some v => return s!"expected return {v}, observed {actual.val}"
+      | none => return s!"invocation did not trap, returned {actual.val}"
+    | .trap _ =>
+      let some v := expected | return failure
+      return s!"expected return {v}, observed a trap"
+    | _ => return failure
+  | .host _ =>
+    match e with
+    | .grow n => return s!"growth exceeds 65536 pages, requested {n} more at {m.size / 65536}"
+    | .pages n => return s!"expected page count {n}, observed {m.size / 65536}"
+    | .byte a v =>
+      if a < m.size then return s!"byte {a} differs from memory, expected {v}, observed {(m.data a).val}"
+      return s!"byte is out of bounds, address {a} in {m.size} bytes"
+    | .write a _ => return s!"write is out of bounds, address {a} in {m.size} bytes"
+    | _ => return failure
+
 /-- Locate a failed check. This explanation runs only after rejection.
     The proof and its Boolean condition are checked in the kernel. -/
 def diagnose (doc : Document) (model : Model) : Span × String := Id.run do
   let some mod := decodeModule (ascii model.target.name) model.image |
-    return (doc.contract.pos 4, "image does not decode and type-check for this export")
-  if mod.code.bound > 128 then return (doc.contract.pos 4, "trace profile exceeds 128 operations")
+    let why := imageIssue model.target.name model.image
+    return (doc.contract.pos 4, s!"image does not decode for this profile ({why})")
+  if mod.code.bound > Trace.maxOps then
+    return (doc.contract.pos 4, s!"trace profile exceeds {Trace.maxOps} operations")
   let some initial := instantiate mod |
     return (doc.contract.pos 4, "active segment does not fit the initial memory")
   let mut mem := initial
   for (e,r) in model.target.events.zip model.block.body.toList do
     let some next := Trace.advance mod.code mem e |
-      let issue := match e with
-        | .call .. => "expected return disagrees with invocation"
-        | .trap .. => "invocation did not trap"
-        | .grow .. => "growth exceeds 65536 pages"
-        | .pages .. => "page count disagrees with memory"
-        | .byte .. => "byte is out of bounds or differs from memory"
-        | .write .. => "write is out of bounds"
-      return (r.span, issue)
+      return (r.span, eventIssue mod.code mem e)
     mem := next
   return (model.block.header.span, failure)
 

@@ -1,0 +1,18 @@
+{
+  "format": "entalith.wasm/1",
+  "build": "binaryen134",
+  "export": "nextByte",
+  "abi": "i32_i32_to_i32",
+  "image_sha256": "9ef58262619d03f8f0cf8eda8019ae38b8a2dfce08ea22db409efb51cfcf7717",
+  "events": [
+    ["call", 0, 12, 0],
+    ["byte", 0, 12],
+    ["trap", 65535, 259],
+    ["byte", 65535, 3],
+    ["grow", 1],
+    ["call", 65535, 259, 0],
+    ["write", 65536, 255],
+    ["call", 65535, 7, 255],
+    ["byte", 65535, 7]
+  ]
+}

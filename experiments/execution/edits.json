@@ -4,6 +4,8 @@
     "to": "neighbor",
     "proposed_events": 9,
     "route": "resume",
+    "fresh_events": 9,
+    "incremental_events": 0,
     "verdict": "ACCEPTED",
     "original_packet_matches": true
   },
@@ -12,6 +14,8 @@
     "to": "relabeled",
     "proposed_events": 2,
     "route": "clean",
+    "fresh_events": 9,
+    "incremental_events": 9,
     "verdict": "ACCEPTED",
     "original_packet_matches": false
   },
@@ -20,6 +24,8 @@
     "to": "wasm-build",
     "proposed_events": 2,
     "route": "input",
+    "fresh_events": 0,
+    "incremental_events": 0,
     "verdict": "REJECTED",
     "original_packet_matches": false
   },
@@ -28,6 +34,8 @@
     "to": "wasm-abi",
     "proposed_events": 2,
     "route": "input",
+    "fresh_events": 0,
+    "incremental_events": 0,
     "verdict": "REJECTED",
     "original_packet_matches": false
   },
@@ -36,6 +44,8 @@
     "to": "wasm-data",
     "proposed_events": 2,
     "route": "clean",
+    "fresh_events": 1,
+    "incremental_events": 1,
     "verdict": "REJECTED",
     "original_packet_matches": false
   },
@@ -44,6 +54,8 @@
     "to": "wasm-new-byte",
     "proposed_events": 2,
     "route": "clean",
+    "fresh_events": 9,
+    "incremental_events": 9,
     "verdict": "ACCEPTED",
     "original_packet_matches": false
   },
@@ -52,6 +64,8 @@
     "to": "wasm-unsupported",
     "proposed_events": 2,
     "route": "clean",
+    "fresh_events": 0,
+    "incremental_events": 0,
     "verdict": "REJECTED",
     "original_packet_matches": false
   },
@@ -60,6 +74,8 @@
     "to": "wasm-rollback",
     "proposed_events": 3,
     "route": "resume",
+    "fresh_events": 4,
+    "incremental_events": 1,
     "verdict": "REJECTED",
     "original_packet_matches": false
   },
@@ -68,6 +84,8 @@
     "to": "wasm-rollback",
     "proposed_events": 4,
     "route": "clean",
+    "fresh_events": 4,
+    "incremental_events": 4,
     "verdict": "REJECTED",
     "original_packet_matches": false
   },
@@ -76,6 +94,8 @@
     "to": "session",
     "proposed_events": 7,
     "route": "resume",
+    "fresh_events": 11,
+    "incremental_events": 4,
     "verdict": "ACCEPTED",
     "original_packet_matches": true
   },
@@ -84,6 +104,8 @@
     "to": "wasm-table",
     "proposed_events": 7,
     "route": "resume",
+    "fresh_events": 9,
+    "incremental_events": 2,
     "verdict": "REJECTED",
     "original_packet_matches": false
   },
@@ -92,6 +114,8 @@
     "to": "wasm-table",
     "proposed_events": 8,
     "route": "clean",
+    "fresh_events": 9,
+    "incremental_events": 9,
     "verdict": "REJECTED",
     "original_packet_matches": false
   },
@@ -100,6 +124,8 @@
     "to": "wasm-actual",
     "proposed_events": 7,
     "route": "resume",
+    "fresh_events": 11,
+    "incremental_events": 4,
     "verdict": "ACCEPTED",
     "original_packet_matches": false
   },
@@ -108,6 +134,8 @@
     "to": "wasm-actual",
     "proposed_events": 8,
     "route": "clean",
+    "fresh_events": 11,
+    "incremental_events": 11,
     "verdict": "ACCEPTED",
     "original_packet_matches": false
   }

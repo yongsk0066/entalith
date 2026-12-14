@@ -143,7 +143,7 @@ private def invocationParams (g : Invocation.Target) (image : Nat) : Array Expr 
     mkRawNatLit image, list ``Event (g.events.map event)]
 
 def invocation (g : Invocation.Target) (image : Nat) : Judgment :=
-  let label := s!"Invoke {g.name} in {g.build} across {g.events.length} events"
+  let label := s!"Invoke {g.name} across {g.events.length} events, build label {g.build}"
   ⟨label, mkAppN (mkConst ``Wasm.Trace.Contract) (invocationParams g image)⟩
 
 def execute (m : Invocation.Model) (line : Nat) : Application :=
