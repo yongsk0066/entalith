@@ -1,0 +1,8 @@
+target loose17;
+derive seen using witness;
+derive real using realize;
+derive world using lift(seen, real);
+derive other using noRival;
+derive answer using exclude(world, other);
+derive gap using limit(answer);
+conclude gap;

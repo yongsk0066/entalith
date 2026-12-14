@@ -1,0 +1,5 @@
+target sensor;
+derive lo using low;
+derive hi using high;
+derive alarm using status(lo, hi);
+conclude alarm;

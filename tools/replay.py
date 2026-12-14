@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Stage approved Lean inputs in an empty directory and replay a data-only plan."""
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import tomllib
+
+ROOT = Path(__file__).resolve().parents[1]
+POLICY = "strict-constructive"
+PLAN_LIMIT = 16_384
+
+
+class CommandLine(argparse.ArgumentParser):
+    def error(self, message: str):
+        # Exit 2 is reserved for an open proof obligation.
+        self.print_usage(sys.stderr)
+        self.exit(3, f"{self.prog}: {message}\n")
+
+
+class ReviewError(Exception):
+    """An input failed to match the independent review."""
+
+
+def digest(data: bytes) -> str:
+    return sha256(data).hexdigest()
+
+
+def inspect_source(label: str, data: bytes, expected: str) -> bytes:
+    if digest(data) != expected:
+        raise ReviewError(f"reviewed input changed: {label} (received {digest(data)})")
+    return data
+
+
+def read_plan(path: Path) -> str:
+    if not path.is_file():
+        raise ValueError("expected a regular plan file")
+    with path.open("rb") as stream:
+        data = stream.read(PLAN_LIMIT + 1)
+    if len(data) > PLAN_LIMIT:
+        raise ValueError(f"plan exceeds {PLAN_LIMIT} bytes")
+    return data.decode("ascii")
+
+
+def call(args, cwd, env=None, timeout=180) -> bytes:
+    result = subprocess.run(args, cwd=cwd, env=env, check=False, stdin=subprocess.DEVNULL,
+                            capture_output=True, timeout=timeout)
+    if result.returncode:
+        detail = (result.stdout + result.stderr).decode(errors="replace")[-2000:]
+        raise RuntimeError(f"{args[0]} failed ({result.returncode}): {detail}")
+    return result.stdout
+
+
+@dataclass(frozen=True)
+class Review:
+    root: Path
+    lock: dict
+    identity: str
+    sources: dict[str, bytes]
+    challenges: dict
+
+    @classmethod
+    def load(cls, root: Path = ROOT) -> Review:
+        data = (root / "review/inputs.toml").read_bytes()
+        lock = tomllib.loads(data.decode())
+        if lock["schema"] != 1 or lock["policy"] != POLICY:
+            raise ReviewError("unsupported review schema or policy")
+        sources = {
+            key: inspect_source(key, (root / key).read_bytes(), value)
+            for key, value in lock["local"].items()
+        }
+        challenges = tomllib.loads(sources["review/challenges.toml"].decode())
+        return cls(root, lock, digest(data), sources, challenges)
+
+    def request(self, target: str, plan: str) -> dict:
+        if target not in self.challenges:
+            raise ValueError(f"unknown challenge {target}")
+        case = self.challenges[target]
+        return {"review": {"target": target, "goal": case["goal"],
+                           "moduleName": case["module"],
+                           "rules": list(case["rules"].items())}, "plan": plan}
+
+    def upstream(self, checkout: Path | None, module: str) -> bytes:
+        pin = self.lock["qristal"]
+        if checkout is None:
+            raise ValueError(f"{module} needs --qristal with commit {pin['commit']}")
+        obj = f"{pin['commit']}:formal/lean4/{module}.lean"
+        data = call(["git", "--no-replace-objects", "cat-file", "blob", obj], checkout)
+        return inspect_source(obj, data, pin["modules"][module])
+
+
+class Workspace:
+    """No reuse of local build products or search paths between reviews."""
+
+    def __init__(self, review: Review, work: Path, checkout: Path | None = None):
+        self.review, self.work, self.checkout = review, work, checkout
+        self.built: set[str] = set()
+        self.env = {k: v for k, v in os.environ.items()
+                    if not k.startswith(("LEAN_", "LAKE_", "ELAN_TOOLCHAIN"))}
+        prefix = Path(call(["lean", "--print-prefix"], review.root, self.env).decode().strip())
+        self.env.update(LEAN_PATH=str(work), LEAN_SYSROOT=str(prefix),
+                        PATH=str(prefix / "bin") + os.pathsep + self.env["PATH"])
+        self.lean = str(prefix / "bin" / "lean")
+        self.commit = call([self.lean, "--githash"], work, self.env).decode().strip()
+        if self.commit != review.lock["lean_commit"]:
+            raise ReviewError(f"unexpected Lean revision {self.commit}")
+
+    def stage(self, module: str, *, main: bool = False) -> None:
+        if module in self.built:
+            return
+        path = module.replace(".", "/") + ".lean"
+        upstream = module in self.review.lock["qristal"]["modules"]
+        if upstream:
+            data = self.review.upstream(self.checkout, module)
+        elif path in self.review.sources:
+            data = self.review.sources[path]
+        else:
+            raise ReviewError(f"unreviewed module {module}")
+        # Reviewed modules use one simple import per line. No package manager
+        # or build script from an application is invoked.
+        for line in data.decode().splitlines():
+            if line.startswith("import "):
+                name = line[7:].strip()
+                if name.split(".")[0] not in ("Init", "Std", "Lean"):
+                    self.stage(name)
+        dest = self.work / path
+        dest.parent.mkdir(exist_ok=True, parents=True)
+        dest.write_bytes(data)
+        if not main:
+            flags = [] if upstream else ["-DautoImplicit=false"]
+            call([self.lean, "-DwarningAsError=true", *flags, "-o", dest.with_suffix(".olean"),
+                  path], self.work, self.env)
+        self.built.add(module)
+
+    def replay(self, requests: list[dict]) -> list[dict]:
+        self.stage("audit.Main", main=True)
+        for item in requests:
+            self.stage(item["review"]["moduleName"])
+        payload = self.work / "requests.json"
+        payload.write_text(json.dumps(requests), encoding="ascii")
+        raw = call([self.lean, "-DautoImplicit=false", "-DwarningAsError=true", "--run",
+                    "audit/Main.lean", payload], self.work, self.env)
+        reports = [json.loads(line) for line in raw.splitlines()]
+        if len(reports) != len(requests):
+            raise RuntimeError("unexpected number of replay reports")
+        for item, report in zip(requests, reports, strict=True):
+            target = item["review"]["target"]
+            report.update(target=target, goal=item["review"]["goal"],
+                          scope=self.review.challenges[target]["scope"],
+                          policy=POLICY, lean=self.commit, review_sha256=self.review.identity,
+                          plan_sha256=digest(item["plan"].encode()))
+        return reports
+
+
+def render(report: dict) -> str:
+    status = ["ACCEPTED", "REJECTED", "OPEN", "INVALID"][report["code"]]
+    lines = [f"{status}  {report['target']}  {report['goal']}", report["scope"]]
+    if reason := report.get("reason"):
+        prefix = f"line {report['line']}  " if report.get("line") else ""
+        lines.append(prefix + reason)
+    if report.get("path"):
+        lines.append("via     " + " -> ".join(report["path"]))
+    if "dependencies" in report:
+        lines.extend(["rules   " + ", ".join(report["used"]),
+                      f"closure {len(report['statement'])} statement, "
+                      f"{len(report['dependencies'])} total declarations",
+                      "axioms  " + (", ".join(report["axioms"]) or "none")])
+    if report["code"] and report.get("checked"):
+        lines.append("checked prefix  " + ", ".join(report["checked"]))
+    lines.append(f"review  {report['review_sha256']}  {report['policy']}")
+    return "\n".join(lines)
+
+
+def main() -> int:
+    parser = CommandLine(description=__doc__, allow_abbrev=False)
+    parser.add_argument("challenge", help="reviewer-selected name from review/challenges.toml")
+    parser.add_argument("plan", type=Path, help="restricted derivation file")
+    parser.add_argument("--qristal", type=Path, help="local Git object source for optional cases")
+    parser.add_argument("--json", action="store_true", help="include full dependency lists")
+    args = parser.parse_args()
+    try:
+        review = Review.load()
+        request = review.request(args.challenge, read_plan(args.plan))
+        with tempfile.TemporaryDirectory(prefix="entalith-") as tmp:
+            [report] = Workspace(review, Path(tmp), args.qristal).replay([request])
+        print(json.dumps(report, sort_keys=True) if args.json else render(report))
+        return report["code"]
+    except (ReviewError, OSError, ValueError, RuntimeError, KeyError, subprocess.TimeoutExpired) as exc:
+        code = 1 if isinstance(exc, ReviewError) else 3
+        if args.json:
+            print(json.dumps({"code": code, "reason": str(exc)}))
+        else:
+            print(f"Review stopped: {exc}", file=sys.stderr)
+        return code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

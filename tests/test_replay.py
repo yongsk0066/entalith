@@ -1,0 +1,251 @@
+"""Exercise approval, premise failures and import controls in fresh build directories."""
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from dataclasses import replace
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from replay import PLAN_LIMIT, Review, ReviewError, Workspace, call, read_plan
+
+CHECKOUT = None
+REPORT = None
+
+
+def example(name):
+    return read_plan(ROOT / "examples" / f"{name}.ent")
+
+
+class ReviewTests(unittest.TestCase):
+    def test_pinned_helper_and_challenge(self):
+        original = Review.load()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for file in [*original.sources, "review/inputs.toml"]:
+                (root / file).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / file, root / file)
+            self.assertEqual(Review.load(root).identity, original.identity)
+            for file, old, new in [
+                ("review/Reader.lean", ".twin => 0x00", ".twin => 0x11"),
+                ("review/challenges.toml", "Reader.GlobalBytes", "Reader.Left"),
+                ("proofs/Reader.lean", "rightAt 17", "rightAt 19"),
+                ("audit/Assemble.lean", "1024", "4096"),
+                ("audit/Kernel.lean", "Quot.sound", "Classical.choice"),
+            ]:
+                with self.subTest(file=file):
+                    source = original.sources[file]
+                    self.assertTrue(old.encode() in source, f"missing mutation in {file}")
+                    (root / file).write_bytes(source.replace(old.encode(), new.encode()))
+                    with self.assertRaisesRegex(ReviewError, f"reviewed input changed: {file}"):
+                        Review.load(root)
+                    (root / file).write_bytes(source)
+
+    def test_unknown_challenge(self):
+        with self.assertRaisesRegex(ValueError, "unknown challenge"):
+            Review.load().request("other", example("covered"))
+
+    def test_plan_input_bounds(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "untrusted.ent"
+            path.write_bytes(b"x" * (PLAN_LIMIT + 1))
+            with self.assertRaisesRegex(ValueError, "exceeds"):
+                read_plan(path)
+            path.write_bytes(b"\xff")
+            with self.assertRaises(UnicodeDecodeError):
+                read_plan(path)
+
+    def test_cli_usage(self):
+        result = subprocess.run([sys.executable, ROOT / "tools/replay.py"], capture_output=True)
+        self.assertEqual(result.returncode, 3)
+        self.assertIn(b"usage:", result.stderr)
+
+    def test_upstream_explicit(self):
+        with self.assertRaisesRegex(ValueError, "needs --qristal"):
+            Review.load().upstream(None, "GraphFace")
+
+
+class ReplayTests(unittest.TestCase):
+    def test_registered_plans(self):
+        review = Review.load()
+        # The test harness is a separate reviewer for the adversarial inputs.
+        # Neither its new registrations nor their module are in the product lock.
+        self.assertNotIn("tests/Adversarial.lean", review.sources)
+        challenge = review.challenges["reader17"]
+        control = dict(challenge, module="tests.Adversarial",
+                       rules={**challenge["rules"], **{
+                           k: "Adversarial." + k for k in
+                           ("retainedLaw", "hidden", "choice", "clean", "renamed", "duplicate")}})
+        cases = []
+
+        def case(name, target, plan, code=0, reason="", *, override=None):
+            request = review.request(target, plan)
+            if override:
+                request["review"].update(override)
+            cases.append((name, request, code, reason))
+
+        covered = example("covered")
+        for name in ("covered", "hand", "direct", "repair"):
+            case(name, "reader17", example(name))
+        case("loose", "loose17", example("loose"))
+        case("loose-without-answer", "loose17",
+             "target loose17;\nderive gap using limit;\nconclude gap;",
+             2, "limit.answer requires Reader.GlobalBytes")
+        case("sensor", "sensor", example("sensor"))
+        case("layout", "layout", example("layout"))
+        case("bounds-alone", "layout", example("layout").replace(
+            "derive lookup using whenIntact;\n", "").replace("addresses, lookup", "addresses"),
+            2, "combine.contents requires Layout.Preserves")
+        case("conflict", "reader18", example("conflict"))
+        case("paused", "reader17", example("paused"), 2, "join.branchB requires Reader.Right")
+        case("empty", "reader17", "", 2, "no derivation")
+        case("target-only", "reader17", "target reader17;", 2, "no derivation")
+        case("no-root", "reader17", covered.split("conclude")[0], 2, "missing conclusion")
+        case("wrong-root", "reader17", "target reader17;\nderive a using left;\nconclude a;",
+             1, "expected Reader.GlobalBytes, received Reader.Left")
+        case("same-byte-stale-epoch", "reader17", covered.replace("using right", "using later"),
+             1, "requires Reader.Right, b proves Reader.RightLater")
+        case("swapped", "reader17", covered.replace("a, b)", "b, a)"), 1, "requires Reader.Left")
+        case("duplicate-premise", "reader17", covered.replace("a, b)", "a, a)").replace(
+            "derive b using right;\n", ""), 1, "requires Reader.Right, a proves Reader.Left")
+        case("reversed-inclusion", "reader17", example("repair").replace("using realize", "using cover"),
+             1, "lift.link requires Reader.Realization")
+        case("missing-coverage", "reader17", covered.replace("all, parts", "parts").replace(
+            "derive all using cover;\n", ""), 1, "requires Reader.Coverage")
+        case("wrong-exposure", "reader18", covered, 1, "expected target reader18")
+        case("forged-success", "reader17", '{"status":"checked"}', 3, "expected target")
+        case("unregistered", "reader17", covered.replace("using right", "using certified"),
+             1, "unregistered rule certified")
+        case("injection", "reader17", covered.replace("using right;", "using right; #eval 1"),
+             3, "malformed rule arguments")
+        case("cycle", "reader17", covered.replace("using left;", "using left(a);"),
+             3, "needs earlier step a")
+        case("duplicate-name", "reader17", covered.replace("derive b ", "derive a "),
+             3, "duplicate step")
+        case("extra-arg", "reader17", covered.replace("a, b)", "a, b, b)"), 3, "no premise for b")
+        case("disconnected", "reader17", covered.replace("derive b", "derive c using left;\nderive b"),
+             3, "unreachable step")
+        case("extra-root", "reader17", covered + "conclude a;", 3, "trailing statement")
+        case("tab-crlf", "reader17", covered.replace(" ", "\t").replace("\n", "\r\n"))
+        case("long-line", "reader17", "--" + "x" * 511, 3, "line exceeds")
+        case("step-limit", "reader17", "target reader17;\n" + "".join(
+            f"derive x{i} using left;\n" for i in range(65)), 3, "exceeds 64 steps")
+        case("over-size", "reader17", " " * (PLAN_LIMIT + 1), 3, "exceeds 16384")
+        case("comments", "reader17", "-- untrusted text\n" + covered)
+
+        adversary = {"moduleName": control["module"], "rules": list(control["rules"].items())}
+        for rule, code, reason in [
+            ("retainedLaw", 1, "is not a theorem"),
+            ("hidden", 1, "Adversarial.retainedLaw"),
+            ("choice", 1, "Classical.choice"),
+            ("clean", 0, ""),
+            ("renamed", 1, "requires Reader.Right, b proves Adversarial.AliasRight"),
+        ]:
+            case(rule, "reader17", covered.replace("using right", "using " + rule),
+                 code, reason, override=adversary)
+        levels = ["derive x0 using right;"]
+        levels.extend(f"derive x{i} using duplicate(x{i-1}, x{i-1});" for i in range(1, 11))
+        case("expansion-limit", "reader17", "\n".join(["target reader17;", *levels, "conclude x10;"]),
+             3, "expanded proof exceeds", override=adversary)
+
+        if CHECKOUT is not None:
+            case("graph", "graph", example("graph"))
+            case("changed-graph", "graph", example("graph"), 1,
+                 "expected Graph.ChangedMinimum, received Graph.Minimum",
+                 override={"goal": "Graph.ChangedMinimum"})
+            case("upstream", "qristal17", example("upstream"))
+
+        with tempfile.TemporaryDirectory(prefix="entalith test ") as tmp:
+            extra = "tests/Adversarial.lean"
+            test_review = replace(review, sources={**review.sources, extra: (ROOT / extra).read_bytes()})
+            ws = Workspace(test_review, Path(tmp), CHECKOUT)
+            requests = [req for _, req, _, _ in cases]
+            reports = ws.replay(requests)
+            approvals = [req["review"] for req in requests]
+            modules = sorted({approval["moduleName"] for approval in approvals})
+            names = {name for approval in approvals for _, name in approval["rules"]}
+            names.update(approval["goal"] for approval in approvals)
+            names.update({"Reader.noUniqueAt18", "Layout.withoutIntegrity",
+                          "Entalith.Projection.forced_unique_iff",
+                          "Entalith.Projection.forced_conflict_iff",
+                          "Entalith.Projection.forced_empty_iff"})
+            if CHECKOUT is not None:
+                names.add("Graph.refuteChanged")
+            shutil.copyfile(ROOT / "tests/Kernel.lean", Path(tmp) / "Boundary.lean")
+            result = call([ws.lean, "-DautoImplicit=false", "-DwarningAsError=true",
+                           "--run", "Boundary.lean", *modules, "--roots", *sorted(names)],
+                          ws.work, ws.env).decode()
+            self.assertIn(f"axiom cross-check: {len(names)} declarations", result)
+            self.assertIn("declaration type mismatch", result)
+            self.assertIn("hole rejected", result)
+            print(result.strip())
+        by_name = {name: report for (name, *_), report in zip(cases, reports, strict=True)}
+        if REPORT:
+            # A combined test environment has extra, intentionally bad rules.
+            # Do not attach the production review identity to those reports.
+            for report in reports:
+                report["test_base_review_sha256"] = report.pop("review_sha256")
+            REPORT.write_text(json.dumps(by_name, sort_keys=True, indent=2) + "\n")
+        for (name, _, code, reason), report in zip(cases, reports, strict=True):
+            with self.subTest(name=name):
+                self.assertEqual(report["code"], code, report.get("reason"))
+                self.assertIn(reason, report.get("reason", ""))
+                if not code:
+                    expected = {"graph": ["propext", "Quot.sound"], "layout": ["propext"]}
+                    self.assertEqual(report["axioms"], expected.get(name, []))
+                    self.assertIn(report["goal"], report["statement"])
+                    self.assertLessEqual(set(report["statement"]), set(report["dependencies"]))
+        self.assertIn("Entalith.Projection.forced_unique_iff", by_name["loose"]["dependencies"])
+        self.assertIn("Reader.witness", by_name["repair"]["dependencies"])
+        self.assertIn("Reader.exclude", by_name["repair"]["dependencies"])
+        self.assertNotIn("Reader.right", by_name["repair"]["dependencies"])
+        for name in ("hand", "direct", "repair", "comments", "tab-crlf"):
+            self.assertEqual(by_name[name]["statement"], by_name["covered"]["statement"])
+        self.assertNotIn("Adversarial.retainedLaw", by_name["clean"]["dependencies"])
+        self.assertIn("Adversarial.aliasLaw", by_name["hidden"]["dependencies"])
+        self.assertIn("Entalith.Projection.covered", by_name["sensor"]["dependencies"])
+        self.assertIn("Entalith.Core.entailment_sound", by_name["covered"]["dependencies"])
+        self.assertIn("Entalith.Core.scope_preservation", by_name["covered"]["dependencies"])
+        self.assertIn("Entalith.Projection.covered", by_name["covered"]["dependencies"])
+        self.assertNotIn("Reader.byHand", by_name["covered"]["dependencies"])
+        self.assertEqual(by_name["paused"]["line"], 8)
+        self.assertEqual(by_name["paused"]["checked"][-1], "Reader.Left")
+        self.assertNotIn("Reader.join", by_name["paused"]["dependencies"])
+        self.assertNotIn("Reader.GlobalBytes", by_name["paused"]["checked"])
+        self.assertNotIn("checked", by_name["hidden"])
+        self.assertEqual(by_name["hidden"]["path"], [
+            "Adversarial.hidden", "Adversarial.aliasLaw", "Adversarial.retainedLaw"])
+        self.assertEqual(by_name["choice"]["path"][-1], "Classical.choice")
+        self.assertFalse(any(n.startswith(("Qristal.", "Reader.", "Graph."))
+                             for n in by_name["sensor"]["dependencies"]))
+        self.assertEqual(by_name["covered"]["checked"][-1], "Reader.GlobalBytes")
+        if CHECKOUT is not None:
+            graph = by_name["graph"]["dependencies"]
+            for dep in ("Qristal.GraphFace.optimal", "Qristal.GraphFace.exact_gap",
+                        "Entalith.Flow.zero_net_balanced", "Entalith.Core.bridge_sound"):
+                self.assertIn(dep, graph)
+            self.assertIn("Qristal.Recovery.geometry_cover_payload", by_name["upstream"]["dependencies"])
+            self.assertEqual(by_name["upstream"]["statement"], by_name["covered"]["statement"])
+        print(f"{len(reports)} replay cases", sorted(Counter(r["code"] for r in reports).items()))
+        for label in ("hand", "direct", "repair", "covered", "upstream", "paused", "loose",
+                      "conflict", "sensor", "layout", "graph"):
+            if label in by_name:
+                row = by_name[label]
+                print(label, *(len(row[k]) for k in ("used", "statement", "dependencies")),
+                      ", ".join(row["axioms"]) or "no axioms")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--qristal", type=Path)
+    parser.add_argument("--report", type=Path)
+    args = parser.parse_args()
+    CHECKOUT, REPORT = args.qristal, args.report
+    unittest.main(argv=[sys.argv[0]], verbosity=2)

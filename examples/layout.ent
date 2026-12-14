@@ -1,0 +1,6 @@
+target layout;
+derive tables using represent;
+derive addresses using bounds;
+derive lookup using whenIntact;
+derive agreement using combine(tables, addresses, lookup);
+conclude agreement;

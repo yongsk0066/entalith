@@ -7,6 +7,7 @@ Write public documentation in English. Use a short example before introducing no
 | Reader's question | Source of truth |
 | --- | --- |
 | What can I use today? | [README](README.md) and [changes](CHANGELOG.md) |
+| How do I run and repair a plan? | [Replay](docs/REPLAY.md), [Core](docs/CORE.md) and [validation](docs/VALIDATION.md) |
 | What does an assertion mean? | [Semantics](docs/SEMANTICS.md) and [language](docs/LANGUAGE.md) |
 | What did a run establish? | [Measurement record](docs/MEASUREMENTS.md) and [replay](experiments/README.md) |
 | Which evidence crosses a component boundary? | [Architecture](docs/ARCHITECTURE.md) and its change matrix |
@@ -27,6 +28,15 @@ Use these words consistently in summaries and reviews.
 - **Open** identifies a missing argument or experiment. Distinguish a tool that was unavailable from a tool that rejected the input.
 
 For changes to a claim, compare old and new preconditions, outputs, failure modes and dependencies. Include a negative control that would catch the suspected error. Show that it failed for the expected reason. Keep earlier measurements available when changing inputs. Record changes in the unreleased section of the changelog. Reserve version headings for actual releases.
+
+## Change a rule or challenge
+
+Keep Core independent of the plan grammar, audit implementation and examples. Put shared mathematical laws in `library/`, the intended closed propositions and models in `review/`, their proofs in `proofs/` and candidate derivations in `examples/`. Readers should be able to state the goal before they select a proof. Use one plain `import` per line in reviewed modules. The launcher walks those declarations to build only the requested modules. Revisit its import handling before adopting other module forms.
+
+1. Identify the affected roots and write a negative control. Compare definitions and assumptions independently of the new proof. Keep the old challenge available for any comparison that claims to preserve it.
+2. Review the [rule registrations](review/challenges.toml) and affected code. Recompute SHA-256 for each approved change, for example with `shasum -a 256 proofs/Reader.lean`. Update only the corresponding entries in [the lock](review/inputs.toml). A failed digest is a reason to review the diff. Avoid silently regenerating an approval on the verification path.
+3. Run `sh tools/check.sh`. For any change to Core, the reviewer, an upstream rule or policy, also run the [full suite](docs/VALIDATION.md#repeat-the-checks). Record the scope and results of each run. Check the affected plans individually with `--json` and inspect their dependencies and axioms.
+4. Keep the [plan grammar](docs/LANGUAGE.md#plan-grammar), example files, control expectations, [verification workflow](.github/workflows/verification.yml) and changelog consistent. Treat any future stable syntax or lock schema change as a migration decision.
 
 ## Review the public tree
 

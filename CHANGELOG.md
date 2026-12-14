@@ -10,3 +10,4 @@
 - Implemented the standalone Lean Core, explicit scope and assumption transfer, typed reconstruction and a witness checker interface.
 - Proved exactly what lower and upper sets imply about projected outputs. Added direct and covered proofs, a sensor fixture, two Qristal transfers and a proof relating mathematical array and memory lookups.
 - Pinned the compiler-side lookup, both Wasm instruction inventories and the initialized table. Compared all byte pairs and repeated Qristal's extended formal checks.
+- Added a restricted plan reader and a reviewer-selected replay command. Check the actual dependencies and axioms, recheck terms in a fresh Lean kernel and diagnose open premises. Added CI and negative controls.

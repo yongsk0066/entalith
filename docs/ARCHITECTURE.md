@@ -1,6 +1,34 @@
 # Verification architecture
 
-**Proposed.** The repository contains studies, not an installed compiler. The [language](LANGUAGE.md) owns the meaning of a composition. Each target retains its own execution model. Lean checks the resulting mathematical statements.
+The [0.0.1 prototype](REPLAY.md) checks a composition of existing theorems. Each target owns its interpretation. Lean checks the mathematical result. The later contract frontend, execution libraries and offline bundle format are proposed.
+
+## Implemented boundary
+
+```text
+reviewer selects challenge + source lock          candidate supplies .ent bytes
+                  |                                           |
+          approved declarations                            parse plan
+                  |                                           |
+                  +----------- assemble typed steps <---------+
+                                     |
+                   trace types, bodies and axiom paths
+                                     |
+                 fresh kernel checks each step and root
+                                     |
+                   scoped result or first blocking issue
+```
+
+| Component | Responsibility |
+| --- | --- |
+| [Core](CORE.md) | Claims and their implications, bridges and reconstruction. Only Lean's implicit Init and local Core modules enter the library |
+| [Projection](../library/Projection.lean), [intervals](../library/Intervals.lean) and [flow](../library/Flow.lean) | Domain laws. Flow alone imports Qristal in this layer |
+| [Review](../review/challenges.toml) | Independently selected roots, models, rule names and scope. [Proofs](../proofs/Reader.lean) supply the registered theorems |
+| [Launcher](../tools/replay.py) | Match the source digests and Lean revision, build required modules from reviewed bytes and pass a request to Lean |
+| [Plan reader](../audit/Plan.lean) and [assembler](../audit/Assemble.lean) | Read a bounded acyclic plan and apply closed theorems at named propositions. A failed step retains its well-typed prefix |
+| [Kernel interface](../audit/Kernel.lean) | Follow declaration dependencies, inspect axioms, replay into an empty kernel and check an expression at a supplied proposition. No plan grammar or application types |
+| [Coordinator](../audit/Main.lean) | Select the independent root, apply policy, check the prefix and any complete proof, and return diagnostics |
+
+Build dependencies and proof dependencies differ. The launcher checks the whole local lock on each run. The audit traverses only the goal and the rules applied in the derivation. The first is deliberately conservative. The second exposes the assumptions behind a particular result. Neither enables incremental reuse today. See the [negative controls](VALIDATION.md#failure-controls).
 
 ## Three connections
 
@@ -10,9 +38,9 @@
 
 The [memory mutation](MEASUREMENTS.md#field-multiplication) illustrates why even the second connection needs an initial-state condition. The [two-branch experiment](MEASUREMENTS.md#branch-agreement-and-uncertainty) illustrates why the third needs an account of unfinished work.
 
-## One route from contract to approval
+## Proposed contract workflow
 
-The public product is an independent language for composing evidence about existing programs. Its first user must be able to replace a parser, discover which guarantees need work and check the new result without editing the proof engine. The [Why3 and Loom studies](COMPARISON.md) motivate one common operation, **turning a claim into sufficient obligations with a checked way back**.
+The intended product is an independent language for composing evidence about existing programs. Its first user must be able to replace a parser, discover which guarantees need work and check the new result without editing the proof engine. The [Why3 and Loom studies](COMPARISON.md) motivate one common operation, **turning a claim into sufficient obligations with a checked way back**.
 
 ```text
 reviewed purpose + definitions + target + policy    held separately by reviewer
@@ -94,21 +122,21 @@ Track attempted and detached proofs for repair. A similar goal may suggest a scr
 | external | Explicit external dependencies, tool versions, assumptions and scope |
 | advisory | Tests, hypotheses, incomplete results and candidate counterexamples |
 
-The first name denotes an allowlist. It does not promise computational content for every theorem. Separate theorem dependencies from package imports and build-time execution. Pin policy and challenges outside the candidate bundle. See [the security policy](../SECURITY.md).
+Only the first profile is implemented. Its name denotes an allowlist. It does not promise computational content for every theorem. Separate theorem dependencies from package imports and build-time execution. Pin policy and challenges outside the candidate bundle. See [the security policy](../SECURITY.md).
 
 ## Proof obligations
 
 | ID | Rule | Current evidence |
 | --- | --- | --- |
-| M1 | Compose implications under explicit assumptions | Nested rule reconstruction checked, general library open |
-| M2 | Transfer guarantees through a covering, preserving relation | [Lean study](../experiments/lean/Bridge.lean) |
+| M1 | Compose implications under explicit assumptions | [Entails.trans and entailment_sound](../Entalith/Core/Claim.lean), used for scope in the split |
+| M2 | Transfer guarantees through a covering, preserving relation | [Bridge.trans and bridge_sound](../Entalith/Core/Bridge.lean), exercised by the graph transfer |
 | M3 | Prove soundness for each witness checker | Finite controls only |
-| M4 | Restrict scope and discharge assumptions explicitly | One refuted widening, general rules open |
+| M4 | Restrict scope and discharge assumptions explicitly | [Restriction and discharge](CORE.md#checked-interfaces) proved. Parametric import resolution remains open |
 | M5 | Derive an execution contract from generated conditions | Open |
 | M6 | Compose quantitative bounds on a common domain | Proposed |
-| M7 | Preserve feasible-world coverage through search | Static split and direct exclusion checked, operational preservation open |
+| M7 | Preserve feasible-world coverage through search | [Static decision rules and limits](SEMANTICS.md#what-the-bounds-determine) proved. Operational preservation open |
 | M8 | Simulate concrete transitions and preserve safety | Upstream finite states checked, implementation bridge open |
-| M9 | Connect exact bytes and permitted prestates to invocation behavior | Wasm comparisons only |
+| M9 | Connect exact bytes and permitted prestates to invocation behavior | [Array and address agreement](MEASUREMENTS.md#two-views-of-the-lookup) proved for mathematical views. Byte decoding and execution open |
 
 ## First artifact contract
 

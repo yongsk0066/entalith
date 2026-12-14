@@ -1,0 +1,8 @@
+target reader17;
+-- Keep the observed witness. Replace the incomplete split with exclusion.
+derive seen using witness;
+derive real using realize;
+derive world using lift(seen, real);
+derive other using noRival;
+derive answer using exclude(world, other);
+conclude answer;

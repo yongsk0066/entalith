@@ -4,7 +4,7 @@
 
 Can a checked theorem about a model, a successful run of a compiled checker and a correct answer for this input be distinguished in practice? We studied all three boundaries. The mathematical bridge checked in Lean. The executable evidence consists of finite comparisons. The question about a particular camera image remains open.
 
-The [architecture comparison](COMPARISON.md) reports the separate Why3 and Loom studies. All external inputs on this page come from [Qristal 0.5.0 at 32a1f7a](https://github.com/yongsk0066/qristal/tree/32a1f7aeb52f8fdc4203a1220038c009104d770a). The experiments ran on Apple Silicon with Lean 4.36.0, Python 3.15.3, Rust 1.100.0, Node 26.15.0 and OpenJDK 27.0.1.1. LLVM 22.1.8 provided the disassembler. The Rust compiler reports LLVM 23.1.5. There are no latency or comparative prover performance claims here.
+The [architecture comparison](COMPARISON.md) reports the separate Why3 and Loom studies. The [validation record](VALIDATION.md) covers current kernel replay and plan mutations. All external inputs on this page come from [Qristal 0.5.0 at 32a1f7a](https://github.com/yongsk0066/qristal/tree/32a1f7aeb52f8fdc4203a1220038c009104d770a). The experiments ran on Apple Silicon with Lean 4.36.0, Python 3.15.3, Rust 1.100.0, Node 26.15.0 and OpenJDK 27.0.1.1. LLVM 22.1.8 provided the disassembler. The Rust compiler reports LLVM 23.1.5. There are no latency or comparative prover performance claims here.
 
 ## A fixed graph in Lean
 
@@ -22,7 +22,7 @@ The [architecture comparison](COMPARISON.md) reports the separate Why3 and Loom 
 
 The key step writes any integer vertex function as a sum of weighted indicator functions. The flow pairing is linear in that function. Zero pairing with every indicator therefore gives zero pairing with every function. The final implication uses the upstream `optimal` theorem. This argument permits parallel edges and self-loops. It uses mathematical integers. Translating an actual Rust accumulation into this pairing is still open.
 
-**Control.** Replacing the explicit integer rewrites and `omega` in `split_sum` with `grind only` produced a type-correct proof with an additional `Classical.choice` dependency in both downstream graph conclusions. The audit rejected it. This is an observation about this proof and toolchain. This earlier experiment reads the diagnostics for named outputs of reviewed code. It relies on the installed toolchain.
+**Control.** Replacing the explicit integer rewrites and `omega` in `split_sum` with `grind only` produced a type-correct proof with an additional `Classical.choice` dependency in both downstream graph conclusions. The audit rejected it. This is an observation about this proof and toolchain. This earlier experiment reads the diagnostics for named outputs of reviewed code. The [plan audit](../audit/Kernel.lean) instead traverses Lean declarations and rechecks reconstructed terms in the kernel. Both rely on the installed toolchain.
 
 ## Compiled probes
 
@@ -60,9 +60,9 @@ The changed answer was `product(1,1) = 0`. The host changed the memory after ins
 | Product Wasm | 25 instruction lines including the two ends, two masks, two conditional branches and three unsigned byte loads | Array types and assertions are absent. Prove byte interpretation, bounds, invocation and table identity |
 | Triangle Wasm | 7,955 instruction lines across 66 functions, 120 direct and 22 indirect call sites, one memory growth instruction | A module-wide inventory gives no proof of reachability or runtime call counts |
 
-The MIR allocation and the 768 initial Wasm bytes starting at 1,048,576 matched byte for byte. Their SHA-256 is `3a88fa7dbaaebe5689457daf12c72900842d08a85e8dbf4d576972bc8c4c581e`. A JavaScript transcription using those MIR bytes agreed with the export on all 65,536 byte pairs. It did not interpret MIR. The polynomial comparison above uses a separate algorithm.
+The MIR allocation and the 768 initial Wasm bytes starting at 1,048,576 matched byte for byte. Their SHA-256 is `3a88fa7dbaaebe5689457daf12c72900842d08a85e8dbf4d576972bc8c4c581e`. A JavaScript transcription using those MIR bytes agreed with the export on all 65,536 byte pairs. The comparison used the printed allocation only. Flipping the first byte of a temporary MIR copy made the table comparison fail before running the product loop. The polynomial comparison above uses a separate algorithm.
 
-**Proved.** For any 512-byte exponent and 256-byte logarithm tables, [a packing function](../proofs/Layout.lean) constructs a mathematical memory that contains them. For any memory of byte values, the modeled lookup addresses lie within 17 pages and below the i32 limit. For any two bytes, the [array and address functions](../review/Layout.lean) agree if the memory contains those tables at the call. A counterexample at (1, 1) refutes agreement for arbitrary contents.
+**Proved.** For any 512-byte exponent and 256-byte logarithm tables, [a packing function](../proofs/Layout.lean) constructs a mathematical memory that contains them. For any memory of byte values, the modeled lookup addresses lie within 17 pages and below the i32 limit. For any two bytes, the [array and address functions](../review/Layout.lean) agree if the memory contains those tables at the call. A counterexample at (1, 1) refutes agreement for arbitrary contents. Replay with `python3 tools/replay.py layout examples/layout.ent`.
 
 **Open.** The two functions were transcribed by hand. The proof uses natural addresses and total memory. It establishes neither field multiplication nor an execution contract from MIR or Wasm. The first target remains the small product export. Its complete observed instruction set fits the [proposed fragment](ARCHITECTURE.md#first-artifact-contract).
 

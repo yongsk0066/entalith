@@ -1,0 +1,80 @@
+# Replay a decision
+
+You have a candidate byte from one alignment. A second alignment was suspended. Can you certify the same byte across all permitted explanations? This walkthrough changes only a plan. Every rule it can use is already a Lean theorem.
+
+Use Python 3.11 or later and [elan](https://github.com/leanprover/elan/releases) with the [pinned Lean toolchain](../lean-toolchain). Run from the project root. The local cases need no external checkout, package dependencies or network after installing Lean.
+
+```sh
+elan toolchain install "$(cat lean-toolchain)"
+lean --version
+python3 tools/replay.py reader17 examples/paused.ent
+```
+
+## Find the missing premise
+
+The last command intentionally exits with code 2. The reviewer chose `reader17` on the command line. The plan must match that choice.
+
+```text
+OPEN  reader17  Reader.GlobalBytes
+Exposure 17, two permitted words, one byte under Reader.parse
+line 8  join.branchB requires Reader.Right
+```
+
+[Reader.GlobalBytes](../review/Reader.lean) requires at least one feasible world and a byte of zero for every feasible world. [The prefix](../examples/paused.ent) proves that the left witness is real, that the upper set covers every accepted word, that two regions cover that set and that the left region agrees. Nothing yet proves agreement on the right. A checked prefix is useful for diagnosis. The requested conclusion stays open.
+
+## Repair the plan
+
+Insert `derive b using right;` before the join and add `b` as the final argument. The [complete plan](../examples/covered.ent) is small enough to inspect.
+
+```text
+target reader17;
+derive seen using witness;
+derive real using realize;
+derive all using cover;
+derive parts using split;
+derive a using left;
+derive b using right;
+derive answer using join(seen, real, all, parts, a, b);
+conclude answer;
+```
+
+```sh
+python3 tools/replay.py reader17 examples/covered.ent
+python3 tools/replay.py reader17 examples/repair.ent --json
+```
+
+The right region includes one infeasible word, `twin`. Its summary still suffices because both words in that region parse to the same byte. The [second repair](../examples/repair.ent) retains the witness and realization, lifts them to existence and rules out a rival directly. Both reconstruct the same root. Use the [rule signatures and proofs](../proofs/Reader.lean) and [exclusion proof](../proofs/Baseline.lean) to see exactly what those steps require.
+
+Try replacing `using right` with `using later` in a copy. The proposed theorem also proves agreement on zero, for exposure 19. The join requires `Reader.Right` and receives `Reader.RightLater`. A name change in the plan cannot transport a fact across exposures.
+
+## Inspect other challenges
+
+| Reviewer input | Plan | What acceptance establishes |
+| --- | --- | --- |
+| `reader17` | [hand](../examples/hand.ent) or [direct](../examples/direct.ent) | The same root via two baseline proofs |
+| `loose17` | [loose](../examples/loose.ent) | The actual model is unique but a coarser upper bound admits a rival |
+| `reader18` | [conflict](../examples/conflict.ent) | Two feasible explanations yield different bytes |
+| `sensor` | [sensor](../examples/sensor.ent) | Every natural value within one of 42 activates the threshold at 40 |
+| `layout` | [layout](../examples/layout.ent) | A mathematical array lookup agrees with a byte-addressed lookup when the table is intact |
+| `graph` | [graph](../examples/graph.ent) | Optimality and an exact gap on a fixed two-edge cycle using Qristal |
+| `qristal17` | [upstream](../examples/upstream.ent) | The exposure 17 result through Qristal's geometry cover theorem |
+
+For the last two cases, set `q` to a Git repository containing the [reviewed revision](../review/inputs.toml). The [optional setup](../experiments/README.md#optional-qristal-studies) obtains it. The launcher reads the selected Git blobs and checks both digests when running both cases. It ignores working tree edits.
+
+```sh
+python3 tools/replay.py graph examples/graph.ent --qristal "$q"
+python3 tools/replay.py qristal17 examples/upstream.ent --qristal "$q"
+```
+
+## Read a report
+
+| Exit | Meaning | What to do |
+| ---: | --- | --- |
+| 0 | ACCEPTED | Inspect the exact goal, domain and axiom list before using it |
+| 1 | REJECTED | Check the target, premise names, source lock and axiom policy. Rejection alone proves no negation |
+| 2 | OPEN | Supply a missing premise or try another derivation of the same goal |
+| 3 | INVALID | Repair the plan, input path, toolchain or resource failure and run again |
+
+With `--json`, a completed review identifies the challenge, scope, policy, Lean revision, review file digest and plan digest. `statement` lists the transitive declarations of the goal. `dependencies` also includes the rules successfully assembled. `used` names those rules in order. `checked` lists the propositions that passed kernel rechecking after the axiom policy passed. A policy failure can report a dependency `path` without a checked prefix. A parse or setup failure can stop before these fields exist.
+
+This is an experimental diagnostic format. Save the plan, the reviewed sources and the independently selected challenge to repeat a result. The launcher accepts no report as evidence. See the [grammar](LANGUAGE.md#plan-grammar), [validation results](VALIDATION.md) and [trust boundary](../SECURITY.md).

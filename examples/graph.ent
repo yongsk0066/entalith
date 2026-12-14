@@ -1,0 +1,5 @@
+target graph;
+derive tight using tight;
+derive net using circulation;
+derive result using minimum(tight, net);
+conclude result;

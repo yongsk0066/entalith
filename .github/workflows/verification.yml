@@ -1,0 +1,27 @@
+name: Proof replay
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Install pinned Lean
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL https://github.com/leanprover/elan/releases/download/v4.5.0/elan-x86_64-unknown-linux-gnu.tar.gz -o elan.tar.gz
+          echo '797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4  elan.tar.gz' | sha256sum -c -
+          tar -xzf elan.tar.gz elan-init
+          ./elan-init -y --default-toolchain "$(cat "$GITHUB_WORKSPACE/lean-toolchain")"
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Fetch reviewed upstream objects
+        run: |
+          pin=$(python3 -c 'import tomllib; print(tomllib.load(open("review/inputs.toml", "rb"))["qristal"]["commit"])')
+          git init -q "$RUNNER_TEMP/qristal"
+          git -C "$RUNNER_TEMP/qristal" fetch --no-tags --depth=1 https://github.com/yongsk0066/qristal.git "$pin"
+      - name: Check library and replay examples
+        run: sh tools/check.sh --qristal "$RUNNER_TEMP/qristal"

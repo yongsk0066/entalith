@@ -1,6 +1,6 @@
 # Reproducing the studies
 
-Run from the Entalith root. The [measurement record](../docs/MEASUREMENTS.md) gives tool versions, expected counts and exclusions. These commands reproduce research fixtures.
+Run from the Entalith root. The [measurement record](../docs/MEASUREMENTS.md) gives tool versions, expected counts and exclusions. These commands reproduce research fixtures. For the current Core and plan checks, start with [replay](../docs/REPLAY.md) and [validation](../docs/VALIDATION.md).
 
 ## Finite models
 

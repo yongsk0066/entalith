@@ -1,0 +1,9 @@
+target reader17;
+derive seen using witness;
+derive real using realize;
+derive all using cover;
+derive parts using split;
+derive a using left;
+-- Branch B was suspended before a usable summary was produced.
+derive answer using join(seen, real, all, parts, a);
+conclude answer;

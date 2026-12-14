@@ -1,0 +1,79 @@
+# Chosen by the reviewer. A plan has no way to expand these rule tables.
+[reader17]
+module = "proofs.Recovery"
+goal = "Reader.GlobalBytes"
+scope = "Exposure 17, two permitted words, one byte under Reader.parse"
+[reader17.rules]
+witness = "Reader.witness"
+realize = "Reader.realizeLeft"
+cover = "Reader.cover"
+split = "Reader.partition"
+left = "Reader.left"
+right = "Reader.right"
+later = "Reader.later"
+join = "Reader.join"
+lift = "Reader.liftSeen"
+feasible = "Reader.feasible"
+noRival = "Reader.noRival"
+exclude = "Reader.exclude"
+byHand = "Reader.byHand"
+
+[reader18]
+module = "proofs.Reader"
+goal = "Reader.Ambiguous"
+scope = "Exposure 18, two feasible words with distinct parsed bytes"
+[reader18.rules]
+conflict = "Reader.conflict"
+
+[sensor]
+module = "proofs.Sensor"
+goal = "Sensor.Status"
+scope = "Natural reading 42, absolute error at most one, threshold 40"
+[sensor.rules]
+low = "Sensor.lowSafe"
+high = "Sensor.highSafe"
+status = "Sensor.status"
+
+[graph]
+module = "proofs.Graph"
+goal = "Graph.Minimum"
+scope = "Fixed two-edge cycle, mathematical integers, all shifts from zero"
+[graph.rules]
+tight = "Graph.tightCycle"
+circulation = "Graph.circulation"
+minimum = "Graph.minimum"
+
+[qristal17]
+module = "proofs.Upstream"
+goal = "Reader.GlobalBytes"
+scope = "Exposure 17 via Qristal.Recovery.geometry_cover_payload"
+[qristal17.rules]
+witness = "Reader.witness"
+realize = "Reader.realizeLeft"
+cover = "Reader.cover"
+split = "Reader.partition"
+left = "Reader.left"
+right = "Reader.right"
+upstream = "Reader.viaUpstream"
+
+[layout]
+module = "proofs.Layout"
+goal = "Layout.Agreement"
+scope = "Mathematical lookup views, byte arguments, 17 pages, intact table at call"
+[layout.rules]
+represent = "Layout.representable"
+bounds = "Layout.fits"
+whenIntact = "Layout.preserves"
+combine = "Layout.agree"
+
+[loose17]
+module = "proofs.Limits"
+goal = "Reader.BoundsLimit"
+scope = "Exposure 17, the true answer is unique but a coarser upper bound loses it"
+[loose17.rules]
+witness = "Reader.witness"
+realize = "Reader.realizeLeft"
+lift = "Reader.liftSeen"
+noRival = "Reader.noRival"
+exclude = "Reader.exclude"
+limit = "Reader.insufficient"

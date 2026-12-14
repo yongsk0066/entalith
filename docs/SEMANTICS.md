@@ -87,7 +87,7 @@ These equivalences require both endpoints to be possible. Additional constraints
 
 For an output p the common goal requires a feasible world and agreement over W. The branch derivation accepts one witness in L, a realization into W, a cover from W into U, a split covering U by A and B, and agreement on each child. The direct derivation accepts a feasible world and excludes any differing output given decidable output equality. The first may fail when U includes a spurious rival. This does not invalidate the second. Overlaps and empty children are legal. Requiring existence independently in each child would reject valid covers.
 
-Lean 4.36.0 reported no axiom dependencies for replay, fromBranches, exclude, missingBranch and vacuous. The last two refute closing the goal from a single inspected branch or an empty domain. [Replay instructions](../experiments/comparison/README.md) are independent of Qristal. The [reader library](../proofs/Reader.lean) and [baselines](../proofs/Baseline.lean) prove the same independently declared goal. Constructing a cover from operational search, translating contracts and auditing portable proof bundles remain open.
+Lean 4.36.0 reported no axiom dependencies for replay, fromBranches, exclude, missingBranch and vacuous. The last two refute closing the goal from a single inspected branch or an empty domain. [Replay instructions](../experiments/comparison/README.md) are independent of Qristal. The [reader library](../proofs/Reader.lean) and [baselines](../proofs/Baseline.lean) prove the same independently declared goal. [Plan replay](REPLAY.md) checks both routes. Constructing a cover from operational search, translating contracts and auditing portable proof bundles remain open.
 
 ## Binary certificates
 

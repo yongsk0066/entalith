@@ -1,8 +1,38 @@
 # Language and compiler design
 
-**Proposal.** No `.ent` parser or `entalith` binary is distributed. This page describes the intended user interaction and the obligations the compiler must generate. Treat every snippet as a design example.
+**Implemented in 0.0.1.** A plan in `.ent` selects and composes already specialized Lean theorems. The [walkthrough](REPLAY.md) starts with an unfinished proof. The contract language below is proposed for 0.1. There is no installed `entalith` binary.
 
-## A first contract
+## Plan grammar
+
+One record per line. This example uses a feasible world and the absence of any rival output.
+
+```text
+target reader17;
+derive seen using feasible;
+derive noOther using noRival;
+derive answer using exclude(seen, noOther);
+conclude answer;
+```
+
+```text
+plan     = target step+ end
+target   = "target" name ";"
+step     = "derive" name "using" name [ "(" name { "," name } ")" ] ";"
+end      = "conclude" name ";"
+name     = [A-Za-z][A-Za-z0-9_]{0,63}
+```
+
+The [reader](../audit/Plan.lean) accepts ASCII, spaces, tabs, LF or CRLF, blank lines and whole-line comments beginning with `--` after indentation. Keywords and names are case sensitive. Use a unique step label for each derivation and refer only to earlier labels. Every step must reach the conclusion. Use the bare rule name for a leaf. Parentheses require at least one argument.
+
+The reviewer selects the [challenge and aliases](../review/challenges.toml) outside the file. The [assembler](../audit/Assemble.lean) checks arguments in order, against the names of closed propositions in each theorem's type. An equivalent alias requires a reviewed conversion. No imports, proof scripts, evaluation, substitutions, status records or user-supplied Lean expressions are accepted. A missing final argument or conclusion can leave a plan open. A reference to a nonexistent label is malformed.
+
+Limits are 16,384 input bytes, 512 bytes per line before LF, 64 steps and 1,024 rule occurrences per expanded term. A shared premise counts at each use for this last limit. These bounds constrain the plan. They do not bound the cost of compiling a reviewed library or checking a theorem. The [exit codes](REPLAY.md#read-a-report) describe this prototype.
+
+## Proposed contract language
+
+The following sketches describe a future frontend. They cannot be submitted to the plan reader.
+
+### A first contract
 
 A person verifying a program should be able to name an external subject, state a property and see which arguments remain open. The implementation stays in its original language. The smallest useful example combines two facts about the same invocation.
 
@@ -45,7 +75,7 @@ The names in `F` stand for future declarations. The execution lemma must cover n
 
 For the [measured module](MEASUREMENTS.md#field-multiplication), the ABI takes two i32 values, whereas the contract quantifies over byte values. The bridge must specify zero extension and the interpretation of the return value. A wider input contract needs a truncation rule. The environment must establish table integrity at the call. It cannot be inferred from the digest alone.
 
-## What a user should be able to change
+### What a user should be able to change
 
 **Proposed behavior.** The example above describes a library author's work. For an application author the unit of reuse is a law with typed parameters. Consider this smaller sketch. The imported library supplies the proof of the split rule.
 
@@ -64,7 +94,7 @@ The reviewed goal fixes the observation, permitted worlds, parser and output. Sp
 
 For execution contracts, `all` quantifies over permitted executions and `total` requires termination. The trap clause rules out traps on the declared domain. Require explicit resolution of choice, totality, errors, effects and output equivalence wherever they change the proposition. A missing mode is a diagnostic. Display resolved modes before checking the proof. The observation model has its own feasibility quantifier. The [choice controls](COMPARISON.md#checked-interpretation-changes) show why an implicit change can reverse an answer.
 
-## Frontend contract
+### Frontend contract
 
 The proposed first surface includes `module`, `import`, `target`, limited `spec` and `assume`, `contract`, `claim`, `certificate`, `bridge`, `compose`, `policy` and proof hints. Begin with Bool, Nat, Int, explicitly sized bit vectors, finite inputs and simple expressions. A claim may refer to reviewed Lean definitions. General matrices and quantified graph syntax can wait. Record operator precedence, binder scope, literal bounds, target selection and diagnostic locations in conformance tests before freezing syntax.
 
@@ -73,7 +103,7 @@ The proposed first surface includes `module`, `import`, `target`, limited `spec`
 - A runtime result records the exact observations, branch, epoch and checked output. An immutable snapshot or checked reference must survive until the result is issued.
 - Untrusted files cannot inject Lean commands, tactics, IO, axioms or arbitrary modules. Import approved proof declarations through an explicit interface.
 
-## Checking a file
+### Checking a file
 
 1. Resolve project settings, locked inputs, dependency versions and supported targets.
 2. Parse the restricted surface, retain source spans and reject ambiguous bindings.
@@ -86,7 +116,7 @@ The [reconstruction rules](ARCHITECTURE.md#rules-and-joins) determine what count
 
 The planned `check` command resolves syntax and types. `verify` checks required proofs and policy. `explain` reports the first unresolved premise with its source span and affected conclusions. `audit` replays an evidence bundle without repeating proof search. For verification and audit, reserve exit codes 0 for policy satisfaction, 1 for a confirmed violation of a claim or approval policy, 2 for an unresolved requirement and 3 for invalid inputs or tool failures.
 
-## Example diagnostic
+### Example diagnostic
 
 ```text
 GlobalBytes remains open

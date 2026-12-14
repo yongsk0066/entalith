@@ -1,0 +1,5 @@
+target reader17;
+derive seen using feasible;
+derive noOther using noRival;
+derive answer using exclude(seen, noOther);
+conclude answer;

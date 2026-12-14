@@ -1,0 +1,9 @@
+target reader17;
+derive seen using witness;
+derive real using realize;
+derive all using cover;
+derive parts using split;
+derive a using left;
+derive b using right;
+derive answer using join(seen, real, all, parts, a, b);
+conclude answer;

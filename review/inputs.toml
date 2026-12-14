@@ -1,0 +1,42 @@
+# Trust this file and the launcher independently of any submitted plan.
+schema = 1
+policy = "strict-constructive"
+lean_commit = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+
+[qristal]
+commit = "32a1f7aeb52f8fdc4203a1220038c009104d770a"
+
+[qristal.modules]
+GraphFace = "7552b47a952b457c58798e916218adfd02303d2ca1a6b4539b642c83de608be6"
+Recovery = "2a8755fd5ac596eeca6a2decc048b99f0596f4f28dcb4038aff053623b1702dc"
+
+[local]
+"Entalith.lean" = "a528c5a29779be5305a9617e040050e31ebe2655cb7e2cc9f91599b18efd2cbf"
+"Entalith/Core.lean" = "1c17ce812803d7c823b3ef2f59f88a10bce596bbd2f3a9207818e1d67515a71d"
+"Entalith/Core/Bridge.lean" = "a03e6e41275289e1f454fe75a250d42816ffb2ab6ade99d094607e95d2cb9aa5"
+"Entalith/Core/Claim.lean" = "a8cd2a73830b327d84b0251a2a96549a0c9f2f94555ea49c2add800ab921bf47"
+"Entalith/Core/Rule.lean" = "cf1c2f6d061aaaff26a8517a354df4cc5ebdbafc8d91c4a269a337f41d786c56"
+"audit/Assemble.lean" = "dc4f5c4191c73d7576230fec0d2b1a98cd34d5f6b3c163e4440649db7c1ad622"
+"audit/Kernel.lean" = "b79488892d89753d8e7291564b1b00129d2bf1b5f8fbbd712870354eb6eae352"
+"audit/Main.lean" = "e13cb24d54627eb72bb30e57b10c4eabf73d030d2c2828384fabf5ea6fffa276"
+"audit/Plan.lean" = "f526bce0f4a6c0a446c106dea107f70efad2d22dd757e87f7257837f7a97d5db"
+"lake-manifest.json" = "1d14acf9562e8006068592355bd657aaf014c5c4291894007c7b44f935e8ef93"
+"lakefile.toml" = "cfc52e3b9f7944aa6eea80e9079de921fa773e1150c6071e239710f244951a02"
+"lean-toolchain" = "582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a"
+"library/Flow.lean" = "8e492605aa9c6cd86322d468b37c1b03563f17197e355b2daf600688a96b410b"
+"library/Intervals.lean" = "b0b0a5e75216b0a779b18cc35d284247d786e1865ca0206275285f685b453249"
+"library/Projection.lean" = "4df6e59e9af37670ecfb602119240dd5d23bbd52eed84cdbcf2bb640dd1cc907"
+"proofs/Baseline.lean" = "ea5892f6b7fe3099a39f37094c6b5597180efeee9cb1a9acfa6393f24bc77b12"
+"proofs/Graph.lean" = "ed5a940b089dc86d79d89d0deca26857fa4da0b5dcaba53784f7baaaf7c64eb6"
+"proofs/Layout.lean" = "a342acf8c3cc5ad7a8bf30019c372092a0d691b861959b1df5fbf610275a7c67"
+"proofs/Limits.lean" = "26e1e11c5e2eb0492685f03be202ddfd00f5da5cd0fc869edbce5542234177dd"
+"proofs/Reader.lean" = "d1cbf45b8e7fc0bcd0017b2afc083b3205162f23ff7dd32769caa6a3661c0e32"
+"proofs/Recovery.lean" = "f2f8fd71a1155a5902e165ae701b670dac44e77a8e2b554a713e459d01b257a5"
+"proofs/Sensor.lean" = "b7f266052fb5706ad8be5a5760e6d3020d21c5a3a4a6996c8a3d7965423edac4"
+"proofs/Upstream.lean" = "dd454ac5d1e73c97e71e4005870b9f7c6f94bb648df7f2e89c3f2cf1fb8a2fd8"
+"review/Graph.lean" = "b950c623c8dc0f394a7ec96b8d71f0930bddb6be147b58d353853afff1f59c95"
+"review/Layout.lean" = "366d1947380c668712e0306382d22f68bd97812e33ee5b3150eb1fb15608d70d"
+"review/Reader.lean" = "4a368aa084015d4d84577a86d849d4b85ad99ccbad7f04d9517d8a41036307ad"
+"review/Sensor.lean" = "865c3e6fe577c525b0a67bed64152c44b81fe1101505de6e05bc949bcfd0e84e"
+"review/challenges.toml" = "c90a223121837acb42cb75f07f0a584cf490f1fabb24a1c752a16dc8b530e405"
+"tools/replay.py" = "dde84f25dba59fc1560d6640f0f0d2db8df0fab382b45b187cfefca93163aa6a"
