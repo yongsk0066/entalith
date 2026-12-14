@@ -239,7 +239,8 @@ class LanguageTests(unittest.TestCase):
     def test_locations_and_meaning(self):
         r = self.reports
         language = (ROOT / "docs/LANGUAGE.md").read_text()
-        for kind, filename in (("json", "goals/parity.json"), ("text", "contracts/parity.ent")):
+        for kind, filename in (("json", "goals/parity.json"), ("text", "contracts/parity.ent"),
+                               ("json", "goals/neighbor.json"), ("text", "contracts/neighbor.ent")):
             self.assertIn(f"```{kind}\n{(ROOT / filename).read_text()}```", language)
         for form in ("iterate", "reverse-certificates"):
             for key in ("checked", "used", "statement", "dependencies", "axioms"):
@@ -285,6 +286,46 @@ class LanguageTests(unittest.TestCase):
         if CHECKOUT:
             self.assertEqual(r["upstream"]["statement"], r["covered"]["statement"])
             self.assertIn("Qristal.Recovery.geometry_cover_payload", r["upstream"]["dependencies"])
+
+    def test_execution_limits(self):
+        # A legal body of 128 operations, and the same program with one
+        # extra eqz. Size padding is an actual in-bounds data segment.
+        def leb(n):
+            return bytes([n]) if n < 128 else bytes([128 + n % 128, n // 128])
+
+        def section(code, data):
+            return bytes([code]) + leb(len(data)) + data
+
+        def program(extra):
+            src = neighbor().split(b"\x0a\x15")[0]
+            ops = b"\x41\x00\x21\x02" * 63 + b"\x02\x40\x0b\x20\x00\x45" + b"\x45"*extra
+            body = b"\x01\x01\x7f" + ops + b"\x0b"
+            src += section(10, b"\x01" + leb(len(body)) + body)
+            n = 1024 - len(src) - 10
+            return src + section(11, b"\x01\x00\x41\x00\x0b" + leb(n) + bytes(n))
+
+        base = self.rows["neighbor"].submission.goal.description
+        at = program(0)
+        over = program(1)
+        self.assertEqual((len(at), len(over)), (1024, 1024))
+        small = neighbor().replace(b"\x05\x03\x01\x00\x01", b"\x05\x03\x01\x00\x00")
+        stack = neighbor().replace(b"\x3a", b"\x2d")
+        source = "\n".join(["module Limits;", "import wasm;",
+                            "contract edge = invoke neighbor abi i32_i32_to_i32 build hand_v1;",
+                            "trace t {", *(["pages 1;"] * 15), "call 0 0 returns 1;",
+                            "}", "claim p using execute(t);", "conclude p;"])
+        items = []
+        for binary in (at, over, small, stack):
+            obj = dict(base, image_sha256=digest(binary),
+                       events=[["pages", 1]]*15 + [["call", 0, 0, 1]])
+            items.append(Submission(Goal(obj, invocation(obj)), source, binary))
+        items.append(Submission(items[0].goal, source.replace("call", "pages 1;\ncall"), at))
+        good, excess, missed, invalid, many = run(self.ws, items)
+        self.assertTrue(good["approved"], good.get("reason"))
+        for row, message in [(excess, "128 operations"), (missed, "does not fit"),
+                             (invalid, "does not decode"), (many, "1..16 events")]:
+            self.assertFalse(row["approved"])
+            self.assertIn(message, row["reason"])
 
     def test_trace_boundary(self):
         r = self.reports

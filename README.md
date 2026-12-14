@@ -7,7 +7,7 @@ Entalith is an experimental verification language for composing evidence about e
 
 **Two different words can justify one answer.** Suppose the possible readings are `01` and `10`. Neither bit is fixed, yet their XOR is always `1`. [This contract](contracts/parity.ent) proves the public answer and supplies a feasible input. A [separate Lean proof](proofs/Observation.lean) shows why claiming a unique word would fail.
 
-**0.1.0 development version.** You can describe a new binary observation, supply a witness and combine multiple branches without editing Lean or the rule registry. [Reviewed imports](docs/LANGUAGE.md#reviewed-imports) also reach a compiled Wasm function and an interrupted reader. New mathematical rules still need proofs. The language and bundle format are experimental.
+**0.2.0.** You can now check a [sequence of calls](docs/LANGUAGE.md#write-an-execution-trace) on your own Wasm file within a [small, specified fragment](docs/TARGET.md#supported-binary-grammar). The verifier models memory writes, growth, returns and traps. Two compiled examples also have proofs for every input under explicit host assumptions. The language and bundle format remain experimental.
 
 [Language](docs/LANGUAGE.md) · [Offline audit](docs/AUDIT.md) · [Validation](docs/VALIDATION.md) · [Roadmap](docs/ROADMAP.md) · [All documentation](docs/README.md)
 
@@ -16,7 +16,7 @@ Entalith is an experimental verification language for composing evidence about e
 Use Python 3.11 or later and [elan](https://github.com/leanprover/elan/releases) on Linux or macOS. Install the pinned toolchain once. The commands below use its local installation directly.
 
 ```sh
-git clone https://github.com/yongsk0066/entalith.git
+git clone --branch v0.2.0 https://github.com/yongsk0066/entalith.git
 cd entalith
 elan run --install "$(cat lean-toolchain)" lean --version
 bin/entalith explain contracts/parity.ent --expect goals/parity.json
@@ -74,6 +74,20 @@ bin/entalith explain experiments/checksum/record.ent --expect experiments/checks
 
 The kernel verifies the binary model. An exhaustive experiment relates it to running checksum implementations on 131,072 inputs.
 
+## Check what survives a trap
+
+A function writes a byte at `x` and reads its neighbor. At the end of the first page the write succeeds, then the read traps. Is the written byte still there? Can the next call succeed?
+
+```sh
+work=$(mktemp -d)
+python3 experiments/wasm/images.py neighbor "$work/neighbor.wasm"
+bin/entalith verify contracts/neighbor.ent --expect goals/neighbor.json \
+  --artifact "$work/neighbor.wasm" --bundle "$work/neighbor.vproof"
+bin/entalith audit "$work/neighbor.vproof" --expect goals/neighbor.json
+```
+
+The [record](contracts/neighbor.ent) proves that address 65,535 contains 3 immediately after the trap. Growing memory by one page lets the next call return 0. The reviewer selects [the expected bytes and observations](goals/neighbor.json). This example needs no Rust installation or registration. [Write your own trace](docs/LANGUAGE.md#write-an-execution-trace) or change the expected observation to see where it fails.
+
 ## Check a compiled function
 
 ```sh
@@ -81,6 +95,8 @@ bin/entalith verify contracts/product.ent --expect product
 ```
 
 The [seven steps](contracts/product.ent) reconstruct a [contract for a 903-byte Wasm function](docs/TARGET.md). For every pair of i32 inputs the function multiplies their low bytes modulo 0x11D, returns normally and preserves memory in the model. Each call requires an intact table. Add `--artifact path/to/product.wasm` to compare a file as well. The proof covers the specified wrapper and prestate. The production decoder and host runtime remain open.
+
+[Two calls to the product](contracts/repeat.ent) and a [stateful accumulator](contracts/accumulate.ent) share the same [composition rule](docs/TARGET.md#two-calls). The latter overwrites one byte with its old value XOR the product. Each theorem covers arbitrary i32 inputs before and after permitted host changes. A [concrete session](contracts/session.ent) checks eleven events on the actual 937-byte accumulator file.
 
 ## Evidence and limits
 

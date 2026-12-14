@@ -1,10 +1,29 @@
-# A contract for one Wasm export
+# Verifying a Wasm invocation
 
-`product(128, 2)` returns 29. This is the reduction of $X^8$ modulo $X^8+X^4+X^3+X^2+1$ (0x11D). Changing the modulus to 0x11B predicts 27. A memory edit can also change the answer without changing a single instruction.
+The [product](../contracts/repeat.ent) and [accumulator](../contracts/accumulate.ent) use the same multiply block. `product(128, 2)` returns 29 because $X^8$ reduces to $X^4+X^3+X^2+1$ modulo 0x11D. The accumulator XORs that result into a byte visible to the host. Starting at zero, `accumulate(128, 2)` leaves 29 there. A second call `accumulate(1, 1)` returns 28. A host can change that result between calls.
+
+Choose a claim before collecting evidence.
+
+| Question | Independent goal | Evidence |
+| --- | --- | --- |
+| Does a particular sequence of observations hold on these bytes? | A [trace goal](../goals/session.json) including the digest, ABI, build label and events | [One execution](../contracts/session.ent) from instantiation, including growth and host writes. The file is required |
+| What holds for **all inputs** to the two compiled wrappers? | `repeat` or `accumulate` | [Two calls](#two-calls) for every permitted prestate and intervening change. Each goal contains its own exact image |
+| Does the original read-only contract still hold? | `product` | The original [seven steps](../contracts/product.ent), also available through the plan launcher |
 
 ## Replay
 
-With the [pinned Lean](REPLAY.md) and Python 3.11 or later, check the reviewed image directly.
+With [Lean and Python installed](AUDIT.md#prepare-once), run these commands from the checkout. The [utility](../experiments/wasm/images.py) extracts the two measured files from their reviewed image declarations and checks each against the [build inventory](../experiments/wasm/inspection.json). Use [fresh builds](../experiments/README.md#optional-qristal-studies) to test the toolchain.
+
+```sh
+work=$(mktemp -d)
+python3 experiments/wasm/images.py product "$work/product.wasm"
+python3 experiments/wasm/images.py accumulate "$work/accumulate.wasm"
+bin/entalith verify contracts/repeat.ent --expect repeat --artifact "$work/product.wasm"
+bin/entalith verify contracts/accumulate.ent --expect accumulate --artifact "$work/accumulate.wasm"
+bin/entalith explain contracts/session.ent --expect goals/session.json --artifact "$work/accumulate.wasm"
+```
+
+For a shorter [first trace](LANGUAGE.md#write-an-execution-trace), use the unregistered 88-byte `neighbor` example. For the original `Product.Contract`, the plan launcher still works.
 
 ```sh
 python3 tools/replay.py product examples/product.ent
@@ -55,8 +74,48 @@ The decoder now carries the layout into instantiation. The independent requireme
 
 Both edited files remain well-formed. The [tests](../tests/Product.lean) refute their contracts even when each changed image is itself the input to the decoder. A separate file comparison rejects both edits against the original image.
 
+## Two calls
+
+The [interface](../library/wasm/Contract.lean) separates initial layout, the predicate required at each call, the normal postcondition and a relation on host changes. `verify` derives a total call rule by discharging a finite evaluation condition. `compose` uses that rule twice. The first call must produce a result even if the caller supplies no intervening change. The caller can choose the second pair of inputs after seeing the first result. `link` ties both calls to the same bytes, decoded code and successful instantiation.
+
+Both [contracts](../review/Invocation.lean) start with 17 pages, a single 768-byte segment at 1,048,576 and a zero byte immediately after it. Each accepts **any** page-sized prestate of 17 through 65,536 pages with those table bytes intact. For every two i32 bit patterns `x` and `y`, let `p` be the polynomial result above.
+
+| Export | Postcondition on the full i32 and memory | Sufficient operation budget |
+| --- | --- | ---: |
+| `product` | returns `p` and preserves all memory | 22 |
+| `accumulate` | returns `old[1049344] XOR p` and replaces exactly that byte with the result, even when unchanged | 33 |
+
+[One proof](../proofs/Product.lean) joins the two zero branches and the nonzero path. It retains the actual memory, a spare instruction budget and the computed temporary. Each [continuation](../proofs/Invocation.lean) uses this summary with its own setup and finish. The external two-call statements quantify over unbudgeted runs.
+
+Between calls `FieldABI.Host` admits a page-sized extension preserving the old prefix, an in-bounds byte write outside [1,048,576, 1,049,344), a same-size state whose table has been checked again, or a composition of these changes. A restored table can qualify by the third rule. A write to the accumulator cell is legal. The next call uses its new value. For the universal result the extension may contain arbitrary new bytes. A trace models successful host growth with zero-filled new pages.
+
+The [counterexample](../tests/Invocation.lean) changes byte 1,048,576 to zero between calls. The second result is 29 and the claimed postcondition requires 28. This edit violates the frame premise. A [trace](../library/wasm/Trace.lean) can still prove the observed 29. Removing the frame proof leaves `compose.frame` open. Passing the first call proof in its place fails at the type comparison.
+
+## Supported binary grammar
+
+The [grammar](../encoding/Grammar.lean) interprets each production both as a relation on byte lists and as a parser over marked integers. Its proof relates consumption of an arbitrary prefix to the remaining cursor. Framing checks exact sizes. Payloads consume exactly the declared number of bytes. `decoder_correspondence` in [Module](../library/wasm/Module.lean) proves that for any successfully encoded byte list the decoder returns `some m` exactly when the list describes `m` and its code satisfies the declarative typing rules. Both interpretations share the productions, so a mistake in the chosen grammar could affect both.
+
+- Standard magic and version 1, then exactly sections 1, 3, 4, 5, 7, 10 and 11 in order. One type `(i32, i32) → i32` and one function of that type, a one-entry funcref table with maximum 1 and one unshared 32-bit memory without a declared maximum. The table is unused. The memory minimum is at most 65,536 pages.
+- Exactly two exports in order, `memory` and a function with a different, printable, nonempty ASCII name. The source language further restricts it to an identifier. One active data segment uses an `i32.const` offset in memory zero. A segment may decode successfully and still fail to fit.
+- One extra i32 local. Straight-line setup, one empty-typed block, straight-line finish. Operand stacks are empty at both block boundaries. Only `br_if 0` in the block can jump and its sole operand is the condition. The function ends with exactly one value.
+- The [instructions](../library/wasm/Decode.lean) are `i32.const`, `local.get`, `local.set`, `local.tee`, `i32.and`, `i32.add`, `i32.xor`, `i32.eqz`, `i32.load8_u`, `i32.store8` and the conditional branch. Local indices 0–2, natural byte alignment and label depth use one byte. Section lengths, function body length, memory minimum, function name length, memory offsets and data length use unsigned LEB32. Constants use signed LEB32 with the resulting i32 bit pattern. Both allow redundant groups up to five bytes with the required unused bits. Other fixed fields require the exact bytes in the grammar.
+
+## Evaluation and traps
+
+[Stack checking](../library/wasm/Typing.lean) agrees in both directions with the inductive typing judgments. [Progress and totality](../library/wasm/Execution.lean) exclude malformed instruction contexts for typed programs. The unbudgeted relation uses the [machine](../library/wasm/Machine.lean) for individual operations and a separate out-of-bounds predicate for faults. Effective-address addition does not wrap. `i32.add` wraps at 32 bits.
+
+| Outcome | Meaning |
+| --- | --- |
+| Return | Exactly one result and the resulting memory |
+| Trap | A memory access is out of range. Earlier stores persist. The host can make another call |
+| Exhaustion | The evaluator ran out of operation units. It establishes no program result |
+| Divergence | Exhaustion at every finite budget. `terminates` rules it out in this loop-free typed fragment |
+| Invalid | An ill-formed machine context. Unreachable from a well-typed invocation |
+
+Each executed instruction costs one unit. Block delimiters and ends cost zero. For every derivation `Executes.budget` gives the exact outcome at **any** fuel, including early exits. At most the static number of operations suffices. `evaluation_iff` reconstructs a derivation from a completed run. `Executes.unique` fixes both cost and outcome. The [trace contract](../library/wasm/Trace.lean) chains these derivations with host events, even across traps. Its checker is sound and complete for that relation including the 128-operation restriction.
+
 ## Interpretation and limits
 
-The model follows the WebAssembly Core [binary sections](https://webassembly.github.io/spec/core/binary/modules.html), [integer encodings](https://webassembly.github.io/spec/core/binary/values.html), [instructions](https://webassembly.github.io/spec/core/binary/instructions.html), [validation](https://webassembly.github.io/spec/core/valid/instructions.html), [instantiation](https://webassembly.github.io/spec/core/exec/modules.html) and [execution rules](https://webassembly.github.io/spec/core/exec/instructions.html). Their correspondence to these Lean definitions is a human review boundary.
+The model follows the WebAssembly Core [binary sections](https://webassembly.github.io/spec/core/binary/modules.html), [integer encodings](https://webassembly.github.io/spec/core/binary/values.html), [instructions](https://webassembly.github.io/spec/core/binary/instructions.html), [validation](https://webassembly.github.io/spec/core/valid/instructions.html), [instantiation](https://webassembly.github.io/spec/core/exec/modules.html) and [execution rules](https://webassembly.github.io/spec/core/exec/instructions.html). Relating those standards to these Lean definitions remains a human review boundary. The [engine comparison](../experiments/execution/README.md#binary-comparison) samples that boundary.
 
-The decoder recognizes a single module shape with no imports, globals, start, calls or stores. The unused one-entry function table has no observable operation here. One empty-typed block, three i32 locals including arguments, two permitted instruction constants and depth-zero branches suffice. Each executed instruction costs one unit except the block delimiter and two ends. The syntax admits no loop. Instantiation models successful host allocation. Resource failure of a real VM, host interleaving, compiler correctness, the Rust source, the graph export and production QR recovery are outside the claim. Signed and unsigned LEB32 readers support redundant groups within their five-byte limits. Other fields such as the type vector and local declarations still require a specific encoding. The stack-height check is proved to succeed for this body. A general validation soundness theorem, a decoder correspondence proof and a second target remain [0.2 work](ROADMAP.md).
+This fragment excludes imports, custom sections, globals, start functions, loops, nested control, function calls, concurrency and host interleaving within a call. It assumes successful allocation where specified. The proofs concern these binaries and the modeled ABI. A source build label supplies no proof of compiler provenance. The Rust implementation, the graph probe, real QR caller, embedding runtime, allocation failures and unobserved host behavior remain outside the result.

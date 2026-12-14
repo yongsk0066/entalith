@@ -62,7 +62,26 @@ bin/entalith verify contracts/product.ent --expect product --artifact "$image" -
 bin/entalith audit "$work/product.vproof" --expect product --source contracts/product.ent --artifact "$image"
 ```
 
-The file limit is 16,384 bytes. A fresh kernel compares the exact byte encoding with `Product.image` before inspecting the proof plan. A separate kernel checks the derivation. A trailing zero changes the encoding. No submitted executable is run. An audit without `--artifact` checks any embedded bytes and identifies their origin as embedded. Supplying `--artifact` requires a bundled image with exactly those bytes. To make a claim about a local file, require approval, a successful comparison and `matched_image` equal to `Product.image`. Neither comparison establishes table integrity in live memory.
+For a registered image the file limit is 16,384 bytes. A fresh kernel compares the exact byte encoding with `Product.image` before inspecting the proof plan. A separate kernel checks the derivation. A trailing zero changes the encoding. No submitted executable is run. An audit without `--artifact` checks any embedded bytes and identifies their origin as embedded. Supplying `--artifact` requires a bundled image with exactly those bytes. To make a claim about a local file, require approval, a successful comparison and `matched_image` equal to `Product.image`. Neither comparison establishes table integrity in live memory.
+
+The [two-call goals](TARGET.md#two-calls) use the same comparison with `Product.image` for `repeat` and `Accumulator.image` for `accumulate`. The original `product` goal covers one call.
+
+### User-selected files
+
+For `import wasm` the reviewer fixes the SHA-256 in a separate `entalith.wasm/1` [goal](../goals/session.json). Supply the file to `check`, `verify` or `explain`. The reviewer can supply it again to `audit` or use the embedded bytes. Use a new output directory.
+
+```sh
+work=$(mktemp -d)
+python3 experiments/wasm/images.py accumulate "$work/accumulate.wasm"
+bin/entalith verify contracts/session.ent --expect goals/session.json \
+  --artifact "$work/accumulate.wasm" --bundle "$work/session.vproof"
+bin/entalith audit "$work/session.vproof" --expect goals/session.json \
+  --source contracts/session.ent --artifact "$work/accumulate.wasm" --json
+```
+
+The [driver](../tools/goals.py) requires 1–1,024 bytes and checks the digest. The [term builder](../language/Terms.lean) places the complete marked integer, export, build label and ordered events in the proposition. The kernel checks a derivation about these data. The driver cross-checks the returned model and integer against the independent goal and supplied bytes. Require `approved` and `matched_image` equal to `goal SHA-256` with the expected `artifact_sha256`. The image match alone can accompany a failed trace. `check` skips execution evidence and cannot establish that the module decodes or that any event succeeds.
+
+The goal scopes the claim to this [finite execution](TARGET.md#evaluation-and-traps) from a new instance. A label change requires a new goal and proof. The label cannot authenticate a compiler, deployment or runtime. The [checkpoint experiment](../experiments/execution/README.md#editing-a-trace) checks prefix reuse separately. Every public audit still checks the full trace.
 
 ## Optional reviewed imports
 
@@ -82,7 +101,7 @@ Only required files with the approved hashes can be staged. The contract driver 
 
 ## What a reviewer can inspect
 
-The [evidence driver](../tools/evidence.py) emits `entalith.proof/1`. Its canonical representation is compact, sorted ASCII JSON followed by a single LF. The maximum size is 2,097,152 bytes. The [goal format](LANGUAGE.md#write-a-contract) is `entalith.observation/1` for a new binary model. For a named import the bundle records `entalith.reviewed/1` and the challenge name.
+The [evidence driver](../tools/evidence.py) emits `entalith.proof/1`. Its canonical representation is compact, sorted ASCII JSON followed by a single LF. The maximum size is 2,097,152 bytes. The [goal format](LANGUAGE.md#write-a-contract) is `entalith.observation/1` for a new binary model. For a user-selected image the goal uses `entalith.wasm/1`. For a named import the bundle records `entalith.reviewed/1` and the challenge name.
 
 | Bundle field | Verification |
 | --- | --- |
@@ -91,7 +110,7 @@ The [evidence driver](../tools/evidence.py) emits `entalith.proof/1`. Its canoni
 | `assumptions` | Bind the review digest, Lean revision, policy, scope and actual axiom list |
 | `report` | Reconstruct the judgments, arguments, ordered references, hashes, statement dependencies and proof dependencies, then compare the whole bundle byte for byte |
 
-`derivation` describes assembled steps. Only `checked` records proof terms that passed the kernel. `typed` is the corresponding list for a type-only run. `model` shows resolved masks, branch ids, widths and witness data for an authored observation. `imports` lists specialized reviewed arguments. `span` gives a one-based line and half-open column interval. `affected` lists dependent labels and the requested contract. `hint` names a potential repair. In an open branch family, `advisories` can flag problems after the first gap. These messages are diagnostic only. No hint can discharge an obligation.
+`derivation` describes assembled steps. Only `checked` records proof terms that passed the kernel. `typed` is the corresponding list for a type-only run. `model` shows resolved masks, branch ids, widths and witness data for an authored observation. For a trace it shows the normalized events and the exact marked image in hexadecimal. `imports` lists specialized reviewed arguments. `span` gives a one-based line and half-open column interval. `affected` lists dependent labels and the requested contract. `hint` names a potential repair. In an open branch family, `advisories` can flag problems after the first gap. These messages are diagnostic only. No hint can discharge an obligation.
 
 `statement` lists declarations reachable from the requested type. `dependencies` also includes the actual rule terms and side conditions of assembled steps. Two goals with different data can have identical declaration lists. A label such as `Unique 00 at 17 across 2 branches` omits the equations. Compare the full expected model and the checked root. The `goal_sha256` field identifies the canonical goal description, including all branches and offsets. The independently trusted lock and replay provide the decision.
 

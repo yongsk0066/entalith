@@ -2,7 +2,7 @@
 
 An alarm is on whenever two input bits disagree. The wire order is uncertain. The words `10` and `01` disagree at both positions but identify the same alarm state. A reviewer wants a proof about the alarm across **all** compatible words.
 
-[Use the contract driver](AUDIT.md) for `contracts/`. The earlier [plan grammar](#plan-grammar) in `examples/` has its own entry point. Both compile proof steps to the same [typed assembler](../audit/Assemble.lean).
+[Use the contract driver](AUDIT.md) for `contracts/`. To check the behavior of a compiled file, start with [an execution trace](#write-an-execution-trace). The earlier [plan grammar](#plan-grammar) in `examples/` has its own entry point. Both compile proof steps to the same [typed assembler](../audit/Assemble.lean).
 
 ## Write a contract
 
@@ -113,17 +113,98 @@ contract payload = Reader.GlobalBytes;
 
 Here `--expect reader17` determines the allowed [theorems and approved module](../review/challenges.toml). The source must match the import and exact interpretation. Use `claim` for a rule with zero proof premises. Use `compose` for a rule requiring earlier results. A registered argument may be an approved [specialization](#reviewed-specializations). For example, [unique.ent](../contracts/unique.ent) applies a generic certificate theorem to the original fixed affine system. The contract file has no authority to register a theorem or replace an argument.
 
-The [product example](../contracts/product.ent) uses the interpretation `Product.Contract`, including its fixed ABI, memory premise and totality statement. See [the exact scope](TARGET.md). A different binary or ABI needs independent review. Arbitrary Lean imports, host expressions, tactics, implicit arithmetic conversions and user-defined execution semantics are outside this version.
+The [product example](../contracts/product.ent) uses the interpretation `Product.Contract`. The [repeat](../contracts/repeat.ent) and [accumulate](../contracts/accumulate.ent) examples derive [universal results about two calls](TARGET.md#two-calls). A new universal contract needs a reviewed interpretation and proof. A new finite record can use `import wasm` with no registry edit. Arbitrary Lean imports, host expressions, tactics, implicit arithmetic conversions and user-defined execution semantics are outside this version.
+
+## Write an execution trace
+
+A program stores the low byte of `y` at `x`, then loads the byte at `x + 1`. At the last address of a page the store can succeed before the load traps. What can a caller observe after that trap? Does another call succeed once memory grows?
+
+Run the [88-byte example](../experiments/wasm/images.py) from the repository root. It has no entry in the rule registry. You can also use your own file within the [supported grammar](TARGET.md#supported-binary-grammar).
+
+```sh
+work=$(mktemp -d)
+python3 experiments/wasm/images.py neighbor "$work/neighbor.wasm"
+bin/entalith verify contracts/neighbor.ent --expect goals/neighbor.json \
+  --artifact "$work/neighbor.wasm" --bundle "$work/neighbor.vproof"
+bin/entalith audit "$work/neighbor.vproof" --expect goals/neighbor.json
+```
+
+The reviewer fixes [the goal](../goals/neighbor.json) independently. All six fields are mandatory. The digest is 64 lowercase hex digits. The build label and export are identifiers. The function cannot be named `memory`. The only supported ABI takes two i32 operands and returns one i32. The build label identifies the reviewer's intended build and provides no source provenance.
+
+```json
+{
+  "format": "entalith.wasm/1",
+  "build": "hand_v1",
+  "export": "neighbor",
+  "abi": "i32_i32_to_i32",
+  "image_sha256": "7944da5f495658c7120da9d87ca1c1dd73a1f06a30115f73081b3593a059db9c",
+  "events": [
+    ["call", 0, 12, 42],
+    ["byte", 0, 12],
+    ["trap", 65535, 259],
+    ["byte", 65535, 3],
+    ["grow", 1],
+    ["call", 65535, 259, 0],
+    ["write", 65536, 255],
+    ["call", 65535, 7, 255],
+    ["byte", 65535, 7]
+  ]
+}
+```
+
+The author gives [the matching record](../contracts/neighbor.ent). Start at a fresh instantiation. Each row uses the memory left by the previous row. The single `execute` rule constructs a proof about the entire sequence.
+
+```text
+module Boundary;
+import wasm;
+contract next = invoke neighbor abi i32_i32_to_i32 build hand_v1;
+
+trace edge {
+  call 0 12 returns 42;
+  byte 0 equals 12;
+  trap 65535 259;
+  byte 65535 equals 3;
+  grow 1;
+  call 65535 259 returns 0;
+  write 65536 value 255;
+  call 65535 7 returns 255;
+  byte 65535 equals 7;
+}
+claim evidence using execute(edge);
+conclude evidence;
+```
+
+`259 mod 256 = 3`. In the third event the store reaches address 65,535. Its following load at 65,536 traps. The next event observes 3 at the old address. Growth by one page exposes a zero at 65,536. A host write there changes the next return to 255.
+
+| Event | Question or action |
+| --- | --- |
+| `call x y returns v;` | Require a normal return with exact unsigned i32 bit pattern `v` |
+| `trap x y;` | Require an actual out-of-bounds trap, retaining earlier stores |
+| `byte a equals b;` | Require an in-bounds byte at `a` with value `b` |
+| `write a value b;` | Change this one in-bounds byte |
+| `pages n;` | Require exactly `n` pages of 65,536 bytes |
+| `grow n;` | Assume a successful extension by `n` pages, preserving old bytes and zeroing new ones, up to 65,536 pages in total |
+
+Try two changes. Changing `equals 3` to `equals 0` in the source alone disagrees with the independent event. Changing the expectation on both sides asks a new question. The kernel rejects that trace at the fourth event. Neither attempt proves a rollback. [Execution edits](../experiments/execution/README.md#editing-a-trace) also change program bytes, build identity, ABI and table state.
+
+For a compiled example see [an accumulator session](../contracts/session.ent). A finite trace only proves the chosen events. To establish a rule for every permitted prestate and input use a [reviewed two-call contract](TARGET.md#two-calls).
 
 ## Contract grammar
 
 One record per nonblank, noncomment line. A brace ending a block occupies its own line. Spaces and tabs separate words, punctuation may touch words, names are case sensitive, and a comment starts with `--` after optional indentation and occupies the whole line.
 
 ```text
-file      = "module" name ";" ( affine | reviewed ) "conclude" name ";"
+file      = "module" name ";" ( affine | wasm | reviewed ) "conclude" name ";"
 affine    = "import" "affine" ";"
             "contract" name "=" "unique" "bits" bits "at" nat ";"
             branch+ cert* ( step+ | family )
+wasm      = "import" "wasm" ";"
+            "contract" name "=" "invoke" name "abi" "i32_i32_to_i32" "build" name ";"
+            "trace" name "{" event+ "}"
+            "claim" name "using" "execute" "(" name ")" ";"
+event     = "call" nat nat "returns" nat ";" | "trap" nat nat ";"
+          | "byte" nat "equals" nat ";" | "write" nat "value" nat ";"
+          | "pages" nat ";" | "grow" nat ";"
 reviewed  = "import" "reviewed" name ";"
             "contract" name "=" registeredGoal ";" step+
 branch    = "branch" name "id" nat "inputs" nat "{"
@@ -143,18 +224,20 @@ bits      = bit+
 bit       = "0" | "1"
 ```
 
-`registeredGoal` is the literal dotted name from the selected registry entry. The grammar describes complete sources. The driver also diagnoses incomplete proofs. Contract, branch, certificate and step names share one namespace. The module name labels the document. Arguments refer to earlier proof steps, except for the single certificate argument of `factor` and `contradiction`. The affine forms are `claim` with `factor` or `contradiction`, `bridge` with `observe` on a raw claim, and `compose` with `agree`. Every step must contribute to the conclusion. A missing final premise can leave a proof open. A forward reference is invalid.
+`registeredGoal` is the literal dotted name from the selected registry entry. The grammar describes complete sources. The driver also diagnoses incomplete proofs. Contract, branch, certificate, trace and step names share one namespace. The module name labels the document. Arguments refer to earlier proof steps, except for the certificate of `factor` or `contradiction` and the trace of `execute`. The affine forms are `claim` with `factor` or `contradiction`, `bridge` with `observe` on a raw claim, and `compose` with `agree`. Every step must contribute to the conclusion. A missing final premise can leave a proof open. A forward reference is invalid.
 
 | Input | Limit |
 | --- | --- |
 | Source | ASCII with LF or CRLF, 16,384 bytes, 512 bytes per line before LF, 256 noncomment records |
 | Proof | 64 written steps, 1,024 expansion units with repeated uses counted each time |
+| Invocation image | 1–1,024 bytes, at most 128 operations across setup, block and finish |
+| Trace | 1–16 ordered events with at least one `call` or `trap`. Both input and expected result are unsigned i32 bit patterns. Addresses use the same range, bytes use 0–255, page counts use 0–65,536 |
 | Epoch and branch id | Decimal 0 through 4,294,967,295 without redundant leading zeroes |
 | Alternatives | 1–8 branches, distinct numeric identifiers, at most one certificate per branch |
 | Dimensions | 1–32 input bits, 1–16 rows each for equations, projection and observation |
 | Goal file | ASCII JSON up to 65,536 bytes, exact field sets, no duplicate keys or floating-point values |
 
-The goal decoder also checks an aggregate size bound. Start with five records for the header, family step and conclusion. Add five per branch for the two blocks and a witness, then one per equation, one per projection and two per observation. This count must fit in 256 records. It reserves room for a compact `observes` proof of the given shape. A particular spelling still has to satisfy the byte and line limits.
+For affine models, the goal decoder also checks an aggregate size bound. Start with five records for the header, family step and conclusion. Add five per branch for the two blocks and a witness, then one per equation, one per projection and two per observation. This count must fit in 256 records. It reserves room for a compact `observes` proof of the given shape. A particular spelling still has to satisfy the byte and line limits.
 
 All branches have the same public width. Their input, equation and projection widths may differ. Every mask, answer, offset, bias, witness and combination has its exact declared or inferred width. `rhs` is ordered by equation, `offset` by projection row and `bias` by observation row. JSON integers must be integers even for 0 and 1. Source spans use one-based positions with an exclusive end column and count each tab once.
 
