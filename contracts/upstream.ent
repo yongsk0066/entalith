@@ -1,0 +1,12 @@
+module Upstream;
+import reviewed qristal17;
+contract payload = Reader.GlobalBytes;
+
+claim seen using witness;
+claim real using realize;
+claim all using cover;
+claim parts using split;
+claim a using left;
+claim b using right;
+compose answer using upstream(seen, real, all, parts, a, b);
+conclude answer;

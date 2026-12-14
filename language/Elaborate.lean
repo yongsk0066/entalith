@@ -53,7 +53,11 @@ private def specialized (model : Model) (doc : Document) (step : Step) :
   | "compose", "agree" => return Terms.agree model
   | _, _ => throw ⟨.invalid, step.line, s!"unsupported affine step {l.form} using {l.rule}"⟩
 
-def elaborate (env : Environment) (req : Request) (doc : Document) : Checked Assembly := do
+structure Derivation where
+  assembly : Assembly
+  model : Option Model
+
+def elaborate (env : Environment) (req : Request) (doc : Document) : Checked Derivation := do
   match doc.profile, req.expected with
   | .reviewed key, none =>
     unless key == req.review.target do
@@ -62,7 +66,7 @@ def elaborate (env : Environment) (req : Request) (doc : Document) : Checked Ass
       invalid doc.contract.span "expected the exact reviewed goal name"
     unless interpretation == req.review.goal do
       denied (doc.contract.pos 3) s!"expected interpretation {req.review.goal}"
-    return assemble req.goal (imported env req.review doc) (← proofPlan doc)
+    return ⟨assemble req.goal (imported env req.review doc) (← proofPlan doc), none⟩
   | .affine, some expected =>
     let model ← readModel doc
     checkModel doc model expected
@@ -70,7 +74,7 @@ def elaborate (env : Environment) (req : Request) (doc : Document) : Checked Ass
     for c in model.certificates do
       unless doc.steps.any (fun l => l.rule == "factor" && l.args.contains c.name) do
         invalid (c.block.header.pos 1) s!"unused certificate {c.name}"
-    return assemble req.goal (specialized model doc) plan
+    return ⟨assemble req.goal (specialized model doc) plan, some model⟩
   | .reviewed _, some _ => denied doc.header.span "expected import affine"
   | .affine, none => denied doc.header.span s!"expected import reviewed {req.review.target}"
 

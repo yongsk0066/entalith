@@ -8,6 +8,15 @@ private def location (span : Span) : Json :=
   Json.mkObj [("line", toJson span.line), ("column", toJson span.column),
               ("end_column", toJson span.endColumn)]
 
+private def modelView (m : Model) : Json :=
+  let certs := m.certificates.map fun c =>
+    Json.mkObj [("name", toJson c.name), ("for", toJson c.subject.name),
+                ("span", location c.block.header.span), ("value", toJson c.value),
+                ("input", toJson c.witness.input), ("mix", toJson c.witness.mix),
+                ("branch", toJson c.witness.branch), ("epoch", toJson c.witness.epoch)]
+  Json.mkObj [("target", toJson m.target), ("branches", toJson (m.subjects.map (·.name))),
+              ("certificates", Json.arr certs)]
+
 private def trace (doc : Document) (assembly : Assembly) : Json :=
   Json.arr ((doc.steps.zip assembly.steps).map fun (l, proof) =>
     let inputs := (proof.app.premises.zip proof.step.args).map fun ((slot, ty), name) =>
@@ -53,9 +62,7 @@ private def hint (env : Environment) (req : Request) (required : Judgment) : Str
 
 /-- Refine the location only after kernel conversion has refused evidence.
     This computation can change a diagnostic, never the verdict or proof. -/
-private def badEvidence (doc : Document) (line : Nat) : Option (Span × String) := do
-  guard (doc.blocks.any (·.header.span.line == line))
-  let .ok model := readModel doc | none
+private def badEvidence (model : Model) (line : Nat) : Option (Span × String) := do
   let c ← model.certificates.find? (·.block.header.span.line == line)
   let src := c.subject.branch.source
   let s := src.system
@@ -71,12 +78,14 @@ private def badEvidence (doc : Document) (line : Nat) : Option (Span × String) 
     return (c.block.header.pos 7, s!"{c.name} gives a value different from the projected witness")
   none
 
-def annotate (env : Environment) (req : Request) (doc : Document) (assembly : Assembly)
+def annotate (env : Environment) (req : Request) (doc : Document) (proof : Derivation)
     (report : Json) : Json := Id.run do
+  let assembly := proof.assembly
   let mut result := report.setObjVal! "derivation" (trace doc assembly)
+  if let some model := proof.model then result := result.setObjVal! "model" (modelView model)
   let .ok line := report.getObjValAs? Nat "line" | return result
   if line == 0 then return result
-  if let some (evidence, reason) := badEvidence doc line then
+  if let some (evidence, reason) := proof.model.bind (badEvidence · line) then
     result := (result.setObjVal! "reason" (toJson reason)).setObjVal! "line" (toJson evidence.line)
     return atSpan result evidence (affected doc evidence.line)
   let row := doc.row line

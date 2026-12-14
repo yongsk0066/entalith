@@ -73,6 +73,8 @@ class ReviewTests(unittest.TestCase):
             "audit": {"audit", "encoding", "Init", "Std", "Lean"},
             "language": {"language", "audit", "library", "Init", "Std", "Lean"},
         }
+        drivers = {"bin/entalith", "tools/replay.py", "tools/evidence.py", "tools/goals.py"}
+        self.assertTrue(drivers <= review.sources.keys())
         files = sorted(f for f in review.sources if f.endswith(".lean"))
         tree = {str(p.relative_to(ROOT)) for layer in allowed
                 for p in (ROOT / layer).rglob("*.lean")}
@@ -116,6 +118,12 @@ class ReviewTests(unittest.TestCase):
                 ("review/Affine.lean", "Identified (columns 17)", "Identified (columns 18)"),
                 ("proofs/Affine.lean", "bits 1, bits 7", "bits 1, bits 0"),
                 ("audit/Kernel.lean", "Quot.sound", "Classical.choice"),
+                ("language/Terms.lean", "Observation.certified", "Observation.observe"),
+                ("language/Affine.lean", "model.target == expected", "true"),
+                ("library/binary/Observation.lean", "x.branch ∈ branches", "True"),
+                ("bin/entalith", "packet.compare(reports[0])", "reports[0]"),
+                ("tools/goals.py", "text[::-1]", "text"),
+                ("tools/evidence.py", "pack(self.item, fresh) != self.data", "False"),
             ]:
                 with self.subTest(file=file):
                     source = original.sources[file]

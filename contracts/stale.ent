@@ -1,0 +1,12 @@
+module Reader;
+import reviewed reader17;
+contract payload = Reader.GlobalBytes;
+
+claim seen using witness;
+claim real using realize;
+claim all using cover;
+claim parts using split;
+claim a using left;
+claim b using later;
+compose answer using join(seen, real, all, parts, a, b);
+conclude answer;

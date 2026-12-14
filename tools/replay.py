@@ -126,14 +126,22 @@ class Review:
 class Workspace:
     """No reuse of local build products or search paths between reviews."""
 
-    def __init__(self, review: Review, work: Path, checkout: Path | None = None):
+    def __init__(self, review: Review, work: Path, checkout: Path | None = None, *,
+                 installed: Path | None = None, approved_imports: Path | None = None):
         self.review, self.work, self.checkout = review, work, checkout
         self.built: set[str] = set()
-        self.env = {k: v for k, v in os.environ.items()
-                    if not k.startswith(("LEAN_", "LAKE_", "ELAN_TOOLCHAIN"))}
-        prefix = Path(call(["lean", "--print-prefix"], review.root, self.env).decode().strip())
-        self.env.update(LEAN_PATH=str(work), LEAN_SYSROOT=str(prefix),
-                        PATH=str(prefix / "bin") + os.pathsep + self.env["PATH"])
+        self.offline = installed is not None
+        self.approved_imports = approved_imports
+        if installed is None:
+            self.env = {k: v for k, v in os.environ.items()
+                        if not k.startswith(("LEAN_", "LAKE_", "ELAN_TOOLCHAIN"))}
+            prefix = Path(call(["lean", "--print-prefix"], review.root, self.env).decode().strip())
+            self.env["PATH"] = str(prefix / "bin") + os.pathsep + self.env["PATH"]
+        else:
+            # No elan, Git, Lake, inherited module paths or external solver.
+            prefix = installed.resolve()
+            self.env = {"PATH": str(prefix / "bin"), "HOME": str(work), "TMPDIR": str(work)}
+        self.env.update(LEAN_PATH=str(work), LEAN_SYSROOT=str(prefix))
         self.lean = str(prefix / "bin" / "lean")
         self.commit = call([self.lean, "--githash"], work, self.env).decode().strip()
         if self.commit != review.lock["lean_commit"]:
@@ -144,7 +152,13 @@ class Workspace:
             return
         path = module.replace(".", "/") + ".lean"
         upstream = module in self.review.lock["qristal"]["modules"]
-        if upstream:
+        if upstream and self.offline:
+            if self.approved_imports is None:
+                raise ValueError(f"{module} requires --imports with approved source files")
+            source = self.approved_imports / (module + ".lean")
+            data = inspect_source(module, bounded_read(source, "import", 4_194_304),
+                                  self.review.lock["qristal"]["modules"][module])
+        elif upstream:
             data = self.review.upstream(self.checkout, module)
         elif path in self.review.sources:
             data = self.review.sources[path]
@@ -163,17 +177,22 @@ class Workspace:
                   path], self.work, self.env)
         self.built.add(module)
 
-    def replay(self, requests: list[dict]) -> list[dict]:
-        self.stage("audit.Main", main=True)
+    def run_requests(self, requests: list[dict], *, language: bool) -> list[dict]:
+        driver = "language.Main" if language else "audit.Main"
+        self.stage(driver, main=True)
         for item in requests:
             self.stage(item["review"]["moduleName"])
         payload = self.work / "requests.json"
         payload.write_text(json.dumps(requests), encoding="ascii")
         raw = call([self.lean, "-DautoImplicit=false", "-DwarningAsError=true", "--run",
-                    "audit/Main.lean", payload], self.work, self.env)
+                    driver.replace(".", "/") + ".lean", payload], self.work, self.env)
         reports = [json.loads(line) for line in raw.splitlines()]
         if len(reports) != len(requests):
             raise RuntimeError("unexpected number of replay reports")
+        return reports
+
+    def replay(self, requests: list[dict]) -> list[dict]:
+        reports = self.run_requests(requests, language=False)
         for item, report in zip(requests, reports, strict=True):
             target = item["review"]["target"]
             report.update(target=target, goal=item["review"]["goal"],

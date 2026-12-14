@@ -1,0 +1,137 @@
+"""Issue and audit data-only evidence. The caller always supplies the expected goal."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from goals import Goal, canonical, decode, fields
+from replay import ARTIFACT_LIMIT, PLAN_LIMIT, POLICY, Review, ReviewError, Workspace, digest
+
+BUNDLE_FORMAT = "entalith.proof/1"
+BUNDLE_LIMIT = 2_097_152
+STATUSES = ("ACCEPTED", "REJECTED", "OPEN", "INVALID")
+
+
+@dataclass(frozen=True)
+class Submission:
+    goal: Goal
+    source: str
+    artifact: bytes | None = None
+    check: bool = False
+
+    def request(self, review: Review) -> dict:
+        if not self.source.isascii() or len(self.source) > PLAN_LIMIT:
+            raise ValueError(f"expected ASCII source up to {PLAN_LIMIT} bytes")
+        if self.artifact is not None and len(self.artifact) > ARTIFACT_LIMIT:
+            raise ValueError(f"image exceeds {ARTIFACT_LIMIT} bytes")
+        return self.goal.request(review, self.source, self.artifact, check=self.check)
+
+
+def _finish(ws: Workspace, item: Submission, result: dict) -> dict:
+    code = result.get("code")
+    if type(code) is not int or code not in range(4):
+        raise RuntimeError("invalid verdict from the kernel driver")
+    target = item.goal.target
+    approved = code == 0 and not item.check
+    status = "TYPED" if item.check and code == 0 else STATUSES[code]
+    report = dict(result, target=target, policy=POLICY, status=status, approved=approved,
+                  mode="check" if item.check else "verify", scope=item.goal.scope(ws.review),
+                  lean=ws.commit, review_sha256=ws.review.identity,
+                  goal_sha256=item.goal.identity, source_sha256=digest(item.source.encode("ascii")))
+    if code == 0:
+        if item.goal.expected is not None and canonical(result["model"]["target"]) != canonical(item.goal.expected):
+            raise ReviewError("elaborated model differs from the decoded independent goal")
+        judgments = [step["result"] for step in result["derivation"]]
+        prefix = result["typed" if item.check else "checked"]
+        if not judgments or prefix != judgments or judgments[-1] != result["goal"]:
+            raise ReviewError("incomplete derivation from the kernel driver")
+    if item.artifact is not None:
+        report.update(artifact_sha256=digest(item.artifact), artifact_bytes=len(item.artifact))
+        image = ws.review.challenges[target]["image"]
+        if not code and result.get("matched_image") != image:
+            raise ReviewError("missing artifact comparison")
+    return report
+
+
+def run(ws: Workspace, submissions: list[Submission]) -> list[dict]:
+    if not ws.offline:
+        raise ValueError("contract verification requires an installed toolchain")
+    requests = [item.request(ws.review) for item in submissions]
+    results = ws.run_requests(requests, language=True)
+    return [_finish(ws, item, result) for item, result in zip(submissions, results, strict=True)]
+
+
+def pack(item: Submission, report: dict) -> bytes:
+    if item.check or report.get("approved") is not True:
+        raise ValueError("only a verified derivation can be packaged")
+    envelope = {
+        "format": BUNDLE_FORMAT,
+        "goal": item.goal.description,
+        "source": item.source,
+        "image_hex": item.artifact.hex() if item.artifact is not None else None,
+        "assumptions": {
+            "scope": report["scope"],
+            "axioms": report["axioms"],
+            "policy": POLICY,
+            "lean_commit": report["lean"],
+            "review_sha256": report["review_sha256"],
+        },
+        "report": report,
+    }
+    data = canonical(envelope) + b"\n"
+    if len(data) > BUNDLE_LIMIT:
+        raise ValueError("proof bundle exceeds the audit size limit")
+    return data
+
+
+@dataclass(frozen=True)
+class Packet:
+    data: bytes
+    item: Submission
+
+    @classmethod
+    def read(cls, review: Review, goal: Goal, data: bytes, *,
+             source: str | None = None, artifact: bytes | None = None) -> Packet:
+        if len(data) > BUNDLE_LIMIT:
+            raise ValueError("proof bundle exceeds the audit size limit")
+        envelope = decode(data)
+        fields(envelope, {"format", "source", "goal", "image_hex", "assumptions", "report"},
+               "bundle")
+        if envelope["format"] != BUNDLE_FORMAT:
+            raise ValueError(f"expected bundle format {BUNDLE_FORMAT}")
+        if canonical(envelope["goal"]) != canonical(goal.description):
+            raise ReviewError("bundled goal differs from the independent goal")
+        assumptions = envelope["assumptions"]
+        fields(assumptions, {"scope", "axioms", "policy", "lean_commit", "review_sha256"},
+               "assumptions")
+        if assumptions["review_sha256"] != review.identity:
+            raise ReviewError("bundle belongs to a different review")
+        if assumptions["lean_commit"] != review.lock["lean_commit"] or assumptions["policy"] != POLICY:
+            raise ReviewError("bundle toolchain or policy differs from the review")
+        submitted = envelope["source"]
+        if not isinstance(submitted, str):
+            raise ValueError("expected source text in the bundle")
+        if source is not None and submitted != source:
+            raise ReviewError("bundle differs from the supplied source")
+        raw = envelope["image_hex"]
+        image = None
+        if raw is not None:
+            if not isinstance(raw, str) or len(raw) > 2 * ARTIFACT_LIMIT:
+                raise ValueError("invalid bundled image")
+            image = bytes.fromhex(raw)
+            if image.hex() != raw:
+                raise ValueError("expected canonical image hex")
+        if artifact is not None and image != artifact:
+            raise ReviewError("bundle differs from the supplied artifact")
+        # The saved report has no role in constructing this request.
+        return cls(data, Submission(goal, submitted, image))
+
+    def compare(self, fresh: dict) -> dict:
+        if not fresh["approved"]:
+            reason = fresh.get("reason", fresh["status"])
+            return dict(fresh, status="REJECTED", code=1, replay_code=fresh["code"],
+                        reason=f"bundle replay failed with {fresh['status']}. {reason}")
+        # Include every byte, including assumptions, typed arguments and dependencies.
+        # Python's structural equality alone would accept false in place of zero.
+        if pack(self.item, fresh) != self.data:
+            raise ReviewError("bundle differs from the canonical fresh replay")
+        return dict(fresh, status="AUDITED", mode="audit", bundle_sha256=digest(self.data))

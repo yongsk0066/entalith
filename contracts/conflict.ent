@@ -1,0 +1,6 @@
+module Reader;
+import reviewed reader18;
+contract disagreement = Reader.Ambiguous;
+
+claim alternatives using conflict;
+conclude alternatives;

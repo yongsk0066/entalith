@@ -1,0 +1,7 @@
+module Reference;
+import reviewed unique;
+contract output = Affine.Fixed;
+
+claim evidence using check;
+compose result using certify(evidence);
+conclude result;

@@ -1,0 +1,141 @@
+#!/usr/bin/env -S python3 -ISB
+"""Check, verify, explain or independently replay a contract."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from evidence import BUNDLE_LIMIT, Packet, STATUSES, Submission, pack, run
+from goals import Goal
+from replay import (ARTIFACT_LIMIT, CommandLine, Review, ReviewError, Workspace, bounded_read,
+                    digest, read_plan)
+
+
+def arguments():
+    p = CommandLine(description=__doc__, allow_abbrev=False)
+    p.add_argument("command", choices=("check", "verify", "explain", "audit"))
+    p.add_argument("inputs", type=Path, nargs="+", help="one or more .ent files, or a .vproof for audit")
+    p.add_argument("--expect", required=True, help="independent goal .json or reviewed challenge name")
+    p.add_argument("--artifact", type=Path, help="bind exact bytes of a reviewed executable image")
+    p.add_argument("--source", type=Path, help="audit against an independently supplied source file")
+    p.add_argument("--bundle", type=Path, help="write a new .vproof after successful verification")
+    p.add_argument("--imports", type=Path, help="directory with separately installed upstream .lean files")
+    p.add_argument("--lean-prefix", type=Path, help="installed pinned Lean directory containing bin/lean")
+    p.add_argument("--json", action="store_true", help="include full evidence and dependency lists")
+    args = p.parse_intermixed_args()
+    if len(args.inputs) > 32:
+        p.error("at most 32 inputs per invocation")
+    if args.command == "audit" and len(args.inputs) != 1:
+        p.error("audit takes one bundle")
+    if args.source and args.command != "audit":
+        p.error("--source is only valid for audit")
+    if args.bundle and (args.command != "verify" or len(args.inputs) != 1):
+        p.error("--bundle requires verify with one input")
+    return args
+
+
+def installation(prefix: Path | None, review: Review) -> Path:
+    if prefix is None:
+        home = Path(os.environ.get("ELAN_HOME", Path.home() / ".elan"))
+        toolchain = review.sources["lean-toolchain"].decode("ascii").strip()
+        prefix = home / "toolchains" / toolchain.replace("/", "--").replace(":", "---")
+    if not (prefix / "bin/lean").is_file():
+        raise ValueError("pinned Lean is not installed here, supply --lean-prefix")
+    return prefix
+
+
+def execute(args) -> list[dict]:
+    review = Review.load()
+    goal = Goal.select(review, args.expect)
+    image = bounded_read(args.artifact, "artifact", ARTIFACT_LIMIT) if args.artifact else None
+    packet = None
+    if args.command == "audit":
+        data = bounded_read(args.inputs[0], "bundle", BUNDLE_LIMIT)
+        source = read_plan(args.source) if args.source else None
+        packet = Packet.read(review, goal, data, source=source, artifact=image)
+        submissions = [packet.item]
+    else:
+        submissions = [Submission(goal, read_plan(path), image, args.command == "check")
+                       for path in args.inputs]
+    prefix = installation(args.lean_prefix, review)
+    with tempfile.TemporaryDirectory(prefix="entalith-") as tmp:
+        ws = Workspace(review, Path(tmp), installed=prefix, approved_imports=args.imports)
+        reports = run(ws, submissions)
+    if packet is not None:
+        reports = [packet.compare(reports[0])]
+    if args.bundle and reports[0]["approved"]:
+        data = pack(submissions[0], reports[0])
+        with args.bundle.open("xb") as output:
+            output.write(data)
+        reports[0]["bundle_sha256"] = digest(data)
+    if packet is not None and packet.item.artifact is not None and args.artifact is None:
+        reports[0]["artifact_origin"] = "embedded"
+    return reports
+
+
+def render(r: dict, explain: bool) -> str:
+    lines = [f"{r['status']}  {r['target']}  {r['goal']}", r["scope"]]
+    if r["mode"] == "check":
+        lines.append("Types only. Evidence has not been proved.")
+    if reason := r.get("reason"):
+        span = r.get("span")
+        pos = f"{span['line']}:{span['column']}-{span['end_column']}  " if span else ""
+        lines.append(pos + reason)
+        if impact := r.get("affected"):
+            lines.append("affected  " + ", ".join(impact))
+        if hint := r.get("hint"):
+            lines.append("hint      " + hint)
+    if explain:
+        checked = len(r.get("checked", []))
+        for i, step in enumerate(r.get("derivation", [])):
+            args = ", ".join(step["arguments"])
+            expression = step["rule"] + (f"({args})" if args else "")
+            state = "checked" if i < checked else "unproved"
+            lines.append(f"{step['span']['line']:>3}  {state:<8}  {step['label']} = {expression}"
+                         f"  ->  {step['result']}")
+    elif r["code"] and r.get("checked"):
+        lines.append("checked prefix  " + ", ".join(r["checked"]))
+    if image := r.get("matched_image"):
+        origin = r.get("artifact_origin", "supplied")
+        lines.append(f"matched {origin} image  {image}  {r['artifact_sha256']}")
+    if "dependencies" in r:
+        lines.append(f"closure   {len(r['statement'])} statement, {len(r['dependencies'])} total")
+        lines.append("axioms    " + (", ".join(r["axioms"]) or "none"))
+    lines.append("goal      " + r["goal_sha256"])
+    lines.append(f"review    {r['review_sha256']}  {r['policy']}")
+    if bundle := r.get("bundle_sha256"):
+        lines.append("bundle    " + bundle)
+    return "\n".join(lines)
+
+
+def main():
+    args = arguments()
+    try:
+        reports = execute(args)
+        if args.json:
+            print(json.dumps(reports[0] if len(reports) == 1 else reports, sort_keys=True))
+        else:
+            for path, report in zip(args.inputs, reports, strict=True):
+                if len(reports) > 1:
+                    print(f"\n{path}")
+                print(render(report, args.command == "explain"))
+        codes = {report["code"] for report in reports}
+        return next(code for code in (3, 1, 2, 0) if code in codes)
+    except (ReviewError, OSError, ValueError, RuntimeError, KeyError, subprocess.TimeoutExpired) as exc:
+        code = 1 if isinstance(exc, ReviewError) else 3
+        if args.json:
+            print(json.dumps({"status": STATUSES[code], "code": code, "approved": False,
+                              "reason": str(exc)}))
+        else:
+            print(f"{STATUSES[code]}  {exc}", file=sys.stderr)
+        return code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

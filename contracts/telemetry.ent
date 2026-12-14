@@ -1,0 +1,34 @@
+module Telemetry;
+import affine;
+contract alarm = unique bits 1 at 42;
+
+-- Board A reports a pair of status lines, B a single active-low line.
+branch boardA id 3 inputs 4 {
+  equation 1100 = 1;
+  equation 0011 = 0;
+  project 1111 xor 0;
+  project 0011 xor 1;
+  observe 11 xor 1;
+}
+branch boardB id 7 inputs 3 {
+  equation 111 = 0;
+  project 111 xor 0;
+  observe 1 xor 1;
+}
+
+certificate pair for boardA at 42 gives 11 {
+  witness 1000;
+  mix 11;
+  mix 01;
+}
+certificate single for boardB at 42 gives 0 {
+  witness 011;
+  mix 1;
+}
+
+claim first using factor(pair);
+bridge pairAlarm using observe(first);
+claim second using factor(single);
+bridge lineAlarm using observe(second);
+compose status using agree(pairAlarm, lineAlarm);
+conclude status;
