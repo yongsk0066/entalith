@@ -4,6 +4,8 @@
 
 **Decision.** Keep the [exact Wasm contract](TARGET.md) in strict replay. The source trials identified a useful loop invariant and two translation limits. None established the source-level assertion for every input. Even that assertion would leave the compiled bytes and mutable memory unaccounted for.
 
+**Scope of the comparison.** We supplied one unannotated Rust fixture to the three translation routes. For hax to Lean we built and inspected the generated code without writing proofs for it. For F* we checked the generated invariant and measure without strengthening them. For Anneal we kept the original ABI and conversions. The [separate arithmetic proof](#check-the-missing-arithmetic) used handwritten Lean. These differences prevent a comparison of proof effort or a general claim about tool capability. See the [proposed follow-up](RESEARCH.md#matched-effort).
+
 ## One assertion across three routes
 
 [The fixture](../experiments/source/prepare.py) reads the pinned [Qristal source](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/crates/qristal-codec/src/gf_rs.rs) from Git. It retains the table initializer, static and multiplication function verbatim and adds the same [export](../experiments/wasm/probe.rs) in a standalone crate. The crate name, module surroundings and specification harness are experimental. No claim transfers automatically to the original crate.

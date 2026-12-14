@@ -50,6 +50,16 @@ The [bounded update](COMPARISON.md#one-bounded-computation) fixes the inputs, de
 
 The [three Rust translation trials](SOURCE.md) also leave the artifact contract open on those routes. If a route fails strict admission, record it as external or advisory with its assumptions. A solver can propose a witness for an independently proved checker. Report generation and checking separately. Upgrading Lean to accommodate an adapter requires replay of all existing inputs.
 
+### Matched effort
+
+**Proposed for S23.** Compare routes within each task separately. Freeze the [source assertion](SOURCE.md#one-assertion-across-three-routes) and ABI for one task and the [eight inputs and two error policies](COMPARISON.md#one-bounded-computation) for the other. Record the host, toolchains, common lemmas and resource limits before starting. Count installation and translation work separately from proof work.
+
+1. Run each route once with the same supplied specification and no extra proof hints. Record the first blocked stage, any generated obligations and the result on the false contract where applicable.
+2. Give each route the same two hours of author time for a second pass. Supply the same mathematical facts, including the table range invariant and a decreasing loop measure for the source task. Charge the time to encode them, adapt libraries, write correspondence proofs and repair errors. Log assistance and prior familiarity.
+3. Record unsupported input, timeout, open proof, checked proof and policy exclusion separately. If changing a conversion or ABI enables a tool, report a separate variant and require a transfer proof to claim the original goal. Report target hardware and emulation separately for machine timings.
+
+Compare recurring effort only for equivalent conclusions and accepted assumptions. A single developer's run can expose integration work. Replicate with another author before attributing a difference to the tool.
+
 ## Authoring and repair
 
 Before evaluating the contract language, freeze two repositories or fixtures, a finite oracle, a list of edits, the intended propositions and the accepted assumptions. Start with the interrupted decoder. Select a second independent crate before tuning the abstractions. Preserve failed attempts.

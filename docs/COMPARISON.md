@@ -54,6 +54,8 @@ All four reported propext, Classical.choice and Quot.sound. They exceed the cons
 
 The [reference](../review/Bounded.lean) takes a state in 0 through 3 and a direction. Add one for up or subtract one for down, using mathematical integers. Success returns the proposed value and sets the state to that value. Crossing a boundary exposes only the attempted value, −1 or 4. The specification quantifies over all eight inputs. There is no scheduling choice, divergence or post-error state in this observation. A second specification forbids all errors without changing the computation. At 0, down must fail. At 3, up must fail.
 
+This control tests agreement on a small observation. The WhyML program was translated by hand and the Loom proof reuses the direct Lean result. The [admission decision](RESEARCH.md#backend-adoption) concerns these artifacts and their dependencies. A comparison of authoring cost needs [a separate experiment](RESEARCH.md#matched-effort).
+
 ### Composed and direct proofs
 
 [Direct Lean](../proofs/Bounded.lean) splits on the four states and both directions. It proves the valid contract and refutes the no-error contract. The [composed plan](../examples/bounded.ent) has two independently proved direction facts and one `Core.Rule` that combines them by Boolean elimination. Both it and the [one-step baseline](../examples/bounded_direct.ent) reach exactly `Bounded.Valid` under Lean 4.36.0, using only `propext`. Their selected closures have 159 statement dependencies each and 368 and 375 declarations in total, respectively. Each excludes the other proof. Asking either for `Bounded.NoError` fails at the root. Removing the down fact leaves an open premise. Only the separate counterexample establishes falsity.

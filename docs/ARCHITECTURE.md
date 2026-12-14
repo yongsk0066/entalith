@@ -99,11 +99,19 @@ Arrows into Core are imports by its consumers. The execution model for a target 
 
 ### Rules and joins
 
+**Implemented in 0.0.5.** The [resolver](../audit/Resolve.lean) reads a registered theorem's signature and the [assembler](../audit/Assemble.lean) applies it to earlier proof terms in the declared premise order. The kernel checks the resulting application at the reviewed proposition. The theorem may use [`Core.Rule`](../Entalith/Core/Rule.lean) internally, as [the bounded join](../proofs/Bounded.lean) and [the certificate wrapper](../library/Certificate.lean) do. Direct theorems can use ordinary implication. There is no general proof that the assembler implements every Core combinator or that it accepts every valid proof.
+
 For a fixed goal G, an admissible rule supplies premises N and a Lean term of type N → G. N may be a conjunction, a dependent family or a proposition containing an existential witness. A solved leaf needs a proof of G even when the planner emits no subgoals. Multiple strategies for G are alternatives. One complete derivation suffices. A split inside a strategy must discharge every premise required by its reconstruction term. A counterexample to a sufficient premise rules out that route only. Refuting G requires evidence against G itself.
 
 A producer may propose only a rule identifier, checked parameters and premise references. The auditor instantiates the registered rule to recover the expected premises and conclusion. Reject cycles, omitted children, wrong instantiations, out-of-scope variables and swapped witnesses. The producer cannot supply raw Lean commands. Recursive computations require an induction or loop rule with explicit hypotheses. A cyclic derivation is never an induction proof.
 
 Keep native Lean propositions for general mathematics. Reify the small executable fragments needed for interpretation or checking. Share a continuation at a branch join by proving that each predecessor satisfies a common relation, then proving the continuation under that relation. Include captured parameters, memory and epoch. If abstraction loses a fact, refine the summary or try another derivation. Compare printed size, unique nodes, hypotheses, replay and lost decisions against direct expansion.
+
+### Composing state changes
+
+**Proposed for 0.2.** A [claim](CORE.md#checked-interfaces) can quantify over an invocation with a prestate. It supplies no frame condition or rule for passing the resulting memory to another invocation. For M5 and M9, define an execution relation in the target library over the prestate, arguments and observed outcome. Prove that every normal return establishes the next call's precondition. Identify the regions that must stay unchanged and describe any permitted updates. Propagate traps explicitly. Exhausting a checking budget gives no evidence of a program trap or divergence.
+
+Exercise this rule first on two [product calls](TARGET.md). An intervening growth operation must preserve the original prefix. A write inside the table requires a fresh integrity proof. A write elsewhere should be admissible from a disjointness proof. Then test the same rule on a second module with a visible effect before considering a new Core interface.
 
 ### Two paths through one interface
 
