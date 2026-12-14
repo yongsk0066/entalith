@@ -1,6 +1,7 @@
 """Compare prefix reuse, staged modules and independent kernel replay after edits."""
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 import sys
@@ -94,11 +95,19 @@ def compare(review, prefix, first, second):
 
 
 def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--check", action="store_true", help="compare the stored decisions")
+    args = p.parse_args()
     review = Review.load()
     prefix = Path(call(["lean", "--print-prefix"], ROOT).decode().strip())
     with TemporaryDirectory() as a, TemporaryDirectory() as b:
         results = compare(review, prefix, Path(a), Path(b))
-    print(json.dumps(results, indent=2))
+    if args.check:
+        if results != json.loads((HERE / "edits.json").read_bytes()):
+            raise ValueError("execution edit results changed")
+        print(f"{len(results)} checkpoint proposals agreed with clean replay")
+    else:
+        print(json.dumps(results, indent=2))
 
 
 if __name__ == "__main__":

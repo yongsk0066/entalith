@@ -36,7 +36,7 @@ jobs:
         run: |
           python3 tests/test_replay.py --individual --qristal "$RUNNER_TEMP/qristal"
           python3 tests/test_language.py --individual --qristal "$RUNNER_TEMP/qristal"
-      - name: Rebuild the probes and bind the actual product image
+      - name: Rebuild the probes and bind both compiled images
         if: matrix.suite == 'upstream'
         run: |
           rustup toolchain install 1.100.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
@@ -46,4 +46,15 @@ jobs:
             --artifact "$RUNNER_TEMP/wasm/product.wasm" --bundle "$RUNNER_TEMP/product.vproof"
           bin/entalith audit "$RUNNER_TEMP/product.vproof" --expect product \
             --source contracts/product.ent --artifact "$RUNNER_TEMP/wasm/product.wasm"
+          bin/entalith verify contracts/repeat.ent --expect repeat \
+            --artifact "$RUNNER_TEMP/wasm/product.wasm"
+          bin/entalith verify contracts/accumulate.ent --expect accumulate \
+            --artifact "$RUNNER_TEMP/wasm/accumulate.wasm"
+          bin/entalith verify contracts/session.ent --expect goals/session.json \
+            --artifact "$RUNNER_TEMP/wasm/accumulate.wasm" --bundle "$RUNNER_TEMP/session.vproof"
+          bin/entalith audit "$RUNNER_TEMP/session.vproof" --expect goals/session.json \
+            --source contracts/session.ent --artifact "$RUNNER_TEMP/wasm/accumulate.wasm"
           node experiments/wasm/check.mjs "$RUNNER_TEMP/wasm"
+      - name: Compare decoded programs with the host engine
+        if: matrix.suite == 'upstream'
+        run: python3 -I experiments/execution/decoder.py

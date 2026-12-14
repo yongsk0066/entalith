@@ -8,3 +8,5 @@ python3 tests/test_replay.py "$@"
 python3 tests/test_language.py --companion "$@"
 python3 experiments/authoring/run.py
 python3 -I experiments/checksum/check.py
+python3 -I experiments/execution/join.py --check
+python3 -I experiments/execution/replay.py --check
