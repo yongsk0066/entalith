@@ -15,7 +15,8 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 | --- | --- |
 | [Replay a decision](REPLAY.md) | Run the `0.0.5` plan launcher, inspect an open premise on an interrupted proof and compare two repairs |
 | [Core 0.0.5](CORE.md) | Build the standalone Lean 4 library, run `leanchecker --fresh` and test an isolated archive |
-| [Validation for 0.0.5](VALIDATION.md) | Repeat the checks, compare dependencies and replay the public examples individually |
+| [Current validation](VALIDATION.md) | Repeat the checks and compare statements and dependencies |
+| [Validation for 0.0.5](VALIDATION-005.md) | First tagged source release and replay controls |
 | [Validation for 0.0.1](VALIDATION-001.md) | Original baseline and policy controls |
 | [A Wasm export](TARGET.md) | Verify the embedded image or compare a file against it and inspect the call precondition |
 | [Reproducing the studies](../experiments/README.md) | Run the finite Python exhaustive checks and optional Qristal Lean/Wasm probes |

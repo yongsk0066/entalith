@@ -1,8 +1,8 @@
-# Validation for 0.0.5
+# Validation for 0.1.0
 
-2026-12-14 · Local validation · Apple Silicon · Lean 4.36.0 · Python 3.11.17 and 3.15.3
+2026-12-15 · Development checks · Apple Silicon · Lean 4.36.0
 
-**Result.** One compiled export, three binary outcomes and a finite publication rule reached their independently selected goals. The full suite matched all 102 expected decisions and diagnostics. Each of the 19 example files produced the same JSON in a separate process as in the batch. The [0.0.1 baseline](VALIDATION-001.md) remains available. The [0.0.5 source release](../CHANGELOG.md#005) contains the runner and local inputs. No prebuilt package is required.
+**New proof.** The [observation library](../library/binary/Observation.lean) composes evidence across branches with distinct input widths and output maps. The [direct reference](../proofs/Observation.lean) proves equivalence to the fixed affine example, then combines it with a second branch. The existing plan suite remains a regression control. See the [0.0.5 record](VALIDATION-005.md) and [0.0.1 record](VALIDATION-001.md) for previous measurements.
 
 ## Repeat the checks
 
@@ -14,7 +14,7 @@ sh tools/check.sh --individual --report "$work/local.json"
 sh tools/check.sh --qristal "$q" --individual --report "$work/full.json"
 ```
 
-The [review lock](../review/inputs.toml) has SHA-256 `2778f6ce7e87c8080755d042ed0990758efeab7cfe8c4cda60e216fab0bd7b21`. It covers 58 local inputs, including 53 Lean modules. The [registry](../review/challenges.toml) contains 14 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
+The [review lock](../review/inputs.toml) has SHA-256 `0bcd74d521f07cd8188acc3978e07052f9cae5a6e125158e3863f2628aafa973`. It covers 60 local inputs, including 55 Lean modules. The [registry](../review/challenges.toml) contains 14 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
 
 [The runner](../tools/check.sh) builds the library, checks [Core controls](../tests/Core.lean), replays Core with `leanchecker --fresh` and runs the suite. The launcher compiles the remaining reviewed modules on demand. The suite replays the relevant declarations in fresh kernels and checks the CLI in separate processes. The local run checks 16 public examples and the full run checks 19. Both add five `--artifact` invocations using real files, including the text output for a match and a mismatch. We also extracted [Core alone](CORE.md#build-and-check) from the committed tree, built it and repeated its checks. The Core sources are identical to the 0.0.1 baseline. No adjacent application tree or extra Lake package is needed.
 
@@ -62,8 +62,8 @@ The five completed reader routes share exactly the same statement dependency set
 
 | Suite | Cases | Accepted | Rejected | Open | Invalid | Axiom checks | Replay roots | Reachable declarations |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Local | 97 | 22 | 41 | 17 | 17 | 126 | 109 | 2,988 |
-| With Qristal | 102 | 25 | 42 | 18 | 17 | 144 | 127 | 3,162 |
+| Local | 97 | 22 | 41 | 17 | 17 | 130 | 113 | 3,054 |
+| With Qristal | 102 | 25 | 42 | 18 | 17 | 148 | 131 | 3,223 |
 
 The full suite adds three upstream successes, a changed graph and a missing net-flow check. Counts include whitespace variants and test-only registrations. The public files alone yield 18 approvals and one open plan. An accepted conflict is a proof that two distinct outputs are possible. The [four exit codes](REPLAY.md#read-a-report) describe the submitted derivation. A rejected derivation does not establish the negation of its goal.
 

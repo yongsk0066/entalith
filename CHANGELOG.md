@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Proved a transfer from certified binary projections through output maps and a composition rule covering every declared branch. Checked the first input against the original affine claim.
+
 ## 0.0.5
 
 The first tagged source release builds on the 0.0.1 milestone. Use Python 3.11 or later and Lean 4.36.0. Try a [plan repair](docs/REPLAY.md) or [reproduce the validation](docs/VALIDATION.md). The language and review format are experimental.

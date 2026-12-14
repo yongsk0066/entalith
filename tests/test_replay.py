@@ -454,6 +454,7 @@ class ReplayTests(unittest.TestCase):
             ws = Workspace(test_review, Path(tmp), CHECKOUT)
             ws.stage("tests.Product")
             ws.stage("proofs.Initializer")
+            ws.stage("proofs.Observation")
             for fixture, oracle in [("Protocol", protocol_oracle), ("Binary", affine_oracle)]:
                 ws.stage("tests." + fixture, main=True)
                 output = call([ws.lean, "-DautoImplicit=false", "-DwarningAsError=true",
@@ -462,7 +463,7 @@ class ReplayTests(unittest.TestCase):
             requests = [req for _, req, _, _ in cases]
             reports = ws.replay(requests)
             approvals = [req["review"] for req in requests]
-            modules = sorted({"proofs.Initializer"} | {a["moduleName"] for a in approvals})
+            modules = sorted({"proofs.Initializer", "proofs.Observation"} | {a["moduleName"] for a in approvals})
             names = {name for approval in approvals for _, name in approval["rules"]}
             # The partial dependency must stop traversal before axiom collection.
             # Boundary.lean checks the wrapper and both underlying declarations.
@@ -478,7 +479,8 @@ class ReplayTests(unittest.TestCase):
                           "Entalith.Octets.readAfter", "Entalith.Octets.sized_encode",
                           "Entalith.Octets.sameOffset", "Entalith.Wasm.installed",
                           "Product.extendsCall", "Product.wrongLayout",
-                          "Bounded.boundaryErrors",
+                          "Bounded.boundaryErrors", "Reference.original", "Reference.sameClaim",
+                          "Reference.usingOriginal", "Reference.twoViews",
                           "Publication.exactSet", "Publication.noProgress", "Publication.pendingThird",
                           "Product.Initializer.writes", "Product.Initializer.covers",
                           "Product.Initializer.boundary", "Product.Initializer.missingHighBit",
