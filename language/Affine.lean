@@ -1,5 +1,5 @@
 import language.Syntax
-import library.binary.Observation
+import library.binary.View
 import Lean.Data.Json
 import Lean.Elab.Deriving.FromToJson
 
@@ -24,10 +24,16 @@ structure Alternative where
   block : Block
   branch : Branch
 
+inductive Stage where
+  | projection
+  | observation
+  deriving BEq
+
 structure Certificate where
   name : String
   block : Block
   subject : Alternative
+  stage : Stage
   value : Nat
   witness : Witness
 
@@ -88,17 +94,24 @@ private def readBranch (b : Block) (epoch width : Nat) : Checked Alternative := 
     invalid h.span s!"contract requires {width} observed bits, received {g.rows.length}"
   return ⟨name, b, ⟨⟨epoch, key, inputs, a.rows, a.offset, f⟩, g⟩⟩
 
-private def readCertificate (b : Block) (subjects : Array Alternative) : Checked Certificate := do
+private def readCertificate (b : Block) (subjects : Array Alternative) (target : Nat) :
+    Checked Certificate := do
   let h := b.header
-  let ["certificate", name, "for", subject, "at", stamp, "gives", value, "{"] := h.words |
-    invalid h.span "expected certificate name for branch at epoch gives bits {"
+  let ["certificate", name, "for", subject, "at", stamp, verb, value, "{"] := h.words |
+    invalid h.span "expected certificate name for branch at epoch gives or observes bits {"
   let some alt := subjects.find? (·.name == subject) |
     invalid (h.pos 3) s!"unknown branch {subject}"
   let s := alt.branch.source
   let epoch ← natural (h.pos 5) stamp 4294967295
   if epoch != s.epoch then
     denied (h.pos 5) s!"certificate {name} belongs to epoch {epoch}, expected {s.epoch}"
-  let answer ← readBits (h.pos 7) value s.project.rows.length
+  let (stage, size) ← match verb with
+    | "gives" => pure (Stage.projection, s.project.rows.length)
+    | "observes" => pure (Stage.observation, alt.branch.view.rows.length)
+    | _ => invalid (h.pos 6) "choose gives for projected bits or observes for public bits"
+  let answer ← readBits (h.pos 7) value size
+  if stage == .observation && answer != target then
+    denied (h.pos 7) s!"{name} observes different bits from the contract"
   let row :: rest := b.body.toList |
     throw ⟨.pending, h.span, s!"{name} needs a feasible witness"⟩
   let ["witness", x, ";"] := row.words | invalid row.span "expected witness bits;"
@@ -107,10 +120,10 @@ private def readCertificate (b : Block) (subjects : Array Alternative) : Checked
   for r in rest do
     let ["mix", mask, ";"] := r.words | invalid r.span "expected mix bits;"
     mix := mix.push (← readBits (r.pos 1) mask s.equations.length)
-  if mix.size < s.project.rows.length then
-    throw ⟨.pending, h.span, s!"{name} needs a mix row for projected bit {mix.size}"⟩
-  if mix.size > s.project.rows.length then invalid h.span "too many mix rows"
-  return ⟨name, b, alt, answer, ⟨epoch, s.branch, input, mix.toList⟩⟩
+  if mix.size < size then
+    throw ⟨.pending, h.span, s!"{name} needs a mix row for output bit {mix.size}"⟩
+  if mix.size > size then invalid h.span "too many mix rows"
+  return ⟨name, b, alt, stage, answer, ⟨epoch, s.branch, input, mix.toList⟩⟩
 
 def readModel (doc : Document) : Checked Model := do
   let c := doc.contract
@@ -130,7 +143,7 @@ def readModel (doc : Document) : Checked Model := do
         invalid (b.header.pos 3) "duplicate branch identifier"
       subjects := subjects.push alt
     else
-      let cert ← readCertificate b subjects
+      let cert ← readCertificate b subjects answer
       if certs.any (fun w : Certificate => w.subject.name == cert.subject.name) then
         invalid b.header.span s!"duplicate certificate for {cert.subject.name}"
       certs := certs.push cert

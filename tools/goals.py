@@ -132,7 +132,7 @@ class Goal:
         else:
             if artifact is not None:
                 raise ValueError("observation goals have no executable image")
-            req = {"review": {"target": self.target, "moduleName": "library.binary.Observation",
+            req = {"review": {"target": self.target, "moduleName": "library.binary.View",
                               "goal": "Entalith.Observation.Contract", "rules": [], "bindings": []},
                    "plan": source, "expected": self.expected, "artifact": None}
         return {**req, "typesOnly": check}

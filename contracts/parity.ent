@@ -1,0 +1,18 @@
+module Parity;
+import affine;
+contract status = unique bits 1 at 6;
+
+-- The projected word can be 10 or 01. Its parity is fixed.
+branch pair id 20 inputs 2 {
+  equation 11 = 1;
+  project 10 xor 0;
+  project 01 xor 0;
+  observe 11 xor 0;
+}
+certificate swap for pair at 6 observes 1 {
+  witness 10;
+  mix 1;
+}
+claim stable using factor(swap);
+compose output using agree(stable);
+conclude output;

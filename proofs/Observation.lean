@@ -1,4 +1,4 @@
-import library.binary.Observation
+import library.binary.View
 import proofs.Affine
 
 /- A reference for the authored observation. The frontend never loads this
@@ -43,5 +43,22 @@ theorem twoViews : Contract 17 2 0 [⟨left, literal⟩, ⟨right, inverted⟩] 
     (cons _ _ _ _ _
       (observe _ _ _ _ _ _ (certified right 3 ⟨17, 18, 3, [1, 2]⟩ rfl) rfl)
       (nil _ _ _)))
+
+/-- The two feasible words differ, although their public parity is fixed. -/
+def swapped : Branch := ⟨⟨6, 20, 2, [3], 1, literal⟩, ⟨[3], 0⟩⟩
+
+theorem rawNotFixed (p : Nat) : ¬ Raw swapped.source p := by
+  let s := swapped.source.system
+  have conflict : Projection.Conflict s.feasible s.output := by
+    refine ⟨bits 2 1, bits 2 2, Binary.equal rfl, Binary.equal rfl, ?_⟩
+    intro eq
+    have different := congrFun eq ⟨0, by decide⟩
+    change true = false at different
+    contradiction
+  exact fun h => conflict.excludes _ h.2
+
+theorem publicParity : Contract 6 1 1 [swapped] :=
+  agree _ _ _ _ _ (cons _ _ _ _ _
+    (certifiedView _ _ _ swapped ⟨6, 20, 1, [1]⟩ rfl) (nil _ _ _))
 
 end Reference

@@ -43,12 +43,14 @@ private def specialized (model : Model) (doc : Document) (step : Step) :
   | "claim", "factor" =>
     let some cert := evidenceFor model l |
       throw ⟨.invalid, step.line, "factor requires one declared certificate"⟩
-    return Terms.factor cert
+    return Terms.factor model.target cert
   | "bridge", "observe" =>
     let [arg] := step.args |
       throw ⟨.invalid, step.line, "observe requires one raw claim"⟩
     let some cert := (doc.steps.find? (·.label == arg)).bind (evidenceFor model) |
       throw ⟨.denied, step.line, s!"observe requires a raw claim, received {arg}"⟩
+    if cert.stage == .observation then
+      throw ⟨.denied, step.line, s!"{arg} already gives an observation, observe requires a raw claim"⟩
     return Terms.observe model.target cert step.line
   | "compose", "agree" => return Terms.agree model
   | _, _ => throw ⟨.invalid, step.line, s!"unsupported affine step {l.form} using {l.rule}"⟩

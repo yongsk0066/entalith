@@ -14,7 +14,7 @@ sh tools/check.sh --individual --report "$work/local.json"
 sh tools/check.sh --qristal "$q" --individual --report "$work/full.json"
 ```
 
-The [review lock](../review/inputs.toml) has SHA-256 `7557f25fac72ed3f1c42ec6301f11966ce3a16550b698b8c61050db89d0dd054`. It covers 71 local inputs, including 63 Lean modules. The [registry](../review/challenges.toml) contains 14 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
+The [review lock](../review/inputs.toml) has SHA-256 `fa5b5bde5ea8f7a91e3331c5fa25b55ab4a0536533436afd74a19be30e4d8dc1`. It covers 72 local inputs, including 64 Lean modules. The [registry](../review/challenges.toml) contains 14 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
 
 [The runner](../tools/check.sh) builds the library, checks [Core controls](../tests/Core.lean), replays Core with `leanchecker --fresh` and runs the suite. The launcher compiles the remaining reviewed modules on demand. The suite replays the relevant declarations in fresh kernels and checks the CLI in separate processes. The local run checks 16 public examples and the full run checks 19. Both add five `--artifact` invocations using real files, including the text output for a match and a mismatch. We also extracted [Core alone](CORE.md#build-and-check) from the committed tree, built it and repeated its checks. The Core sources are identical to the 0.0.1 baseline. No adjacent application tree or extra Lake package is needed.
 
@@ -62,8 +62,8 @@ The five completed reader routes share exactly the same statement dependency set
 
 | Suite | Cases | Accepted | Rejected | Open | Invalid | Axiom checks | Replay roots | Reachable declarations |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Local | 97 | 22 | 41 | 17 | 17 | 130 | 113 | 3,054 |
-| With Qristal | 102 | 25 | 42 | 18 | 17 | 148 | 131 | 3,223 |
+| Local | 97 | 22 | 41 | 17 | 17 | 134 | 117 | 3,063 |
+| With Qristal | 102 | 25 | 42 | 18 | 17 | 152 | 135 | 3,232 |
 
 The full suite adds three upstream successes, a changed graph and a missing net-flow check. Counts include whitespace variants and test-only registrations. The public files alone yield 18 approvals and one open plan. An accepted conflict is a proof that two distinct outputs are possible. The [four exit codes](REPLAY.md#read-a-report) describe the submitted derivation. A rejected derivation does not establish the negation of its goal.
 

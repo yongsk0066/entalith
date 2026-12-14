@@ -43,8 +43,8 @@ structure Witness where
   input : Nat
   mix : List Nat
 
-def Witness.data (w : Witness) (s : Source) :
-    Factor s.equations.length s.inputs s.project.rows.length :=
+def Witness.data (w : Witness) (s : Source) (outputs : Nat := s.project.rows.length) :
+    Factor s.equations.length s.inputs outputs :=
   ⟨⟨w.branch, Fin.val⟩, bits _ w.input, fun i => bits _ (w.mix[i.val]?.getD 0)⟩
 
 /-- A certificate establishes a result for the entire solution set, not

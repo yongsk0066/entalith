@@ -51,7 +51,7 @@ private def aligned (g : Expectation) (a : Alternative) : Judgment :=
   ⟨s!"Aligned {a.name} = {output g.width g.answer} at {g.epoch}",
    mkApp (mkAppN (mkConst ``Observation.Aligned) (parameters g)) (branch a.branch)⟩
 
-def factor (c : Certificate) : Application :=
+private def projection (c : Certificate) : Application :=
   let params := #[subject c.subject.branch.source, mkRawNatLit c.value, evidence c.witness]
   let check := mkAppN (mkConst ``Observation.accepts) params
   let failure := s!"certificate {c.name} fails the witness, row combination or output check"
@@ -61,6 +61,18 @@ def factor (c : Certificate) : Application :=
     cost := 5
     conditions := #[⟨c.block.header.span.line, failure, check⟩]
     build := fun _ => mkApp (mkAppN (mkConst ``Observation.certified) params) reflTrue }
+
+def factor (g : Expectation) (c : Certificate) : Application :=
+  if c.stage == .projection then projection c else
+  let params := parameters g ++ #[branch c.subject.branch, evidence c.witness]
+  let check := mkAppN (mkConst ``Observation.acceptsView) params
+  let failure := s!"certificate {c.name} fails the observation check"
+  { name := ``Observation.certifiedView
+    premises := []
+    conclusion := aligned g c.subject
+    cost := 7
+    conditions := #[⟨c.block.header.span.line, failure, check⟩]
+    build := fun _ => mkApp (mkAppN (mkConst ``Observation.certifiedView) params) reflTrue }
 
 def observe (g : Expectation) (c : Certificate) (line : Nat) : Application :=
   let b := c.subject.branch
