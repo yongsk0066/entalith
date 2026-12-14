@@ -1,0 +1,19 @@
+{
+  "format": "entalith.observation/1",
+  "epoch": 17,
+  "answer": "00",
+  "branches": [
+    {
+      "id": 17, "inputs": 3,
+      "equations": ["110", "011"], "rhs": "10",
+      "project": ["101", "011"], "offset": "10",
+      "observe": ["10", "01"], "bias": "00"
+    },
+    {
+      "id": 18, "inputs": 2,
+      "equations": ["10", "01"], "rhs": "11",
+      "project": ["10", "01"], "offset": "00",
+      "observe": ["10", "01"], "bias": "11"
+    }
+  ]
+}

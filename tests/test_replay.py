@@ -71,6 +71,7 @@ class ReviewTests(unittest.TestCase):
             "proofs": {"Entalith", "encoding", "library", "adapters", "review", "proofs",
                        "Init", "Std", *upstream},
             "audit": {"audit", "encoding", "Init", "Std", "Lean"},
+            "language": {"language", "audit", "library", "Init", "Std", "Lean"},
         }
         files = sorted(f for f in review.sources if f.endswith(".lean"))
         tree = {str(p.relative_to(ROOT)) for layer in allowed

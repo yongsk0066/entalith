@@ -1,0 +1,40 @@
+module Recovery;
+import affine;
+contract payload = unique bits 00 at 17;
+
+-- Two assignments, 100 and 011, have the same two projected bits.
+branch west id 17 inputs 3 {
+  equation 110 = 1;
+  equation 011 = 0;
+  project 101 xor 1;
+  project 011 xor 0;
+  observe 10 xor 0;
+  observe 01 xor 0;
+}
+-- An inverted encoding of the same observation.
+branch east id 18 inputs 2 {
+  equation 10 = 1;
+  equation 01 = 1;
+  project 10 xor 0;
+  project 01 xor 0;
+  observe 10 xor 1;
+  observe 01 xor 1;
+}
+
+certificate l for west at 17 gives 00 {
+  witness 100;
+  mix 11;
+  mix 01;
+}
+certificate r for east at 17 gives 11 {
+  witness 11;
+  mix 10;
+  mix 01;
+}
+
+claim a using factor(l);
+bridge left using observe(a);
+claim b using factor(r);
+bridge right using observe(b);
+compose result using agree(left, right);
+conclude result;

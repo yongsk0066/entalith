@@ -1,0 +1,125 @@
+import language.Source
+
+namespace Entalith.Language
+open Audit
+
+inductive Profile where
+  | affine
+  | reviewed (key : String)
+  deriving BEq
+
+structure Block where
+  header : Row
+  body : Array Row := #[]
+
+structure Line where
+  source : Row
+  form : String
+  label : String
+  rule : String
+  args : List String
+
+structure Document where
+  name : String
+  profile : Profile
+  header : Row
+  contract : Row
+  blocks : Array Block
+  steps : Array Line
+  conclusion : Option Row
+
+def Document.row (d : Document) (line : Nat) : Row := Id.run do
+  if line == d.header.span.line then return d.header
+  for b in d.blocks do
+    if b.header.span.line == line then return b.header
+    for r in b.body do
+      if r.span.line == line then return r
+  for l in d.steps do
+    if l.source.span.line == line then return l.source
+  if let some r := d.conclusion then
+    if r.span.line == line then return r
+  return d.contract
+
+private def instruction (r : Row) : Checked Line := do
+  let form :: label :: "using" :: rule :: rest := r.words |
+    invalid r.span "expected claim, bridge, compose or conclude"
+  unless ["claim", "bridge", "compose"].contains form do
+    invalid (r.pos 0) "expected claim, bridge or compose"
+  checkName r 1 label
+  checkName r 3 rule
+  let some args := arguments rest | invalid (r.pos 4) "malformed rule arguments"
+  return ⟨r, form, label, rule, args⟩
+
+def parseDocument (text : String) : Checked Document := do
+  let rows ← tokenize text
+  let some m := rows[0]? | invalid ⟨1, 1, 1⟩ "expected module name;"
+  let ["module", name, ";"] := m.words | invalid m.span "expected module name;"
+  checkName m 1 name
+  let some h := rows[1]? | invalid m.span "missing import"
+  let profile ← match h.words with
+    | ["import", "affine", ";"] => pure Profile.affine
+    | ["import", "reviewed", key, ";"] => do
+      checkName h 2 key
+      pure (Profile.reviewed key)
+    | _ => invalid h.span "expected import affine; or import reviewed name;"
+  let some contract := rows[2]? | invalid h.span "missing contract"
+  let "contract" :: title :: "=" :: _ := contract.words |
+    invalid contract.span "expected a contract with an explicit interpretation"
+  checkName contract 1 title
+  let mut blocks := #[]
+  let mut current : Option Block := none
+  let mut steps := #[]
+  let mut conclusion := none
+  let mut defined := [title]
+  for r in rows.extract 3 rows.size do
+    if conclusion.isSome then invalid r.span "trailing declaration after conclusion"
+    if let some b := current then
+      if r.words == ["}"] then
+        blocks := blocks.push b
+        current := none
+      else
+        if r.words.contains "{" then invalid r.span "nested or unclosed declaration"
+        current := some {b with body := b.body.push r}
+      continue
+    match r.words with
+    | ["conclude", id, ";"] =>
+      checkName r 1 id
+      conclusion := some r
+    | first :: label :: rest =>
+      checkName r 1 label
+      if defined.contains label then invalid (r.pos 1) s!"duplicate name {label}"
+      defined := label :: defined
+      if first == "branch" || first == "certificate" then
+        unless profile == .affine && steps.isEmpty do
+          invalid (r.pos 0) "affine declarations must precede all steps"
+        unless rest.getLast? == some "{" do invalid r.span "expected opening brace"
+        current := some {header := r}
+      else
+        if steps.size ≥ 64 then invalid r.span "more than 64 proof steps"
+        steps := steps.push (← instruction r)
+    | _ => invalid r.span "unexpected record"
+  if let some b := current then invalid b.header.span "unclosed declaration"
+  return ⟨name, profile, h, contract, blocks, steps, conclusion⟩
+
+/-- Proof arguments have their own namespace. Only factor references data.
+    Remove that parameter before checking the shared proof graph. -/
+def proofPlan (d : Document) : Checked Plan := do
+  let mut names := []
+  let mut steps := #[]
+  for l in d.steps do
+    let dataArg := d.profile == .affine && l.form == "claim" && l.rule == "factor"
+    let args := if dataArg then [] else l.args
+    for (arg, i) in args.zipIdx do
+      unless names.contains arg do
+        invalid (l.source.pos (5 + 2*i)) s!"{l.label} needs earlier proof {arg}"
+    names := l.label :: names
+    steps := steps.push (⟨l.source.span.line, l.label, l.rule, args⟩ : Step)
+  let some root := d.conclusion |
+    throw ⟨.pending, ((d.steps.back?.map (·.source)).getD d.contract).span, "missing conclusion"⟩
+  let some label := root.words[1]? | invalid root.span "missing conclusion name"
+  unless names.contains label do invalid (root.pos 1) s!"unknown conclusion {label}"
+  match finish steps label root.span.line with
+  | .error issue => throw ⟨issue.kind, (d.row issue.line).span, issue.detail⟩
+  | .ok plan => return plan
+
+end Entalith.Language

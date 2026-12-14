@@ -48,31 +48,41 @@ structure Proof where
   term : Expr
   size : Nat
 
+/-- Extra information for a source-level diagnostic. A missing slot and
+    a mismatched argument need different repairs. Indices start at zero. -/
+structure Obstacle where
+  issue : Issue
+  argument : Option Nat := none
+  required : Option Judgment := none
+
 private def applyRule (prior : List (String × Proof)) (step : Step)
-    (rule : Application) : Result Proof := do
+    (rule : Application) : Except Obstacle Proof := do
   let mut terms := #[]
   let mut pending := rule.premises
   let mut size := rule.cost
   for arg in step.args do
     let some premise := prior.lookup arg |
-      throw ⟨.invalid, step.line, s!"unresolved reference {arg}"⟩
+      throw {issue := ⟨.invalid, step.line, s!"unresolved reference {arg}"⟩, argument := some terms.size}
     let (binder, expected) :: rest := pending |
-      throw ⟨.invalid, step.line, s!"{step.rule} has no premise for {arg}"⟩
+      throw {issue := ⟨.invalid, step.line, s!"{step.rule} has no premise for {arg}"⟩, argument := some terms.size}
     let actual := premise.app.conclusion
     if expected.type != actual.type then
-      throw ⟨.denied, step.line,
-        s!"{step.rule}.{binder} requires {expected.label}, {arg} proves {actual.label}"⟩
+      throw {issue := ⟨.denied, step.line,
+               s!"{step.rule}.{binder} requires {expected.label}, {arg} proves {actual.label}"⟩
+             argument := some terms.size, required := some expected}
     size := size + premise.size
     pending := rest
     terms := terms.push premise.term
-  if size > 1024 then throw ⟨.invalid, step.line, "expanded proof exceeds 1024 applications"⟩
+  if size > 1024 then throw {issue := ⟨.invalid, step.line, "expanded proof exceeds 1024 applications"⟩}
   if let (binder, expected) :: _ := pending then
-    throw ⟨.pending, step.line, s!"{step.rule}.{binder} requires {expected.label}"⟩
+    throw {issue := ⟨.pending, step.line, s!"{step.rule}.{binder} requires {expected.label}"⟩
+           argument := some terms.size, required := some expected}
   return ⟨step, rule, rule.build terms, size⟩
 
 structure Assembly where
   steps : Array Proof
   root : Result Expr
+  obstacle : Option Obstacle
 
 /-- The backend does not know the surface syntax. Every elaborator must
     supply typed nodes and an independently selected root. -/
@@ -81,17 +91,18 @@ def assemble (goal : Judgment) (elaborate : Step → Result Application)
   let mut prior := []
   let mut proofs := #[]
   for step in plan.steps do
-    match (elaborate step).bind (applyRule prior step) with
-    | .error issue => return ⟨proofs, .error issue⟩
+    let app := (elaborate step).mapError fun issue => ({ issue } : Obstacle)
+    match app.bind (applyRule prior step) with
+    | .error obstacle => return ⟨proofs, .error obstacle.issue, some obstacle⟩
     | .ok proof =>
       prior := (step.label, proof) :: prior
       proofs := proofs.push proof
   let some root := prior.lookup plan.conclusion |
-    return ⟨proofs, .error ⟨.invalid, plan.line, "unknown conclusion"⟩⟩
+    return ⟨proofs, .error ⟨.invalid, plan.line, "unknown conclusion"⟩, none⟩
   let actual := root.app.conclusion
   if actual.type != goal.type then
     let detail := s!"expected {goal.label}, received {actual.label}"
-    return ⟨proofs, .error ⟨.denied, plan.line, detail⟩⟩
-  return ⟨proofs, .ok root.term⟩
+    return ⟨proofs, .error ⟨.denied, plan.line, detail⟩, none⟩
+  return ⟨proofs, .ok root.term, none⟩
 
 end Entalith.Audit

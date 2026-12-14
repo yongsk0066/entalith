@@ -1,0 +1,8 @@
+module Reader;
+import reviewed reader17;
+contract payload = Reader.GlobalBytes;
+
+claim seen using feasible;
+claim noOther using noRival;
+compose answer using exclude(seen, noOther);
+conclude answer;

@@ -1,0 +1,77 @@
+import language.Terms
+
+namespace Entalith.Language
+open Lean Audit
+
+/-- Only the independent challenge selects a module and a root type. -/
+structure Request where
+  review : Challenge
+  plan : String
+  artifact : Option (List Nat) := none
+  expected : Option Expectation := none
+  typesOnly : Bool := false
+  deriving FromJson
+
+def Request.goal (r : Request) : Judgment :=
+  match r.expected with
+  | some expected => Terms.goal expected
+  | none => named r.review.goal.toName
+
+private def instruction (doc : Document) (step : Step) : Result Line := do
+  let some l := doc.steps.find? (·.label == step.label) |
+    throw ⟨.invalid, step.line, "missing source step"⟩
+  return l
+
+private def imported (env : Environment) (review : Challenge) (doc : Document)
+    (step : Step) : Result Application := do
+  let line ← instruction doc step
+  let app ← registered env review step
+  let form := if app.premises.isEmpty then "claim" else "compose"
+  if line.form != form then
+    throw ⟨.invalid, step.line, s!"{step.rule} requires a {form} step"⟩
+  return app
+
+private def evidenceFor (model : Model) (l : Line) : Option Certificate := do
+  guard (l.form == "claim" && l.rule == "factor")
+  let [id] := l.args | none
+  model.certificates.find? (·.name == id)
+
+private def specialized (model : Model) (doc : Document) (step : Step) :
+    Result Application := do
+  let l ← instruction doc step
+  match l.form, l.rule with
+  | "claim", "factor" =>
+    let some cert := evidenceFor model l |
+      throw ⟨.invalid, step.line, "factor requires one declared certificate"⟩
+    return Terms.factor cert
+  | "bridge", "observe" =>
+    let [arg] := step.args |
+      throw ⟨.invalid, step.line, "observe requires one raw claim"⟩
+    let some cert := (doc.steps.find? (·.label == arg)).bind (evidenceFor model) |
+      throw ⟨.denied, step.line, s!"observe requires a raw claim, received {arg}"⟩
+    return Terms.observe model.target cert step.line
+  | "compose", "agree" => return Terms.agree model
+  | _, _ => throw ⟨.invalid, step.line, s!"unsupported affine step {l.form} using {l.rule}"⟩
+
+def elaborate (env : Environment) (req : Request) (doc : Document) : Checked Assembly := do
+  match doc.profile, req.expected with
+  | .reviewed key, none =>
+    unless key == req.review.target do
+      denied (doc.header.pos 2) s!"expected import reviewed {req.review.target}"
+    let ["contract", _, "=", interpretation, ";"] := doc.contract.words |
+      invalid doc.contract.span "expected the exact reviewed goal name"
+    unless interpretation == req.review.goal do
+      denied (doc.contract.pos 3) s!"expected interpretation {req.review.goal}"
+    return assemble req.goal (imported env req.review doc) (← proofPlan doc)
+  | .affine, some expected =>
+    let model ← readModel doc
+    checkModel doc model expected
+    let plan ← proofPlan doc
+    for c in model.certificates do
+      unless doc.steps.any (fun l => l.rule == "factor" && l.args.contains c.name) do
+        invalid (c.block.header.pos 1) s!"unused certificate {c.name}"
+    return assemble req.goal (specialized model doc) plan
+  | .reviewed _, some _ => denied doc.header.span "expected import affine"
+  | .affine, none => denied doc.header.span s!"expected import reviewed {req.review.target}"
+
+end Entalith.Language

@@ -1,0 +1,12 @@
+module FieldProduct;
+import reviewed product;
+contract invocation = Product.Contract;
+
+claim decoded using decode;
+claim start using initialize;
+claim addresses using bounds;
+compose calls using run(addresses);
+claim lookup using whenIntact;
+claim polynomial using field;
+compose result using contract(decoded, start, calls, lookup, polynomial);
+conclude result;
