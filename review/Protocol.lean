@@ -7,8 +7,17 @@ inductive Job where
   | left | right
   deriving DecidableEq
 
+inductive Answer where
+  | zero | rival
+  deriving DecidableEq
+
+def Answer.byte : Answer → Nat
+  | .zero => 0x00
+  | .rival => 0x11
+
 inductive Stamp where
-  | missing | at17 | at18
+  | missing
+  | seen (newer : Bool) (value : Answer)
   deriving DecidableEq
 
 inductive Phase where
@@ -23,34 +32,53 @@ structure State where
   deriving DecidableEq
 
 inductive Event where
-  | report (newer : Bool) (job : Job)
+  | report (newer : Bool) (job : Job) (value : Answer)
   | pause | resume | issue | advance | idle
   deriving DecidableEq
 
 def start (newer : Bool) : State := ⟨newer, .missing, .missing, .running⟩
-def tag (newer : Bool) : Stamp := if newer then .at18 else .at17
 
-/-- The left job reports 00 in both exposures. The right reports 00 in 17
-    and 11 in 18. A single epoch advance invalidates both reports. -/
-def accept (s : State) (newer : Bool) (job : Job) : State :=
+/-- Expected answers are a property of this finite fixture. Each one must
+    agree with the independent reader interpretation of the corresponding job. -/
+def expected (newer : Bool) : Job → Answer
+  | .left => .zero
+  | .right => if newer then .rival else .zero
+
+def tag (newer : Bool) (job : Job) := Stamp.seen newer (expected newer job)
+
+def State.report (s : State) : Job → Stamp
+  | .left => s.left
+  | .right => s.right
+
+def accept (s : State) (newer : Bool) (job : Job) (value : Answer) : State :=
   match job with
-  | .left => {s with left := tag newer}
-  | .right => {s with right := tag newer}
+  | .left => {s with left := .seen newer value}
+  | .right => {s with right := .seen newer value}
+
+/-- The join checks the two actual values. Freshness is enforced at receipt
+    and by clearing both slots on advance. -/
+def agreed (s : State) : Option Answer :=
+  match s.left, s.right with
+  | .seen _ a, .seen _ b => if a = b then some a else none
+  | _, _ => none
 
 def step (s : State) : Event → State
   | .advance => if s.newer then s else start true
   | .pause => if s.phase = .running then {s with phase := .paused} else s
   | .resume => if s.phase = .paused then {s with phase := .running} else s
-  | .report newer job =>
-    if s.phase = .running ∧ newer = s.newer then accept s newer job else s
-  | .issue =>
-    if s.phase = .running ∧ s.left ≠ .missing ∧ s.right = .at17 then
-      {s with phase := .issued}
+  | .report newer job value =>
+    if s.phase = .running ∧ newer = s.newer ∧ value = expected newer job then
+      accept s newer job value
     else s
+  | .issue =>
+    if s.phase = .running ∧ (agreed s).isSome then {s with phase := .issued} else s
   | .idle => s
 
 def safe (s : State) : Bool :=
-  decide (s.phase = .issued → s.newer = false ∧ s.left = .at17 ∧ s.right = .at17)
+  decide ((s.left = .missing ∨ s.left = tag s.newer .left) ∧
+    (s.right = .missing ∨ s.right = tag s.newer .right) ∧
+    (s.phase = .issued →
+      s.newer = false ∧ s.left = .seen false .zero ∧ s.right = .seen false .zero))
 
 def protocol : Model State Event where
   initial s := decide (s = start false)
@@ -67,8 +95,8 @@ def third : Model (State × Stamp) (Option Event) where
   initial pair := decide (pair = (start false, .missing))
   step pair e := match e with
     | some event => (step pair.1 event, pair.2)
-    | none => (pair.1, tag pair.1.newer)
-  safe pair := safe pair.1 && decide (pair.1.phase = .issued → pair.2 = .at17)
+    | none => (pair.1, tag pair.1.newer .left)
+  safe pair := safe pair.1 && decide (pair.1.phase = .issued → pair.2 = .seen false .zero)
 
 def ThreeJobs : Prop := Always third
 

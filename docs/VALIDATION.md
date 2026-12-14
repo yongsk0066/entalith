@@ -2,7 +2,7 @@
 
 2026-12-14 · Local milestone · Apple Silicon · Lean 4.36.0 · Python 3.11.17 and 3.15.3
 
-**Result.** One compiled export, three binary outcomes and a finite publication rule reached their independently selected goals. The full suite matched all 88 expected decisions and diagnostics. Each of the 19 example files produced the same JSON in a separate process as in the batch. The [0.0.1 baseline](VALIDATION-001.md) remains available. No package, tag or release is required to reproduce these checks.
+**Result.** One compiled export, three binary outcomes and a finite publication rule reached their independently selected goals. The full suite matched all 93 expected decisions and diagnostics. Each of the 19 example files produced the same JSON in a separate process as in the batch. The [0.0.1 baseline](VALIDATION-001.md) remains available. No package, tag or release is required to reproduce these checks.
 
 ## Repeat the checks
 
@@ -14,11 +14,11 @@ sh tools/check.sh --report "$work/local.json"
 sh tools/check.sh --qristal "$q" --individual --report "$work/full.json"
 ```
 
-The [review lock](../review/inputs.toml) has SHA-256 `81b35d5430d99a74bfb9c95044d5feda09b0bbe92bc3467eb9da6bdf1093b2f9`. It covers 58 local inputs, including 53 Lean modules. The [registry](../review/challenges.toml) contains 14 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
+The [review lock](../review/inputs.toml) has SHA-256 `ec6303a499ae45af2a8b87e668bb5ea42288c266d276af2de9fb261a737e4cbd`. It covers 58 local inputs, including 53 Lean modules. The [registry](../review/challenges.toml) contains 14 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
 
 [The runner](../tools/check.sh) builds the library, checks [Core controls](../tests/Core.lean), replays it with `leanchecker --fresh` and runs the suite. We also extracted [Core alone](CORE.md#build-and-check) from the committed tree, built it and repeated its checks. The Core sources are identical to the 0.0.1 baseline. No adjacent application tree or extra Lake package is needed.
 
-The full run used a fresh local clone and Git objects from the public upstream revision. The individual processes ran from outside the checkout with deliberately unrelated Lean paths. The local run used Python 3.11.17 and the full run used 3.15.3. All 83 shared batch reports agreed across the two runs. This is a single-host result. The [CI jobs](../.github/workflows/verification.yml) and independent reproduction are separate checks.
+The full run used a fresh local clone and Git objects from the public upstream revision. The individual processes ran from outside the checkout with deliberately unrelated Lean paths. The local run used Python 3.11.17 and the full run used 3.15.3. All 88 shared batch reports agreed across the two runs. This is a single-host result. The [CI jobs](../.github/workflows/verification.yml) and independent reproduction are separate checks.
 
 ## Milestone evidence
 
@@ -50,7 +50,7 @@ Each row gives the file, the requested proposition, decision, applied rules, dec
 | [net](../examples/net.ent) | `Graph.Minimum` | Accepted | 4 | 153 | 1,678 | propext, Quot.sound |
 | [paused](../examples/paused.ent) | `Reader.GlobalBytes` | Open | 5 | 35 | 107 | None |
 | [product](../examples/product.ent) | `Product.Contract` | Accepted | 7 | 2,061 | 2,299 | propext, Quot.sound |
-| [protocol](../examples/protocol.ent) | `Publication.Release` | Accepted | 9 | 191 | 554 | propext, Quot.sound |
+| [protocol](../examples/protocol.ent) | `Publication.Release` | Accepted | 14 | 509 | 846 | propext, Quot.sound |
 | [repair](../examples/repair.ent) | `Reader.GlobalBytes` | Accepted | 5 | 35 | 122 | None |
 | [sensor](../examples/sensor.ent) | `Sensor.Status` | Accepted | 3 | 114 | 211 | None |
 | [unique](../examples/unique.ent) | `Affine.Fixed` | Accepted | 2 | 447 | 536 | propext, Quot.sound |
@@ -62,8 +62,8 @@ The five completed reader routes share exactly the same statement dependency set
 
 | Suite | Cases | Accepted | Rejected | Open | Invalid |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Local | 83 | 21 | 34 | 12 | 16 |
-| With Qristal | 88 | 24 | 35 | 13 | 16 |
+| Local | 88 | 21 | 36 | 15 | 16 |
+| With Qristal | 93 | 24 | 37 | 16 | 16 |
 
 The full suite adds three upstream successes, a changed graph and a missing net-flow check. Counts include whitespace variants and test-only registrations. The public files alone yield 18 approvals and one open plan. An accepted conflict is a proof that two distinct outputs are possible. The [four exit codes](REPLAY.md#read-a-report) describe the submitted derivation. A rejected derivation does not establish the negation of its goal.
 
@@ -71,12 +71,12 @@ The full suite adds three upstream successes, a changed graph and a missing net-
 - **Arithmetic.** The [host probe](../experiments/wasm/check.mjs) agreed on 65,536 byte pairs. The wrong polynomial changed 63,232 results. Flipping the first exponent bit changed one, and restoration eliminated that difference. The [initializer study](../proofs/Initializer.lean) separately establishes the mathematical loop bound and checks the modeled writes. Neither fixture supplies a premise of the product theorem.
 - **Certificates.** The [Python oracle](../tests/affine_oracle.py) and [Lean checks](../tests/Binary.lean) agreed on the acceptance bit of every one of 26,624 candidates across 512 systems. There were 266 unique, 78 ambiguous and 168 inconsistent systems. Tests also change the branch, column order, witness, factorization and output. A single tight but unbalanced edge has a lowering shift.
 - **Substitution.** Rebinding the input, changing a witness type, changing a law or level and passing evidence as data fail. Even an ignored parameter exposes its retained axiom. Replacing a helper, instruction or transition under its original name breaks its source digest. Schema 1 requires its original launcher.
-- **Publication.** Removing closure, safety or the reader's payload proof leaves an obligation. A [mutated protocol](../tests/Protocol.lean) accepts a delayed report and permits unsafe issuance in four steps. An idle trace and a third pending job independently refute stronger goals.
+- **Publication.** Removing closure, permission, either required branch law or coverage leaves an obligation. A static result fails at the publication goal. [Transition controls](../tests/Protocol.lean) refute three weaker guards. The [independent model](../tests/protocol_oracle.py) agrees with all 1,950 transitions and the exact 17 reachable states. An idle trace and a third pending job independently refute stronger goals.
 - **Interpretation.** Both bounded routes fail when asked to prove that errors are impossible. A separate direct proof gives a counterexample. As in the reader split, dropping one branch leaves the join open.
 
 ### Kernel controls
 
-[Boundary tests](../tests/Kernel.lean) cross-checked transitive axiom sets against Lean's `collectAxioms` for 139 named declarations in the full run. Excluding deliberately adversarial declarations, a separate fresh replay covered 125 roots and 3,125 reachable declarations, including the mathematical counterexamples. The kernel rejected a genuine proof of `Reader.Left` submitted at `Reader.GlobalBytes`. The policy blocked a proof hole, classical choice, unapproved axioms through aliases and opaque definitions, partial and unsafe declarations and native evaluation evidence. The batch environment includes [deliberately bad rules](../tests/Adversarial.lean). Its saved JSON is test output and has no authority to approve a plan.
+[Boundary tests](../tests/Kernel.lean) cross-checked transitive axiom sets against Lean's `collectAxioms` for 141 named declarations in the full run. Excluding deliberately adversarial declarations, a separate fresh replay covered 127 roots and 3,161 reachable declarations, including the mathematical counterexamples. The kernel rejected a genuine proof of `Reader.Left` submitted at `Reader.GlobalBytes`. The policy blocked a proof hole, classical choice, unapproved axioms through aliases and opaque definitions, partial and unsafe declarations and native evaluation evidence. The batch environment includes [deliberately bad rules](../tests/Adversarial.lean). Its saved JSON is test output and has no authority to approve a plan.
 
 ### A policy change found during review
 
@@ -84,7 +84,7 @@ The [original partial-definition regression](VALIDATION-001.md#a-policy-change-f
 
 ## Compare with 0.0.1
 
-We ran the original suite from a Git archive of `6a4a547` with the same Qristal checkout. All 47 earlier cases retained their decisions, diagnostics and reported dependencies. Only the review digest changed and 33 reports gained an empty `imports` array. The other 41 cases are new. To repeat this comparison with local history, use the same `work` and `q` as above.
+We ran the original suite from a Git archive of `6a4a547` with the same Qristal checkout. All 47 earlier cases retained their decisions, diagnostics and reported dependencies. Only the review digest changed and 33 reports gained an empty `imports` array. The other 46 cases are new. To repeat this comparison with local history, use the same `work` and `q` as above.
 
 ```sh
 q=$(cd "$q" && pwd -P)

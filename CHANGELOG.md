@@ -20,7 +20,7 @@
 - Added general GF(2) certificate soundness, three affine examples and a checked net-flow route to the original graph goal. Compared all 26,624 tiny binary witness candidates with independent enumeration.
 - Added review schema 2 for typed specialization with explicit premises, independent result definitions and a trace of actual substitutions. Check the dependencies of substituted data even when a theorem ignores them.
 - Compared one bounded state update and its error policy in direct Lean, reconstructed plans, WhyML with Z3 and Loom. Checked local correspondence and recorded the assumptions of each route.
-- Added finite invariant replay with checked state and event coverage. Tied a two-job protocol to the reader goal, characterized its reachable set and refuted stale-report acceptance, extra jobs and unconditional progress.
+- Added finite invariant replay with checked state and event coverage. Checked actual report values, freshness and coverage of the reader's permitted words. Characterized all reachable states and refuted weaker guards, extra jobs and unconditional progress.
 - Unified the auditor and decoder byte encoding. Proved injectivity, length preservation and agreement of sequential and indexed reads.
 - Tested the same Rust assertion with hax to Lean, hax to F* and Anneal. Proved the missing table index bound in a separate arithmetic model and checked the modeled writes against the actual data.
 - Checked the source layers with Lean's header parser. Require reviewed module coverage and agreement with the launcher's import list.

@@ -17,6 +17,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 import affine_oracle
+import protocol_oracle
 
 sys.path.insert(0, str(ROOT / "tools"))
 from replay import (
@@ -96,6 +97,8 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(Review.load(root).identity, original.identity)
             for file, old, new in [
                 ("review/Protocol.lean", "newer = s.newer", "True"),
+                ("review/Protocol.lean", "value = expected newer job", "True"),
+                ("review/Publication.lean", "CoveredBy s .zero w", "True"),
                 ("library/wasm/Module.lean", "init m.pages m.base m.length", "init 17 1048576 768"),
                 ("review/Product.lean", "invoke code m 22", "invoke code m 21"),
                 ("library/wasm/Machine.lean", "off.val + x.val", "(off.val + x.val) % (2^32)"),
@@ -164,7 +167,7 @@ class ReviewTests(unittest.TestCase):
 
 
 class ReplayTests(unittest.TestCase):
-    def protocol_cases(self, case):
+    def protocol_cases(self, case, review):
         plan = example("protocol")
         case("protocol", "protocol", plan)
         case("three-jobs", "protocol", plan, 1, "expected Publication.ThreeJobs",
@@ -179,8 +182,23 @@ class ReplayTests(unittest.TestCase):
         case("no-permission", "protocol", plan.replace("derive output using safe;\n", "")
              .replace("step, output)", "step)"), 2, "induct.adequate requires Publication.Permission")
         case("no-payload", "protocol", plan.split("derive seen")[0] +
-             "derive result using release(safeState, issued);\nconclude result;",
-             2, "release.payload requires Reader.GlobalBytes")
+             "derive result using release(safeState, issued, current);\nconclude result;",
+             2, "release.result requires Publication.Payload")
+        case("no-left-report", "protocol", plan.split("derive issued")[0] +
+             "derive current using reports(safeState);\nconclude current;",
+             2, "reports.branchA requires Reader.Left")
+        case("no-right-report", "protocol", plan.replace("derive b using right;\n", "")
+             .replace("safeState, a, b", "safeState, a"), 2, "reports.branchB requires Reader.Right")
+        case("no-report-coverage", "protocol", plan.replace("derive parts using split;\n", "")
+             .replace("all, parts)", "all)"), 2, "payload.split requires Reader.Split")
+        rules = list(review.challenges["protocol"]["rules"].items())
+        case("old-branch-proof", "protocol", plan.replace("using right;", "using later;"),
+             1, "requires Reader.Right, b proves Reader.RightLater",
+             override={"rules": [*rules, ("later", "Reader.later")]})
+        case("static-payload", "protocol", plan.replace(
+            "payload(safeState, current, seen, lift, all, parts)", "join(seen, lift, all, parts, a, b)"),
+             1, "requires Publication.Payload, answer proves Reader.GlobalBytes",
+             override={"rules": [*rules, ("join", "Reader.join")]})
 
     def binding_cases(self, case, review):
         for name in ("unique", "ambiguous", "inconsistent"):
@@ -300,7 +318,7 @@ class ReplayTests(unittest.TestCase):
         case("layout", "layout", example("layout"))
         self.product_cases(case, review)
         self.binding_cases(case, review)
-        self.protocol_cases(case)
+        self.protocol_cases(case, review)
         case("bounded", "bounded", example("bounded"))
         case("bounded_direct", "bounded", example("bounded_direct"))
         for name in ("bounded", "bounded_direct"):
@@ -394,11 +412,11 @@ class ReplayTests(unittest.TestCase):
             ws = Workspace(test_review, Path(tmp), CHECKOUT)
             ws.stage("tests.Product")
             ws.stage("proofs.Initializer")
-            ws.stage("tests.Protocol")
-            ws.stage("tests.Binary", main=True)
-            oracle = call([ws.lean, "-DautoImplicit=false", "-DwarningAsError=true",
-                           "--run", "tests/Binary.lean"], ws.work, ws.env)
-            affine_oracle.check(oracle.decode())
+            for fixture, oracle in [("Protocol", protocol_oracle), ("Binary", affine_oracle)]:
+                ws.stage("tests." + fixture, main=True)
+                output = call([ws.lean, "-DautoImplicit=false", "-DwarningAsError=true",
+                               "--run", f"tests/{fixture}.lean"], ws.work, ws.env)
+                oracle.check(output.decode())
             requests = [req for _, req, _, _ in cases]
             reports = ws.replay(requests)
             approvals = [req["review"] for req in requests]
@@ -476,9 +494,14 @@ class ReplayTests(unittest.TestCase):
         protocol = by_name["protocol"]
         self.assertEqual(protocol["imports"][0]["binding"]["universes"], [0])
         for dep in ["Entalith.Protocol.sound", "Entalith.Core.Holds.discharge",
-                    "Publication.certificate", "Reader.exclude"]:
+                    "Publication.certificate", "Reader.left", "Reader.right", "Reader.partition",
+                    "Publication.reports", "Publication.payload"]:
             self.assertIn(dep, protocol["dependencies"])
             self.assertNotIn(dep, protocol["statement"])
+        self.assertNotIn("Reader.GlobalBytes", protocol["dependencies"])
+        for dep in ["Publication.agreed", "Publication.CoveredBy", "Publication.Genuine",
+                    "Publication.Published", "Reader.pending", "Reader.lower"]:
+            self.assertIn(dep, protocol["statement"])
         self.assertNotIn("Product.Initializer.writes", by_name["product"]["dependencies"])
         self.assertNotIn("matched_image", by_name["product"])
         self.assertEqual(by_name["match"]["matched_image"], "Product.image")

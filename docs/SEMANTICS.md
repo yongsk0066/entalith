@@ -123,11 +123,20 @@ A report for the right job arrives late, after the exposure changed from 17 to 1
 python3 tools/replay.py protocol examples/protocol.ent
 ```
 
-**Proved in Lean 4.36.0** with `propext` and `Quot.sound`. The [reviewed goal](../review/Publication.lean) requires an actual path to issuance and safety for every finite path. An issued state must carry both reports for exposure 17. At least one word must be feasible at that exposure, and every feasible word must parse to 00. The [final proof](../proofs/Publication.lean) supplies the reader result separately from the state invariant. The model permits one advance from 17 to 18, never the reverse. At 18 the reports conflict. A pause prevents issuing even when both reports are available.
+**Proved in Lean 4.36.0** with `propext` and `Quot.sound`. The [reviewed goal](../review/Publication.lean) requires an actual path to issuance and safety for every finite path. Each event reports an exposure, job and proposed byte. The receiver checks the exposure and a fixture-specific expected value. An advance from 17 to 18 clears both slots. A paused computation cannot issue. While running, it may issue only when both stored values exist and agree.
+
+| Exposure | Left job | Right job | Result with both current reports |
+| --- | --- | --- | --- |
+| 17 | 00 for the lower witness | 00 on the pending region, including the twin | Issue 00 |
+| 18 | 00 for the left word | 11 for the rival | No agreement |
+
+The [plan](../examples/protocol.ent) uses the state invariant and the two branch proofs. First, `Genuine` requires every stored report to be current and correct throughout its region, including on paths that never issue. Next, `Published` requires two agreeing values and a feasible world. For **each** feasible world there must be a current report for a region containing it. The [proof](../proofs/Publication.lean) uses the coverage and partition laws to select that report, then derives the byte from its regional guarantee. The separate static result `Reader.GlobalBytes` cannot discharge this obligation.
+
+The [controls](../tests/Protocol.lean) reject premature publication with empty slots, a stale report even when values agree, and a current report with false content. This is a protocol for two fixed jobs with proved expectations. Computing the summaries from a live search remains open.
 
 The [general rule](../library/Protocol.lean) takes proven covers of the state and event types. It checks containment of every initial state, closure under every event from every invariant state, and permission at every invariant state. Induction over reachability supplies the invariant to the safety rule through `Holds.discharge`. This places no bound on the number of steps. The goal does not mention a proposed enumeration or invariant.
 
-The [fixture](../proofs/Protocol.lean) covers 54 states and 9 events. The invariant admits 17 states. All 17 have constructive paths, including one issued state. The remaining 37 are unreachable. An indefinitely idle execution refutes unconditional progress. Reusing the guard while adding a third job permits issuance with that job pending. The stronger claims are refuted in Lean and rejected as alternate replay goals. Concrete scheduling, host ordering, repeated epochs and fairness remain outside the proof.
+The [fixture](../proofs/Protocol.lean) covers 150 states and 13 events. Each slot has five possibilities including absence. The invariant admits 17 states. All 17 have constructive paths, including one issued state. The remaining 133 are unreachable. A [separate enumeration](../tests/protocol_oracle.py) checks all 1,950 transitions and recomputes reachability from the initial state. An indefinitely idle execution refutes unconditional progress. Reusing the guard while adding a third job permits issuance with that job pending. The stronger claims are refuted in Lean and rejected as alternate replay goals. Concrete scheduling, host ordering, repeated epochs and fairness remain outside the proof.
 
 ## Numerical and temporal extensions
 
