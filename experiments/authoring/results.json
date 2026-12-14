@@ -667,6 +667,14 @@
       "identical_closure": true
     }
   },
+  "heterogeneous": {
+    "models": 32,
+    "branches": 80,
+    "raw_ambiguous": 44,
+    "feasible": 441,
+    "verified": 32,
+    "refused": 64
+  },
   "review_changes": {
     "unrelated": {
       "changed_file": "proofs/Reader.lean",

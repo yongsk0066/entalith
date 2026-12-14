@@ -136,3 +136,50 @@ def change_controls(review, prefix, index, baseline):
         "proof": revise(review, prefix, "library/binary/Observation.lean", tactic,
                         Submission(model.target, model.source), baseline[model.name]),
     }
+
+
+def heterogeneous_controls(ws):
+    """Hold the claim fixed, damage evidence, then change the model on both sides."""
+    from copy import deepcopy
+    from observation_oracle import heterogeneous, worlds
+
+    submissions = []
+    count = branches = ambiguous = feasible = 0
+    for model in heterogeneous():
+        count += 1
+        for branch in model["branches"]:
+            solutions = list(worlds(branch))
+            if {out for _, _, out in solutions} != {model["answer"]}:
+                raise AssertionError("fixture disagrees with enumeration")
+            branches += 1
+            feasible += len(solutions)
+            ambiguous += len({raw for _, raw, _ in solutions}) > 1
+        target = Goal(model, observation(model))
+        text = propose(model)
+        submissions.append((Submission(target, text), ""))
+
+        # The first equation always has a nonzero coefficient.
+        start = text.index("  mix ") + len("  mix ")
+        bad = text[:start] + str(1 - int(text[start])) + text[start+1:]
+        submissions.append((Submission(target, bad), "reconstruct observation row"))
+
+        changed = deepcopy(model)
+        first = changed["branches"][0]
+        before = first["bias"]
+        after = str(1 - int(before[0])) + before[1:]
+        first["bias"] = after
+        if {out for _, _, out in worlds(first)} == {model["answer"]}:
+            raise AssertionError("decoder mutation has no effect")
+        new = text.replace(f"observe 110 xor {before[0]};", f"observe 110 xor {after[0]};", 1)
+        other = Goal(changed, observation(changed))
+        submissions.append((Submission(other, new), "disagrees with the observation"))
+
+    for offset in range(0, len(submissions), 24):
+        group = submissions[offset:offset+24]
+        results = run(ws, [s for s, _ in group])
+        for (_, reason), result in zip(group, results, strict=True):
+            if (result["approved"] != (not reason) or result["code"] != int(bool(reason))
+                    or reason not in result.get("reason", "")):
+                raise AssertionError(result.get("reason", "unexpected verdict"))
+    return {"models": count, "branches": branches, "raw_ambiguous": ambiguous,
+            "feasible": feasible, "verified": count, "refused": 2 * count}

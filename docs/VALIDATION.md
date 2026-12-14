@@ -64,6 +64,8 @@ The [independent oracle](../tests/observation_oracle.py) enumerates every possib
 
 In all four missed cases the linear projection can vary while the view ignores it. The [two-bit counterexample](../proofs/Observation.lean) also exhibits a nonconstant view that identifies two possible words. These results establish neither general completeness nor a production recovery rate.
 
+The [multi-branch study](../experiments/authoring/README.md#generated-branch-combinations) independently enumerates 1,704 candidate assignments across 32 generated models. The checker accepts all 32 proofs and rejects 32 damaged proofs and 32 incorrect answers. Those counts are separate from the one-bit controls.
+
 ## Same result through different proofs
 
 Each row gives the file, the requested proposition, decision, applied rules, declarations reachable from the statement, total declarations traversed and logical axioms. The total includes the statement. For the open plan it includes the checked prefix and excludes the incomplete join. The suite checks the table against the reports. These counts measure neither runtime nor author effort.

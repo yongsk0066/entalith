@@ -67,6 +67,12 @@ bin/entalith audit "$work/result.vproof" --expect goals/recovery.json
 
 Generated two-branch candidates are 586 bytes for recovery and 488 bytes for telemetry. The control suite verifies those files, one-branch variants and two boundary cases. These automatic outputs are excluded from the manual proof-edit comparison. The producer returned a candidate for exactly the 44 true goals in the 128 one-bit combinations. The [separate two-route test](../../docs/VALIDATION.md#contract-controls) checks actual proofs and refusals for all 128.
 
+### Generated branch combinations
+
+The [enumerator](../../tests/observation_oracle.py) also builds 32 fixed-seed models with one to four branches, two to six input bits and two output bits. Of 1,704 assignments across 80 branches, 441 satisfy their equations. The projection has multiple possible values in 44 branches. The first output cancels a shared linear term. The second uses another row combination. We set the two offsets to obtain a known answer and enumerate again to check it.
+
+The [runner](controls.py) checked all 32 generated proofs. For each, we flipped one bit in a row combination. We then took the original proof and flipped an observation offset in **both** the contract and the independent goal, keeping the proposed answer fixed. All 64 variants failed at the expected mathematical checks. These 96 replays are separate from the 20 edit pairs and the one-bit enumeration. The generated models exercise mixed widths and nonunique intermediate values. They do not sample arbitrary programs.
+
 ## Audit cost and limits
 
 The [timing sample](timing.json) records five paired trials on Apple Silicon using Python 3.15.3 and the pinned Lean installation. The 81,159-byte recovery bundle took a median of 13.040 seconds to recheck with an empty build directory and 1.226 seconds using the immediately preceding build in the same workspace. Each trial reads the packet, launches a new Lean process for proof replay, checks in a fresh kernel and compares all bytes. The timer excludes toolchain discovery, initial review loading and first issuance. OS caches were left alone. The public CLI always stages a fresh workspace per invocation.

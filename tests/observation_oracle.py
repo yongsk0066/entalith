@@ -61,3 +61,44 @@ compose result using agree(y);
 conclude result;
 """
         yield key, goal, plan, true, true and (observed or len(raw) == 1)
+
+
+def heterogeneous():
+    """Reproducible multi-branch inputs with two publicly fixed combinations."""
+    import random
+
+    rng = random.Random(0xEEEE100)
+
+    def word(size):
+        return "".join(rng.choices("01", k=size))
+
+    def xor(x, y):
+        return "".join(str(int(i) ^ int(j)) for i, j in zip(x, y, strict=True))
+
+    def new_branch(n, m, identity, answer):
+        rows = [word(n) for _ in range(m)]
+        rows[0] = "1" + word(n - 1)
+        rhs = project(rows, "0" * m, word(n))
+
+        def combination():
+            row = "0" * n
+            for a, pick in zip(rows, word(m), strict=True):
+                if pick == "1":
+                    row = xor(row, a)
+            return row
+
+        # The first two raw bits share a potentially varying linear term.
+        # Their XOR cancels it. A second output uses a row combination.
+        raw = word(n)
+        b = {"id": identity, "inputs": n, "equations": rows, "rhs": rhs,
+             "project": [raw, xor(raw, combination()), combination()], "offset": word(3),
+             "observe": ["110", "001"], "bias": "00"}
+        b["bias"] = xor(next(worlds(b))[2], answer)
+        return b
+
+    for k in range(32):
+        answer = word(2)
+        branches = [new_branch(rng.randint(2, 6), rng.randint(1, 5), k * 100 + i, answer)
+                    for i in range(1 + k % 4)]
+        yield {"format": "entalith.observation/1", "epoch": k + 512,
+               "answer": answer, "branches": branches}

@@ -11,7 +11,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
-from controls import expanded, change_controls
+from controls import change_controls, expanded, heterogeneous_controls
 from evidence import Packet, Submission, pack, run
 from fixtures import edits, trials
 from observation_oracle import outcomes
@@ -105,6 +105,7 @@ def measure(review, prefix, work):
     reports = run(ws, applications)
     baseline = dict(zip(indexed, reports, strict=True))
     families = expanded(ws, indexed, baseline)
+    heterogeneous = heterogeneous_controls(ws)
     records = []
     (work / "Compare.lean").write_bytes((HERE / "Compare.lean").read_bytes())
     for t, report in zip(series, reports, strict=True):
@@ -129,7 +130,7 @@ def measure(review, prefix, work):
             raise AssertionError(f"{t.name} accepted a previous goal")
     revisions = change_controls(review, prefix, indexed, baseline)
     return {"trials": records, "old_receipts_rejected": stale,
-            "branch_expansion": families, "review_changes": revisions}
+            "branch_expansion": families, "heterogeneous": heterogeneous, "review_changes": revisions}
 
 
 def main():
@@ -144,6 +145,8 @@ def main():
         args.output.write_text(json.dumps(data, indent=2) + "\n")
     else:
         require(data == json.loads((HERE / "results.json").read_text()), "published data changed")
+    extra = data["heterogeneous"]
+    print(f"{extra['models']} generated models, {extra['verified']} verified, {extra['refused']} refused")
     print(f"{len(data['trials'])} paired edits, {len(data['old_receipts_rejected'])} stale receipts refused")
 
 
