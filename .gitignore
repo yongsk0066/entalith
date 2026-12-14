@@ -1,0 +1,17 @@
+.personal_docs/
+.env
+.env.*
+*.local
+*.log
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+.lake/
+*.olean
+*.ilean
+target/
+node_modules/
+*.wasm
+*.wat
+*.vproof
