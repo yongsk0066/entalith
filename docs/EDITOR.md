@@ -1,0 +1,83 @@
+# Edit a contract
+
+Open a [paused proof](../contracts/paused.ent). At the end of line 11, hover over the closing parenthesis. The missing slot is `join.branchB` and its required type is `Reader.Right`. You can inspect the surrounding proof even while a separate process checks the five earlier steps.
+
+The [VS Code](#vs-code) and [Neovim](#neovim) clients are experimental and run from a trusted source checkout. No editor is required to [verify and audit](AUDIT.md) evidence.
+
+## Prepare the analyzer
+
+Use a local installation on Linux or macOS with Python 3.11 or later. Install the [pinned Lean](AUDIT.md#prepare-once) and run these commands from the Entalith root. Use a trusted path for `python3` and keep the checkout and analyzer outside any untrusted project.
+
+```sh
+bin/entalith-lsp prepare
+work=$(mktemp -d)
+cp contracts/paused.ent "$work/reader.ent"
+printf '%s\n' "$work/reader.ent" "$work/reader.vproof"
+```
+
+The first command builds the fixed analysis environment under `~/.cache/entalith/<review-sha256>`. Run it once per review. It refuses to overwrite an existing directory. Use `--prepared` with a fresh absolute directory for a different installation. Use `--interpreted` during preparation if native linking is unavailable. Both modes require Lean. A damaged or outdated installation needs a new preparation and a client restart.
+
+By default 13 registered challenges and both data-driven profiles are available. To include all 16, first [install the reviewed upstream sources](AUDIT.md#optional-reviewed-imports). Use `bin/entalith-lsp prepare --imports "$imports" --prepared "$work/full"` and set **both** the imports and prepared paths in the client. Use the same installed Lean prefix for preparation and serving.
+
+### VS Code
+
+Install the pinned JavaScript dependencies with Node.js and npm. Start an [Extension Development Host](https://code.visualstudio.com/api/working-with-extensions/testing-extension) from this checkout.
+
+```sh
+npm ci --prefix editors/vscode --ignore-scripts --no-audit --no-fund
+code --new-window --extensionDevelopmentPath="$PWD/editors/vscode" "$work/reader.ent"
+```
+
+Use a trusted window for the example. In [Restricted Mode](https://code.visualstudio.com/api/extension-guides/workspace-trust) the grammar remains available while the service stays off. To use only highlighting, set `entalith.enableServer` to `false` and reload. Optional user settings are `entalith.prepared`, `entalith.imports` and `entalith.leanPrefix`. Enter absolute paths and reload. The [client](../editors/vscode/extension.cjs) ignores workspace choices of installation paths.
+
+Use the Problems panel, hover, Go to Definition, Outline and Trigger Suggest. Select the Entalith commands from the Command Palette.
+
+### Neovim
+
+Put the following lines in your trusted Lua configuration before opening a file. Substitute the absolute path to the checkout. The first line alone loads file type detection and syntax at startup with normal plugins enabled.
+
+```lua
+vim.opt.runtimepath:prepend('/absolute/path/to/entalith/editors/neovim')
+require('entalith').setup({})
+```
+
+The [client](../editors/neovim/lua/entalith.lua) accepts optional absolute paths named `prepared`, `imports` and `lean_prefix` in the setup table. Start `nvim "$work/reader.ent"`. Use `K` for hover, `:lua vim.lsp.buf.definition()`, `:lua vim.lsp.buf.document_symbol()` and insert-mode `Ctrl-X Ctrl-O` for completion. Use `:lua vim.diagnostic.open_float()` on an error. The commands below are local to the buffer. Use `:bdelete` to close the document. A hidden, loaded buffer can still own a request.
+
+## Repair and hand off
+
+Analysis follows unsaved text. Save before running a review. The clients ask for an **independent** challenge or absolute goal JSON path, an optional local Wasm file and, where applicable, a bundle path. Use absolute paths for every file. Cancel the prompt to abandon the selection.
+
+| VS Code | Neovim | Meaning of a successful result |
+| --- | --- | --- |
+| Entalith: Check Types | `:EntalithCheck` | `TYPED` checks the shape. A witness can still be false |
+| Entalith: Verify Contract | `:EntalithVerify` | `ACCEPTED` verifies the selected claim and can create a new `.vproof` |
+| Entalith: Audit Proof Bundle | `:EntalithAudit` | `AUDITED` replays an existing packet and compares the saved source |
+| Entalith: Cancel Review | `:EntalithCancel` | Withdraw the pending request for this document |
+
+1. Verify the copy with `reader17`. Leave the image and output fields empty. The command reports `OPEN`. The diagnostic locates the missing argument at line 11, column 52. Hovering now distinguishes five kernel-checked steps from the blocked join.
+2. Replace the comment with `claim b using right;` and insert `, b` after `parts, a` in the join. Compare [the repaired source](../contracts/covered.ent). The error clears. The new steps are assembled and still need proof checking.
+3. Save and verify under `reader17`. Use the new bundle path printed during setup. Check for `ACCEPTED`. Close the editor and run the command below in the original shell. An independent reviewer can do this with a separate installation and their own choice of source and goal.
+
+```sh
+bin/entalith audit "$work/reader.vproof" --expect reader17 --source "$work/reader.ent"
+```
+
+Reopen the source and change the new line to `claim b using later;` as in the [wrong exposure example](../contracts/stale.ent). The supplied type `Reader.RightLater` cannot close the slot. No previous approval carries over.
+
+For a [finite trace](LANGUAGE.md#write-an-execution-trace) supply the independent goal and the image to check or verify. Auditing with no image checks embedded bytes. Supplying a local file also compares its exact contents. For a reviewed challenge with a built-in image, see [how to bind a file](AUDIT.md#bind-executable-bytes). No image is executed by the language server.
+
+## Reading a result
+
+[Analysis](ANALYSIS.md) uses the proposed interpretation. The analysis process cannot approve evidence. A broken declaration can leave later names navigable. Advisory errors after a gap do not increase the checked prefix. The retained [plan grammar](REPLAY.md) supports navigation and analysis. Use its own launcher to replay plans.
+
+The review commands use the same fresh CLI as a terminal user. You can navigate while it runs. A result notification is a **historical snapshot**. Request a new hover to check whether the result is still available. Changing a document, reopening it, replacing an input, changing policy or losing a worker can retire a result even if an undo restores the original bytes. A cancelled request may have completed just before cancellation. Audit any existing packet independently.
+
+Use local regular files. The server compares the exact synchronized text to disk, including line endings. A client that normalizes a BOM, newline or line endings can require a new save. Review external files as stable inputs. The [delivery checks](ARCHITECTURE.md#editor-and-verifier) sample file changes and cannot establish an atomic snapshot across independent writers. Stop the client before updating an installation. For confidential inputs review the [trust boundary](../SECURITY.md#editor-installations) before using a client.
+
+## Connect another client
+
+Use `bin/entalith-lsp serve` over standard input and output from the trusted checkout. Pass the same `--prepared`, `--imports` and `--lean-prefix` paths as needed. The [session](../server/session.py) implements a subset of [LSP 3.17](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/). The language ID is `entalith`. Use UTF-16 positions, full replacements with increasing versions and document open and close notifications. The server publishes diagnostics and answers hover, definition, document symbol and completion requests. See the [VS Code client guide](https://code.visualstudio.com/api/language-extensions/language-server-extension-guide) and [Neovim LSP reference](https://neovim.io/doc/user/lsp.html).
+
+For explicit review use `workspace/executeCommand` with `entalith.check`, `entalith.verify` or `entalith.audit`. Send one object in `arguments` with the open local file `uri`, current integer `version` and `expect`. Optional fields are `artifact` and `bundle`. Check takes no bundle, verify can write a new packet and audit requires an existing one. The response contains the exact CLI `report` plus the request, command and document identity. Its `inputs` field identifies the local capture including file metadata. The portable [proof identity](AUDIT.md#identify-a-submission) is in the report. Keep these separate. Use `$/cancelRequest` to cancel.
+
+The service allows 32 open documents, 64 concurrent requests and one active verifier per server. Frames are limited to 4 MiB. The [source limits](LANGUAGE.md#contract-grammar) are smaller. Incremental synchronization, semantic tokens, automatic edits, remote workspaces and a package marketplace are outside this release. See the [two-client checks](../experiments/editor/README.md) for tested versions and limitations.

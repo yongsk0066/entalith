@@ -20,6 +20,12 @@ The driver uses an installed Lean 4.36.0 with revision `611c117bfaf7b7ae1cfcf246
 
 An audit reconstructs the same proof inputs as verification. The command, bundle identity and any additional local comparisons are separate. A digest is an identifier. Approval requires fresh replay. Version 1 bundles still require an exact review match. Use the original approved installation to audit older packets, or verify the source again under this review and issue a new bundle.
 
+### Upgrade from 0.2
+
+Use the same source grammars and goal files. [0.3](VALIDATION.md#compare-with-02) corrects one generated case identifier and records the complete replay identity. The review lock changed. We tried three 0.2 packets for recovery, product and session under the new review. All three were rejected for the review mismatch before proof replay. Keep an approved copy of the original release to check earlier results. To migrate, independently select the goal and any required image, verify the source with 0.3 and write a new packet. Do not rewrite a saved digest.
+
+[Editor setup](EDITOR.md) is optional. `check`, `verify`, `explain` and `audit` never use the prepared analysis installation. An editor audit always compares the saved source as well as the packet.
+
 ## Inspect and repair
 
 ```sh

@@ -8,6 +8,8 @@ bin/entalith analyze contracts/paused.ent --expect reader17
 
 The command exits with 2. The last slot is `branchB`. It requires `Reader.Right` at the closing parenthesis on line 11, column 52. In the [stale version](../contracts/stale.ent) there is a sixth argument, but it supplies `Reader.RightLater`. Now run [verification](AUDIT.md#inspect-and-repair) to find out which steps pass the kernel.
 
+For interactive use, [prepare an analyzer and connect a client](EDITOR.md). The same installation can serve `bin/entalith analyze`. For a custom installation pass `--prepared` with its path. A prepared directory contains executable products. Use only a [trusted installation](../SECURITY.md#editor-installations).
+
 ## How to read an analysis
 
 ```sh

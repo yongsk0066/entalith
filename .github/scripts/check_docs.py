@@ -1,5 +1,6 @@
 """Review public paths and Markdown as staged, even if the working tree differs."""
 from hashlib import sha256
+import json
 from pathlib import Path
 import posixpath
 import re
@@ -78,12 +79,29 @@ def check_text(name, body):
     require(not re.search(r"[ \t]+$", body, re.M), f"{name} contains trailing whitespace")
 
 
+def check_client(files, package):
+    client = json.loads(files["editors/vscode/package.json"])
+    lock = json.loads(files["editors/vscode/package-lock.json"])
+    root = lock["packages"][""]
+    for field in ("name", "version"):
+        require(package[field] == client[field] == root[field] == lock[field],
+                f"VS Code {field} differs from Lake or npm")
+    require(client["license"] == root["license"] == f'({package["license"]})',
+            "VS Code license differs from Lake or npm")
+    require(client["dependencies"] == root["dependencies"], "VS Code dependencies differ from npm")
+
+
 def check(files):
     for name, body in files.items():
         check_text(name, body)
     for required in (
         "README.md",
         "docs/README.md",
+        "docs/ANALYSIS.md",
+        "docs/EDITOR.md",
+        "experiments/editor/README.md",
+        "editors/vscode/package.json",
+        "editors/vscode/package-lock.json",
         "docs/VALIDATION.md",
         "review/inputs.toml",
         "review/challenges.toml",
@@ -103,6 +121,7 @@ def check(files):
             "Lake must list both license files")
     require(package.get("reservoir") is False, "Review package indexing before enabling Reservoir")
     check_review(files)
+    check_client(files, package)
     check_links(files)
 
 

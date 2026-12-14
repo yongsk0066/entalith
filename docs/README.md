@@ -17,6 +17,7 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 | [Recover a flag](../experiments/checksum/README.md) | Verify a record with two possible originals and see what changes when one checksum bit is lost |
 | [Earlier plan reader](REPLAY.md) | Inspect a registered proof and compare two repairs using the retained `target` grammar |
 | [Standalone Core](CORE.md) | Build the standalone Lean 4 library, run `leanchecker --fresh` and test an isolated archive |
+| [Editor setup](EDITOR.md) | Use VS Code or Neovim to find a missing premise, verify a repair and hand it off |
 | [Analysis](ANALYSIS.md) | Inspect required types, argument positions, source locations and blocked roots |
 | [Current validation](VALIDATION.md) | Repeat the checks and compare statements and dependencies |
 | [Validation for 0.2.0](VALIDATION-020.md) | Execution traces, repeated calls and checkpoint comparisons |
@@ -52,6 +53,7 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 
 | Document | Purpose |
 | --- | --- |
+| [Editor checks](../experiments/editor/README.md) | Repeat the repair, program change, delayed response and independent replay tests |
 | [Paired edits and a candidate producer](../experiments/authoring/README.md) | Reproduce 20 paired edits, compare generated steps and time local audits |
 | [Evidence from the first experiments](MEASUREMENTS.md) | Lean graph bridge, Rust MIR vs. Wasm lookup inventories, memory-mutation control and finite branch counts |
 | [What Why3 and Loom change about Entalith](COMPARISON.md) | Measured WP/SP obligation growth in Why3, choice semantics and a shared state and error contract |

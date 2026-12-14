@@ -57,7 +57,10 @@ review/         Reviewer-owned models, goals, source digests (inputs.toml) and r
 proofs/         Theorems for the models in review/, independent of the plan parser
 audit/          Legacy plan grammar, reviewed specialization, assembly and kernel replay
 language/       Contract grammar, typed applications, analysis, expansion and diagnostics
-bin/entalith    Public command line for contracts
+bin/entalith    Public command line for contracts and analysis
+bin/entalith-lsp  Explicit analysis preparation and local stdio server
+server/         Document sessions, navigation, saved selections and result delivery
+editors/        VS Code and Neovim adapters and standalone syntax rules
 tools/          Staging, reviewer input decoder, bundle handling, plan launcher and test runner
 goals/          Independent mathematical inputs for authored contract examples
 contracts/      Candidate contracts and proofs, including open and stale cases
@@ -67,6 +70,32 @@ experiments/    Reproducible finite-model, Rust MIR/Wasm, Why3 and Loom research
 ```
 
 The [layer test](../tests/test_replay.py) compares every local Lean header in the eight implementation directories with the lock and the launcher's view of its imports. [Lean's parser](../tests/Imports.lean) reads the headers without loading upstream modules. Core depends only on itself and Init. Library modules cannot import adapters, upstream declarations, review models or application proofs. The Qristal adapter may import upstream modules and shared libraries. Its declarations remain part of any proof using them. Review models cannot import proofs. The auditor can use Lean, its standard library and the shared byte encoding but cannot import a target. The contract frontend can import the common auditor and mathematical libraries. It cannot depend directly on application proofs or review models. Proofs have no dependency on either reader or the auditor. These checks constrain source organization. The fresh kernel separately checks proof dependencies.
+
+### Editor and verifier
+
+Editing and reviewing have different inputs. An open buffer can lack a premise, a terminator or even a readable header. A verified submission must have an independently selected goal and all required evidence.
+
+```text
+buffer ──► full text ──► Lean scan and strict assembly ──► analysis and navigation
+  │
+  └── explicit saved selection + goal + optional files
+                 │
+                 ▼
+          immutable capture ──► fresh CLI process ──► portable report and optional packet
+                 │                                           │
+                 └────► compare live inputs and request ◄────┘
+                                   │
+                                   ▼
+                       one scoped response or discard
+```
+
+[Preparation](../tools/frontend.py) installs the analysis modules and a closed catalogue from the review. The [Lean service](../language/Service.lean) receives data over a serialized channel. The CLI can use the same channel for `analyze`. The [document manager](../server/documents.py) coalesces complete replacements and discards analysis for obsolete versions. [Navigation](../server/navigation.py) maps source ranges to UTF-16. Matching a checked step requires the same label, rule, theorem, arguments, result, generated flag and span at its derivation position. A branch certificate can name two steps at one span.
+
+On explicit request the [runner](../server/submission.py) captures the saved source, selected goal, optional image or packet, approved imports and installed review. It copies submitted bytes into a private directory. A separate process invokes the ordinary CLI. The runner compares the goal, [proof inputs](AUDIT.md#identify-a-submission), verdict, image origin and any successful packet digest. An early rejection can precede a replay identity. No view, diagnostic, cached proof or editing identity is an input to kernel replay.
+
+The [session](../server/session.py) tracks the URI, open lifetime, revision, analysis worker generation, request ID, command and capture identity. A new request or invalidation retires the old [ticket](../server/lifetime.py). A background task samples input file identities, sizes and modification and status-change times every 200 ms. Delivery and a new hover repeat the content checks. The server checks the live worker, current request and ticket before publishing a result or creating a new output file. Success notifications describe a historical snapshot. Already rendered text and packets are outside the server's control.
+
+The [delivery model](../experiments/editor/Delivery.lean) assumes that invalidations and observations reach the ledger. It cannot prove detection of every transient filesystem change, event ordering in an editor or isolation from hostile local writers. The [client study](../experiments/editor/README.md) tests specific schedules. Neither the server nor either client is imported by Core, required to interpret a packet or included in the proof input lock. Use a trusted installation for the interface and replay independently for the assurance decision.
 
 ## Three connections
 

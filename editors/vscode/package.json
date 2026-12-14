@@ -1,0 +1,69 @@
+{
+  "name": "entalith",
+  "displayName": "Entalith",
+  "description": "Inspect Entalith contracts and proof plans. Check, verify or audit a saved contract with an independently chosen goal.",
+  "version": "0.3.0",
+  "publisher": "yongsk0066",
+  "license": "(Apache-2.0 OR MIT)",
+  "repository": "https://github.com/yongsk0066/entalith",
+  "engines": { "vscode": "^1.91.0" },
+  "categories": ["Programming Languages"],
+  "main": "./extension.cjs",
+  "activationEvents": ["onLanguage:entalith"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Syntax highlighting remains available. Start the language service and run review commands only in trusted windows."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "languages": [{
+      "id": "entalith",
+      "extensions": [".ent"],
+      "aliases": ["Entalith", "entalith"],
+      "configuration": "./language-configuration.json"
+    }],
+    "grammars": [{
+      "language": "entalith",
+      "scopeName": "source.entalith",
+      "path": "./entalith.tmLanguage.json"
+    }],
+    "commands": [
+      { "command": "entalith.runCheck", "title": "Entalith: Check Types" },
+      { "command": "entalith.runVerify", "title": "Entalith: Verify Contract" },
+      { "command": "entalith.runAudit", "title": "Entalith: Audit Proof Bundle" },
+      { "command": "entalith.cancel", "title": "Entalith: Cancel Review" }
+    ],
+    "configuration": {
+      "title": "Entalith",
+      "properties": {
+        "entalith.enableServer": {
+          "scope": "application",
+          "type": "boolean",
+          "default": true,
+          "description": "Start the prepared language service in trusted windows. Reload after changing."
+        },
+        "entalith.prepared": {
+          "scope": "machine",
+          "type": "string",
+          "default": "",
+          "description": "Absolute path of a trusted prepared installation. Leave empty for the default. Reload after changing."
+        },
+        "entalith.imports": {
+          "scope": "machine",
+          "type": "string",
+          "default": "",
+          "description": "Absolute directory of reviewed upstream sources for verification. Reload after changing."
+        },
+        "entalith.leanPrefix": {
+          "scope": "machine",
+          "type": "string",
+          "default": "",
+          "description": "Absolute directory of the pinned Lean installation. Reload after changing."
+        }
+      }
+    }
+  },
+  "dependencies": { "vscode-languageclient": "12.0.0" }
+}

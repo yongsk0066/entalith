@@ -1,0 +1,405 @@
+"""Use real, framed stdio and fresh installed sources. No editor dependencies."""
+from __future__ import annotations
+
+import argparse
+import asyncio
+from dataclasses import fields, replace
+import json
+import os
+from pathlib import Path
+import queue
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import tomllib
+import time
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT), str(ROOT / "experiments/wasm"),
+                str(ROOT / "tests")]
+from contract_cases import cases, image_bytes
+from frontend import Analyzer, Prepared
+from images import neighbor
+from replay import Review, ReviewError, digest, installation
+from server.lifetime import Context, Ledger, agrees
+from server.navigation import View, progress
+from server.submission import Runner, Selection
+
+PREPARED = IMPORTS = None
+
+
+def contract(name):
+    return (ROOT / f"contracts/{name}.ent").read_text()
+
+
+def launcher(*args):
+    return [sys.executable, "-ISB", ROOT / "bin/entalith-lsp", *args]
+
+
+def server_args():
+    return ["--prepared", PREPARED, *(["--imports", IMPORTS] if IMPORTS else [])]
+
+
+class Wire:
+    def __init__(self, folder):
+        self.log = []
+        self.responses = {}
+        self.queue = queue.Queue()
+        self.seq = 0
+        self.process = subprocess.Popen(launcher(*server_args()), cwd=folder,
+                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        self.thread = threading.Thread(target=self.read, daemon=True)
+        self.thread.start()
+
+    def read(self):
+        try:
+            while True:
+                header = self.process.stdout.readline()
+                if not header:
+                    break
+                length = int(header.split(b":")[1])
+                if self.process.stdout.readline() != b"\r\n":
+                    raise ValueError("invalid server frame")
+                self.queue.put(json.loads(self.process.stdout.read(length)))
+        finally:
+            self.queue.put(None)
+
+    def write(self, body):
+        payload = f"Content-Length: {len(body)}\r\nContent-Type: application/vscode-jsonrpc; charset=utf-8\r\n\r\n"
+        self.process.stdin.write(payload.encode() + body)
+        self.process.stdin.flush()
+
+    def send(self, method, params=None, *, notify=False):
+        data = dict(jsonrpc="2.0", method=method, params=params or {})
+        if not notify:
+            self.seq += 1
+            data["id"] = self.seq
+        self.write(json.dumps(data, ensure_ascii=False).encode())
+        return self.seq
+
+    def notify(self, method, params):
+        self.send(method, params, notify=True)
+
+    def receive(self, request, timeout=90):
+        deadline = time.monotonic() + timeout
+        while request not in self.responses:
+            m = self.queue.get(timeout=max(0, deadline-time.monotonic()))
+            if m is None:
+                raise RuntimeError("server exited without a response")
+            if "id" not in m:
+                self.log.append(m)
+            else:
+                self.responses[m["id"]] = m
+        return self.responses.pop(request)
+
+    def call(self, *args, timeout=90):
+        m = self.receive(self.send(*args), timeout)
+        if "error" in m:
+            raise AssertionError(m)
+        return m["result"]
+
+    def stop(self):
+        try:
+            if self.process.poll() is None:
+                self.call("shutdown")
+                self.notify("exit", {})
+                if self.process.wait(timeout=20):
+                    raise AssertionError("nonzero server exit")
+        finally:
+            if self.process.poll() is None:
+                self.process.kill()
+                self.process.wait()
+            self.process.stdin.close()
+            self.thread.join(timeout=5)
+            self.process.stdout.close()
+
+
+class Protocol(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="editor directory ")
+        self.addCleanup(tmp.cleanup)
+        self.cwd = Path(tmp.name)
+        self.path = self.cwd / "reader file.ent"
+        self.doc = {"uri": self.path.as_uri(), "version": 1}
+        self.s = Wire(self.cwd)
+        self.addCleanup(self.s.stop)
+        self.s.write(b"{")
+        self.assertEqual(self.s.receive(None)["error"]["code"], -32700)
+        early = self.s.send("textDocument/hover")
+        self.assertEqual(self.s.receive(early)["error"]["code"], -32002)
+        caps = self.s.call("initialize", {"capabilities": {}, "rootUri": self.cwd.as_uri()})
+        self.assertEqual(caps["serverInfo"]["version"],
+                         tomllib.loads((ROOT / "lakefile.toml").read_text())["version"])
+        self.assertEqual(caps["capabilities"]["positionEncoding"], "utf-16")
+        self.assertEqual(caps["capabilities"]["textDocumentSync"]["change"], 1)
+        self.s.notify("initialized", {})
+
+    def open(self, text):
+        self.s.notify("textDocument/didOpen",
+                      {"textDocument": dict(self.doc, languageId="entalith", text=text)})
+
+    def change(self, text):
+        self.doc["version"] += 1
+        self.s.notify("textDocument/didChange",
+                      {"textDocument": self.doc, "contentChanges": [{"text": text}]})
+
+    def query(self, name="documentSymbol", line=0, col=0):
+        return self.s.call("textDocument/" + name, {"textDocument": self.doc,
+                           "position": {"line": line, "character": col}})
+
+    def command(self, mode, **selection):
+        return self.s.send("workspace/executeCommand", {"command": "entalith." + mode,
+                           "arguments": [{**self.doc, **selection}]})
+
+    def errors(self):
+        self.query()
+        msg = next(x["params"] for x in reversed(self.s.log)
+                   if x["method"] == "textDocument/publishDiagnostics")
+        self.assertEqual(msg["version"], self.doc["version"])
+        return msg["diagnostics"]
+
+    def test_recovery_and_roles(self):
+        self.open(contract("repeat"))
+        for col, slot in ((27, 0), (41, 2)):
+            definition = self.query("definition", 13, col)
+            self.assertEqual(definition["range"]["start"], {"line": 11, "character": 8})
+            self.assertIn(f"Slot {slot}", self.query("hover", 13, col)["contents"]["value"])
+            self.assertEqual([i["label"] for i in self.query("completion", 13, col)], ["call"])
+        self.change(contract("recovery"))
+        east = self.query("hover", 36, 14)["contents"]["value"]
+        self.assertIn("factor(r) → Raw east = 11 at 17", east)
+        self.assertNotIn("west", east)
+        offer = next(o for o in self.query("completion", 36, 14) if o["label"] == "factor")
+        self.assertEqual(offer["detail"], "factor(r) → Raw east = 11 at 17")
+        self.change(contract("neighbor").replace("  call 0 12 returns 42;", "  "))
+        self.assertIn("call", [i["label"] for i in self.query("completion", 5, 2)])
+        self.assertIsNone(self.query("definition", 10, 2))
+        self.change(contract("covered").replace("claim a using left;", "\tclaim a using 😀;")
+                    .replace("\n", "\r\n"))
+        problem, = self.errors()
+        self.assertEqual(problem["range"], {"start": {"line": 8, "character": 15},
+                                            "end": {"line": 8, "character": 17}})
+        self.assertIn("b", [x["name"] for x in self.query()])
+        self.assertEqual(self.query("definition", 10, 53)["range"]["start"]["line"], 9)
+        self.change(contract("covered"))
+        self.assertEqual(self.errors(), [])
+        self.assertIn("Analysis only", self.query("hover", 10, 53)["contents"]["value"])
+        self.assertFalse(self.path.exists())
+        self.change("x"*16385)
+        self.assertIn("16384", self.errors()[0]["message"])
+        self.change(contract("family"))
+        self.assertEqual(self.errors(), [])
+        self.assertIn("boardA.observe", self.query("hover", 18, 13)["contents"]["value"])
+
+    def test_selected_catalogue(self):
+        text = contract("upstream")
+        self.open(text)
+        if IMPORTS is None:
+            self.assertIn("qristal17 unavailable", self.errors()[0]["message"])
+            return
+        self.assertEqual(self.errors(), [])
+        self.path.write_text(text)
+        reply = self.s.receive(self.command("verify", expect="qristal17"), 420)
+        self.assertEqual(reply["result"]["report"]["status"], "ACCEPTED")
+
+    def test_no_workspace_build_or_implicit_selection(self):
+        payload = 'import Lake\n#eval IO.FS.writeFile "ran" "bad"\n'
+        (self.cwd / "lakefile.lean").write_text(payload)
+        (self.cwd / "lean-toolchain").write_text("missing")
+        (self.cwd / "json.py").write_text("raise RuntimeError('unexpected import')\n")
+        self.open(payload)
+        self.assertTrue(self.errors())
+        self.change(contract("covered"))
+        self.assertEqual(self.errors(), [])
+        self.assertFalse((self.cwd / ".lake").exists())
+        self.assertFalse((self.cwd / "ran").exists())
+        self.assertIn("save", self.s.receive(self.command("verify", expect="reader17"))["error"]["message"])
+        self.path.write_text(contract("stale"))
+        self.s.notify("textDocument/didSave", {"textDocument": self.doc})
+        for options in ({}, {"expect": "reader17", "policy": "other"},
+                        {"expect": "relative.json"}, {"expect": "reader17"}):
+            self.assertEqual(self.s.receive(self.command("verify", **options))["error"]["code"], -32602)
+        self.assertEqual(self.s.receive(self.command("check", version=1))["error"]["code"], -32801)
+
+    def test_fresh_verification_and_cancellation(self):
+        self.path.write_text(contract("paused"))
+        self.open(self.path.read_text())
+        self.assertIn("Reader.Right", self.errors()[0]["message"])
+        request = self.command("verify", expect="reader17")
+        self.assertIn("answer", [d["name"] for d in self.query()])
+        self.s.notify("$/cancelRequest", {"id": request})
+        self.assertEqual(self.s.receive(request)["error"]["code"], -32800)
+        request = self.command("verify", expect="reader17")
+        self.change(contract("covered"))
+        self.assertEqual(self.s.receive(request)["error"]["code"], -32801)
+        self.assertEqual(self.errors(), [])
+        self.path.write_text(contract("covered"))
+        self.s.notify("textDocument/didSave", {"textDocument": self.doc, "text": self.path.read_text()})
+        self.change(contract("stale"))
+        mismatch = self.s.receive(self.command("verify", expect="reader17"))
+        self.assertIn("save", mismatch["error"]["message"])
+        # A clean undo is a new request on byte-identical saved content.
+        self.change(contract("covered"))
+        bundle = self.cwd / "proof.vproof"
+        req = self.command("verify", expect="reader17", bundle=str(bundle))
+        answer = self.s.receive(req, 420)["result"]
+        self.assertEqual(answer["report"]["status"], "ACCEPTED")
+        self.assertEqual(answer["report"]["bundle_sha256"], digest(bundle.read_bytes()))
+        self.assertNotIn("opened", json.loads(bundle.read_bytes())["report"])
+        self.assertIn("ACCEPTED", self.query("hover", 10, 53)["contents"]["value"])
+        self.s.notify("workspace/didChangeConfiguration", {"settings": {}})
+        self.assertNotIn("ACCEPTED", self.query("hover", 10, 53)["contents"]["value"])
+        req = self.command("audit", expect="reader17", bundle=str(bundle))
+        self.assertEqual(self.s.receive(req, 420)["result"]["report"]["status"], "AUDITED")
+        bundle.write_bytes(b"{}")
+        self.assertNotIn("AUDITED", self.query("hover", 10, 53)["contents"]["value"])
+        self.s.notify("textDocument/didClose", {"textDocument": self.doc})
+        self.open(self.path.read_text())
+        self.assertIn("Analysis only", self.query("hover", 10, 53)["contents"]["value"])
+
+
+class Navigation(unittest.TestCase):
+    def test_preview_at_every_indexed_token(self):
+        review = Review.load()
+        matrix = cases(review, IMPORTS is not None, image_bytes(review), neighbor())
+        sources = [(c.name, c.submission.source) for c in matrix]
+        sources += [(p.name, p.read_text()) for p in sorted((ROOT / "examples").glob("*.ent"))]
+        worker = Analyzer(Prepared.load(review, PREPARED, installation(None, review)))
+
+        async def inspect():
+            count = 0
+            try:
+                for name, text in sources:
+                    with self.subTest(source=name):
+                        view = View(text, await worker.query(text))
+                        self.assertFalse(view.data["approved"])
+                        self.assertEqual(view.data["binding"], "preview")
+                        view.symbols()
+                        view.diagnostics()
+                        for row in view.records.values():
+                            for token in row["tokens"]:
+                                bounds = view.bounds(token["span"])
+                                pos = bounds["start"]
+                                self.assertLess(pos["character"], bounds["end"]["character"])
+                                item = view.hover(pos, None)
+                                if item:
+                                    self.assertEqual(item["range"], bounds)
+                                    self.assertIn("Analysis only", item["contents"]["value"])
+                                view.definition(pos, "document")
+                                view.completions(pos)
+                                count += 1
+            finally:
+                await worker.close()
+            print(f"Preview navigation at {count} tokens across {len(sources)} inputs", flush=True)
+
+        asyncio.run(inspect())
+
+
+class Lifetime(unittest.TestCase):
+    def test_ticket_fields_and_modes(self):
+        c = Context("doc", 1, 3, 4, 5, "verify", "inputs")
+        ok = dict(mode="verify", code=0, status="ACCEPTED", approved=True)
+        for f in fields(c):
+            state = Ledger()
+            ticket = state.begin(c)
+            value = getattr(c, f.name)
+            changed = value + 1 if type(value) is int else value + "x"
+            self.assertFalse(state.deliver(ticket, replace(c, **{f.name: changed}), ok), f.name)
+            state.invalidate()
+            state.begin(c)
+            self.assertFalse(state.deliver(ticket, c, ok))
+            self.assertTrue(state.deliver(state.ticket, c, ok))
+            self.assertFalse(state.deliver(state.ticket, c, ok))
+        for bad in [dict(ok, status="TYPED"), dict(ok, mode="check"), dict(ok, status="AUDITED"),
+                    dict(ok, code=False), dict(ok, approved=1), dict(ok, code=1)]:
+            self.assertFalse(agrees("verify", bad), bad)
+
+    def test_only_matching_steps_display_progress(self):
+        step = dict(rule="factor", label="proof", theorem="T.a", arguments=["cert"],
+                    result="Result", span={"line": 9}, generated=True)
+        node = dict(step, state="assembled")
+        report = dict(checked=["Result"], derivation=[step])
+        self.assertEqual(progress(node, 0, report), "kernel checked")
+        self.assertEqual(progress(node, 0, dict(typed=["Result"], derivation=[step])), "typed only")
+        for other in [dict(step, label="other"), dict(step, theorem="T.b"), dict(step, span={"line": 8})]:
+            self.assertEqual(progress(node, 0, dict(report, derivation=[other])), "assembled")
+        self.assertEqual(progress(node, 0, dict(report, checked=["other"])), "assembled")
+        self.assertEqual(progress(dict(node, state="blocked"), 0, report), "blocked")
+
+    def test_external_inputs_and_policy(self):
+        review = Review.load()
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for key in (*review.sources, "review/inputs.toml"):
+                dest = folder / key
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / key, dest)
+            local = Review.load(folder)
+            runner = Runner(local, installation(None, local), None)
+            text = contract("neighbor")
+            source = folder / "claim.ent"
+            source.write_text(text)
+            goal = folder / "claim.json"
+            goal.write_bytes((ROOT / "goals/neighbor.json").read_bytes())
+            image = folder / "app.wasm"
+            image.write_bytes(neighbor())
+            selection = Selection("verify", source, str(goal), image, None)
+            for file in (source, goal, image, folder / "review/inputs.toml",
+                         folder / "library/wasm/Trace.lean", folder / "lean-toolchain"):
+                data = runner.capture(selection, text)
+                self.assertTrue(runner.matches(data, text))
+                saved = file.read_bytes()
+                if file == goal:
+                    changed = saved.replace(b"i32_i32_to_i32", b"other")
+                elif file.suffix == ".toml":
+                    changed = saved.replace(b"strict-constructive", b"other")
+                else:
+                    changed = saved[:-1] + b"+"
+                file.write_bytes(changed)
+                self.assertFalse(runner.matches(data, text))
+                # Atomic restoration still represents a new observation.
+                replacement = folder / "new"
+                replacement.write_bytes(saved)
+                os.replace(replacement, file)
+                self.assertFalse(runner.matches(data, text))
+            data = runner.capture(selection, text)
+            image.unlink()
+            self.assertFalse(runner.matches(data, text))
+
+    def test_explicit_installation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            missing = folder / "absent"
+            child = subprocess.run(launcher("--prepared", missing), cwd=folder, capture_output=True,
+                                   stdin=subprocess.DEVNULL, timeout=30)
+            self.assertNotEqual(child.returncode, 0)
+            self.assertIn(b"prepare", child.stderr)
+            self.assertFalse(missing.exists())
+            extra = [] if json.loads((PREPARED / "manifest.json").read_bytes())["upstream"] else [
+                "--imports", folder]
+            incompatible = subprocess.run(launcher("--prepared", PREPARED, *extra), cwd=folder,
+                                          stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+            self.assertNotEqual(incompatible.returncode, 0)
+            self.assertIn(b"same --imports", incompatible.stderr)
+            bad = subprocess.run(launcher(*server_args()), cwd=folder,
+                                 input=b"Content-Length: 2\r\nContent-Length: 2\r\n\r\n{}",
+                                 capture_output=True, timeout=90)
+            self.assertNotEqual(bad.returncode, 0)
+            self.assertIn(b"Content-Length", bad.stderr)
+            review = Review.load()
+            shutil.copyfile(PREPARED / "manifest.json", folder / "manifest.json")
+            with self.assertRaises(ReviewError):
+                Prepared.load(review, folder, installation(None, review))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--prepared", required=True, type=Path)
+    parser.add_argument("--imports", type=Path)
+    args, rest = parser.parse_known_args()
+    IMPORTS = args.imports.resolve() if args.imports else None
+    PREPARED = args.prepared.resolve()
+    unittest.main(argv=[sys.argv[0], *rest], verbosity=2)

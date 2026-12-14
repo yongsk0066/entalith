@@ -1,6 +1,6 @@
 # Security and trust
 
-Entalith is experimental. Version 0.2.0 carries no stability or operational guarantee. Treat a false acceptance, a mismatch between a statement and its target, or an omitted assumption as a correctness issue even if every tool exits successfully.
+Entalith is experimental. Version 0.3.0 carries no stability or operational guarantee. Treat a false acceptance, a mismatch between a statement and its target, or an omitted assumption as a correctness issue even if every tool exits successfully.
 
 Keep sensitive reports out of public issues. Use [Report a vulnerability](https://github.com/yongsk0066/entalith/security/advisories/new) to send a private report to the maintainers on GitHub. Share the smallest synthetic example, expected and observed decisions, target identity and tool versions. Omit credentials, original imagery and decoded messages.
 
@@ -23,6 +23,14 @@ Lean treats [partial recursive functions](https://lean-lang.org/doc/reference/4.
 The auditor rebuilds the reachable declarations in a fresh Lean kernel, then checks the steps and any complete root. The term at the root must have the proposition chosen by the reviewer. An open plan can have a checked prefix. Only a completed approval applies to the goal. A saved report confers no authority.
 
 This workflow trusts the host, Python and its import environment, the driver, the parser and goal decoder, the auditor, the approved sources and the installed Lean distribution, including its libraries, compiler and kernel. Trust Git when using it to obtain inputs. It will execute reviewed Lean code. A revision check alone cannot authenticate an installation. There is no sandbox for other people's repositories or hostile toolchains, no verified parser and no resource isolation. Plan size limits and subprocess timeouts limit some failure modes. They do not make the launcher a public service.
+
+## Editor installations
+
+Use a trusted local checkout, Python search path, Lean installation, editor, clients and dependencies. Keep these and any [prepared analyzer](docs/EDITOR.md#prepare-the-analyzer) separate from untrusted workspaces. Preparation builds reviewed Lean modules and by default links a native executable. The manifest detects changed products relative to the saved manifest. It cannot authenticate itself or protect a directory writable by a different party. Use owner-controlled directories. Never load a cache received with a submission.
+
+The server starts the installed analyzer and reads synchronized text. Opening a file does not authorize a workspace build, local script, goal selection or proof run. An explicit command can read local files and create a new bundle at a user-selected path. Only connect a trusted client over local stdio. Protect the entire editor environment, including unrelated extensions. VS Code limits this extension to highlighting in untrusted windows. Neovim users control startup and plugin trust themselves.
+
+[Delivery checks](docs/ARCHITECTURE.md#editor-and-verifier) reject observed stale results. Concurrent changes can occur between observations, after the final read or while a message is in transit. Keep inputs stable and restart after any installation change. Never rely on an old notification, a screenshot, a status string or a cache as portable evidence. Check sensitive outputs for source text, witnesses, image bytes and identifying information before sharing. For approval use [independent replay](docs/AUDIT.md#hand-off-a-proof) on a trusted copy.
 
 ## Approval of program behavior
 

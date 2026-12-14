@@ -1,0 +1,80 @@
+# Can a reviewer discard the editor?
+
+A reader is missing a branch. A checksum witness has the right width but fails one equation. A program returns the wrong byte even though its new digest matches. Can someone identify which evidence failed, correct a witness without changing the goal, and audit the result after shutting down the language server?
+
+[Try the interactive version](../../docs/EDITOR.md) or repeat the following tests on a trusted local machine. No adjacent application checkout is needed.
+
+## Repeat the checks
+
+Use the [pinned toolchain](../../docs/AUDIT.md#prepare-once) with `lean` and `leanchecker` available. Start at the repository root with Python 3.11 or later. The first three commands after creating the directory require no editor.
+
+```sh
+work=$(mktemp -d)
+python3 -ISB experiments/editor/check.py
+bin/entalith-lsp prepare --prepared "$work/frontend"
+python3 -ISB tests/test_lsp.py --prepared "$work/frontend"
+```
+
+The [stdio tests](../../tests/test_lsp.py) start the public server from an unrelated directory with the prepared installation. They check initialization, framing, full replacements, unsaved edits, external input changes, cancellation, replay and shutdown. They also exercise the navigation adapter at every indexed token in the contract matrix and the earlier plans. To include approved Qristal sources, use a new prepared directory and pass [the same `--imports`](../../docs/AUDIT.md#optional-reviewed-imports) to both preparation and the test.
+
+Run [fresh, server-free CLI references](reference.py) once. For Neovim put `nvim` on the search path. For VS Code supply a local desktop with the `code` launcher, Node.js and npm. The test opens an isolated development window. Run either client or both.
+
+```sh
+python3 experiments/editor/reference.py "$work/cli.json"
+python3 experiments/editor/run.py neovim "$work/nvim" \
+  --prepared "$work/frontend" --reference "$work/cli.json"
+npm ci --prefix editors/vscode --ignore-scripts --no-audit --no-fund
+python3 experiments/editor/run.py vscode "$work/code" \
+  --prepared "$work/frontend" --reference "$work/cli.json"
+```
+
+For repeated paired trials, use the same references and a new directory.
+
+```sh
+python3 experiments/editor/measure.py "$work/series" --pairs 5 \
+  --prepared "$work/frontend" --reference "$work/cli.json"
+```
+
+[The runner](measure.py) starts the two clients concurrently in each pair and waits for both before starting the next pair. It checks the fixed fields for agreement and writes `results.json` in the series directory. Keep raw logs, profiles, packets and reference files local. The [CI editor job](../../.github/workflows/verification.yml) runs the model, stdio and real Neovim checks on Ubuntu. It installs the VS Code dependencies and checks the JavaScript syntax. The VS Code host run is separate.
+
+## How the clients are tested
+
+[Neovim](neovim.lua) runs headlessly. The [VS Code test](vscode.cjs) runs inside an Extension Development Host. [Each client](client.py) uses a copy of its source adapter and disposable files. The tests drive buffers and use actual editor APIs for diagnostics, hover, definitions, symbols and completion. They invoke the same review function as the user commands with explicit selections, bypassing the interactive prompts. The only internal VS Code command is `_workbench.captureSyntaxTokens` for the standalone grammar test. This test hook can change across editor releases.
+
+The launcher in the test copy selects a [controlled runner](held.py) over the production session, analyzer and CLI runner. The test can stop a worker or hold a real completed verification until after invalidation. None of these controls is installed in [the public entry point](../../bin/entalith-lsp). A workspace Lake file would leave a marker if evaluated. The test requires that the marker stay absent. Only the disposable VS Code test profile turns workspace trust prompts off for these fixtures.
+
+[The scenarios](run.py) require exact CLI report equality. This includes status, goal and input identifiers, checked or typed steps, dependencies, assumptions, image comparisons and any packet digest, with the same omissions for early input errors. There are 15 distinct reference reports. The final positive control reuses the repaired reader reference, giving 16 comparisons per session. Two of the 16 are independent CLI audits after server shutdown.
+
+| Fixture or action | Required observation |
+| --- | --- |
+| [Reader](../../contracts/paused.ent) | `join.branchB` needs `Reader.Right` at 11:52–53. Verification checks five steps before `OPEN`. An incomplete earlier declaration leaves `b` navigable |
+| [Repair](../../contracts/covered.ent) | The diagnostic clears before verification. The saved proof checks seven steps. Close and reopen to withdraw the displayed result. A separate process later audits the packet |
+| [Wrong exposure](../../contracts/stale.ent) | `Reader.RightLater` at 11:54–55 cannot establish the earlier judgment |
+| [Family](../../contracts/family.ent), [repeat](../../contracts/repeat.ent) and [plan](../../examples/direct.ent) | Distinct `factor` and `observe` at line 19. Two `call` references to one proof at slots 0 and 2, with a frame at slot 1. The original plan resolves an earlier step |
+| Invalid input | With CRLF, a leading tab and a non-ASCII character outside the basic multilingual plane, highlight 9:16–18 in one-based UTF-16 coordinates and keep a later symbol |
+| [Checksum](../../experiments/checksum/seven.ent) | Three typed steps. Verify a bad second witness at 51:11–27, retain the checked first branch and mark the root affected. Change one witness and verify and audit all three steps |
+| [Boundary trace](../../contracts/neighbor.ent) | Nine events feed one application. Replace data byte 42 with 43 at the same path and require a fresh hover without the old approval. The old digest fails. Updating only the digest gives `TYPED` and then `REJECTED` at 6:3–24 |
+| Audit the trace | Replay the original packet against the original goal with embedded bytes, then supply and compare the restored file. Both commands must say `AUDITED` and distinguish the image origins |
+| After the trap | Expect zero in both texts for the fourth event. Verification observes 3 at 9:3–23. The failed application has no checked events |
+| Late replies | Hold four successful replies until cancellation, loss of the analysis worker, document close and reopen, or edit and undo. Require no stale reply or new output file. Then accept a fresh request |
+
+Columns count from one with an exclusive end. The syntax tests run before server launch. They distinguish the declaration and uses of `call` from trace keywords. The tests also require a cancelled live verifier to stop, a separate failed verifier to return no approval, and navigation to remain available.
+
+## Why the witness matters
+
+Use [the seven-bit goal](../checksum/seven.json) unchanged. The retained CRC32 mask is `0x9159` and the expected reading is `0x8019`. In [the fixture](../checksum/seven.ent#L51) replace only the second witness. Digits run least significant bit first within each byte.
+
+| Record bytes in hex | Payload witness | Masked CRC32 | Result |
+| --- | --- | --- | --- |
+| `42 C8 00` | `0001001100000000` | `0x9158` | Correct width, fails the header B equations |
+| `42 A3 FF` | `1100010111111111` | `0x8019` | Valid alternative witness |
+
+The [reference generator](reference.py) checks the two readings with Python's `zlib.crc32`. The [checksum study](../checksum/README.md#which-seven-bits-suffice) compares the model to a full enumeration of this record layout. The kernel establishes the bit under the supplied equations. A different record format or a different checksum algorithm would need its own link to the equations.
+
+## What the delivery proof establishes
+
+[The Lean model](Delivery.lean) imports Init and represents a context, a ticket, an optional displayed result and three actions. A context includes document, open lifetime, version, worker generation, request, command and input identity. For arbitrary finite action lists, `noRevival` excludes redisplay of every previously issued ticket after invalidation. `scope` ties approved, audited and type-only outcomes to the matching command. `changed` blocks a mismatched context, `oneShot` blocks a second delivery and `delivers` proves that a matching fresh request can succeed.
+
+[The check](check.py) rebuilds the model with Lean 4.36.0, replays it with `leanchecker --fresh` and checks [the axiom lists](Compare.lean). The first two theorems use `propext` and `Quot.sound`. The other three use `propext`. A separate finite comparison runs the [Python ledger](../../server/lifetime.py) and the Lean transition function on 12 actions to depth four. It compares serial, active context class and displayed outcome at 22,620 nonempty prefixes of 20,736 complete histories.
+
+The model assumes faithful observations and invalidation events. It cannot establish the correctness of file sampling, the CLI, OS process delivery or editor event handling. The finite comparison checks selected contexts and outcomes. [The scheduling refinement in M8](../../docs/ROADMAP.md#05--cross-the-application-boundary) remains open.

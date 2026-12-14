@@ -1,0 +1,58 @@
+#!/usr/bin/env -S python3 -ISB
+"""Prepare the installed analyzer explicitly or serve standard LSP over stdio."""
+import asyncio
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT)]
+from frontend import Analyzer, Prepared, catalogue, default_dir, prepare
+from replay import CommandLine, Review, ReviewError, installation
+from server.protocol import send, stream
+from server.session import Session
+from server.submission import Runner
+
+
+async def serve(prepared, runner):
+    analyzer = Analyzer(prepared)
+    try:
+        await analyzer.start()
+        session = Session(analyzer, runner, send)
+        session.docs.health()
+        return await session.serve(stream())
+    finally:
+        await analyzer.close()
+
+
+def main():
+    p = CommandLine(description=__doc__, allow_abbrev=False)
+    p.add_argument("action", choices=("prepare", "serve"), default="serve", nargs="?")
+    p.add_argument("--prepared", type=Path, help="trusted installation outside the document workspace")
+    p.add_argument("--imports", type=Path, help="approved optional upstream source directory")
+    p.add_argument("--lean-prefix", type=Path, help="installed pinned Lean directory")
+    p.add_argument("--interpreted", action="store_true", help="prepare without native linking")
+    args = p.parse_args()
+    review = Review.load()
+    prefix = installation(args.lean_prefix, review)
+    folder = args.prepared or default_dir(review)
+    if args.action == "prepare":
+        prepare(review, folder, prefix, args.imports, native=not args.interpreted)
+        print(f"Prepared {review.identity} in {folder}")
+        return 0
+    if args.interpreted:
+        p.error("--interpreted is only valid during prepare")
+    prepared = Prepared.load(review, folder, prefix)
+    if prepared.modules != catalogue(review, args.imports is not None):
+        raise ReviewError("serve with the same --imports selection used for prepare")
+    runner = Runner(review, prefix, args.imports)
+    return asyncio.run(serve(prepared, runner))
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except (KeyError, ValueError, OSError, ReviewError, RuntimeError, subprocess.TimeoutExpired,
+            asyncio.LimitOverrunError, asyncio.IncompleteReadError) as exc:
+        print(f"Entalith LSP stopped. {exc}", file=sys.stderr)
+        raise SystemExit(1)

@@ -2,6 +2,7 @@
 from contextlib import redirect_stdout
 from hashlib import sha256
 from io import StringIO
+import json
 import unittest
 
 import check_docs as docs
@@ -43,6 +44,18 @@ class DocumentationTests(unittest.TestCase):
                      "https://chatgpt." + "com/share/example"):
             with self.subTest(text=text), self.assertRaisesRegex(SystemExit, "private reference"):
                 docs.check_links({"a.md": f"~~~\n{text}\n~~~"})
+
+    def test_client_and_lock_follow_lake(self):
+        package = dict(name="example", version="2", license="MIT")
+        client = dict(package, license="(MIT)", dependencies={"lib": "1"})
+        lock = dict(name="example", version="2", packages={"": client})
+        files = {"editors/vscode/package.json": json.dumps(client),
+                 "editors/vscode/package-lock.json": json.dumps(lock)}
+        docs.check_client(files, package)
+        for field in ("version", "name", "license", "dependencies"):
+            changed = json.dumps(dict(client, **{field: "different"}))
+            with self.subTest(field=field), self.assertRaisesRegex(SystemExit, "VS Code"):
+                docs.check_client({**files, "editors/vscode/package.json": changed}, package)
 
     def test_lock_and_record_must_agree_with_inputs(self):
         files = {"a.lean": "import Init\n", "review/challenges.toml": "[x]\n[y]\n"}

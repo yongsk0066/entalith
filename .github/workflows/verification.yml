@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [local, upstream]
+        suite: [local, upstream, editor]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -25,6 +25,25 @@ jobs:
       - name: Check the standalone library and local cases
         if: matrix.suite == 'local'
         run: sh tools/check.sh --individual
+      - name: Check the delivery model, stdio and both editor entry points
+        if: matrix.suite == 'editor'
+        run: |
+          python3 -ISB experiments/editor/check.py
+          bin/entalith-lsp prepare --prepared "$RUNNER_TEMP/frontend"
+          python3 -ISB tests/test_lsp.py --prepared "$RUNNER_TEMP/frontend"
+          npm ci --prefix editors/vscode --ignore-scripts --no-audit --no-fund
+          node --check editors/vscode/extension.cjs
+          node --check experiments/editor/vscode.cjs
+      - name: Exercise repair and delayed verification in a real Neovim client
+        if: matrix.suite == 'editor'
+        run: |
+          curl -fsSL --retry 2 https://github.com/neovim/neovim/releases/download/v0.13.0/nvim-linux-x86_64.tar.gz -o "$RUNNER_TEMP/nvim.tar.gz"
+          echo "c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0  $RUNNER_TEMP/nvim.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/nvim.tar.gz" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/nvim-linux-x86_64/bin:$PATH"
+          python3 experiments/editor/reference.py "$RUNNER_TEMP/cli.json"
+          python3 experiments/editor/run.py neovim "$RUNNER_TEMP/client" \
+            --prepared "$RUNNER_TEMP/frontend" --reference "$RUNNER_TEMP/cli.json"
       - name: Fetch reviewed upstream objects
         if: matrix.suite == 'upstream'
         run: |
