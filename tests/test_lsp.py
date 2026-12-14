@@ -224,6 +224,44 @@ class Protocol(unittest.TestCase):
             self.assertEqual(self.s.receive(self.command("verify", **options))["error"]["code"], -32602)
         self.assertEqual(self.s.receive(self.command("check", version=1))["error"]["code"], -32801)
 
+    @unittest.skipUnless(shutil.which("node"), "Node.js is needed for the standalone program fixture")
+    def test_status_flag_on_an_unregistered_program(self):
+        work = self.cwd / "flag"
+        subprocess.run(["node", ROOT / "experiments/editor/flag/prepare.mjs", work],
+                       cwd=self.cwd, check=True, timeout=30)
+        self.path.write_bytes((work / "clear.ent").read_bytes())
+        self.open(self.path.read_text())
+        self.assertEqual(self.errors(), [])
+        program = work / "program.wasm"
+        expected = work / "expected.json"
+        packet = work / "flag.vproof"
+        args = {"artifact": str(program), "expect": str(expected), "bundle": str(packet)}
+
+        def verify(name):
+            for path, suffix in ((program, ".wasm"), (expected, ".json")):
+                path.write_bytes((work / (name + suffix)).read_bytes())
+            req = self.command("verify", **args)
+            return self.s.receive(req, 420)["result"]["report"]
+
+        failed = verify("marker")
+        self.assertEqual(failed["status"], "REJECTED")
+        self.assertFalse(packet.exists())
+        self.assertEqual(failed["checked"], [])
+        error, = self.errors()
+        self.assertEqual(error["range"]["start"], {"line": 8, "character": 2})
+        self.assertIn("expected 0, observed 1", error["message"])
+        approved = verify("payload")
+        self.assertEqual(approved["status"], "ACCEPTED")
+        self.assertEqual(failed["source_sha256"], approved["source_sha256"])
+        self.assertNotEqual(failed["goal_sha256"], approved["goal_sha256"])
+        self.assertEqual(self.errors(), [])
+        self.assertEqual(digest(packet.read_bytes()), approved["bundle_sha256"])
+        program.write_bytes((work / "marker.wasm").read_bytes())
+        self.assertIn("Analysis only", self.query("hover", 8, 3)["contents"]["value"])
+        refusal = self.s.receive(self.command("audit", **args), 420)["result"]["report"]
+        self.assertEqual(refusal["status"], "REJECTED")
+        self.assertIn("supplied artifact", refusal["reason"])
+
     def test_fresh_verification_and_cancellation(self):
         self.path.write_text(contract("paused"))
         self.open(self.path.read_text())
@@ -262,6 +300,26 @@ class Protocol(unittest.TestCase):
 
 
 class Navigation(unittest.TestCase):
+    def test_analysis_command(self):
+        def analyze(folder, code, *args):
+            p = subprocess.run([ROOT / "bin/entalith", "analyze", "--prepared", PREPARED, *args],
+                               cwd=folder, capture_output=True, stdin=subprocess.DEVNULL, timeout=90)
+            self.assertEqual(p.returncode, code, p.stderr.decode())
+            return p.stdout.decode()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            paths = [ROOT / "contracts" / f"{name}.ent" for name in ("covered", "stale", "paused")]
+            views = json.loads(analyze(work, 1, *paths, "--expect", "reader17", "--json"))
+            self.assertEqual([(v["code"], v["state"]) for v in views],
+                             [(0, "assembled"), (1, "blocked"), (2, "blocked")])
+            self.assertEqual(len({v["goal_sha256"] for v in views}), 1)
+            self.assertTrue(all(v["binding"] == "independent" and not v["approved"] for v in views))
+            plan = analyze(work, 0, ROOT / "examples/direct.ent", "--expect", "reader17")
+            self.assertIn("ASSEMBLED  plan  independent", plan)
+            self.assertIn("No proof has been checked", plan)
+            self.assertEqual(list(work.iterdir()), [])
+
     def test_preview_at_every_indexed_token(self):
         review = Review.load()
         matrix = cases(review, IMPORTS is not None, image_bytes(review), neighbor())

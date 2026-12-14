@@ -1,0 +1,17 @@
+{
+  "format": "entalith.wasm/1",
+  "build": "two_stores",
+  "export": "publish",
+  "abi": "i32_i32_to_i32",
+  "image_sha256": "d68444c2682ad9324982cbbe15420c0e46f46e19b157cdac439ed8b09e99eb3d",
+  "events": [
+    ["pages", 1],
+    ["byte", 65535, 0],
+    ["trap", 65535, 42],
+    ["byte", 65535, 0],
+    ["grow", 1],
+    ["call", 65535, 42, 42],
+    ["byte", 65535, 1],
+    ["byte", 65536, 42]
+  ]
+}

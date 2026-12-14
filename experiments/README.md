@@ -4,7 +4,7 @@ Run from the Entalith root. The [measurement record](../docs/MEASUREMENTS.md) gi
 
 ## Try the editor workflow
 
-[Check the delivery model and run two clients](editor/README.md). Exercise a missing premise, a checksum witness and a changed Wasm image. Compare the results with fresh command-line processes and audit the repaired proofs after stopping the server.
+[Check the delivery model and run two clients](editor/README.md). Exercise a missing premise, a checksum witness and a changed Wasm image. Compare the results with fresh command-line processes and audit the repaired proofs after stopping the server. Try a [two-byte record](editor/flag/README.md) to see how the same required behavior can distinguish two implementations.
 
 ## Recover a flag from a partial record
 

@@ -64,7 +64,7 @@ bin/entalith audit "$work/reader.vproof" --expect reader17 --source "$work/reade
 
 Reopen the source and change the new line to `claim b using later;` as in the [wrong exposure example](../contracts/stale.ent). The supplied type `Reader.RightLater` cannot close the slot. No previous approval carries over.
 
-For a [finite trace](LANGUAGE.md#write-an-execution-trace) supply the independent goal and the image to check or verify. Auditing with no image checks embedded bytes. Supplying a local file also compares its exact contents. For a reviewed challenge with a built-in image, see [how to bind a file](AUDIT.md#bind-executable-bytes). No image is executed by the language server.
+For a [finite trace](LANGUAGE.md#write-an-execution-trace) supply the independent goal and the image to check or verify. Auditing with no image checks embedded bytes. Supplying a local file also compares its exact contents. For a reviewed challenge with a built-in image, see [how to bind a file](AUDIT.md#bind-executable-bytes). No image is executed by the language server. For an end-to-end exercise, [test a ready flag](../experiments/editor/flag/README.md) against two different programs while keeping the required observations fixed.
 
 ## Reading a result
 

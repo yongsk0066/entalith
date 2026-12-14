@@ -1,0 +1,16 @@
+module Record;
+import wasm;
+contract flag = invoke publish abi i32_i32_to_i32 build two_stores;
+
+trace retry {
+  pages 1;
+  byte 65535 equals 0;
+  trap 65535 42;
+  byte 65535 equals 0;
+  grow 1;
+  call 65535 42 returns 42;
+  byte 65535 equals 1;
+  byte 65536 equals 42;
+}
+claim evidence using execute(retry);
+conclude evidence;

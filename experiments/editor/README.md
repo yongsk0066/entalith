@@ -2,7 +2,7 @@
 
 A reader is missing a branch. A checksum witness has the right width but fails one equation. A program returns the wrong byte even though its new digest matches. Can someone identify which evidence failed, correct a witness without changing the goal, and audit the result after shutting down the language server?
 
-[Try the interactive version](../../docs/EDITOR.md) or repeat the following tests on a trusted local machine. No adjacent application checkout is needed.
+[Try the interactive version](../../docs/EDITOR.md) or [check a two-byte record](flag/README.md) in two unregistered programs. Repeat the following tests on a trusted local machine. No adjacent application checkout is needed.
 
 ## Repeat the checks
 
@@ -15,7 +15,7 @@ bin/entalith-lsp prepare --prepared "$work/frontend"
 python3 -ISB tests/test_lsp.py --prepared "$work/frontend"
 ```
 
-The [stdio tests](../../tests/test_lsp.py) start the public server from an unrelated directory with the prepared installation. They check initialization, framing, full replacements, unsaved edits, external input changes, cancellation, replay and shutdown. They also exercise the navigation adapter at every indexed token in the contract matrix and the earlier plans. To include approved Qristal sources, use a new prepared directory and pass [the same `--imports`](../../docs/AUDIT.md#optional-reviewed-imports) to both preparation and the test.
+The [stdio tests](../../tests/test_lsp.py) start the public server from an unrelated directory with the prepared installation. They check initialization, framing, full replacements, unsaved edits, external input changes, cancellation, replay and shutdown. They also exercise the navigation adapter at every indexed token in the contract matrix and the earlier plans. With Node.js available, a separate test uses the unregistered record programs through the production server. This test is skipped without Node.js. To include approved Qristal sources, use a new prepared directory and pass [the same `--imports`](../../docs/AUDIT.md#optional-reviewed-imports) to both preparation and the test.
 
 Run [fresh, server-free CLI references](reference.py) once. For Neovim put `nvim` on the search path. For VS Code supply a local desktop with the `code` launcher, Node.js and npm. The test opens an isolated development window. Run either client or both.
 
