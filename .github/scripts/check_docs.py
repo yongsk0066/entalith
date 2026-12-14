@@ -72,7 +72,15 @@ def check_review(files):
                 f"{page} review lock summary should include {value}")
 
 
+def check_text(name, body):
+    require("\r" not in body, f"{name} must use LF line endings")
+    require(not body or body.endswith("\n"), f"{name} needs a final newline")
+    require(not re.search(r"[ \t]+$", body, re.M), f"{name} contains trailing whitespace")
+
+
 def check(files):
+    for name, body in files.items():
+        check_text(name, body)
     for required in (
         "README.md",
         "docs/README.md",

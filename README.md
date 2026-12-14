@@ -16,11 +16,13 @@ Entalith is an experimental verification language for composing evidence about e
 Use Python 3.11 or later and [elan](https://github.com/leanprover/elan/releases) on Linux or macOS. Install the pinned toolchain once. The commands below use its local installation directly.
 
 ```sh
-git clone --branch v0.2.0 https://github.com/yongsk0066/entalith.git
+git clone https://github.com/yongsk0066/entalith.git
 cd entalith
 elan run --install "$(cat lean-toolchain)" lean --version
 bin/entalith explain contracts/parity.ent --expect goals/parity.json
 ```
+
+The commands use the default branch. For a reproducible release checkout, run `git switch --detach v0.2.0` after cloning and before installing Lean. An older bundle needs its original reviewed checkout.
 
 Each invocation compiles the reviewed modules in a fresh directory. On our test machine this can take tens of seconds before the first result appears. See [audit timings](experiments/authoring/README.md#audit-cost-and-limits).
 

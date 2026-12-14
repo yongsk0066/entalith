@@ -8,6 +8,14 @@ import check_docs as docs
 
 
 class DocumentationTests(unittest.TestCase):
+    def test_text_conventions(self):
+        docs.check_text("empty", "")
+        docs.check_text("sample", "line\n\n  indented\n")
+        for sample, error in [("line", "final newline"), ("line\r\n", "LF line endings"),
+                              ("bad \nmore\n", "trailing whitespace"), ("\t\n", "trailing whitespace")]:
+            with self.subTest(sample=sample), self.assertRaisesRegex(SystemExit, error):
+                docs.check_text("sample", sample)
+
     def test_links_ignore_fenced_examples(self):
         files = {
             "docs/start.md": "[Read](../README.md#try-it)\n~~~sh\n[bad](missing)\n~~~",
