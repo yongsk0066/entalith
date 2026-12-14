@@ -1,8 +1,8 @@
 # Validation for 0.0.5
 
-2026-12-14 · Local milestone · Apple Silicon · Lean 4.36.0 · Python 3.11.17 and 3.15.3
+2026-12-14 · Local validation · Apple Silicon · Lean 4.36.0 · Python 3.11.17 and 3.15.3
 
-**Result.** One compiled export, three binary outcomes and a finite publication rule reached their independently selected goals. The full suite matched all 102 expected decisions and diagnostics. Each of the 19 example files produced the same JSON in a separate process as in the batch. The [0.0.1 baseline](VALIDATION-001.md) remains available. No package, tag or release is required to reproduce these checks.
+**Result.** One compiled export, three binary outcomes and a finite publication rule reached their independently selected goals. The full suite matched all 102 expected decisions and diagnostics. Each of the 19 example files produced the same JSON in a separate process as in the batch. The [0.0.1 baseline](VALIDATION-001.md) remains available. The [0.0.5 source release](../CHANGELOG.md#005) contains the runner and local inputs. No prebuilt package is required.
 
 ## Repeat the checks
 
@@ -18,7 +18,7 @@ The [review lock](../review/inputs.toml) has SHA-256 `2778f6ce7e87c8080755d042ed
 
 [The runner](../tools/check.sh) builds the library, checks [Core controls](../tests/Core.lean), replays Core with `leanchecker --fresh` and runs the suite. The launcher compiles the remaining reviewed modules on demand. The suite replays the relevant declarations in fresh kernels and checks the CLI in separate processes. The local run checks 16 public examples and the full run checks 19. Both add five `--artifact` invocations using real files, including the text output for a match and a mismatch. We also extracted [Core alone](CORE.md#build-and-check) from the committed tree, built it and repeated its checks. The Core sources are identical to the 0.0.1 baseline. No adjacent application tree or extra Lake package is needed.
 
-The full run used a fresh local clone and Git objects from the public upstream revision. The individual processes ran from outside the checkout with deliberately unrelated Lean paths. The local run used Python 3.11.17 and the full run used 3.15.3. All 97 shared batch reports agreed across the two runs. This is a single-host result. The [CI jobs](../.github/workflows/verification.yml) and independent reproduction are separate checks.
+The full run used a fresh local clone and Git objects from the public upstream revision. The individual processes ran from outside the checkout with deliberately unrelated Lean paths. The local run used Python 3.11.17 and the full run used 3.15.3. All 97 shared batch reports agreed across the two runs. This is a single-host result. The [CI jobs](../.github/workflows/verification.yml) check the same source on Ubuntu. Independent user reproduction remains open.
 
 ## Milestone evidence
 

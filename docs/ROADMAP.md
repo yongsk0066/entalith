@@ -1,6 +1,6 @@
 # Roadmap to 1.0
 
-**0.0.5 implemented and checked locally.** The [first record](VALIDATION-001.md) covers S01–S03. The [current checks](VALIDATION.md) cover S04–S08. [Repair a plan](REPLAY.md) or [inspect the product contract](TARGET.md). Next, 0.1 must let a user author a contract, diagnose an incomplete proof and audit a result offline. Independent qualification for distribution remains open.
+**[0.0.5 source release](../CHANGELOG.md#005).** The [first record](VALIDATION-001.md) covers S01–S03. The [current checks](VALIDATION.md) cover S04–S08. [Repair a plan](REPLAY.md) or [inspect the product contract](TARGET.md). Next, 0.1 must let a user author a contract, diagnose an incomplete proof and audit a result offline. Independent qualification for a stable distribution remains open.
 
 ## The release promise
 

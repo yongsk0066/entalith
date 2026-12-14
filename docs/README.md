@@ -50,4 +50,4 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 
 ## Contribution and licensing
 
-See [contributing](../CONTRIBUTING.md) for documentation checks and lock updates, [changes](../CHANGELOG.md) for the unreleased history, and [Apache-2.0](../LICENSE-APACHE) or [MIT](../LICENSE-MIT) for licensing terms.
+See [contributing](../CONTRIBUTING.md) for documentation checks and lock updates, [changes](../CHANGELOG.md) for the release history, and [Apache-2.0](../LICENSE-APACHE) or [MIT](../LICENSE-MIT) for licensing terms.

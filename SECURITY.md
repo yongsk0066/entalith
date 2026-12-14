@@ -1,6 +1,6 @@
 # Security and trust
 
-Entalith is experimental. There is no supported release or operational guarantee. Treat a false acceptance, a mismatch between a statement and its target, or an omitted assumption as a correctness issue even if every tool exits successfully.
+Entalith is experimental. The 0.0.5 source release carries no stability or operational guarantee. Treat a false acceptance, a mismatch between a statement and its target, or an omitted assumption as a correctness issue even if every tool exits successfully.
 
 Keep sensitive reports out of public issues. Use [Report a vulnerability](https://github.com/yongsk0066/entalith/security/advisories/new) to send a private report to the maintainers on GitHub. Share the smallest synthetic example, expected and observed decisions, target identity and tool versions. Omit credentials, original imagery and decoded messages.
 

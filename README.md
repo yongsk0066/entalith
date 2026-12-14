@@ -7,7 +7,7 @@ Entalith is an experimental verification language for composing proofs about exi
 
 **Can a decoder certify one answer while part of the search is unfinished?** Imagine two alignments explain the pixels in a damaged QR code. Alignment A gives byte `00`. Work on B stops. Certifying `00` for the image still requires evidence that B cannot produce a different byte.
 
-**0.0.5 prototype.** A plan can now apply a general theorem to reviewed inputs, check a [compiled Wasm product](docs/TARGET.md) and establish when a [two-job reader](docs/SEMANTICS.md#publication-safety) may publish a result. New claims and rules still require Lean. [User-written contracts and portable audits](docs/ROADMAP.md) are future work. There is no packaged release.
+**0.0.5 source release.** A plan can now apply a general theorem to reviewed inputs, check a [compiled Wasm product](docs/TARGET.md) and establish when a [two-job reader](docs/SEMANTICS.md#publication-safety) may publish a result. New claims and rules still require Lean. [User-written contracts and portable audits](docs/ROADMAP.md) are future work. Use the [source tree](CHANGELOG.md#005) with the pinned toolchain. No prebuilt package is required.
 
 [Documentation](docs/README.md) · [Replay a decision](docs/REPLAY.md) · [Core](docs/CORE.md) · [Language](docs/LANGUAGE.md) · [Validation](docs/VALIDATION.md)
 
