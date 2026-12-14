@@ -76,7 +76,18 @@ The full suite adds three upstream successes, a changed graph and a missing net-
 
 ### Kernel controls
 
-The last three columns of the [suite table](#failure-controls) come from the [boundary tests](../tests/Kernel.lean). For each named declaration, we cross-checked transitive axiom sets against Lean's `collectAxioms`. We then excluded deliberately adversarial declarations and replayed the remaining roots and their dependencies in a fresh kernel, including the mathematical counterexamples. The kernel rejected a genuine proof of `Reader.Left` submitted at `Reader.GlobalBytes`. Separately, replay failed when the test replaced the body of `Reader.left` with `Reader.right` inside the declaration set and kept the original type. The policy blocked a proof hole, classical choice, unapproved axioms through aliases and opaque definitions, partial and unsafe declarations and native evaluation evidence. The batch environment includes [deliberately bad rules](../tests/Adversarial.lean). Its saved JSON is test output and has no authority to approve a plan.
+The last three columns of the [suite table](#failure-controls) come from the [boundary tests](../tests/Kernel.lean). For each named declaration, we cross-checked transitive axiom sets against Lean's `collectAxioms`. We then excluded deliberately adversarial declarations and replayed the remaining roots and their dependencies in a fresh kernel, including the mathematical counterexamples. The kernel rejected a genuine proof of `Reader.Left` submitted at `Reader.GlobalBytes`.
+
+Starting with a closure that passed replay, we changed one entry at a time while keeping the declared type of `Reader.left`.
+
+| Change | Enforcement |
+| --- | --- |
+| Replace the proof of `Reader.left` with `Reader.right` | Kernel rejected the type mismatch |
+| Replace the definition of `Reader.Left` with the body of `Reader.Right` | Kernel rejected the original proof |
+| Remove `Reader.Left` | Kernel reported a missing constant |
+| Replace `Reader.left` with an axiom of the same type | Raw kernel replay succeeded in isolation. The separate policy rejected the axiom |
+
+The policy also blocked a proof hole, classical choice, unapproved axioms through aliases and opaque definitions, partial and unsafe declarations and native evaluation evidence. The batch environment includes [deliberately bad rules](../tests/Adversarial.lean). Its saved JSON is test output and has no authority to approve a plan.
 
 ### A policy change found during review
 

@@ -43,31 +43,48 @@ def checkRejectedDependencies (env : Environment) : IO Unit := do
     throw (IO.userError s!"policy missed native evaluation: {blocked}")
   IO.println s!"rejected unsafe, partial, opaque axiom and native evidence {blocked}"
 
--- Exercise replay itself, before the separate test of the assembled root.
--- Replace a proof body in the in-memory test closure, leaving its type,
--- declaration name, dependencies and all source files untouched.
-def checkChangedProof (env : Environment) : IO Unit := do
+private def expectReplayError (deps : Closure) (reason : String) : IO Unit := do
+  let failure ← try
+    let _ ← replayClosure deps
+    pure ""
+  catch ex => pure ex.toString
+  unless failure.contains reason && failure.contains "Reader.left" do
+    throw (IO.userError s!"expected {reason} at Reader.left, got {failure}")
+
+-- Modify one entry at a time in the same in-memory closure. The initial
+-- successful replay rules out a broken fixture as the reason for rejection.
+def checkChangedClosure (env : Environment) : IO Unit := do
   let .ok deps := dependencies env #[`Reader.left, `Reader.right] |
     throw (IO.userError "missing branch controls")
   let some (.thmInfo left) := deps[`Reader.left]? |
     throw (IO.userError "missing left theorem")
+  let some (.defnInfo lhs) := deps[`Reader.Left]? |
+    throw (IO.userError "missing left proposition")
+  let some (.defnInfo rhs) := deps[`Reader.Right]? |
+    throw (IO.userError "missing right proposition")
   let _ ← replayClosure deps
-  let changed := deps.insert `Reader.left (.thmInfo {left with value := mkConst `Reader.right})
-  let rejected ← try
-    let _ ← replayClosure changed
-    pure false
-  catch ex =>
-    pure (ex.toString.contains "declaration type mismatch" &&
-      ex.toString.contains "Reader.left")
-  unless rejected do throw (IO.userError "expected replay to reject a changed proof body")
-  IO.println "changed proof rejected by kernel replay"
+  expectReplayError (deps.insert `Reader.left (.thmInfo {left with value := mkConst `Reader.right}))
+    "declaration type mismatch"
+  expectReplayError (deps.insert `Reader.Left (.defnInfo {lhs with value := rhs.value}))
+    "declaration type mismatch"
+  expectReplayError (deps.erase `Reader.Left) "unknown constant 'Reader.Left'"
+  IO.println "changed proof, changed proposition and missing dependency rejected by kernel replay"
+
+  -- A kernel can admit an axiom with exactly the old theorem's type.
+  -- The separate policy check must reject this change of declaration kind.
+  let demoted := deps.insert `Reader.left (.axiomInfo {
+    toConstantVal := left.toConstantVal, isUnsafe := false })
+  unless forbiddenAxioms demoted == #[`Reader.left] do
+    throw (IO.userError "policy missed a theorem replaced by an axiom")
+  let _ ← replayClosure demoted
+  IO.println "theorem replaced by an axiom rejected by policy"
 
 def main (args : List String) : IO Unit := do
   initSearchPath (← findSysroot)
   let (mods, decls) := args.span (· != "--roots")
   let env ← importModules (mods.toArray.map (fun s => {module := s.toName})) {}
   checkRejectedDependencies env
-  checkChangedProof env
+  checkChangedClosure env
   let roots := (decls.drop 1).map String.toName
   unless roots.contains `Adversarial.hidden && roots.contains `Reader.join do
     throw (IO.userError "missing control declarations")

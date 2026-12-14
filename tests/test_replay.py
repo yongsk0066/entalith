@@ -499,7 +499,8 @@ class ReplayTests(unittest.TestCase):
             named = len(names)
             self.assertIn("declaration type mismatch", result)
             self.assertIn("hole rejected", result)
-            self.assertIn("changed proof rejected by kernel replay", result)
+            self.assertIn("changed proof, changed proposition and missing dependency rejected", result)
+            self.assertIn("theorem replaced by an axiom rejected by policy", result)
             print(result.strip())
         by_name = {name: report for (name, *_), report in zip(cases, reports, strict=True)}
         self.check_walkthrough(by_name["paused"])
