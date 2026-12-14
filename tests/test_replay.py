@@ -371,6 +371,7 @@ class ReplayTests(unittest.TestCase):
             test_review = replace(review, sources={**review.sources, **test_sources})
             ws = Workspace(test_review, Path(tmp), CHECKOUT)
             ws.stage("tests.Product")
+            ws.stage("proofs.Initializer")
             ws.stage("tests.Protocol")
             ws.stage("tests.Binary", main=True)
             oracle = call([ws.lean, "-DautoImplicit=false", "-DwarningAsError=true",
@@ -379,7 +380,7 @@ class ReplayTests(unittest.TestCase):
             requests = [req for _, req, _, _ in cases]
             reports = ws.replay(requests)
             approvals = [req["review"] for req in requests]
-            modules = sorted({approval["moduleName"] for approval in approvals})
+            modules = sorted({"proofs.Initializer"} | {a["moduleName"] for a in approvals})
             names = {name for approval in approvals for _, name in approval["rules"]}
             # The partial dependency must stop traversal before axiom collection.
             # Boundary.lean checks the wrapper and both underlying declarations.
@@ -395,6 +396,8 @@ class ReplayTests(unittest.TestCase):
                           "Entalith.Octets.readAfter", "Entalith.Octets.sized_encode",
                           "Bounded.boundaryErrors",
                           "Publication.exactSet", "Publication.noProgress", "Publication.pendingThird",
+                          "Product.Initializer.writes", "Product.Initializer.covers",
+                          "Product.Initializer.boundary", "Product.Initializer.missingHighBit",
                           "Product.wrongPolynomial", "Product.changedTable", "Product.badPrestate",
                           "Entalith.Projection.forced_unique_iff",
                           "Entalith.Projection.forced_conflict_iff",
@@ -452,6 +455,7 @@ class ReplayTests(unittest.TestCase):
                     "Publication.certificate", "Reader.exclude"]:
             self.assertIn(dep, protocol["dependencies"])
             self.assertNotIn(dep, protocol["statement"])
+        self.assertNotIn("Product.Initializer.writes", by_name["product"]["dependencies"])
         self.assertNotIn("matched_image", by_name["product"])
         self.assertEqual(by_name["match"]["matched_image"], "Product.image")
         self.assertEqual(by_name["match"]["artifact_bytes"], 903)

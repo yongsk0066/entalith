@@ -22,7 +22,7 @@ If the direct exclusion proof is smaller and equally reusable, support it as an 
 
 The [sharp bounds](SEMANTICS.md#what-the-bounds-determine) isolate one source of precision loss. When every intermediate feasible set is possible, no sound decision based solely on the two endpoints can improve the stated tests for uniqueness, conflict and emptiness. An operational search can supply more information, for example a constraint excluding a rival from the upper set. Measure how often that extra constraint restores a decision, the work to check it and the number of exposed assumptions.
 
-The sensor example reuses the same projection law with a different data type and observation function. It is a mathematical control only. The prototype still requires manual Lean specialization for new roots. There is no user-time result, automatic proof reuse or independent crate comparison yet.
+The sensor example reuses the same projection law with a different data type and observation function. It is a mathematical control only. The [typed resolver](LANGUAGE.md#reviewed-specializations) handles registered specializations. New root definitions still require Lean. There is no user-time result, automatic proof reuse or independent crate comparison yet.
 
 ## Prior work and what to reuse
 
@@ -48,7 +48,7 @@ The [bounded update](COMPARISON.md#one-bounded-computation) fixes the inputs, de
 | Loom | Derive a local WP for state and error, compare it with the operational relation, change the error predicate | No adequacy argument, or the required dependency closure exceeds the chosen policy |
 | Entalith with Lean | Use direct proof and checked reconstruction on identical inputs. Count custom rules, their proof cost and reuse on the next edit | More recurring work with no diagnostic or checking benefit |
 
-If a route fails strict admission, record it as external or advisory with its assumptions. A solver can propose a witness for an independently proved checker. Report generation and checking separately. Upgrading Lean to accommodate an adapter requires replay of all existing inputs.
+The [three Rust translation trials](SOURCE.md) also leave the artifact contract open on those routes. If a route fails strict admission, record it as external or advisory with its assumptions. A solver can propose a witness for an independently proved checker. Report generation and checking separately. Upgrading Lean to accommodate an adapter requires replay of all existing inputs.
 
 ## Authoring and repair
 

@@ -2,7 +2,7 @@
 
 2026-12-14 · Research snapshot · [Reproduction instructions](../experiments/README.md)
 
-Can a checked theorem about a model, a successful run of a compiled checker and a correct answer for this input be distinguished in practice? We studied all three boundaries. The mathematical bridge checked in Lean. The executable evidence consists of finite comparisons. The question about a particular camera image remains open.
+Can a checked theorem about a model, a successful run of a compiled checker and a correct answer for this input be distinguished in practice? We studied all three boundaries. The mathematical bridge checked in Lean. The initial executable evidence consisted of finite comparisons. The [subsequent product contract](TARGET.md) checks the exact image in a restricted model. The question about a particular camera image remains open.
 
 The [architecture comparison](COMPARISON.md) reports the separate Why3 and Loom studies. The [validation record](VALIDATION.md) covers current kernel replay and plan mutations. All external inputs on this page come from [Qristal 0.5.0 at 32a1f7a](https://github.com/yongsk0066/qristal/tree/32a1f7aeb52f8fdc4203a1220038c009104d770a). The experiments ran on Apple Silicon with Lean 4.36.0, Python 3.15.3, Rust 1.100.0, Node 26.15.0 and OpenJDK 27.0.1.1. LLVM 22.1.8 provided the disassembler. The Rust compiler reports LLVM 23.1.5. There are no latency or comparative prover performance claims here.
 
@@ -113,4 +113,4 @@ A singleton lower output alone gave 22,750 false uniqueness decisions. Two upper
 
 A separate `--full` run also passed the four Lean groups (152 theorems, 236 declarations), 192 reference vectors, 20 expected counterexamples, 12 reachability probes and five positive TLC configurations. It replaced the block configuration with `GictBlockSchurEquivalenceFull.cfg`, producing 393,216 generated and 262,144 distinct states. The other four distinct counts were unchanged. The runner checks bounded models within their stated assumptions.
 
-There was no hax, Anneal or F* run. Their executables were absent from the observed PATH. No conclusion about backend support or superiority follows.
+The initial run had no hax, Anneal or F* executables available. The [subsequent source study](SOURCE.md) used isolated toolchains on a common assertion and recorded each diagnostic.

@@ -12,7 +12,7 @@ python3 experiments/finite.py
 
 ## Architecture studies
 
-See the [isolated replay instructions](comparison/README.md) for a standalone Lean composition study and separate Why3 and Loom probes.
+See the [isolated replay instructions](comparison/README.md) for a standalone Lean composition study and separate Why3 and Loom probes. The [Rust translation trials](source/README.md) use one source fixture for hax with Lean, hax with F* and Anneal.
 
 ## Optional Qristal studies
 
