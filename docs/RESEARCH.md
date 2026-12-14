@@ -24,6 +24,10 @@ The [sharp bounds](SEMANTICS.md#what-the-bounds-determine) isolate one source of
 
 The sensor example reuses the same projection law with a different data type and observation function. It is a mathematical control only. The [typed resolver](LANGUAGE.md#reviewed-specializations) handles registered specializations. New root definitions still require Lean. There is no user-time result, automatic proof reuse or independent crate comparison yet.
 
+**0.1.0.** In the [paired study](../experiments/authoring/README.md), both routes established 12 of 20 submitted results. They refused or left open the other eight. Explicit Entalith required more line edits to add a branch. Expanding a proof over the branch list removed repeated linking steps. Renewing two witnesses still took two edits on both routes. The [public-observation theorem](SEMANTICS.md#public-observations) restored all four true answers missed by the raw-first strategy in the 128-case one-bit comparison. This is a precision gain from the library, available to both languages.
+
+The language's demonstrated benefit is a bounded data interface with independently reviewable goals, locations and repeatable reconstruction. A human productivity claim still needs timed trials and independent users. Test the next version on a different program, including changes that invalidate the bridge and changes that leave most of the evidence usable.
+
 ## Prior work and what to reuse
 
 | Question | Reference | Consequence for this study |

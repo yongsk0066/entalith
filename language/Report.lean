@@ -60,7 +60,7 @@ private def hint (env : Environment) (req : Request) (required : Judgment) : Str
     | .ok app => if app.conclusion.type == required.type then some alias else none
     | .error _ => none
   if matchesType.isEmpty then return s!"supply an earlier proof of {required.label}"
-  return s!"rules returning {required.label} in this import: {String.intercalate ", " matchesType}"
+  return s!"try {String.intercalate " or " matchesType} to derive {required.label}"
 
 private def diagnose {m n k : Nat} (c : Certificate) (label : String)
     (s : Binary.System m n k) (w : Binary.Factor m n k) : Option (Span × String) := do

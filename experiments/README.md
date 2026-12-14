@@ -1,6 +1,6 @@
 # Reproducing the studies
 
-Run from the Entalith root. The [measurement record](../docs/MEASUREMENTS.md) gives tool versions, expected counts and exclusions. These commands reproduce research fixtures. For the current Core and plan checks, start with [replay](../docs/REPLAY.md) and [validation](../docs/VALIDATION.md).
+Run from the Entalith root. The [measurement record](../docs/MEASUREMENTS.md) gives tool versions, expected counts and exclusions. These commands reproduce research fixtures. For contract and Core checks, start with [audit](../docs/AUDIT.md) and [validation](../docs/VALIDATION.md). The [authoring study](authoring/README.md) includes the first paired comparison, a separate candidate generator and a repeatable timing harness.
 
 ## Finite models
 

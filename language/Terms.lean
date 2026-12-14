@@ -37,7 +37,8 @@ def output (width value : Nat) : String :=
   String.ofList ((List.range width).map fun i => if value.testBit i then '1' else '0')
 
 def goal (g : Expectation) : Judgment :=
-  let name := s!"Unique {output g.width g.answer} at {g.epoch} across {g.branches.length} branches"
+  let count := if g.branches.length == 1 then "1 branch" else s!"{g.branches.length} branches"
+  let name := s!"Unique {output g.width g.answer} at {g.epoch} across {count}"
   ⟨name, mkApp (mkAppN (mkConst ``Observation.Contract) (parameters g))
     (list ``Branch (g.branches.map branch))⟩
 

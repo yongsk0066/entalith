@@ -11,6 +11,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
+from controls import expanded, change_controls
 from evidence import Packet, Submission, pack, run
 from fixtures import edits, trials
 from observation_oracle import outcomes
@@ -102,6 +103,8 @@ def measure(review, prefix, work):
     applications = [Submission(t.target, t.source) for t in series]
     ws = Workspace(review, work, installed=prefix)
     reports = run(ws, applications)
+    baseline = dict(zip(indexed, reports, strict=True))
+    families = expanded(ws, indexed, baseline)
     records = []
     (work / "Compare.lean").write_bytes((HERE / "Compare.lean").read_bytes())
     for t, report in zip(series, reports, strict=True):
@@ -124,7 +127,9 @@ def measure(review, prefix, work):
             stale.append(t.name)
         else:
             raise AssertionError(f"{t.name} accepted a previous goal")
-    return {"trials": records, "old_receipts_rejected": stale}
+    revisions = change_controls(review, prefix, indexed, baseline)
+    return {"trials": records, "old_receipts_rejected": stale,
+            "branch_expansion": families, "review_changes": revisions}
 
 
 def main():

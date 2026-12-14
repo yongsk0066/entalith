@@ -1,6 +1,142 @@
-# Language and compiler design
+# Writing Entalith contracts
 
-**Implemented in 0.0.5.** A plan in `.ent` selects and composes registered Lean theorems. A reviewer may specialize a theorem with typed arguments outside the plan. The [walkthrough](REPLAY.md) starts with an unfinished proof. The contract language below is proposed for 0.1. There is no installed `entalith` binary.
+An alarm is on whenever two input bits disagree. The wire order is uncertain. The words `10` and `01` disagree at both positions but identify the same alarm state. A reviewer wants a proof about the alarm across **all** compatible words.
+
+[Use the contract driver](AUDIT.md) for `contracts/`. The earlier [plan grammar](#plan-grammar) in `examples/` has its own entry point. Both compile proof steps to the same [typed assembler](../audit/Assemble.lean).
+
+## Write a contract
+
+First fix the question in a separate file. This is [goals/parity.json](../goals/parity.json). The goal contains no proof strategy, witness or local source names.
+
+```json
+{
+  "format": "entalith.observation/1",
+  "epoch": 6,
+  "answer": "1",
+  "branches": [
+    {
+      "id": 20, "inputs": 2,
+      "equations": ["11"], "rhs": "1",
+      "project": ["10", "01"], "offset": "00",
+      "observe": ["11"], "bias": "0"
+    }
+  ]
+}
+```
+
+Now write [contracts/parity.ent](../contracts/parity.ent). The first printed digit names position zero. A mask selects the digits to XOR. Here `11` selects both input bits.
+
+```text
+module Parity;
+import affine;
+contract status = unique bits 1 at 6;
+
+-- The projected word can be 10 or 01. Its parity is fixed.
+branch pair id 20 inputs 2 {
+  equation 11 = 1;
+  project 10 xor 0;
+  project 01 xor 0;
+  observe 11 xor 0;
+}
+certificate swap for pair at 6 observes 1 {
+  witness 10;
+  mix 1;
+}
+claim stable using factor(swap);
+compose output using agree(stable);
+conclude output;
+```
+
+- `equation 11 = 1;` restricts the possible words. The first two `project` rows copy the bits, and `observe` takes their parity.
+- `witness 10;` demonstrates that a solution exists. For `observes 1` we need one combination of the equations for the public bit. `mix 1;` selects the sole equation. Its left side equals the composed observation row. Its right side gives the requested answer.
+- `factor` checks that argument for every solution. `agree` requires every branch in the declared order. The conclusion includes existence and agreement. See [the proof](SEMANTICS.md#public-observations).
+
+```sh
+bin/entalith check contracts/parity.ent --expect goals/parity.json
+bin/entalith explain contracts/parity.ent --expect goals/parity.json
+```
+
+Try replacing `mix 1;` with `mix 0;` in a copy. The widths still type-check. Verification rejects the failed row combination and identifies the affected certificate, claim, composition and contract. Replacing the witness with `01` preserves the proof.
+
+## Choose what to certify
+
+In [recovery.ent](../contracts/recovery.ent) the western projection is `00` and the eastern one is `11`. The eastern observation inverts both bits. Both branches must prove `00` at epoch 17. Run `bin/entalith explain contracts/recovery.ent --expect goals/recovery.json`.
+
+| Certificate | Meaning of each `mix` row | Result of `factor` | Remaining work |
+| --- | --- | --- | --- |
+| `gives bits` | Reconstruct one projection row | `Raw` at this source and value | `bridge name using observe(raw);` checks that the observation maps that value to the public answer |
+| `observes bits` | Reconstruct one row of the composition of projection and observation | `Aligned` for this branch, epoch and public answer | Pass the result directly to `agree` |
+
+For either route, count one `mix` bit per equation and one row per certified bit. Check affine offsets separately from linear masks. For example, in the western branch, `110` XOR `011` is `101`. The mask `11` selects both equations. The right sides give `1` XOR `0`. The projection offset `1` changes that result to `0`. Changing a coefficient, offset or epoch changes the question even if one witness still yields the same bits.
+
+A `gives` certificate can be stronger than necessary. If the projection is ambiguous, try `observes`. If a declared branch has no feasible witness, these rules cannot close it. The older [inconsistency rule](../examples/inconsistent.ent) proves a separate named proposition. It cannot silently remove a branch from this contract.
+
+## Combine branches
+
+The [explicit form](../contracts/telemetry.ent) names each fact and its dependencies. The [family form](../contracts/family.ent) checks the same [two-board goal](../goals/telemetry.json) with one projection certificate and one observation certificate.
+
+```text
+compose status using agree over branches;
+conclude status;
+```
+
+Use this as the only proof step before `conclude`. The [elaborator](../language/Elaborate.lean) visits branches in goal order, selects their certificates by branch, emits a `factor` application and adds `observe` only for a projection. It then supplies the aligned results to `agree`. No witness is inferred. A missing certificate leaves the first such branch open. Later branches have no checked steps in that prefix. `explain` shows the expansion with source locations. JSON marks the generated steps.
+
+## Reviewed imports
+
+A registered interpretation can be selected explicitly. The [reader](../contracts/covered.ent) starts this way.
+
+```text
+module Reader;
+import reviewed reader17;
+contract payload = Reader.GlobalBytes;
+```
+
+Here `--expect reader17` determines the allowed [theorems and approved module](../review/challenges.toml). The source must match the import and exact interpretation. Use `claim` for a rule with zero proof premises. Use `compose` for a rule requiring earlier results. A registered argument may be an approved [specialization](#reviewed-specializations). For example, [unique.ent](../contracts/unique.ent) applies a generic certificate theorem to the original fixed affine system. The contract file has no authority to register a theorem or replace an argument.
+
+The [product example](../contracts/product.ent) uses the interpretation `Product.Contract`, including its fixed ABI, memory premise and totality statement. See [the exact scope](TARGET.md). A different binary or ABI needs independent review. Arbitrary Lean imports, host expressions, tactics, implicit arithmetic conversions and user-defined execution semantics are outside this version.
+
+## Contract grammar
+
+One record per nonblank, noncomment line. A brace ending a block occupies its own line. Spaces and tabs separate words, punctuation may touch words, names are case sensitive, and a comment starts with `--` after optional indentation and occupies the whole line.
+
+```text
+file      = "module" name ";" ( affine | reviewed ) "conclude" name ";"
+affine    = "import" "affine" ";"
+            "contract" name "=" "unique" "bits" bits "at" nat ";"
+            branch+ cert* ( step+ | family )
+reviewed  = "import" "reviewed" name ";"
+            "contract" name "=" registeredGoal ";" step+
+branch    = "branch" name "id" nat "inputs" nat "{"
+            equation+ projection+ view+ "}"
+equation  = "equation" bits "=" bit ";"
+projection= "project" bits "xor" bit ";"
+view      = "observe" bits "xor" bit ";"
+cert      = "certificate" name "for" name "at" nat ("gives" | "observes") bits "{"
+            "witness" bits ";" ( "mix" bits ";" )+ "}"
+step      = ("claim" | "bridge" | "compose") name "using" name [ arguments ] ";"
+arguments = "(" name { "," name } ")"
+family    = "compose" name "using" "agree" "over" "branches" ";"
+name      = [A-Za-z][A-Za-z0-9_]{0,63}
+nat       = "0" | [1-9][0-9]*
+bits      = bit+
+bit       = "0" | "1"
+```
+
+`registeredGoal` is the literal dotted name from the selected registry entry. The grammar describes complete sources. The driver also diagnoses incomplete proofs. Contract, branch, certificate and step names share one namespace. The module name labels the document. Arguments must refer to earlier proof steps, except that `factor` takes exactly one declared certificate. Only `bridge` with `observe` accepts a raw claim. Every step must contribute to the conclusion. A missing final premise can leave a proof open. A forward reference is invalid.
+
+| Input | Limit |
+| --- | --- |
+| Source | ASCII with LF or CRLF, 16,384 bytes, 512 bytes per line before LF, 256 noncomment records |
+| Proof | 64 written steps, 1,024 expansion units with repeated uses counted each time |
+| Epoch and branch id | Decimal 0 through 4,294,967,295 without redundant leading zeroes |
+| Alternatives | 1–8 branches, distinct numeric identifiers, at most one certificate per branch |
+| Dimensions | 1–32 input bits, 1–16 rows each for equations, projection and observation |
+| Goal file | ASCII JSON up to 65,536 bytes, exact field sets, no duplicate keys or floating-point values |
+
+All branches have the same public width. Their input, equation and projection widths may differ. Every mask, answer, offset, bias, witness and combination has its exact declared or inferred width. `rhs` is ordered by equation, `offset` by projection row and `bias` by observation row. JSON integers must be integers even for 0 and 1. Source spans use one-based positions with an exclusive end column and count each tab once.
+
+The [source parser](../language/Source.lean) and [goal decoder](../tools/goals.py) read different representations. The checker compares every semantic field and elaborates the requested type from the independent input. Source names, presentation and choice of witness may change while the goal stays fixed. Both readers are trusted code. See [validation](VALIDATION.md) for exercised limits and counterexamples.
 
 ## Plan grammar
 
@@ -44,106 +180,4 @@ The first six arguments specialize a dependent theorem. The last two declaration
 
 The [resolver](../audit/Resolve.lean) admits a prefix of monomorphic definitions and named inductive types, followed by nondependent proof arguments. It checks each data type after substituting earlier arguments. A parameter expecting a proof of a proposition must be discharged as a premise. Reviewed data in `Type` may contain proof fields, as in `Checker` or `Cover`. The auditor checks the dependencies of those fields even if the theorem discards the argument. Only explicitly bound universe level zero is supported for polymorphic theorems. A closed named proposition must match by name. For an application, the declaration body must equal the instantiated expression structurally. This can reject a valid reformulation. Introduce a separate reviewed proof to convert it.
 
-The kernel rechecks every assembled proof at its supplied name. The dependency walk includes actual arguments, even an unused value that refers to an axiom. Tests change a helper under the same name, rebind the system, replace the witness type, swap a law, supply a different result or try to bind a proof directly. A separate control accepts a record with an ordinary proof and rejects one that relies on a forbidden axiom. Schema 2 rejects schema 1 locks. Replaying a historical checkout requires its matching launcher and lock. The `.ent` grammar remains unchanged.
-
-## Proposed contract language
-
-The following sketches describe a future frontend. They cannot be submitted to the plan reader.
-
-### A first contract
-
-A person verifying a program should be able to name an external subject, state a property and see which arguments remain open. The implementation stays in its original language. The smallest useful example combines two facts about the same invocation.
-
-```text
--- Proposed for 0.1. This sketch requires the future contract frontend.
-module study.field;
-import lean "Field" as F;
-target mul = wasm "locked:product";
-
-contract Product(a: Bits<8>, b: Bits<8>) {
-    target mul;
-    mode all total;
-    on_trap reject;
-    requires F.table_intact(mul, pre);
-    ensures result == F.polynomial(a, b);
-    terminates;
-    prove using auto;
-}
-
-claim Executed : F.runs_table_lookup(mul) prove using lean F.execution;
-claim Algebra : F.table_agrees(mul) prove using lean F.table_proof;
-bridge Lookup {
-    from Executed;
-    to Algebra;
-    map using F.decode_arguments;
-    prove using lean F.lookup_relation;
-}
-compose VerifiedProduct {
-    use Executed, Algebra, Lookup;
-    conclude Product;
-    prove using auto;
-}
-policy release {
-    require VerifiedProduct;
-    evidence kernel | certified_checker;
-    lock contracts;
-}
-```
-
-The names in `F` stand for future declarations. The execution lemma must cover normal return, traps and termination for the declared prestate. The algebra lemma must identify the very same table. A bridge relates the machine arguments and table reads to the mathematical ones. A bare `use` list cannot derive the conclusion. The compiler must also reject circular proof dependencies. The contract's proof hint can request the composed proof, but the composition may use only its statement as a goal.
-
-For the [measured module](MEASUREMENTS.md#field-multiplication), the ABI takes two i32 values, whereas the contract quantifies over byte values. The bridge must specify zero extension and the interpretation of the return value. A wider input contract needs a truncation rule. The environment must establish table integrity at the call. It cannot be inferred from the digest alone.
-
-### What a user should be able to change
-
-**Proposed behavior.** The example above describes a library author's work. For an application author the unit of reuse is a law with typed parameters. Consider this smaller sketch. The imported library supplies the proof of the split rule.
-
-```text
--- Proposed for 0.1. This sketch requires the future contract frontend.
-apply Recovery.covered_output to GlobalBytes {
-    model current;
-    project parse_bytes;
-    witness seen_A;
-    cover split_AB;
-    agree A using checked_A;
-    agree B using pending_B_summary;
-}
-```
-
-The reviewed goal fixes the observation, permitted worlds, parser and output. Specialization must check that the witness belongs to a feasible world, the split covers that model and both summaries agree on the same bytes. The library may derive realization from an exact witness. Substituting a relaxed witness creates a realization obligation. Replacing the parser reopens agreement and the link to returned bytes. If the chosen summary cannot exclude a rival, a direct exclusion proof can target the same goal. The frontend may suggest that alternative without weakening the contract.
-
-For execution contracts, `all` quantifies over permitted executions and `total` requires termination. The trap clause rules out traps on the declared domain. Require explicit resolution of choice, totality, errors, effects and output equivalence wherever they change the proposition. A missing mode is a diagnostic. Display resolved modes before checking the proof. The observation model has its own feasibility quantifier. The [choice controls](COMPARISON.md#checked-interpretation-changes) show why an implicit change can reverse an answer.
-
-### Frontend contract
-
-The proposed first surface includes `module`, `import`, `target`, limited `spec` and `assume`, `contract`, `claim`, `certificate`, `bridge`, `compose`, `policy` and proof hints. Begin with Bool, Nat, Int, explicitly sized bit vectors, finite inputs and simple expressions. A claim may refer to reviewed Lean definitions. General matrices and quantified graph syntax can wait. Record operator precedence, binder scope, literal bounds, target selection and diagnostic locations in conformance tests before freezing syntax.
-
-- A mathematical Int does not overflow. Each machine operation needs a width, signedness and arithmetic convention. Reject ambiguous conversions.
-- A witness names its claim and input. A graph minimum and a uniquely parsed payload have different claim types even if the return bytes match.
-- A runtime result records the exact observations, branch, epoch and checked output. An immutable snapshot or checked reference must survive until the result is issued.
-- Untrusted files cannot inject Lean commands, tactics, IO, axioms or arbitrary modules. Import approved proof declarations through an explicit interface.
-
-### Checking a file
-
-1. Resolve project settings, locked inputs, dependency versions and supported targets.
-2. Parse the restricted surface, retain source spans and reject ambiguous bindings.
-3. Translate declarations to typed [statements](SEMANTICS.md). Compare the result and referenced definitions with an independently reviewed challenge.
-4. Bind each execution claim to the chosen model or module, ABI and environment. Generate obligations for representation, coverage, effects and termination.
-5. Let tactics and external tools search. Replay acceptable proofs, preserve remaining assumptions and compose only by checked rules.
-6. Audit the result against a separate policy. Cache changes invalidate all dependent statements, even if the top-level source text is unchanged.
-
-The [reconstruction rules](ARCHITECTURE.md#rules-and-joins) determine what counts as completion. An empty attempt list or a failed proof strategy supplies no counterexample. A goal may be proved under assumptions and still fail the release policy. Display the logical result, exact surviving assumptions and policy decision separately.
-
-The planned `check` command resolves syntax and types. `verify` checks required proofs and policy. `explain` reports the first unresolved premise with its source span and affected conclusions. `audit` replays an evidence bundle without repeating proof search. For verification and audit, reserve exit codes 0 for policy satisfaction, 1 for a confirmed violation of a claim or approval policy, 2 for an unresolved requirement and 3 for invalid inputs or tool failures.
-
-### Example diagnostic
-
-```text
-GlobalBytes remains open
-  proved    branch A, payload 00, exposure 17
-  pending   branch B, suspended before its final constraint
-  required  exclude B or prove that all its feasible words parse to 00
-  retained  local certificate for A
-```
-
-An earlier exposure's completed B cannot fill that gap without a checked registration and identity relation. A useful frontend must produce this distinction for a user who has never edited Lean. The [roadmap](ROADMAP.md) calls for a separate basic example with a user-written contract, certificate and composition.
+The kernel rechecks every assembled proof at its supplied name. The dependency walk includes actual arguments, even an unused value that refers to an axiom. Tests change a helper under the same name, rebind the system, replace the witness type, swap a law, supply a different result or try to bind a proof directly. A separate control accepts a record with an ordinary proof and rejects one that relies on a forbidden axiom. Schema 2 rejects schema 1 locks. Replaying a historical checkout requires its matching launcher and lock. This grammar applies to `examples/` under the original launcher.

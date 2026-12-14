@@ -1,6 +1,6 @@
 # Documentation guide
 
-Start with [an interrupted proof](REPLAY.md). You can repair it by editing a single plan. For the mathematical argument, read [what the bounds determine](SEMANTICS.md#what-the-bounds-determine). To check the evidence independently, follow [the validation steps](VALIDATION.md#repeat-the-checks).
+Start by [proving a parity bit](LANGUAGE.md#write-a-contract). Then [repair a missing branch](../README.md#try-a-repair) and [audit a bundle](AUDIT.md#hand-off-a-proof). For the mathematical argument, read [public observations](SEMANTICS.md#public-observations) and [what the bounds determine](SEMANTICS.md#what-the-bounds-determine). To reproduce the results, follow [the validation steps](VALIDATION.md#repeat-the-checks).
 
 The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguish four kinds of evidence.
 
@@ -13,8 +13,9 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 
 | Document | Purpose |
 | --- | --- |
-| [Replay a decision](REPLAY.md) | Run the `0.0.5` plan launcher, inspect an open premise on an interrupted proof and compare two repairs |
-| [Core 0.0.5](CORE.md) | Build the standalone Lean 4 library, run `leanchecker --fresh` and test an isolated archive |
+| [Verify and audit](AUDIT.md) | Install the pinned toolchain, check a contract, inspect assumptions and replay a data-only bundle |
+| [Earlier plan reader](REPLAY.md) | Inspect a registered proof and compare two repairs using the retained `target` grammar |
+| [Standalone Core](CORE.md) | Build the standalone Lean 4 library, run `leanchecker --fresh` and test an isolated archive |
 | [Current validation](VALIDATION.md) | Repeat the checks and compare statements and dependencies |
 | [Validation for 0.0.5](VALIDATION-005.md) | First tagged source release and replay controls |
 | [Validation for 0.0.1](VALIDATION-001.md) | Original baseline and policy controls |
@@ -27,22 +28,23 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 
 | Document | Purpose |
 | --- | --- |
-| [Language and compiler design](LANGUAGE.md) | `0.0.5` data-only `.ent` grammar, typed theorem specialization and limits, followed by `Proposed` `0.1` contract sketches |
+| [Writing contracts](LANGUAGE.md) | Authored statements, evidence, two certificate routes, reviewed imports, limits and the earlier plan grammar |
 | [What a claim means](SEMANTICS.md) | Mathematical meaning of `Claim`, `Holds`, `Realized`, `Bridge`, incomplete-search bounds, binary certificates and finite safety |
 
 ## Architecture, trust and roadmap
 
 | Document | Purpose |
 | --- | --- |
-| [Verification architecture](ARCHITECTURE.md) | Implemented `0.0.5` boundary, repository codemap, three identity connections, change matrix and obligations `M1`–`M9` |
-| [Security and trust](../SECURITY.md) | Untrusted plans and artifact bytes, axiom allowlist, trusted computing base and vulnerability reporting |
-| [Design decisions](DECISIONS.md) | Numbered decisions `ADR-001`–`ADR-037`, rejected shortcuts and conditions for reopening each choice |
+| [Verification architecture](ARCHITECTURE.md) | Current checker boundary, repository layout, three identity connections, change matrix and obligations `M1`–`M9` |
+| [Security and trust](../SECURITY.md) | Untrusted contracts, bundles and executable bytes, axiom allowlist, trusted computing base and vulnerability reporting |
+| [Design decisions](DECISIONS.md) | Numbered decisions `ADR-001`–`ADR-041`, rejected shortcuts and conditions for reopening each choice |
 | [Roadmap to 1.0](ROADMAP.md) | Evidence-ordered milestones from `0.0.1` through `1.0`, exit tests and scope limits |
 
 ## Empirical and comparative studies
 
 | Document | Purpose |
 | --- | --- |
+| [Paired edits and a candidate producer](../experiments/authoring/README.md) | Reproduce 20 paired edits, compare generated steps and time local audits |
 | [Evidence from the first experiments](MEASUREMENTS.md) | Lean graph bridge, Rust MIR vs. Wasm lookup inventories, memory-mutation control and finite branch counts |
 | [What Why3 and Loom change about Entalith](COMPARISON.md) | Measured WP/SP obligation growth in Why3, choice semantics and a shared state and error contract |
 | [Rust translation trials](SOURCE.md) | hax to Lean and F*, Anneal capture and the missing table-index invariant |

@@ -1,11 +1,13 @@
-# Replay a decision
+# Replay a registered plan
+
+This page documents the original `target` and `derive` grammar in `examples/`. For the contract language in `contracts/`, see [writing a contract](LANGUAGE.md#write-a-contract) and [verifying or auditing it](AUDIT.md). The drivers share proof assembly and kernel checks.
 
 You have a candidate byte from one alignment. A second alignment was suspended. Can you certify the same byte across all permitted explanations? This walkthrough changes only a plan. Every rule it can use is already a Lean theorem.
 
 Use Python 3.11 or later and [elan](https://github.com/leanprover/elan/releases) with the [pinned Lean toolchain](../lean-toolchain). Run from the project root. The local cases need no external checkout, package dependencies or network after installing Lean.
 
 ```sh
-elan toolchain install "$(cat lean-toolchain)"
+elan run --install "$(cat lean-toolchain)" lean --version
 lean --version
 python3 tools/replay.py reader17 examples/paused.ent
 ```
@@ -94,4 +96,4 @@ With `--json`, a completed review identifies the challenge, scope, policy, Lean 
 
 For the `product` challenge, `--artifact` also reports the candidate size and SHA-256. Require both exit 0 and `matched_image` set to `Product.image` before applying the result to that file. After the launcher accepts the input files and builds the reviewed modules, the auditor compares the supplied file before parsing the plan. A mismatch returns `REJECTED` even for an empty plan. A matching file can still yield `OPEN` or `INVALID`. Its `matched_image` identifies the bytes only. A size or encoding error in the launcher can stop the check earlier. See [the contract and prestate](TARGET.md).
 
-This is an experimental diagnostic format. Save the plan, the reviewed sources and the independently selected challenge to repeat a result. The launcher accepts no report as evidence. See the [grammar](LANGUAGE.md#plan-grammar), [validation results](VALIDATION.md) and [trust boundary](../SECURITY.md).
+This is an experimental diagnostic format. Save the plan, the reviewed sources and the independently selected challenge to repeat a result. The plan launcher accepts no report as evidence. The [contract driver](AUDIT.md) rechecks an entire derivation before accepting a bundle. See the [grammar](LANGUAGE.md#plan-grammar), [validation results](VALIDATION.md) and [trust boundary](../SECURITY.md).

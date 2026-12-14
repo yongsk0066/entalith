@@ -115,6 +115,23 @@ python3 tools/replay.py inconsistent examples/inconsistent.ent
 
 A [control](../tests/Binary.lean) restricts the physical set to 100. Every physical assignment then satisfies the relaxed equations, even though two physical outputs are impossible. The numbers 17–19 identify toy branches. They carry no implicit transfer to camera exposures. The [independent oracle](../tests/affine_oracle.py) checks each candidate in the smaller [finite study](MEASUREMENTS.md) by enumerating assignments. General soundness leaves completeness and efficient witness generation open.
 
+## Public observations
+
+In [the parity example](../contracts/parity.ent), `10` and `01` are both feasible. The projected word cannot be constant. Every feasible word still has parity one. The [direct proofs](../proofs/Observation.lean) establish both the failure of raw uniqueness for every proposed word and the public contract. They also prove that the western raw claim in [recovery](../contracts/recovery.ent) is equivalent to the original `Affine.Fixed`.
+
+Each [branch](../library/binary/Observation.lean) has an epoch, a numeric identity, a fixed column order and a system over GF(2). The equation is $Ax=b$, the projection is $p(x)=Fx+c$ and the view is $v(y)=Gy+d$. A sample chooses an actual branch in the specified list and an assignment of that branch's input width. Its public observation is $v(p(x))$. All public outputs have the specified width.
+
+For the **contract**, at least one sample must be permitted and every permitted sample must give the requested answer. Membership in the branch list, equality of epoch and satisfaction of the equations determine permission. The goal depends on the equations and both maps. It is independent of witnesses, proof strategy and the names chosen in the source.
+
+There are two sufficient ways to establish `Aligned` for one branch.
+
+1. Prove `Raw` using a feasible witness and a matrix $M$ with $MA=F$ and $Mb+c=p$. The [transport theorem](../library/binary/Observation.lean) applies `bridge_sound` with the identity relation on assignments, then checks $v(p)$ against the public answer. This route exposes an independently useful intermediate fact.
+2. [Compose the maps first](../library/binary/View.lean). The proved output identity is $G(Fx+c)+d=(GF)x+(Gc+d)$. Apply the same factor checker to $GF$ and $Gc+d$. The witness is still mandatory. This route can succeed when several projected words share one public observation.
+
+`agree` folds over the exact nonempty list using `nil` and `cons`. Each position requires the corresponding `Aligned` fact. Existence comes from the first branch, and agreement follows by membership for every permitted sample. The strategy requires a feasible witness in **each** branch. The union-level contract only requires one overall. A mix of feasible and infeasible branches can therefore have a true goal outside this strategy's reach. The [one-bit comparison](VALIDATION.md#contract-controls) measures one branch per model.
+
+This contract quantifies over mathematical assignments. A proof that a hardware reading, a parser implementation or a search covers the declared alternatives remains a separate obligation. Changing an epoch or a view changes the requested type, even when the active observations happen to agree.
+
 ## Publication safety
 
 A report for the right job arrives late, after the exposure changed from 17 to 18. The left job already reported 00 for 18. Accepting the earlier right report would incorrectly allow 00. The [protocol](../review/Protocol.lean) discards that report. The [mutated transition](../tests/Protocol.lean) accepts it and reaches an unsafe state in four events.

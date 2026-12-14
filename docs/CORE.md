@@ -1,4 +1,4 @@
-# Core 0.0.5
+# The standalone Core
 
 Use a proof of an integer bound for a smaller range by giving a proof of inclusion. To drop an assumption, supply evidence for it at every new input. This is the public Lean library. The application examples and the file reader live outside its import graph. The Core sources are unchanged from 0.0.1. The [new proofs](VALIDATION.md) use these same interfaces.
 

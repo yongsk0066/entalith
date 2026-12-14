@@ -616,5 +616,71 @@
     "telemetry/two",
     "telemetry/old-root",
     "telemetry/old-evidence"
-  ]
+  ],
+  "branch_expansion": {
+    "recovery/one": {
+      "family_edits": {
+        "proof": 7,
+        "all": 18,
+        "bytes": 432,
+        "lines": 18,
+        "proof_lines": 7
+      },
+      "proposed_bytes": 361,
+      "generated_steps": 2,
+      "identical_closure": true
+    },
+    "recovery/two": {
+      "family_edits": {
+        "proof": 5,
+        "all": 13,
+        "bytes": 706,
+        "lines": 31,
+        "proof_lines": 12
+      },
+      "proposed_bytes": 586,
+      "generated_steps": 4,
+      "identical_closure": true
+    },
+    "telemetry/one": {
+      "family_edits": {
+        "proof": 7,
+        "all": 17,
+        "bytes": 425,
+        "lines": 17,
+        "proof_lines": 7
+      },
+      "proposed_bytes": 333,
+      "generated_steps": 2,
+      "identical_closure": true
+    },
+    "telemetry/two": {
+      "family_edits": {
+        "proof": 4,
+        "all": 9,
+        "bytes": 589,
+        "lines": 26,
+        "proof_lines": 11
+      },
+      "proposed_bytes": 488,
+      "generated_steps": 4,
+      "identical_closure": true
+    }
+  },
+  "review_changes": {
+    "unrelated": {
+      "changed_file": "proofs/Reader.lean",
+      "old_receipt": "rejected",
+      "fresh": "ACCEPTED",
+      "before": 141,
+      "after": 141
+    },
+    "proof": {
+      "changed_file": "library/binary/Observation.lean",
+      "old_receipt": "rejected",
+      "fresh": "ACCEPTED",
+      "before": 1587,
+      "after": 1587
+    }
+  }
 }

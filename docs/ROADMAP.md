@@ -1,6 +1,6 @@
 # Roadmap to 1.0
 
-**[0.0.5 source release](../CHANGELOG.md#005).** The [first record](VALIDATION-001.md) covers S01–S03. The [current checks](VALIDATION.md) cover S04–S08. [Repair a plan](REPLAY.md) or [inspect the product contract](TARGET.md). Next, 0.1 must let a user author a contract, diagnose an incomplete proof and audit a result offline. Independent qualification for a stable distribution remains open.
+**[0.1.0 development version](../CHANGELOG.md#unreleased).** The [first record](VALIDATION-001.md) covers S01–S03 and the [0.0.5 record](VALIDATION-005.md) covers S04–S08. The [current checks](VALIDATION.md) cover S09–S12. [Write a contract](LANGUAGE.md), [repair an interrupted proof](../README.md#try-a-repair) or [audit it offline](AUDIT.md). The next implementation milestone is a reusable execution fragment. Independent human trials and distribution qualification remain open.
 
 ## The release promise
 
@@ -19,7 +19,7 @@ Carry one reader example through every milestone. An interrupted reader has a wi
 | 0.5 | Concrete scheduling transition, quantitative result and interrupted search | Replayable user workflow and verified execution fragment |
 | 1.0 | Two real Qristal applications, independent crate, stable language and audited bundles | Comparable authoring results, change tests and independent reproduction |
 
-S identifiers are stable work references. Follow the dependencies below. The plan grammar (S09), sensor model (S22) and measured proof dependencies (S23) are early probes. Their completion criteria stay at the later milestones. The [M numbers](ARCHITECTURE.md#proof-obligations) name mathematical obligations, independently of release versions.
+S identifiers are stable work references. Follow the dependencies below. The telemetry fixture is an early probe for S22, and the paired edits are an initial measurement for S23. Neither replaces the later applications or independent study. The [M numbers](ARCHITECTURE.md#proof-obligations) name mathematical obligations, independently of release versions.
 
 ## Initial work
 
@@ -29,12 +29,12 @@ S identifiers are stable work references. Follow the dependencies below. The pla
 | A02 | [Default and full upstream checks](MEASUREMENTS.md#upstream-checks) reproduced | Refresh on each revision change |
 | A03 | [Nine claims](QRISTAL.md#claims-and-missing-evidence) mapped. Two mathematical applications and one compiled wrapper replayed | Bind caller and result identities |
 | A04 | Typed claims, validity, realization and sound binary and net-flow checkers | Connect one checker to a caller's concrete data |
-| A05 | General entailment, restriction, discharge, transfer and closed specialization | Generate the specialization and residual laws from user declarations |
-| A06 | [Pinned cases](REPLAY.md#inspect-other-challenges), typed bindings, changed helpers and transitive axiom checks | Compare offline imports and reject stale bundles |
+| A05 | General entailment, restriction, discharge, transfer and closed specialization | Apply data-dependent specialization to a second execution target |
+| A06 | [Pinned cases](REPLAY.md#inspect-other-challenges), typed bindings, changed helpers and transitive axiom checks | Compare dependency-aware reuse with clean replay |
 | A07 | Graph call path recorded and net flow linked to mathematical balance | Relate the actual accumulator and budgeted calls to those definitions |
 | A08 | [MIR and Wasm](MEASUREMENTS.md#two-views-of-the-lookup), [Rust tools](SOURCE.md) and [Why3 and Loom](COMPARISON.md) | Test the execution fragment on a second target |
-| A09 | [Plan, identity, byte, interpretation and kernel controls](VALIDATION.md#failure-controls) | Exercise user-authored changes and demand a location and reason |
-| A10 | Local fresh kernel checks and scripted upstream replay | Independent installation and offline bundle audit |
+| A09 | [Plan, identity, byte, interpretation and kernel controls](VALIDATION.md#failure-controls) | Extend the contract controls to a changed ABI and state join |
+| A10 | Fresh kernel checks, upstream replay and offline bundles | Independent installation and cross-host replay |
 
 ## 0.0.1 — Reconstruct one decision
 
@@ -54,18 +54,20 @@ The [lookup models](../review/Layout.lean) supply bounds and conditional agreeme
 - **S07 complete.** Tested [hax to Lean, hax to F* and Anneal](SOURCE.md) on one source assertion. Compared [direct Lean, reconstructed plans, Why3 and Loom](COMPARISON.md#one-bounded-computation) on one bounded state change, including the false claim that no error occurs. With the tested versions and settings, these trials supplied no external proof eligible for [strict replay](RESEARCH.md#backend-adoption). They did not compare equal authoring effort.
 - **S08 complete.** [Finite publication safety](SEMANTICS.md#publication-safety) checks two jobs, their actual reported bytes and coverage of every feasible word at issuance. It covers all finite traces with one possible epoch advance. Separate counterexamples refute weaker checks and unconditional progress.
 
-**Exit test passed locally.** The [suite](VALIDATION.md) checks the product, rejects altered bytes and proves why an edited table breaks the result. It certifies all three binary outcomes and checks the finite invariant with an actual issuance. The implementation result applies only to the wrapper in its stated model. The source, host runtime, concrete scheduler and production QR caller remain outside the claim.
+**Exit test passed locally.** The [0.0.5 suite](VALIDATION-005.md) checks the product, rejects altered bytes and proves why an edited table breaks the result. It certifies all three binary outcomes and checks the finite invariant with an actual issuance. The implementation result applies only to the wrapper in its stated model. The source, host runtime, concrete scheduler and production QR caller remain outside the claim.
 
 ## 0.1 — Deliver the independent language
 
-Start with the [unique-output fixture](../review/Affine.lean). A user should state its equations, output and witness, then compose the checked result with an observation agreement rule. The frontend must emit typed arguments and point to any missing law. Keep the [reviewed declaration and direct proofs](LANGUAGE.md#reviewed-specializations) as an independent reference. Reuse the same reconstruction path for this example and the interrupted reader. Do not infer that an affine assignment is physically feasible.
+The [recovery contract](../contracts/recovery.ent) states the equations and witness from the [original unique-output fixture](../review/Affine.lean) and adds a second branch with a different observation map. The [direct reference](../proofs/Observation.lean) proves the first claim equivalent to the original. The [interrupted reader](../contracts/paused.ent) and [Wasm contract](../contracts/product.ent) use the same reconstruction path.
 
-- **S09.** Extend the experimental plan grammar to a restricted Lean-hosted declaration surface. Preserve spans, reject command injection, ambiguous conversions and missing interpretations. Move to a separate parser if the host cannot enforce the boundary.
-- **S10.** Generate typed goals for contracts, imports, certificates, bridges and composition. Instantiate an existing rule without handwritten linking code. Compare the result to the independent challenge.
-- **S11.** Provide `check`, `verify`, `explain` and `audit`. Package a selected derivation with explicit assumptions. Replay offline in a preinstalled approved environment with search and solver processes disabled.
-- **S12.** Have a user write a contract, supply a witness and compose two facts without editing Lean. Replay the real target. Include at least 20 conformance cases and 10 semantic mutations with expected reasons. Measure the [first edit sequence](RESEARCH.md#authoring-and-repair) now.
+- **S09 implemented.** The [restricted Lean-hosted parser](LANGUAGE.md#contract-grammar) preserves line and column spans. Controls reject host syntax, duplicate names, incomplete interpretations and width changes.
+- **S10 implemented.** Typed rules construct contract, import, certificate, observation and composition judgments. [Branch families](LANGUAGE.md#combine-branches) expand to individual proof steps against an independently decoded goal. No registration edit is needed for new binary input data.
+- **S11 implemented.** [Check, verify, explain and audit](AUDIT.md) separate typing from proof. The offline auditor reconstructs the submitted derivation in a preinstalled approved environment with no solver, search or package installation.
+- **S12 exercised.** [Two domains](../experiments/authoring/README.md) use only source and goal data per new case. The [12 examples, 42 syntax and typing cases and 28 semantic changes](VALIDATION.md#contract-controls) exceed the initial 20 and 10 control thresholds. The first edit comparison records additional work and missed answers as well as successes. Replay includes the real 903-byte product. Independent human authoring time and usability remain unmeasured.
 
-**Exit test.** From a fresh checkout, diagnose the missing branch, repair it and reject a stale observation and a forged success. Show the source location and affected conclusion. If the repair requires editing foundational lemmas, fix library interfaces before adding new syntax.
+**Engineering exit test.** From a clean checkout, locate the missing branch, supply the reviewed law, reject stale evidence and reject a forged approval. Report the affected conclusion and source location. These operations require no edits to the foundational library. [Reproduction steps](VALIDATION.md#repeat-the-checks) cover the positive and negative cases. The proofs establish results about the declared model. Physical realization and broader maintenance savings remain open.
+
+**Next design constraint.** A branch family reduced repetitive wiring, but adding a branch still required as many or more proof-region edits as direct Lean. Keep the explicit form as a control. Before stabilizing the grammar, test whether reusable rule declarations reduce recurring work on an independently built program, including artifact changes and failing proofs.
 
 ## 0.2 — Prove the supported execution fragment
 

@@ -331,11 +331,8 @@ class ReplayTests(unittest.TestCase):
         # Document the current diagnostic without pinning a changing review hash.
         lines = render(paused).splitlines()
         self.assertTrue(lines[-1].startswith("review  " + paused["review_sha256"]))
-        excerpt = "\n".join(lines[:-1])
         full = render(paused).replace(paused["review_sha256"], "<sha256>")
-        for path, expected in [("README.md", excerpt), ("docs/REPLAY.md", full)]:
-            with self.subTest(document=path):
-                self.assertIn(f"```text\n{expected}\n```", (ROOT / path).read_text())
+        self.assertIn(f"```text\n{full}\n```", (ROOT / "docs/REPLAY.md").read_text())
 
     def test_registered_plans(self):
         review = Review.load()

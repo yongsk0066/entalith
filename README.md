@@ -3,82 +3,80 @@
 [![Proof replay](https://github.com/yongsk0066/entalith/actions/workflows/verification.yml/badge.svg?branch=main)](https://github.com/yongsk0066/entalith/actions/workflows/verification.yml)
 [![Documentation](https://github.com/yongsk0066/entalith/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/yongsk0066/entalith/actions/workflows/docs.yml)
 
-Entalith is an experimental verification language for composing proofs about existing programs. Write a short `.ent` plan, see which premise is missing and check a repair against the same goal in a fresh Lean 4 kernel.
+Entalith is an experimental verification language for composing evidence about existing programs. Write a `.ent` contract, check it against an independently chosen goal and hand the derivation to someone who can replay it offline. A fresh Lean 4 kernel checks every completed proof.
 
-**Can a decoder certify one answer while part of the search is unfinished?** Imagine two alignments explain the pixels in a damaged QR code. Alignment A gives byte `00`. Work on B stops. Certifying `00` for the image still requires evidence that B cannot produce a different byte.
+**Two different words can justify one answer.** Suppose the possible readings are `01` and `10`. Neither bit is fixed, yet their XOR is always `1`. [This contract](contracts/parity.ent) proves the public answer and supplies a feasible input. A [separate Lean proof](proofs/Observation.lean) shows why claiming a unique word would fail.
 
-**0.0.5 source release.** A plan can now apply a general theorem to reviewed inputs, check a [compiled Wasm product](docs/TARGET.md) and establish when a [two-job reader](docs/SEMANTICS.md#publication-safety) may publish a result. New claims and rules still require Lean. [User-written contracts and portable audits](docs/ROADMAP.md) are future work. Use the [source tree](CHANGELOG.md#005) with the pinned toolchain. No prebuilt package is required.
+**0.1.0 development version.** You can describe a new binary observation, supply a witness and combine multiple branches without editing Lean or the rule registry. [Reviewed imports](docs/LANGUAGE.md#reviewed-imports) also reach a compiled Wasm function and an interrupted reader. New mathematical rules still need proofs. The language and bundle format are experimental.
 
-[Documentation](docs/README.md) · [Replay a decision](docs/REPLAY.md) · [Core](docs/CORE.md) · [Language](docs/LANGUAGE.md) · [Validation](docs/VALIDATION.md)
+[Language](docs/LANGUAGE.md) · [Offline audit](docs/AUDIT.md) · [Validation](docs/VALIDATION.md) · [Roadmap](docs/ROADMAP.md) · [All documentation](docs/README.md)
 
-## Try a repair
+## Verify a contract
 
-Use Python 3.11 or later and [elan](https://github.com/leanprover/elan/releases). These examples are self-contained once the pinned Lean toolchain is installed.
+Use Python 3.11 or later and [elan](https://github.com/leanprover/elan/releases) on Linux or macOS. Install the pinned toolchain once. The commands below use its local installation directly.
 
 ```sh
 git clone https://github.com/yongsk0066/entalith.git
 cd entalith
-elan toolchain install "$(cat lean-toolchain)"
+elan run --install "$(cat lean-toolchain)" lean --version
+bin/entalith explain contracts/parity.ent --expect goals/parity.json
 ```
 
-Run the unfinished plan. An exit code of 2 is expected.
+The [goal](goals/parity.json) fixes the alternatives, equations, interpretation and answer. The [source](contracts/parity.ent) must agree and provide a proof. `ACCEPTED` covers all satisfying binary assignments at epoch 6. The model cannot establish which physical readings are possible.
+
+## Try a repair
+
+A reader has a witness under alignment A. Work on B stopped. The following command intentionally returns `OPEN` with exit code 2.
 
 ```sh
-python3 tools/replay.py reader17 examples/paused.ent
+bin/entalith explain contracts/paused.ent --expect reader17
 ```
 
-The diagnostic points to line 8 of [the plan](examples/paused.ent). The kernel checked all five steps through `Reader.Left`. The join still needs `Reader.Right`. The final review digest is omitted here.
+The [missing argument](contracts/paused.ent#L11) is at line 11, column 52. The first five steps passed. The diagnostic begins with these lines.
 
 ```text
 OPEN  reader17  Reader.GlobalBytes
 Exposure 17, two permitted words, one byte under Reader.parse
-line 8  join.branchB requires Reader.Right
-rules   Reader.witness, Reader.realizeLeft, Reader.cover, Reader.partition, Reader.left
-closure 35 statement, 107 total declarations
-axioms  none
-checked prefix  Reader.Witness, Reader.Realization, Reader.Coverage, Reader.Split, Reader.Left
+11:52-53  join.branchB requires Reader.Right
+affected  answer, payload
+hint      try right to derive Reader.Right
 ```
 
-Either supply a summary for B or reuse the witness from A and exclude a rival directly.
+Insert `claim b using right;` before the join and pass `b` as its last argument. Compare the [repair](contracts/covered.ent), [direct exclusion](contracts/exclude.ent) and [wrong exposure](contracts/stale.ent).
 
 ```sh
-python3 tools/replay.py reader17 examples/covered.ent
-python3 tools/replay.py reader17 examples/repair.ent
+bin/entalith verify contracts/covered.ent contracts/exclude.ent --expect reader17
 ```
 
-Both repairs establish `Reader.GlobalBytes` and exit with code 0. Add `--json` to compare their dependencies and axioms.
+Both proofs establish the same goal. The [older plan reader](docs/REPLAY.md) remains available for `examples/`.
+
+## Hand off evidence
+
+Use a new output path. The reviewer supplies the expected goal and a trusted checkout independently. `audit` reconstructs the proof and checks the full result, including the assumptions and dependencies. To bind a particular source as well, pass `--source`.
+
+```sh
+work=$(mktemp -d)
+bin/entalith verify contracts/recovery.ent --expect goals/recovery.json --bundle "$work/recovery.vproof"
+bin/entalith audit "$work/recovery.vproof" --expect goals/recovery.json --source contracts/recovery.ent
+```
+
+Try [another domain](contracts/telemetry.ent), [generate a candidate](experiments/authoring/README.md#suggest-a-certificate) or [write your own](docs/LANGUAGE.md#write-a-contract). `check` can report `TYPED` even for an incorrect witness. Use `verify`, `explain` or `audit` for a proof decision.
 
 ## Check a compiled function
 
 ```sh
-python3 tools/replay.py product examples/product.ent
+bin/entalith verify contracts/product.ent --expect product
 ```
 
-The [seven steps](examples/product.ent) start from a fixed 903-byte Wasm module. For every pair of i32 inputs the function multiplies their low bytes modulo 0x11D, returns normally and leaves memory unchanged in the [modeled execution](docs/TARGET.md). Memory starts at 17 pages and may grow. Each call requires the original table at the same addresses. A host write can change `product(1, 1)` from 1 to 0 without changing the module. To check a file as well, add `--artifact path/to/product.wasm`.
+The [seven steps](contracts/product.ent) reconstruct a [contract for a 903-byte Wasm function](docs/TARGET.md). For every pair of i32 inputs the function multiplies their low bytes modulo 0x11D, returns normally and preserves memory in the model. Each call requires an intact table. Add `--artifact path/to/product.wasm` to compare a file as well. The proof covers the specified wrapper and prestate. The production decoder and host runtime remain open.
 
-## What else can a plan establish?
+## Evidence and limits
 
-| Question | Checked result |
-| --- | --- |
-| Can different hidden states yield the same answer? | [Binary certificates](docs/SEMANTICS.md#binary-certificates) prove one output, two competing outputs or no solution for a specified affine system |
-| When may a paused computation publish? | [Finite protocol](docs/SEMANTICS.md#publication-safety) proves safety over all finite traces of two jobs and one epoch change. A stale report breaks a weaker guard |
-| Which results transfer to existing work? | [Qristal proofs](docs/QRISTAL.md) supply graph optimality and a modeled recovery result. A [sensor plan](examples/sensor.ent) shares the projection rule without QR imports |
+The [paired edit study](experiments/authoring/README.md) checks direct Lean and `.ent` at the same goals. Explicit contracts cost more lines to extend on these fixtures. [Branch expansion](contracts/family.ent) removes repeated proof wiring. A broader authoring advantage remains an [open research question](docs/RESEARCH.md#authoring-and-repair).
 
-The [validation record](docs/VALIDATION.md) separates these proofs from finite measurements and rejected plans. The [Rust translation trials](docs/SOURCE.md), production caller and camera model leave additional obligations open.
+Run `sh tools/check.sh` for the local suite. See [validation](docs/VALIDATION.md) for controls, upstream tests and measured limits. Review the [security boundary](SECURITY.md) before relying on a result. The host, Python driver, approved source lock, reviewed definitions and installed Lean toolchain must be trusted.
 
-Run `sh tools/check.sh` for the local checks. With Python alone, `python3 experiments/finite.py` compares exhaustive solutions with binary certificates and counts disagreements between individually unique branches. See the [study instructions](experiments/README.md) for optional inputs.
-
-## Trust boundary
-
-Treat the submitted plan and any supplied artifact bytes as untrusted. The reviewer selects a [goal and rule set](review/challenges.toml) and approves a [source lock](review/inputs.toml) independently of that plan. You must trust the host, launcher, auditor, reviewed sources and installed Lean 4.36.0 toolchain. See [security and trust](SECURITY.md) for the exact checks and limitations.
-
-## Why a language?
-
-A maintainer should be able to change a parser, keep the proofs that still apply and see exactly what needs to be established again. The [Why3 and Loom experiments](docs/COMPARISON.md) examine how obligations grow and how a choice of semantics can reverse an answer. Direct Lean currently gives the smallest proof dependency set for our reader. The [1.0 test](docs/ROADMAP.md#the-release-promise) requires evidence of useful [authoring and repair](docs/RESEARCH.md#authoring-and-repair) across two domains.
-
-## Project guide
-
-[Architecture](docs/ARCHITECTURE.md) maps the code. [Design decisions](docs/DECISIONS.md) and [research questions](docs/RESEARCH.md) explain the trade-offs. Read the [contribution rules](CONTRIBUTING.md) and [changes](CHANGELOG.md) before proposing a change.
+[Architecture](docs/ARCHITECTURE.md) · [Core](docs/CORE.md) · [Contributing](CONTRIBUTING.md) · [Changes](CHANGELOG.md)
 
 ## License
 

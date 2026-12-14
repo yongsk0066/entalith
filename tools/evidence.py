@@ -128,7 +128,7 @@ class Packet:
     def compare(self, fresh: dict) -> dict:
         if not fresh["approved"]:
             reason = fresh.get("reason", fresh["status"])
-            return dict(fresh, status="REJECTED", code=1, replay_code=fresh["code"],
+            return dict(fresh, status="REJECTED", mode="audit", code=1, replay_code=fresh["code"],
                         reason=f"bundle replay failed with {fresh['status']}. {reason}")
         # Include every byte, including assumptions, typed arguments and dependencies.
         # Python's structural equality alone would accept false in place of zero.

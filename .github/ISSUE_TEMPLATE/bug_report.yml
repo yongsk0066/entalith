@@ -18,8 +18,8 @@ body:
     id: reproduce
     attributes:
       label: How can we reproduce it?
-      description: Include the command and a public example name or a minimal plan.
-      placeholder: python3 tools/replay.py reader17 examples/paused.ent
+      description: Include the command and a public example name or a minimal contract or plan. Omit bundles containing private data.
+      placeholder: bin/entalith explain contracts/paused.ent --expect reader17
   - type: input
     id: environment
     attributes:

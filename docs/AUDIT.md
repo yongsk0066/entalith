@@ -1,0 +1,98 @@
+# Verify and audit a contract
+
+A proof reviewer chooses three things independently of the submitted file. Use an approved Entalith checkout and [input lock](../review/inputs.toml), a trusted Lean installation and an expected goal. A producer can send a `.vproof` bundle with all candidate data. A reviewer never needs to run the producer.
+
+## Prepare once
+
+Install Python 3.11 or later and [elan](https://github.com/leanprover/elan/releases). Use an independently obtained checkout of the revision under review. From its root, run the following while installation is permitted.
+
+```sh
+elan run --install "$(cat lean-toolchain)" lean --version
+```
+
+The driver uses an installed Lean 4.36.0 with revision `611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9`. It looks under the selected elan home or accepts `--lean-prefix` with the installation directory containing `bin/lean`. A matching revision string alone cannot authenticate binaries. You can run the source CLI as `bin/entalith` or `python3 -ISB bin/entalith`. No Lake build, network access, Git checkout of an application or solver installation is required for local goals after setup.
+
+## Inspect and repair
+
+```sh
+bin/entalith check contracts/recovery.ent --expect goals/recovery.json
+bin/entalith explain contracts/paused.ent --expect reader17
+```
+
+The first command checks declarations, goals, rule signatures, connections and policy. It skips proving the candidate witnesses and assembled terms. The second command verifies the available steps and exits with 2 at the missing branch. See the [repair](../README.md#try-a-repair).
+
+| Command | Successful status | Meaning |
+| --- | --- | --- |
+| `check` | `TYPED` | The graph and judgment types passed. `approved` is false |
+| `verify` | `ACCEPTED` | The kernel checked the entire proof at the requested type under the approved policy |
+| `explain` | `ACCEPTED` | The same verification with the derivation and diagnostic context shown |
+| `audit` | `AUDITED` | A fresh verification succeeded and the entire canonical bundle matched |
+
+A successful command exits with 0. For evidence use `approved`, the status and the exact requested goal. Exit 1 (`REJECTED`) indicates a failed premise, disagreement, review violation or invalidated approval. This alone cannot prove the negation of the goal. Exit 2 (`OPEN`) means evidence is still missing. Exit 3 (`INVALID`) indicates malformed input, a limit or a tool failure. A purported success that replays as open is rejected as a bundle.
+
+`check`, `verify` and `explain` accept up to 32 inputs with one expectation. A batch stages modules once and replays each proof in its own kernel. The process returns the first applicable code in the order 3, 1, 2, 0. With `--json`, a single result is an object and multiple results form an ordered array. Driver failures can stop the whole invocation. `--bundle` is restricted to `verify` with one input.
+
+## Hand off a proof
+
+The author uses a new output path. An open, refused or typed-only result cannot issue a bundle. Existing files are never overwritten.
+
+```sh
+work=$(mktemp -d)
+bin/entalith verify contracts/recovery.ent --expect goals/recovery.json --bundle "$work/recovery.vproof"
+```
+
+Transfer only the candidate data appropriate for the reviewer. **The bundle includes the full source, comments, witnesses and any supplied image.** Do not share private observations. The reviewer uses their own `--expect` file. The following example uses the same temporary directory to simulate the handoff.
+
+```sh
+bin/entalith audit "$work/recovery.vproof" --expect goals/recovery.json --source contracts/recovery.ent --json
+```
+
+`--source` requires byte-for-byte equality, including comments and line endings. Omit it to audit the source saved in the bundle. The independent goal is always mandatory. Comments and label choices may change without changing the proposition. A new valid source can produce a new valid bundle. The format supplies replay, with no author signature or protection against replacement by a different valid proof of the same goal.
+
+## Bind executable bytes
+
+```sh
+bin/entalith verify contracts/product.ent --expect product
+```
+
+This checks the [registered image and modeled calls](TARGET.md). To associate a file with the result, set `image` to a locally supplied `product.wasm`, for example from the [reproduction steps](../experiments/README.md). Use a fresh output path.
+
+```sh
+bin/entalith verify contracts/product.ent --expect product --artifact "$image" --bundle "$work/product.vproof"
+bin/entalith audit "$work/product.vproof" --expect product --source contracts/product.ent --artifact "$image"
+```
+
+The file limit is 16,384 bytes. A fresh kernel compares the exact byte encoding with `Product.image` before inspecting the proof plan. A separate kernel checks the derivation. A trailing zero changes the encoding. No submitted executable is run. An audit without `--artifact` checks any embedded bytes and identifies their origin as embedded. Supplying `--artifact` requires a bundled image with exactly those bytes. To make a claim about a local file, require approval, a successful comparison and `matched_image` equal to `Product.image`. Neither comparison establishes table integrity in live memory.
+
+## Optional reviewed imports
+
+For a goal relying on Qristal, install only the [pinned sources](../review/inputs.toml) from an independently obtained Git repository. The [research setup](../experiments/README.md#optional-qristal-studies) sets `q`. Extract the files before going offline.
+
+```sh
+imports=$(mktemp -d)
+pin=32a1f7aeb52f8fdc4203a1220038c009104d770a
+for name in GraphFace Recovery; do
+  git -C "$q" --no-replace-objects cat-file blob "$pin:formal/lean4/$name.lean" > "$imports/$name.lean"
+done
+bin/entalith verify contracts/upstream.ent --expect qristal17 --imports "$imports" --bundle "$work/upstream.vproof"
+bin/entalith audit "$work/upstream.vproof" --expect qristal17 --imports "$imports"
+```
+
+Only required files with the approved hashes can be staged. The contract driver performs no Git operations. The [older launcher](REPLAY.md#inspect-other-challenges) retrieves the same blobs using `--qristal`.
+
+## What a reviewer can inspect
+
+The [evidence driver](../tools/evidence.py) emits `entalith.proof/1`. Its canonical representation is compact, sorted ASCII JSON followed by a single LF. The maximum size is 2,097,152 bytes. The [goal format](LANGUAGE.md#write-a-contract) is `entalith.observation/1` for a new binary model. For a named import the bundle records `entalith.reviewed/1` and the challenge name.
+
+| Bundle field | Verification |
+| --- | --- |
+| `goal` | Compare the complete goal description with the reviewer's separate selection. JSON key order and whitespace in the supplied goal file have no significance |
+| `source` and `image_hex` | Read the bounded source and optional lowercase hex image as data. Compare any separately supplied files |
+| `assumptions` | Bind the review digest, Lean revision, policy, scope and actual axiom list |
+| `report` | Reconstruct the judgments, arguments, ordered references, hashes, statement dependencies and proof dependencies, then compare the whole bundle byte for byte |
+
+`derivation` describes assembled steps. Only `checked` records proof terms that passed the kernel. `typed` is the corresponding list for a type-only run. `model` shows resolved masks, branch ids, widths and witness data for an authored observation. `imports` lists specialized reviewed arguments. `span` gives a one-based line and half-open column interval. `affected` lists dependent labels and the requested contract. `hint` names a potential repair. No hint can discharge an obligation.
+
+`statement` lists declarations reachable from the requested type. `dependencies` also includes the actual rule terms and side conditions of assembled steps. Two goals with different data can have identical declaration lists. Compare the full expected model and the checked root. Digests assist comparison. The independently trusted lock and replay provide the decision.
+
+The driver rejects duplicate keys, unknown bundle formats and mismatched reports. It ignores any stored success while reconstructing a fresh request. Recheck with the matching source revision whenever the lock changes. See [the trust boundary](../SECURITY.md) for assumptions about host code, installation, resource exhaustion and capabilities outside this version.

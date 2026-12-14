@@ -1,21 +1,23 @@
 # Verification architecture
 
-The [0.0.5 prototype](REPLAY.md) combines registered theorems at independently chosen goals. Each target owns its interpretation. The same auditor checks direct proofs, specialized certificates, a finite protocol and a [compiled product](TARGET.md). User-written contracts, a general execution library and portable offline bundles remain proposed.
+The [contract driver](AUDIT.md) reconstructs typed proof applications from a user-written observation model or a reviewed import. The [earlier plan driver](REPLAY.md) shares the same assembler and fresh-kernel replay. Each target owns its interpretation. The common checker knows how to apply a proof at a specified proposition without knowing the target's domain.
 
 ## Implemented boundary
 
 ```text
-reviewer selects challenge + source lock
+reviewer selects goal + source lock + policy
                    |
       collect statement dependencies
                    |
       optional image equality in a fresh kernel <--- file bytes
                    |
-      parse plan and assemble typed steps <---------- .ent plan
+      compare interpretation and type steps <------- .ent or bundle source
                    |
       trace types, arguments, bodies and axiom paths
                    |
       fresh kernel checks steps and root
+                   |
+      compare full evidence during audit
                    |
       scoped result or first blocking issue
 ```
@@ -30,9 +32,14 @@ reviewer selects challenge + source lock
 | [Wasm](../library/wasm/Machine.lean) and [polynomials](../library/Polynomial.lean) | Executable instructions and arithmetic with independent meanings. The [product proof](../proofs/Product.lean) connects them through the actual table |
 | [Review](../review/challenges.toml) | Independently selected roots, models, rule names and scope. [Proofs](../proofs/Reader.lean) supply the registered theorems |
 | [Launcher](../tools/replay.py) | Match the source digests and Lean revision, build required modules from reviewed bytes and pass a request to Lean |
+| [Goal decoder](../tools/goals.py) and [contract reader](../language/Syntax.lean) | Decode approved JSON and authored ASCII independently. Check every semantic field, preserve source spans and reject unrecognized syntax |
+| [Observation laws](../library/binary/Observation.lean) and [view composition](../library/binary/View.lean) | Relate raw or public factor certificates to a common branch judgment, then prove existence and agreement over the declared union |
+| [Elaborator](../language/Elaborate.lean) and [term construction](../language/Terms.lean) | Lower facts and branch families to applications of a fixed set of constructors and theorems. Candidate text cannot name host commands |
 | [Plan reader](../audit/Plan.lean) and [assembler](../audit/Assemble.lean) | Read a bounded acyclic plan. [Resolve](../audit/Resolve.lean) typed data arguments and instantiated laws, then apply theorems at named propositions. A failed step retains its well-typed prefix |
 | [Kernel interface](../audit/Kernel.lean) | Follow declaration dependencies, inspect axioms, replay into an empty kernel and check an expression at a supplied proposition. A supplied image adds an equality check against a definition reachable from the statement. No plan grammar or application types |
-| [Coordinator](../audit/Main.lean) | Select the independent root, apply policy, check the prefix and any complete proof, and return diagnostics |
+| [Replay](../audit/Replay.lean) | Check the independent root, enforce policy, check the prefix and any complete proof in fresh kernels |
+| [Contract coordinator](../language/Main.lean) and [plan coordinator](../audit/Main.lean) | Import only driver-selected modules and return result data. [Contract reports](../language/Report.lean) include spans, normalized inputs, typed premises and affected conclusions |
+| [Bundle driver](../tools/evidence.py) | Reconstruct from bounded data under the selected expectation and compare the complete canonical packet. A saved report alone has no authority |
 
 Build dependencies and proof dependencies differ. The launcher checks the whole local lock on each run. The audit traverses the goal, applied rules, arguments and their laws. For opaque declarations it also checks the [partial implementation flag](../SECURITY.md#current-replay-boundary) in the pinned environment. The first is deliberately conservative. The second exposes the assumptions behind a particular result. Neither enables incremental reuse today. See the [negative controls](VALIDATION.md#failure-controls).
 
@@ -45,14 +52,18 @@ library/        Projection laws, binary certificates, protocols, Wasm and arithm
 adapters/       Qristal-specific net flow, balance and witness checking
 review/         Reviewer-owned models, goals, source digests (inputs.toml) and rule tables
 proofs/         Theorems for the models in review/, independent of the plan parser
-audit/          Data-only .ent reader, specialization, assembly, dependency traversal and kernel replay
-tools/          Isolated staging launcher (replay.py) and local test runner (check.sh)
+audit/          Legacy plan grammar, reviewed specialization, assembly and kernel replay
+language/       Contract grammar, typed specialization, expansion, locations and diagnostics
+bin/entalith    Public command line for contracts
+tools/          Staging, reviewer input decoder, bundle handling, plan launcher and test runner
+goals/          Independent mathematical inputs for authored contract examples
+contracts/      Candidate contracts and proofs, including open and stale cases
 examples/       Candidate .ent derivations (19 public cases, including open and conflict plans)
 tests/          Core counterexamples, policy controls and end-to-end replay tests
 experiments/    Reproducible finite-model, Rust MIR/Wasm, Why3 and Loom research studies
 ```
 
-The [layer test](../tests/test_replay.py) compares every local Lean header in the seven implementation directories with the lock and the launcher's view of its imports. [Lean's parser](../tests/Imports.lean) reads the headers without loading upstream modules. Core depends only on itself and Init. Library modules cannot import adapters, upstream declarations, review models or application proofs. The Qristal adapter may import upstream modules and shared libraries. Its declarations remain part of any proof using them. Review models cannot import proofs. The auditor can use Lean, its standard library and the shared byte encoding but cannot import a target. Proofs have no dependency on the auditor. These checks constrain source organization. The fresh kernel separately checks proof dependencies.
+The [layer test](../tests/test_replay.py) compares every local Lean header in the eight implementation directories with the lock and the launcher's view of its imports. [Lean's parser](../tests/Imports.lean) reads the headers without loading upstream modules. Core depends only on itself and Init. Library modules cannot import adapters, upstream declarations, review models or application proofs. The Qristal adapter may import upstream modules and shared libraries. Its declarations remain part of any proof using them. Review models cannot import proofs. The auditor can use Lean, its standard library and the shared byte encoding but cannot import a target. The contract frontend can import the common auditor and mathematical libraries. It cannot depend directly on application proofs or review models. Proofs have no dependency on either reader or the auditor. These checks constrain source organization. The fresh kernel separately checks proof dependencies.
 
 ## Three connections
 
@@ -62,9 +73,9 @@ The [layer test](../tests/test_replay.py) compares every local Lean header in th
 
 The [memory mutation](MEASUREMENTS.md#field-multiplication) illustrates why even the second connection needs an initial-state condition. The [two-branch experiment](MEASUREMENTS.md#branch-agreement-and-uncertainty) illustrates why the third needs an account of unfinished work.
 
-## Proposed contract workflow
+## Contract workflow and extension points
 
-The intended product is an independent language for composing evidence about existing programs. Its first user must be able to replace a parser, discover which guarantees need work and check the new result without editing the proof engine. The [Why3 and Loom studies](COMPARISON.md) motivate one common operation, **turning a claim into sufficient obligations with a checked way back**.
+The [first edit sequence](../experiments/authoring/README.md) changes an affine decoder and checks the affected guarantee without a foundational edit. A general program contract needs more interpretation and execution rules. The [Why3 and Loom studies](COMPARISON.md) motivate one common operation, **turning a claim into sufficient obligations with a checked way back**.
 
 ```text
 reviewed purpose + definitions + target + policy    held separately by reviewer
@@ -88,7 +99,7 @@ Search can fail, race or use a different solver without changing a goal. An audi
 
 | Responsibility | Consumes and returns | Invariant |
 | --- | --- | --- |
-| Core in Lean/Std | Typed propositions, implication, restriction, composition and transfer | Imports no parser, solver, target or application |
+| Core in Lean Init | Typed propositions, implication, restriction, composition and transfer | Imports no parser, solver, target or application |
 | Semantic libraries | Core plus an explicit domain model, returning laws and checked rules | Each law names its subject and interpretation. No CLI decisions in a proof |
 | Frontend | Restricted source and approved signatures to a typed goal, import obligations and source map | No implicit choice of semantics, hidden imports or weakening by proof hints |
 | Planner and optional search backends | A goal to alternative derivations, candidate leaves and diagnostics | May be discarded completely after packaging |
@@ -99,7 +110,11 @@ Arrows into Core are imports by its consumers. The execution model for a target 
 
 ### Rules and joins
 
-**Implemented in 0.0.5.** The [resolver](../audit/Resolve.lean) reads a registered theorem's signature and the [assembler](../audit/Assemble.lean) applies it to earlier proof terms in the declared premise order. The kernel checks the resulting application at the reviewed proposition. The theorem may use [`Core.Rule`](../Entalith/Core/Rule.lean) internally, as [the bounded join](../proofs/Bounded.lean) and [the certificate wrapper](../library/Certificate.lean) do. Direct theorems can use ordinary implication. There is no general proof that the assembler implements every Core combinator or that it accepts every valid proof.
+**Reviewed declarations.** The [resolver](../audit/Resolve.lean) reads a registered theorem's signature and the [assembler](../audit/Assemble.lean) applies it to earlier proof terms in the declared premise order. The kernel checks the resulting application at the reviewed proposition. The theorem may use [`Core.Rule`](../Entalith/Core/Rule.lean) internally, as [the bounded join](../proofs/Bounded.lean) and [the certificate wrapper](../library/Certificate.lean) do. Direct theorems can use ordinary implication. There is no general proof that the assembler implements every Core combinator or that it accepts every valid proof.
+
+**Data-dependent rules.** Both routes produce an `Application` with a list of slot names and required judgments, a conclusion, and a constructor for a Lean proof term. Each judgment carries a full expression and a display label. Only structural expression identity connects proof edges. The signed-off goal comes from the separate request. A `factor` or `observe` rule supplies its own Boolean obligation. A kernel conversion check gives a local diagnostic. The proof term must still type-check at its stated proposition. `agree` constructs the proof over the actual branch list. It cannot drop unused tail obligations. An independent [comparison](../experiments/authoring/Compare.lean) submits direct theorems at the same type.
+
+**Expansion.** The optional `over branches` form determines order from the independently matched branch list. It emits the same typed applications as explicit steps. The [external producer](../experiments/authoring/propose.py) can search for certificates. Its output reenters the ordinary parser. The kernel receives no trusted producer verdict. Wider language features should reuse these boundaries. A new rule needs a definition, a reconstruction theorem, a restricted data decoder and substitution tests.
 
 For a fixed goal G, an admissible rule supplies premises N and a Lean term of type N → G. N may be a conjunction, a dependent family or a proposition containing an existential witness. A solved leaf needs a proof of G even when the planner emits no subgoals. Multiple strategies for G are alternatives. One complete derivation suffices. A split inside a strategy must discharge every premise required by its reconstruction term. A counterexample to a sufficient premise rules out that route only. Refuting G requires evidence against G itself.
 
@@ -147,7 +162,7 @@ Track attempted and detached proofs for repair. A similar goal may suggest a scr
 
 ## Policies
 
-| Proposed profile | Required evidence |
+| Profile | Required evidence |
 | --- | --- |
 | strict-constructive | Kernel replay or a proved checker with an authenticated application, allowing only propext and Quot.sound as logical axioms |
 | strict-classical | The same checks with a separately approved classical axiom policy |
@@ -163,7 +178,7 @@ Only the first profile is implemented. Its name denotes an allowlist. It does no
 | M1 | Compose implications under explicit assumptions | [Entails.trans and entailment_sound](../Entalith/Core/Claim.lean), used for scope in the split |
 | M2 | Transfer guarantees through a covering, preserving relation | [Bridge.trans and bridge_sound](../Entalith/Core/Bridge.lean), exercised by the graph transfer |
 | M3 | Prove soundness for each witness checker | [Three GF(2) theorems](SEMANTICS.md#binary-certificates) at arbitrary dimensions and [net flow](../adapters/qristal/FlowCertificate.lean) with a complete vertex enumeration |
-| M4 | Restrict scope and discharge assumptions explicitly | [Restriction and discharge](CORE.md#checked-interfaces) proved. [Closed level-zero specialization](LANGUAGE.md#reviewed-specializations) implemented. Arbitrary user substitutions remain open |
+| M4 | Restrict scope and discharge assumptions explicitly | [Restriction and discharge](CORE.md#checked-interfaces) proved. [Closed specialization](LANGUAGE.md#reviewed-specializations) and [authored observations](SEMANTICS.md#public-observations) implemented. Arbitrary user substitutions remain open |
 | M5 | Derive an execution contract from generated conditions | [Product-specific execution](TARGET.md) proved by symbolic evaluation. A reusable evaluator proof or VC generator remains open |
 | M6 | Compose quantitative bounds on a common domain | Proposed |
 | M7 | Preserve feasible-world coverage through search | [Static decision rules and limits](SEMANTICS.md#what-the-bounds-determine) proved. Operational preservation open |

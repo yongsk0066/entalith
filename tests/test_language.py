@@ -149,14 +149,22 @@ class LanguageTests(unittest.TestCase):
         if not CHECKOUT:
             example_names.remove("upstream")
         self.assertEqual({n for n, c in self.rows.items() if c.group == "example"}, example_names)
-        for group in ("example", "syntax", "semantic"):
+        page = (ROOT / "docs/VALIDATION.md").read_text().splitlines()
+        labels = {"example": "Contracts with Qristal" if CHECKOUT else "Local contracts",
+                  "syntax": "Syntax and typing", "semantic": "Semantic edits"}
+        for group, title in labels.items():
             row = [counts[group, s] for s in (*STATUSES, "TYPED")]
-            print(f"contract {group}: {sum(row)} total, {row}", flush=True)
+            expected = f"| {title} | {sum(row)} | " + " | ".join(map(str, row)) + " |"
+            self.assertEqual([x for x in page if x.startswith(f"| {title} |")], [expected])
+            print(expected, flush=True)
         self.assertGreaterEqual(sum(c.group == "syntax" for c in self.rows.values()), 20)
         self.assertGreaterEqual(sum(c.group == "semantic" for c in self.rows.values()), 10)
 
     def test_locations_and_meaning(self):
         r = self.reports
+        language = (ROOT / "docs/LANGUAGE.md").read_text()
+        for kind, filename in (("json", "goals/parity.json"), ("text", "contracts/parity.ent")):
+            self.assertIn(f"```{kind}\n{(ROOT / filename).read_text()}```", language)
         for form in ("iterate", "reverse-certificates"):
             for key in ("checked", "used", "statement", "dependencies", "axioms"):
                 self.assertEqual(r[form][key], r["recovery"][key])
@@ -311,6 +319,8 @@ class LanguageTests(unittest.TestCase):
             for fragment in ("OPEN  reader17", "join.branchB requires Reader.Right",
                              "ACCEPTED  reader17", "REJECTED  reader17", "Reader.RightLater"):
                 self.assertIn(fragment, pair)
+            excerpt = "\n".join(pair[pair.index("OPEN  reader17"):].splitlines()[:5])
+            self.assertIn(f"```text\n{excerpt}\n```", (ROOT / "README.md").read_text())
             source = paths / "recovery.ent"
             expect = ROOT / "goals/recovery.json"
             bundle = outside / "audit.vproof"
