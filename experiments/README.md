@@ -1,6 +1,6 @@
 # Reproducing the studies
 
-Run from the Entalith root. The [measurement record](../docs/MEASUREMENTS.md) gives tool versions, expected counts and exclusions. Everything here is a research fixture. No command installs Entalith.
+Run from the Entalith root. The [measurement record](../docs/MEASUREMENTS.md) gives tool versions, expected counts and exclusions. These commands reproduce research fixtures.
 
 ## Finite models
 
@@ -25,25 +25,27 @@ git clone https://github.com/yongsk0066/qristal.git "$q"
 git -C "$q" checkout --detach 32a1f7aeb52f8fdc4203a1220038c009104d770a
 ```
 
-Use elan with Lean 4.36.0 installed. [The runner](lean/run.sh) builds both upstream modules and checks [the seven conclusions](lean/Bridge.lean). To repeat the policy control, in a temporary copy replace the `rw` block and `omega` in `split_sum` with `grind only`, retaining the two `simp only` lines. Run again with a fresh output name. Require an unapproved axiom diagnostic for `Classical.choice`.
+Use elan with Lean 4.36.0 installed. [The runner](lean/run.sh) builds both upstream modules and checks [the seven conclusions](lean/Bridge.lean). To repeat the policy control, in a temporary copy replace the `rw` block and `omega` in [the shared flow lemma](../library/Flow.lean) named `split_sum` with `grind only`, retaining the two `simp only` lines. Run again with a fresh output name. Require an unapproved axiom diagnostic for `Classical.choice`.
 
 ```sh
 sh experiments/lean/run.sh "$q" "$work/lean"
 ```
 
-Use rustup with toolchain 1.100.0 and its wasm32-unknown-unknown target, tar and Node.js. The [build script](wasm/build.sh) creates an isolated Cargo workspace with path dependencies on the extracted crates. Review the manifest it generates. It builds offline. It remaps the output path to `/study` and strips symbols. The [comparison](wasm/check.mjs) expects the observed memory layout. Inspect a changed layout before using the mutation control.
+Use rustup with toolchain 1.100.0 and its wasm32-unknown-unknown target, tar, Node.js and LLVM 22.1.8 with Wasm support on PATH. The [build script](wasm/build.sh) creates an isolated Cargo workspace with path dependencies on the extracted crates. Review the manifest it generates. It builds offline. It remaps the output path to `/study` and strips symbols. The [comparison](wasm/check.mjs) expects the observed memory layout. Inspect a changed layout before using the mutation control.
 
 ```sh
 sh experiments/wasm/build.sh "$q" "$work/wasm"
 node experiments/wasm/check.mjs "$work/wasm"
+node experiments/wasm/inspect.mjs "$work/wasm"
 ```
 
-For the inventory, put LLVM tools with Wasm support on PATH and inspect each module. Repeat the build in another new directory to compare digests and outputs.
+The second check compares `codec.mir`, the table, both modules and their disassembly with the [reviewed inventory](wasm/inspection.json). It also compares all byte products against a lookup using the MIR allocation. Use `--print` after the directory to inspect a new inventory without approving it. Repeat the build in another new directory and run both checks there. To inspect the instruction streams and the source-side function directly, use the commands below.
 
 ```sh
+sed -n '/^fn gf_mul(/,/^}/p' "$work/wasm/codec.mir"
 for f in "$work/wasm/"*.wasm; do
     llvm-readobj --sections "$f"
-    llvm-objdump -d "$f"
+    llvm-objdump --no-show-raw-insn -d "$f"
 done
 ```
 
@@ -51,4 +53,5 @@ The optional upstream baseline needs Node, elan and Java. Its runner uses a chec
 
 ```sh
 (cd "$q" && node formal/verify-formal.mjs)
+(cd "$q" && JAVA_TOOL_OPTIONS="-XX:ActiveProcessorCount=5 -Xmx3G" node formal/verify-formal.mjs --full)
 ```

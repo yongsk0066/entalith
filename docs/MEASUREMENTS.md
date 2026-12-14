@@ -22,7 +22,7 @@ The [architecture comparison](COMPARISON.md) reports the separate Why3 and Loom 
 
 The key step writes any integer vertex function as a sum of weighted indicator functions. The flow pairing is linear in that function. Zero pairing with every indicator therefore gives zero pairing with every function. The final implication uses the upstream `optimal` theorem. This argument permits parallel edges and self-loops. It uses mathematical integers. Translating an actual Rust accumulation into this pairing is still open.
 
-**Control.** Replacing the explicit integer rewrites and `omega` in `split_sum` with `grind only` produced a type-correct proof with an additional `Classical.choice` dependency in both downstream graph conclusions. The audit rejected it. This is an observation about this proof and toolchain. The audit checks named outputs of reviewed code. It has no defense against a malicious environment printing fabricated diagnostics.
+**Control.** Replacing the explicit integer rewrites and `omega` in `split_sum` with `grind only` produced a type-correct proof with an additional `Classical.choice` dependency in both downstream graph conclusions. The audit rejected it. This is an observation about this proof and toolchain. This earlier experiment reads the diagnostics for named outputs of reviewed code. It relies on the installed toolchain.
 
 ## Compiled probes
 
@@ -49,6 +49,22 @@ The product export masks both i32 arguments to eight bits. Either zero operand e
 | Host restores that byte, correct modulus | 0 |
 
 The changed answer was `product(1,1) = 0`. The host changed the memory after instantiation. A digest of the module would still match. An additional out-of-domain call `product(256,1)` returned zero through truncation. The first contract should quantify over byte inputs and require an intact table at invocation. A fresh instance or an isolation argument can discharge the latter condition. An exhaustive VM comparison leaves the decoder, execution semantics, implementation of the VM and reference relation unproved.
+
+### Two views of the lookup
+
+**Measured.** We emitted optimized textual MIR for the actual dependency and disassembled both Wasm probes. A second build in a different directory matched the [pinned inventory](../experiments/wasm/inspection.json). The [inspection script](../experiments/wasm/inspect.mjs) checks the compiler revision, harness lock, MIR function and allocation, binaries and normalized instruction streams. It records the full product instruction list and both opcode counts.
+
+| View | Observation | Missing link |
+| --- | --- | --- |
+| Rust MIR of `gf_mul` | Two u8 arguments, eight blocks, two zero switches, two indices into 256 bytes and a sum into 512 bytes, each access guarded by a bounds assertion | No export ABI, memory addresses, host writes or proof of translation |
+| Product Wasm | 25 instruction lines including the two ends, two masks, two conditional branches and three unsigned byte loads | Array types and assertions are absent. Prove byte interpretation, bounds, invocation and table identity |
+| Triangle Wasm | 7,955 instruction lines across 66 functions, 120 direct and 22 indirect call sites, one memory growth instruction | A module-wide inventory gives no proof of reachability or runtime call counts |
+
+The MIR allocation and the 768 initial Wasm bytes starting at 1,048,576 matched byte for byte. Their SHA-256 is `3a88fa7dbaaebe5689457daf12c72900842d08a85e8dbf4d576972bc8c4c581e`. A JavaScript transcription using those MIR bytes agreed with the export on all 65,536 byte pairs. It did not interpret MIR. The polynomial comparison above uses a separate algorithm.
+
+**Proved.** For any 512-byte exponent and 256-byte logarithm tables, [a packing function](../proofs/Layout.lean) constructs a mathematical memory that contains them. For any memory of byte values, the modeled lookup addresses lie within 17 pages and below the i32 limit. For any two bytes, the [array and address functions](../review/Layout.lean) agree if the memory contains those tables at the call. A counterexample at (1, 1) refutes agreement for arbitrary contents.
+
+**Open.** The two functions were transcribed by hand. The proof uses natural addresses and total memory. It establishes neither field multiplication nor an execution contract from MIR or Wasm. The first target remains the small product export. Its complete observed instruction set fits the [proposed fragment](ARCHITECTURE.md#first-artifact-contract).
 
 ### Triangle acceptance
 
@@ -95,4 +111,6 @@ A singleton lower output alone gave 22,750 false uniqueness decisions. Two upper
 | GictUnifiedKernel | 1,960,000 |
 | ChartAnytimeCertification | 14,068 |
 
-The extended block configuration was outside this run. There was no hax, Anneal or F* run. Their executables were absent from the observed PATH. No conclusion about backend support or superiority follows.
+A separate `--full` run also passed the four Lean groups (152 theorems, 236 declarations), 192 reference vectors, 20 expected counterexamples, 12 reachability probes and five positive TLC configurations. It replaced the block configuration with `GictBlockSchurEquivalenceFull.cfg`, producing 393,216 generated and 262,144 distinct states. The other four distinct counts were unchanged. The runner checks bounded models within their stated assumptions.
+
+There was no hax, Anneal or F* run. Their executables were absent from the observed PATH. No conclusion about backend support or superiority follows.

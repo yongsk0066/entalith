@@ -9,3 +9,4 @@
 - Redesigned the proposed architecture around checked reconstruction and independent review. Added release tests for changing a dependency, auditing a result offline and measuring user effort against direct Lean.
 - Implemented the standalone Lean Core, explicit scope and assumption transfer, typed reconstruction and a witness checker interface.
 - Proved exactly what lower and upper sets imply about projected outputs. Added direct and covered proofs, a sensor fixture, two Qristal transfers and a proof relating mathematical array and memory lookups.
+- Pinned the compiler-side lookup, both Wasm instruction inventories and the initialized table. Compared all byte pairs and repeated Qristal's extended formal checks.

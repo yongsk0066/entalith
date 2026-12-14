@@ -51,3 +51,9 @@ compile
 cp "build/$target/release/measurement.wasm" ../product.wasm
 compile --features graph
 cp "build/$target/release/measurement.wasm" ../triangle.wasm
+
+# Preserve a compiler-side view of the actual dependency for inspection.
+# Textual MIR is a toolchain-specific research input, not a stable interchange.
+cargo rustc --offline --locked --release --target "$target" --target-dir build \
+    -p qristal-codec -- "--emit=mir=$out/codec.mir"
+rustc -Vv > "$out/rustc-version.txt"
