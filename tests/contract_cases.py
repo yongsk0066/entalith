@@ -1,0 +1,183 @@
+"""Source-level controls and their required diagnostic fragments."""
+from __future__ import annotations
+
+from copy import deepcopy
+from dataclasses import dataclass
+import re
+
+from evidence import Submission
+from goals import Goal, observation
+from replay import ROOT, Review, read_plan
+
+
+def contract(name):
+    return read_plan(ROOT / "contracts" / f"{name}.ent")
+
+
+def goal(review, name):
+    if name in review.challenges:
+        return Goal.select(review, name)
+    return Goal.select(review, str(ROOT / "goals" / f"{name}.json"))
+
+
+def image_bytes(review):
+    rows = re.findall(rb"^  0x([0-9a-f]+)", review.sources["review/ProductImage.lean"], re.M)
+    marked = b"".join(bytes.fromhex(row.decode())[::-1] for row in rows)
+    if marked[-1] != 1:
+        raise AssertionError("image marker")
+    return marked[:-1]
+
+
+@dataclass(frozen=True)
+class Case:
+    name: str
+    group: str
+    submission: Submission
+    code: int
+    reason: str = ""
+    token: str = ""
+
+
+def replace(text, before, after):
+    if before not in text:
+        raise AssertionError(f"missing mutation target {before!r}")
+    return text.replace(before, after, 1)
+
+
+def cases(review: Review, upstream: bool, image: bytes):
+    rows = []
+
+    def case(name, target, source, code=0, reason="", token="", *, group="syntax",
+             check=False, artifact=None):
+        g = goal(review, target) if isinstance(target, str) else target
+        item = Submission(g, source, artifact, check)
+        rows.append(Case(name, group, item, code, reason, token))
+
+    r = contract("recovery")
+    c = contract("covered")
+    p = contract("parity")
+    f = contract("product")
+    for name, target in (("covered", "reader17"), ("exclude", "reader17"),
+                         ("conflict", "reader18"), ("unique", "unique"),
+                         ("recovery", "recovery"), ("parity", "parity"),
+                         ("telemetry", "telemetry"), ("product", "product")):
+        case(name, target, contract(name), group="example")
+    case("paused", "reader17", contract("paused"), 2, "join.branchB requires Reader.Right", ")",
+         group="example")
+    case("stale", "reader17", contract("stale"), 1, "b proves Reader.RightLater", "b",
+         group="example")
+    if upstream:
+        case("upstream", "qristal17", contract("upstream"), group="example")
+
+    case("crlf", "reader17", c.replace("\n", "\r\n"))
+    case("tabs", "reader17", c.replace(" ", "\t"))
+    case("whole-line-comment", "reader17", "-- by exact a\n" + c)
+    case("no-final-newline", "reader17", c.rstrip())
+    case("second-witness", "recovery", replace(r, "witness 100", "witness 011"))
+    case("typed-only", "recovery", r, check=True)
+    case("typed-bad-witness", "recovery", replace(r, "witness 100", "witness 101"), check=True)
+    case("no-module", "reader17", c.split("\n", 1)[1], 3, "expected module")
+    case("no-import", "reader17", replace(c, "import reviewed reader17;\n", ""),
+         3, "expected import")
+    case("no-interpretation", "reader17", replace(c, " = Reader.GlobalBytes", ""),
+         3, "explicit interpretation")
+    case("host-command", "reader17", replace(c, "claim seen", "#eval 1\nclaim seen"),
+         3, "unexpected character", "#")
+    case("host-term", "reader17", replace(c, "using witness;", "using by exact witness;"),
+         3, "malformed rule arguments", "exact")
+    case("trailing-record", "reader17", c + "claim hidden using witness;\n",
+         3, "trailing declaration")
+    case("duplicate", "reader17", replace(c, "claim real", "claim seen"),
+         3, "duplicate name", "seen")
+    case("forward-reference", "reader17", replace(c, "join(seen,", "join(answer,"),
+         3, "needs earlier proof", "answer")
+    case("disconnected", "reader17", replace(c, "claim seen", "claim other using right;\nclaim seen"),
+         3, "unreachable step other")
+    case("unregistered", "reader17", replace(c, "using right", "using guess"),
+         1, "unregistered rule guess", "guess")
+    case("no-conclusion", "reader17", c.split("conclude")[0], 2, "missing conclusion")
+    case("extra-premise", "reader17", replace(c, "parts, a, b)", "parts, a, b, seen)"),
+         3, "no premise for seen", "seen")
+    case("claim-for-join", "reader17", replace(c, "compose answer", "claim answer"),
+         3, "requires a compose step")
+    case("unknown-rule-form", "recovery", replace(r, "bridge left", "compose left"),
+         3, "unsupported affine step")
+    case("unclosed", "recovery", r.split("}")[0], 3, "unclosed declaration")
+    case("invalid-bits", "recovery", replace(r, "110 =", "11x ="), 3, "literal bits", "11x")
+    case("implicit-width", "recovery", replace(r, "witness 100", "witness 10"),
+         3, "expected 3 bits", "10")
+    case("noncanonical-epoch", "recovery", replace(r, "at 17", "at 017"),
+         3, "canonical decimal", "017")
+    case("missing-witness", "parity", replace(p, "  witness 10;\n  mix 1;\n", ""),
+         2, "needs a feasible witness")
+    case("missing-mix", "parity", replace(p, "  mix 1;\n", ""), 2, "needs a mix row")
+    case("duplicate-id", "recovery", replace(r, "east id 18", "east id 17"),
+         3, "duplicate branch identifier", "17")
+    case("unknown-certificate", "recovery", replace(r, "factor(l)", "factor(missing)"),
+         3, "unused certificate l", "l")
+    case("no-certificate", "parity", p[:p.index("certificate")] + p[p.index("claim stable"):],
+         3, "requires one declared certificate")
+    case("solver-import", "reader17", replace(c, "import reviewed reader17", "import Lean"),
+         3, "expected import")
+    case("line-limit", "reader17", "--" + "a" * 511 + "\n" + c, 3, "line exceeds")
+    case("record-limit", "reader17", "a\n" * 257, 3, "more than 256 records")
+    case("step-limit", "reader17", c.split("claim seen")[0] +
+         "".join(f"claim x{i} using witness;\n" for i in range(65)), 3, "more than 64")
+    case("image", "product", f, artifact=image)
+
+    # Mutations preserve the grammar. Some also change the independent
+    # target to exercise the mathematical check past the identity gate.
+    for name, before, after, reason, token in (
+        ("output", "unique bits 00", "unique bits 01", "output differs", "01"),
+        ("branch", "west id 17", "west id 19", "branch identity", "19"),
+        ("equation", "equation 110", "equation 010", "equation row 0", "010"),
+        ("rhs", "110 = 1", "110 = 0", "equation bit 0", "0"),
+        ("projection", "project 101", "project 100", "projection row 0", "100"),
+        ("offset", "101 xor 1", "101 xor 0", "projection bit 0", "0"),
+        ("observation", "observe 10", "observe 11", "observation row 0", "11"),
+        ("bias", "observe 10 xor 0", "observe 10 xor 1", "observation bit 0", "1"),
+        ("witness", "witness 100", "witness 101", "witness does not satisfy", "101"),
+        ("combination", "mix 11", "mix 01", "reconstruct projection row 0", "01"),
+        ("projected-value", "gives 00", "gives 10", "disagrees with the projection", "10"),
+        ("stale-certificate", "west at 17", "west at 18", "belongs to epoch 18", "18"),
+        ("swapped", "agree(left, right)", "agree(right, left)", "agree.west requires", "right"),
+        ("raw-at-join", "bridge left using observe(a);", "", "agree.west requires", "a"),
+    ):
+        mutated = replace(r, before, after)
+        if name == "raw-at-join":
+            mutated = replace(mutated, "agree(left,", "agree(a,")
+        case(name, "recovery", mutated, 1, reason, token, group="semantic")
+
+    case("stale-epoch", "recovery", r.replace("at 17", "at 18"), 1, "expected epoch 17", "18",
+         group="semantic")
+    case("same-value-wrong-branch", "recovery", r[:r.index("certificate r")] +
+         "claim a using factor(l);\nbridge left using observe(a);\n"
+         "compose result using agree(left, left);\nconclude result;\n",
+         1, "agree.east requires", "left", group="semantic")
+    incomplete = r[:r.index("certificate r")] + r[r.index("claim a"):r.index("claim b")]
+    case("missing-view", "recovery", incomplete + "compose result using agree(left);\nconclude result;\n",
+         2, "agree.east requires Aligned east", ")", group="semantic")
+    changed = deepcopy(goal(review, "recovery").description)
+    changed["branches"][1]["bias"] = "01"
+    case("changed-decoder", Goal(changed, observation(changed)),
+         replace(r, "observe 10 xor 1", "observe 10 xor 0"), 1,
+         "east does not map the certified value", group="semantic")
+    case("wrong-observed-value", "parity", replace(p, "observes 1", "observes 0"),
+         1, "observes different bits", "0", group="semantic")
+    case("wrong-observed-mix", "parity", replace(p, "mix 1", "mix 0"),
+         1, "reconstruct observation row 0", "0", group="semantic")
+    case("double-view", "parity", replace(p, "compose output using agree(stable)",
+         "bridge again using observe(stable);\ncompose output using agree(again)"),
+         1, "already gives an observation", group="semantic")
+    case("wrong-import", "reader18", c, 1, "expected import reviewed reader18", "reader17",
+         group="semantic")
+    case("profile", "reader17", r, 1, "expected import reviewed reader17", group="semantic")
+    case("weaker-root", "reader17", replace(c, "Reader.GlobalBytes", "Reader.Left"),
+         1, "expected interpretation Reader.GlobalBytes", "Reader.Left", group="semantic")
+    case("conclude-part", "reader17", c[:c.index("claim real")] + "conclude seen;\n",
+         1, "received Reader.Witness", group="semantic")
+    case("changed-image", "product", f, 1, "artifact differs", group="semantic",
+         artifact=image[:-1] + bytes([image[-1] ^ 1]))
+    case("forged-header", "product", "not a proof", 1, "artifact differs", group="semantic",
+         artifact=image + b"\0")
+    return rows

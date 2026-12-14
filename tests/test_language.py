@@ -1,0 +1,356 @@
+"""Exercise the contract driver, semantic oracles and data-only handoff."""
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from copy import deepcopy
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from contract_cases import cases, goal, image_bytes
+from evidence import BUNDLE_LIMIT, STATUSES, Packet, Submission, pack, run
+from goals import Goal, canonical, decode, observation
+import observation_oracle as oracle
+from replay import PLAN_LIMIT, Review, ReviewError, Workspace, call, digest
+
+CHECKOUT = None
+INDIVIDUAL = False
+REPORT = None
+
+
+def installed():
+    return Path(call(["lean", "--print-prefix"], ROOT).decode().strip())
+
+
+class InputTests(unittest.TestCase):
+    def test_json(self):
+        for bad in (b'{"x":1,"x":2}', b'{"a":{"x":2,"x":2}}', b'{"x":1e100}',
+                    b'{"x":NaN}', b'{"x":-Infinity}', b"[]", b"{}{}", b"[" * 3000):
+            with self.subTest(value=bad[:30]), self.assertRaises(ValueError):
+                decode(bad)
+        self.assertNotEqual(canonical({"code": 0}), canonical({"code": False}))
+
+    def test_goal(self):
+        raw = goal(Review.load(), "recovery").description
+        for where, value in [
+            (["format"], "entalith.observation/0"), (["epoch"], 2**32), (["epoch"], True),
+            (["answer"], "00 "), (["witness"], "100"), (["branches"], []),
+            (["branches"], raw["branches"] * 5), (["branches", 0, "inputs"], False),
+            (["branches", 0, "inputs"], 33), (["branches", 0, "id"], 18),
+            (["branches", 1, "id"], -1), (["branches", 1, "mix"], "10"),
+            (["branches", 0, "equations"], ["11"]), (["branches", 1, "rhs"], 11),
+            (["branches", 1, "project"], []), (["branches", 1, "offset"], "2"),
+            (["branches", 1, "observe"], ["1", "1"]), (["branches", 1, "bias"], "1"),
+        ]:
+            obj = deepcopy(raw)
+            node = obj
+            for key in where[:-1]:
+                node = node[key]
+            node[where[-1]] = value
+            with self.subTest(field=where), self.assertRaises(ValueError):
+                observation(obj)
+        parsed = observation(raw)
+        self.assertEqual(parsed["branches"][0]["source"]["equations"], [3, 6])
+        self.assertEqual(parsed["branches"][0]["source"]["rhs"], 1)
+        self.assertEqual(parsed["branches"][1]["view"]["offset"], 3)
+        self.assertEqual(observation(decode(canonical(raw))), parsed)
+
+    def test_never_select_tools_from_a_submission(self):
+        review = Review.load()
+        g = goal(review, "recovery")
+        for text in ["x" * (PLAN_LIMIT + 1), "by λ"]:
+            with self.assertRaises(ValueError):
+                Submission(g, text).request(review)
+        with self.assertRaises(ValueError):
+            Submission(g, "", b"x").request(review)
+        with tempfile.TemporaryDirectory() as tmp:
+            here = Path(tmp)
+            prefix = installed()
+            with patch.dict(os.environ, {"LEAN_PATH": "untrusted", "ELAN_TOOLCHAIN": "unknown"}):
+                ws = Workspace(review, here, installed=prefix, approved_imports=here)
+            self.assertEqual(ws.env["PATH"], str(prefix.resolve() / "bin"))
+            self.assertEqual(ws.env["LEAN_PATH"], str(here))
+            self.assertNotIn("ELAN_TOOLCHAIN", ws.env)
+            (here / "Recovery.lean").write_text("import Lean\n")
+            with self.assertRaisesRegex(ReviewError, "reviewed input changed"):
+                ws.stage("Recovery")
+            with self.assertRaisesRegex(ReviewError, "unreviewed module"):
+                ws.stage("Other")
+
+
+class LanguageTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.review = review = Review.load()
+        cls.tmp = tmp = tempfile.TemporaryDirectory(prefix="contract-tests-")
+        cls.addClassCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        imports = None
+        if CHECKOUT:
+            imports = root / "installed"
+            imports.mkdir()
+            for module in review.lock["qristal"]["modules"]:
+                (imports / f"{module}.lean").write_bytes(review.upstream(CHECKOUT, module))
+        cls.prefix = installed()
+        cls.imports = imports
+        cls.work = root / "build"
+        cls.work.mkdir()
+        cls.ws = Workspace(review, cls.work, installed=cls.prefix, approved_imports=imports)
+        cls.image = image_bytes(review)
+        matrix = cases(review, CHECKOUT is not None, cls.image)
+        cls.rows = {c.name: c for c in matrix}
+        if len(matrix) != len(cls.rows):
+            raise AssertionError("duplicate case")
+        reports = run(cls.ws, [c.submission for c in matrix])
+        cls.reports = dict(zip(cls.rows, reports, strict=True))
+        if REPORT:
+            REPORT.write_text(json.dumps(cls.reports, indent=2, sort_keys=True) + "\n")
+
+    def test_verdicts(self):
+        counts = Counter()
+        for name, c in self.rows.items():
+            item = c.submission
+            r = self.reports[name]
+            with self.subTest(case=name):
+                self.assertEqual(r["code"], c.code, r.get("reason"))
+                self.assertIn(c.reason, r.get("reason", ""))
+                self.assertEqual(r["approved"], not c.code and not item.check)
+                expected = "TYPED" if not c.code and item.check else STATUSES[c.code]
+                self.assertEqual(r["status"], expected)
+                counts[c.group, r["status"]] += 1
+                if item.check:
+                    self.assertNotIn("checked", r)
+                    self.assertIn("typed", r)
+                if c.code and item.artifact is None:
+                    pos = r["span"]
+                    self.assertGreaterEqual(pos["line"], 1)
+                    self.assertGreaterEqual(pos["column"], 1)
+                    self.assertGreaterEqual(pos["end_column"], pos["column"])
+                    if c.token:
+                        text = item.source.split("\n")[pos["line"] - 1]
+                        self.assertEqual(text[pos["column"]-1:pos["end_column"]-1], c.token)
+                if r["approved"]:
+                    self.assertLessEqual(set(r["statement"]), set(r["dependencies"]))
+                    self.assertLessEqual(set(r["axioms"]), {"propext", "Quot.sound"})
+                    self.assertEqual([s["theorem"] for s in r["derivation"]], r["used"])
+                    self.assertEqual(r["checked"][-1], r["goal"])
+                else:
+                    with self.assertRaises(ValueError):
+                        pack(item, r)
+        example_names = {p.stem for p in (ROOT / "contracts").glob("*.ent")}
+        if not CHECKOUT:
+            example_names.remove("upstream")
+        self.assertEqual({n for n, c in self.rows.items() if c.group == "example"}, example_names)
+        for group in ("example", "syntax", "semantic"):
+            row = [counts[group, s] for s in (*STATUSES, "TYPED")]
+            print(f"contract {group}: {sum(row)} total, {row}", flush=True)
+        self.assertGreaterEqual(sum(c.group == "syntax" for c in self.rows.values()), 20)
+        self.assertGreaterEqual(sum(c.group == "semantic" for c in self.rows.values()), 10)
+
+    def test_locations_and_meaning(self):
+        r = self.reports
+        self.assertEqual(r["paused"]["required"], "Reader.Right")
+        self.assertIn("right", r["paused"]["hint"])
+        self.assertEqual(r["paused"]["affected"], ["answer", "payload"])
+        self.assertEqual(r["paused"]["checked"], r["covered"]["checked"][:5])
+        self.assertEqual(r["stale"]["checked"][-1], "Reader.RightLater")
+        self.assertEqual(r["covered"]["statement"], r["exclude"]["statement"])
+        self.assertEqual(r["covered"]["checked"], r["crlf"]["checked"])
+        self.assertEqual(r["recovery"]["checked"], r["second-witness"]["checked"])
+        self.assertEqual(r["witness"]["affected"], ["l", "a", "left", "result", "payload"])
+        self.assertEqual(r["changed-decoder"]["affected"], ["right", "result", "payload"])
+        self.assertEqual(len(r["changed-decoder"]["checked"]), 3)
+        self.assertEqual(r["recovery"]["checked"][:2], r["missing-view"]["checked"])
+        self.assertIn("Aligned east", r["missing-view"]["hint"])
+        self.assertEqual(r["parity"]["model"]["certificates"][0]["stage"], "observation")
+        self.assertEqual(r["image"]["matched_image"], "Product.image")
+        self.assertEqual(len(self.image), 903)
+        expected = json.loads((ROOT / "experiments/wasm/inspection.json").read_text())["product"]
+        self.assertEqual(digest(self.image), expected["sha256"])
+        self.assertNotIn("matched_image", r["forged-header"])
+        for name, count in (("recovery", 3), ("telemetry", 8), ("parity", 2)):
+            item = self.rows[name].submission
+            answers = oracle.outcomes(item.goal.description)
+            self.assertEqual(answers, [item.goal.description["answer"]] * count)
+            deps = r[name]["dependencies"]
+            self.assertIn("Entalith.Observation.Contract", r[name]["statement"])
+            self.assertNotIn("Entalith.Observation.certified", r[name]["statement"])
+            self.assertFalse(any(n.startswith(("Reference.", "Affine.", "Qristal.")) for n in deps))
+        self.assertNotIn("Entalith.Observation.certifiedView", r["parity"]["statement"])
+        self.assertIn("Entalith.Observation.certifiedView", r["parity"]["dependencies"])
+        if CHECKOUT:
+            self.assertEqual(r["upstream"]["statement"], r["covered"]["statement"])
+            self.assertIn("Qristal.Recovery.geometry_cover_payload", r["upstream"]["dependencies"])
+
+    def test_all_one_bit_cases(self):
+        for observed in (False, True):
+            matrix = list(oracle.tiny(observed=observed))
+            counts = Counter()
+            for start in range(0, len(matrix), 32):
+                batch = matrix[start:start+32]
+                items = [Submission(Goal(g, observation(g)), p) for _, g, p, _, _ in batch]
+                replies = run(self.ws, items)
+                for (key, _, _, truth, expected), row in zip(batch, replies, strict=True):
+                    with self.subTest(observed=observed, key=key):
+                        self.assertEqual(row["code"], 0 if expected else 1, row.get("reason"))
+                        self.assertEqual(row["approved"], expected)
+                        counts[truth, row["approved"]] += 1
+            self.assertEqual(counts[False, True], 0)
+            self.assertEqual(counts[False, False], 84)
+            self.assertEqual(counts[True, False], 0 if observed else 4)
+            self.assertEqual(counts[True, True], 44 if observed else 40)
+            print(f"observed={observed}  {counts[True, True]}/44 confirmed, 84/84 false rejected",
+                  flush=True)
+
+    def test_packet(self):
+        for name in ("covered", "recovery", "telemetry", "parity", "image"):
+            item = self.rows[name].submission
+            data = pack(item, self.reports[name])
+            packet = Packet.read(self.review, item.goal, data, source=item.source, artifact=item.artifact)
+            self.assertEqual(packet.item, item)
+            self.assertEqual(packet.compare(self.reports[name])["status"], "AUDITED")
+            with self.assertRaisesRegex(ReviewError, "supplied source"):
+                Packet.read(self.review, item.goal, data, source=item.source + " ")
+            with self.assertRaisesRegex(ReviewError, "supplied artifact"):
+                Packet.read(self.review, item.goal, data, artifact=b"")
+            with self.assertRaisesRegex(ReviewError, "independent goal"):
+                Packet.read(self.review, goal(self.review, "reader18"), data)
+
+    def test_reject_bundle_metadata(self):
+        item = self.rows["recovery"].submission
+        good = self.reports["recovery"]
+        data = pack(item, good)
+        damaged = [
+            (b"{}" + data, ValueError),
+            (b" " * (BUNDLE_LIMIT + 1), ValueError),
+            (b'{"report":{},' + data[1:], ValueError),
+            (data.replace(b"entalith.proof/1", b"entalith.proof/0"), ValueError),
+            (data + b" ", ReviewError),
+        ]
+        for path, replacement in (
+            (("assumptions", "scope"), "all images"), (("assumptions", "axioms"), []),
+            (("assumptions", "review_sha256"), "old"), (("assumptions", "policy"), "external"),
+            (("assumptions", "lean_commit"), "old"), (("goal", "epoch"), 18),
+            (("report", "code"), False), (("report", "approved"), 1),
+            (("report", "dependencies"), []), (("report", "statement"), []),
+            (("report", "checked"), []), (("report", "model", "target", "epoch"), 18),
+            (("report", "derivation", 0, "theorem"), "Other.rule"),
+            (("report", "derivation", 0, "span", "line"), 9000),
+            (("report", "source_sha256"), ""), (("report", "extra"), True),
+        ):
+            obj = decode(data)
+            field = obj
+            for key in path[:-1]:
+                field = field[key]
+            field[path[-1]] = replacement
+            damaged.append((canonical(obj) + b"\n", ReviewError))
+        for i, (raw, error) in enumerate(damaged):
+            with self.subTest(case=i), self.assertRaises(error):
+                Packet.read(self.review, item.goal, raw).compare(good)
+
+    def test_replay_forged_success(self):
+        # Give the attacker a genuine result and let them recompute the
+        # unkeyed source digest. The kernel must check the substituted plan.
+        packets = []
+        for name, edit in [("recovery", "witness"), ("recovery", "missing-view"),
+                           ("covered", "host-command"), ("covered", "stale"), ("image", "changed-image")]:
+            original = self.rows[name].submission
+            changed = self.rows[edit].submission
+            obj = decode(pack(original, self.reports[name]))
+            obj["source"] = changed.source
+            obj["report"]["source_sha256"] = digest(changed.source.encode())
+            if changed.artifact:
+                obj["image_hex"] = changed.artifact.hex()
+                obj["report"]["artifact_sha256"] = digest(changed.artifact)
+            packet = Packet.read(self.review, original.goal, canonical(obj) + b"\n")
+            packets.append(packet)
+        replies = run(self.ws, [p.item for p in packets])
+        self.assertEqual([r["code"] for r in replies], [1, 2, 3, 1, 1])
+        for p, fresh in zip(packets, replies, strict=True):
+            rejected = p.compare(fresh)
+            self.assertEqual(rejected["status"], "REJECTED")
+            self.assertFalse(rejected["approved"])
+
+    def test_separate_cli(self):
+        if not INDIVIDUAL:
+            self.skipTest("use --individual for additional fresh CLI invocations")
+        with tempfile.TemporaryDirectory() as tmp:
+            outside = Path(tmp)
+            # Only the interpreter is discoverable on the parent's PATH.
+            (outside / "python3").symlink_to(sys.executable)
+            (outside / "json.py").write_text("raise RuntimeError('unexpected Python import')\n")
+            env = dict(os.environ, PATH=str(outside), PYTHONPATH=str(outside),
+                       LEAN_PATH=str(outside), ELAN_TOOLCHAIN="unrelated", LEAN_SYSROOT=str(outside))
+
+            def cli(code, *args):
+                completed = subprocess.run([ROOT / "bin/entalith", *args, "--lean-prefix", self.prefix],
+                                           cwd=outside, env=env, capture_output=True,
+                                           stdin=subprocess.DEVNULL, timeout=300)
+                self.assertEqual(completed.returncode, code,
+                                 (completed.stdout + completed.stderr).decode()[-600:])
+                return completed.stdout.decode()
+
+            paths = ROOT / "contracts"
+            pair = cli(1, "explain", paths / "paused.ent", paths / "covered.ent",
+                       paths / "stale.ent", "--expect", "reader17")
+            for fragment in ("OPEN  reader17", "join.branchB requires Reader.Right",
+                             "ACCEPTED  reader17", "REJECTED  reader17", "Reader.RightLater"):
+                self.assertIn(fragment, pair)
+            source = paths / "recovery.ent"
+            expect = ROOT / "goals/recovery.json"
+            bundle = outside / "audit.vproof"
+            bad = outside / "example.ent"
+            bad.write_text(self.rows["witness"].submission.source)
+            typed = json.loads(cli(0, "check", bad, "--expect", expect, "--json"))
+            self.assertEqual(typed["status"], "TYPED")
+            self.assertFalse(typed["approved"])
+            cli(1, "verify", bad, "--expect", expect, "--bundle", bundle)
+            self.assertFalse(bundle.exists())
+            cli(0, "verify", source, "--expect", expect, "--bundle", bundle)
+            single = decode(bundle.read_bytes())
+            self.assertEqual(single["report"], self.reports["recovery"])
+            fresh = json.loads(cli(0, "audit", bundle, "--expect", expect, "--source", source, "--json"))
+            self.assertTrue(fresh["approved"])
+            self.assertEqual(fresh["status"], "AUDITED")
+            self.assertEqual(fresh["bundle_sha256"], digest(bundle.read_bytes()))
+            cli(1, "audit", bundle, "--expect", expect, "--source", bad)
+            cli(1, "audit", bundle, "--expect", "reader17")
+            single["source"] = bad.read_text()
+            single["report"]["source_sha256"] = digest(bad.read_bytes())
+            bundle.write_bytes(canonical(single) + b"\n")
+            rejected = json.loads(cli(1, "audit", bundle, "--expect", expect, "--json"))
+            self.assertFalse(rejected["approved"])
+            self.assertIn("witness does not satisfy", rejected["reason"])
+            if CHECKOUT:
+                upstream = self.rows["upstream"].submission
+                bundle.write_bytes(pack(upstream, self.reports["upstream"]))
+                cli(0, "audit", bundle, "--expect", "qristal17", "--imports", self.imports)
+                image = outside / "product.wasm"
+                image.write_bytes(self.image)
+                item = self.rows["image"].submission
+                bundle.write_bytes(pack(item, self.reports["image"]))
+                cli(0, "audit", bundle, "--expect", "product", "--artifact", image)
+                image.write_bytes(self.image + b"\0")
+                cli(1, "audit", bundle, "--expect", "product", "--artifact", image)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--qristal", type=Path, help="checkout with pinned upstream Git objects")
+    parser.add_argument("--report", type=Path, help="save all source-level reports")
+    parser.add_argument("--individual", action="store_true", help="exercise fresh CLI processes")
+    parser.add_argument("--companion", action="store_true",
+                        help="write a .contracts.json file next to the plan report")
+    args, rest = parser.parse_known_args()
+    CHECKOUT, REPORT, INDIVIDUAL = args.qristal, args.report, args.individual
+    if REPORT and args.companion:
+        REPORT = REPORT.with_name(REPORT.name + ".contracts.json")
+    unittest.main(argv=[sys.argv[0], *rest], verbosity=2)
