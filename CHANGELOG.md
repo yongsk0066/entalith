@@ -23,3 +23,4 @@
 - Unified the auditor and decoder byte encoding. Proved injectivity, length preservation and agreement of sequential and indexed reads.
 - Tested the same Rust assertion with hax to Lean, hax to F* and Anneal. Proved the missing table index bound in a separate arithmetic model and checked the modeled writes against the actual data.
 - Checked the source layers with Lean's header parser. Require reviewed module coverage and agreement with the launcher's import list.
+- Completed the 0.0.5 local milestone. Preserved the [0.0.1 baseline](docs/VALIDATION-001.md), compared all 47 earlier reports and checked the [new validation tables](docs/VALIDATION.md) against actual replay results.

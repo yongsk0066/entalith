@@ -18,7 +18,7 @@ If the direct exclusion proof is smaller and equally reusable, support it as an 
 
 ## Initial comparison
 
-**0.0.1.** The [common-goal measurements](VALIDATION.md#same-result-through-different-proofs) favor direct Lean on one metric, the number of distinct declarations required for the proof. All five complete routes establish the same root with the same logical axiom set. A plan edit can replace the incomplete split with exclusion while retaining its witness. The tested exclusion lemma was supplied in advance. Its authoring cost belongs in any future comparison.
+**0.0.1.** The [common-goal measurements](VALIDATION-001.md#same-result-through-different-proofs) favor direct Lean on one metric, the number of distinct declarations required for the proof. All five complete routes establish the same root with the same logical axiom set. A plan edit can replace the incomplete split with exclusion while retaining its witness. The tested exclusion lemma was supplied in advance. Its authoring cost belongs in any future comparison.
 
 The [sharp bounds](SEMANTICS.md#what-the-bounds-determine) isolate one source of precision loss. When every intermediate feasible set is possible, no sound decision based solely on the two endpoints can improve the stated tests for uniqueness, conflict and emptiness. An operational search can supply more information, for example a constraint excluding a rival from the upper set. Measure how often that extra constraint restores a decision, the work to check it and the number of exposed assumptions.
 

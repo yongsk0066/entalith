@@ -13,7 +13,7 @@ Write public documentation in English. Use a short example before introducing no
 | What does an assertion mean? | [Semantics](docs/SEMANTICS.md) and [language](docs/LANGUAGE.md) |
 | What did a run establish? | [Measurement record](docs/MEASUREMENTS.md) and [replay](experiments/README.md) |
 | Which evidence crosses a component boundary? | [Architecture](docs/ARCHITECTURE.md) and its change matrix |
-| What did the upstream comparison establish? | [Comparative studies](docs/COMPARISON.md) and [open experiments](docs/RESEARCH.md) |
+| What did the upstream comparison establish? | [Comparative studies](docs/COMPARISON.md), [source translations](docs/SOURCE.md) and [open experiments](docs/RESEARCH.md) |
 | Why did a design choice change? | A [numbered decision](docs/DECISIONS.md), including alternatives and a condition for reopening it |
 | What remains to be done? | The [roadmap](docs/ROADMAP.md), ordered by evidence dependencies |
 | What must I trust? | [Security and trust](SECURITY.md) |
@@ -33,12 +33,16 @@ For changes to a claim, compare old and new preconditions, outputs, failure mode
 
 ## Change a rule or challenge
 
-Keep Core independent of the plan grammar, audit implementation and examples. Put shared mathematical laws in `library/`, the intended closed propositions and models in `review/`, their proofs in `proofs/` and candidate derivations in `examples/`. Readers should be able to state the goal before they select a proof. Use one plain `import` per line in reviewed modules. The launcher walks those declarations to build only the requested modules. The [module test](tests/Imports.lean) and [replay suite](tests/test_replay.py) compare the launcher's import list with Lean's parser, check which layers may depend on each other and require every implementation module to be in the lock. Revisit both sides before adopting other module forms.
+Keep Core independent of the plan grammar, audit implementation and examples. Put target-independent byte representations in `encoding/`, shared mathematical laws in `library/`, the intended closed propositions and models in `review/`, their proofs in `proofs/` and candidate derivations in `examples/`. Readers should be able to state the goal before they select a proof. Use one plain `import` per line in reviewed modules. The launcher walks those declarations to build only the requested modules. The [module test](tests/Imports.lean) and [replay suite](tests/test_replay.py) compare the launcher's import list with Lean's parser, check which layers may depend on each other and require every implementation module to be in the lock. Revisit both sides before adopting other module forms.
 
 1. Identify the affected roots and write a negative control. Compare definitions and assumptions independently of the new proof. Keep the old challenge available for any comparison that claims to preserve it.
 2. Review the [rule registrations](review/challenges.toml) and affected code. Recompute SHA-256 for each approved change, for example with `shasum -a 256 proofs/Reader.lean`. Update only the corresponding entries in [the lock](review/inputs.toml). A failed digest is a reason to review the diff. Avoid silently regenerating an approval on the verification path.
 3. Run `sh tools/check.sh`. For any change to Core, the reviewer, an upstream rule or policy, also run the [full suite](docs/VALIDATION.md#repeat-the-checks). Record the scope and results of each run. Check the affected plans individually with `--json` and inspect their dependencies and axioms.
 4. Keep the [plan grammar](docs/LANGUAGE.md#plan-grammar), example files, control expectations, [verification workflow](.github/workflows/verification.yml) and changelog consistent. Treat any future stable syntax or lock schema change as a migration decision.
+
+## Keep validation reproducible
+
+Keep [current validation](docs/VALIDATION.md) at the stable path. When replacing a milestone record, preserve the preceding results in a versioned sibling with its source revision. Link both from the [documentation guide](docs/README.md). Report batch decisions separately from public example counts, per-process comparisons and direct kernel controls. State the tested revision or lock digest, host, exclusions and whether any public distribution took place. The replay suite prints and checks the summary row for the active suite and each measured public plan row against the current validation page. Investigate a change in dependencies or status before updating a row.
 
 ## Review the public tree
 

@@ -1,6 +1,6 @@
 # What a claim means
 
-The [Lean Core](CORE.md) implements claims, explicit assumptions, scope, transfer and reconstruction. The [projection library](../library/Projection.lean) specializes them to decisions about feasible worlds. The binary, numerical and temporal sections below state further obligations.
+The [Lean Core](CORE.md) implements claims, explicit assumptions, scope, transfer and reconstruction. The [projection library](../library/Projection.lean) specializes them to decisions about feasible worlds. The binary and publication sections below give applications with explicit limits. Quantitative composition and concrete scheduling remain open.
 
 ## An example with two branches
 

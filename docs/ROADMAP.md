@@ -1,6 +1,6 @@
 # Roadmap to 1.0
 
-**0.0.1 implemented and checked locally.** The [validation record](VALIDATION.md) covers S01–S03. [Replay an interrupted proof](REPLAY.md) or [build the library](CORE.md) from source. The next milestone is 0.0.5. A real execution contract, a user-authored declaration language and independent release qualification remain open.
+**0.0.5 implemented and checked locally.** The [first record](VALIDATION-001.md) covers S01–S03. The [current checks](VALIDATION.md) cover S04–S08. [Repair a plan](REPLAY.md) or [inspect the product contract](TARGET.md). Next, 0.1 must let a user author a contract, diagnose an incomplete proof and audit a result offline. Independent qualification for distribution remains open.
 
 ## The release promise
 
@@ -27,13 +27,13 @@ S identifiers are stable work references. Follow the dependencies below. The pla
 | --- | --- | --- |
 | A01 | Standalone repository, [isolated Core](CORE.md) and dual [Apache-2.0](../LICENSE-APACHE) / [MIT](../LICENSE-MIT) licensing | Check distribution names and review Reservoir indexing before the first package release |
 | A02 | [Default and full upstream checks](MEASUREMENTS.md#upstream-checks) reproduced | Refresh on each revision change |
-| A03 | [Nine claims](QRISTAL.md#claims-and-missing-evidence) mapped. Two mathematical applications replayed | Bind implementation and result identities |
-| A04 | Typed claims, validity, realization and typed checker interface | Supply actual checker-specific proofs |
-| A05 | General entailment, restriction, discharge and relational transfer | Specialize imported laws without handwritten linking code |
-| A06 | [Pinned cases](REPLAY.md#inspect-other-challenges), reachable definitions and transitive axiom checks | Compare typed instantiations and changed helpers |
+| A03 | [Nine claims](QRISTAL.md#claims-and-missing-evidence) mapped. Two mathematical applications and one compiled wrapper replayed | Bind caller and result identities |
+| A04 | Typed claims, validity, realization and sound binary and net-flow checkers | Connect one checker to a caller's concrete data |
+| A05 | General entailment, restriction, discharge, transfer and closed specialization | Generate the specialization and residual laws from user declarations |
+| A06 | [Pinned cases](REPLAY.md#inspect-other-challenges), typed bindings, changed helpers and transitive axiom checks | Compare offline imports and reject stale bundles |
 | A07 | Graph call path recorded and net flow linked to mathematical balance | Relate the actual accumulator and budgeted calls to those definitions |
-| A08 | [MIR and Wasm](MEASUREMENTS.md#two-views-of-the-lookup) plus [Why3 and Loom controls](COMPARISON.md) | Compare source tools under pinned conditions and justify the decoder |
-| A09 | [Plan, identity, dependency and kernel controls](VALIDATION.md#failure-controls) | Mutate real execution inputs and interpretation choices |
+| A08 | [MIR and Wasm](MEASUREMENTS.md#two-views-of-the-lookup), [Rust tools](SOURCE.md) and [Why3 and Loom](COMPARISON.md) | Test the execution fragment on a second target |
+| A09 | [Plan, identity, byte, interpretation and kernel controls](VALIDATION.md#failure-controls) | Exercise user-authored changes and demand a location and reason |
 | A10 | Local fresh kernel checks and scripted upstream replay | Independent installation and offline bundle audit |
 
 ## 0.0.1 — Reconstruct one decision
@@ -42,21 +42,23 @@ S identifiers are stable work references. Follow the dependencies below. The pla
 - **S02 complete.** Isolated [Core](CORE.md) implements M1, M2 and the scope rules of M4. Replayed the [original Qristal theorems](QRISTAL.md#theorem-reuse-in-001) via a nontrivial graph transfer and a geometry cover. The [restricted plan reader](LANGUAGE.md#plan-grammar) accepts only a reviewer-selected set of closed rules.
 - **S03 complete.** Recorded two [disassembly inventories](../experiments/wasm/inspection.json), compared the field product against Rust MIR and proved a conditional correspondence between mathematical lookup representations. Chose the product export as the first execution target.
 
-**Exit test passed locally.** A covered split closes. Deleting B leaves a checked prefix. Both a right summary and an exclusion proof repair it. Another graph, an altered helper and a retained axiom fail for distinct reasons. An empty plan stays open. The [replay suite](VALIDATION.md#failure-controls) checks these outcomes and inspects actual rule dependencies. No QR-specific definition enters Core.
+**Exit test passed locally.** A covered split closes. Deleting B leaves a checked prefix. Both a right summary and an exclusion proof repair it. Another graph, an altered helper and a retained axiom fail for distinct reasons. An empty plan stays open. The [original replay suite](VALIDATION-001.md#failure-controls) checks these outcomes and inspects actual rule dependencies. No QR-specific definition enters Core.
 
 ## 0.0.5 — Relate a real target
 
-Start from the existing [lookup models](../review/Layout.lean). First bind the exact 768 table bytes and prove that the array result equals the chosen carryless polynomial specification for every byte pair, independently of the MIR transcription. Then relate that function to the actual selected target, including conversions, effects and failure behavior. The layout theorem can supply address bounds and conditional table agreement. It cannot supply either remaining proof. Require a wrong polynomial and a changed table to break the appropriate obligation. Keep machine semantics and binary checkers in libraries outside Core.
+The [lookup models](../review/Layout.lean) supply bounds and conditional agreement. The new proof decodes a fixed executable, reads its 768 table bytes and connects each permitted invocation to carryless multiplication and long division. The polynomial, instructions and prestate have separate negative controls. Core is unchanged.
 
 - **S04 complete.** [The product contract](TARGET.md) links the locked module to an independent polynomial result for all i32 arguments narrowed to bytes, with a realizable prestate. Keep the reusable Wasm requirement at 0.2.
 - **S05 complete.** Proved M3 for all three [binary witnesses](SEMANTICS.md#binary-certificates). The [net-flow checker](../library/FlowCertificate.lean) reaches the same graph goal. Physical realization and the concrete accumulator remain open.
 - **S06 complete.** [Typed imports](LANGUAGE.md#reviewed-specializations) resolve closed parameters against independent laws. Changed helpers, wrong substitutions and hidden dependencies fail.
-- **S07.** Attempt hax Lean, hax F* and Anneal on the same contract. Record unsupported features and remaining assumptions. Compare a Why3 translation and a Loom local rule on one common bounded computation. Document any blocker and keep only routes that meet the [adoption test](RESEARCH.md#backend-adoption). No adapter is mandatory.
+- **S07 complete.** Tested [hax to Lean, hax to F* and Anneal](SOURCE.md) on one source assertion. Compared [direct Lean, reconstructed plans, Why3 and Loom](COMPARISON.md#one-bounded-computation) on one bounded state change, including the false claim that no error occurs. No external route met the [admission test](RESEARCH.md#backend-adoption).
 - **S08 complete.** [Finite publication safety](SEMANTICS.md#publication-safety) covers exactly two jobs, a single epoch advance and all finite traces. Separate counterexamples refute silent widening and unconditional progress.
 
-**Exit test.** Require an actual checked target, a rejected bad representation or prestate, a successful binary witness of each kind and a replayed finite invariant. A wrapper supports a claim about that wrapper only. Logs and exhaustive tests cannot replace a target proof. Narrow the target if blocked and publish the excluded behavior.
+**Exit test passed locally.** The [suite](VALIDATION.md) checks the product, rejects altered bytes and proves why an edited table breaks the result. It certifies all three binary outcomes and checks the finite invariant with an actual issuance. The implementation result applies only to the wrapper in its stated model. The source, host runtime, concrete scheduler and production QR caller remain outside the claim.
 
 ## 0.1 — Deliver the independent language
+
+Start with the [unique-output fixture](../review/Affine.lean). A user should state its equations, output and witness, then compose the checked result with an observation agreement rule. The frontend must emit typed arguments and point to any missing law. Keep the [reviewed declaration and direct proofs](LANGUAGE.md#reviewed-specializations) as an independent reference. Reuse the same reconstruction path for this example and the interrupted reader. Do not infer that an affine assignment is physically feasible.
 
 - **S09.** Extend the experimental plan grammar to a restricted Lean-hosted declaration surface. Preserve spans, reject command injection, ambiguous conversions and missing interpretations. Move to a separate parser if the host cannot enforce the boundary.
 - **S10.** Generate typed goals for contracts, imports, certificates, bridges and composition. Instantiate an existing rule without handwritten linking code. Compare the result to the independent challenge.

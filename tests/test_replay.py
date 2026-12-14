@@ -33,6 +33,27 @@ def example(name):
     return read_plan(ROOT / "examples" / f"{name}.ent")
 
 
+def public_examples():
+    for path in sorted((ROOT / "examples").glob("*.ent")):
+        optional = path.stem in {"graph", "net", "upstream"}
+        if CHECKOUT is not None or not optional:
+            yield path, optional
+
+
+def validation_rows(batch):
+    """The published measurements must match the reports we actually checked."""
+    counts = Counter(report["code"] for report in batch.values())
+    label = "With Qristal" if CHECKOUT is not None else "Local"
+    yield f"| {label} | {len(batch)} | {counts[0]} | {counts[1]} | {counts[2]} | {counts[3]} |"
+    for path, _ in public_examples():
+        row = batch[path.stem]
+        result = ("Accepted", "Rejected", "Open", "Invalid")[row["code"]]
+        rules, statement, total = (len(row[k]) for k in ("used", "statement", "dependencies"))
+        axioms = ", ".join(row["axioms"]) or "None"
+        yield (f"| [{path.stem}](../examples/{path.name}) | `{row['goal']}` | {result} "
+               f"| {rules} | {statement:,} | {total:,} | {axioms} |")
+
+
 class ReviewTests(unittest.TestCase):
     def test_review_layers(self):
         review = Review.load()
@@ -209,7 +230,8 @@ class ReplayTests(unittest.TestCase):
             case(label, "product", plan, 1, "artifact differs from reviewed Product.image",
                  artifact=altered)
         case("no-field", "product", plan.replace("derive polynomial using field;\n", "")
-             .replace(", polynomial)", ")"), 2, "contract.field requires Product.Arithmetic")
+             .replace(", polynomial)", ")"), 2, "contract.field requires Product.Arithmetic",
+             artifact=data)
         case("wrong-binding", "product", plan, 1, "artifact differs",
              override={"image": "Product.exp"}, artifact=data)
 
@@ -221,11 +243,8 @@ class ReplayTests(unittest.TestCase):
                "LAKE_HOME": "absent", "ELAN_TOOLCHAIN": "absent"}
         tested = []
         with tempfile.TemporaryDirectory() as cwd:
-            for path in sorted((ROOT / "examples").glob("*.ent")):
+            for path, optional in public_examples():
                 name = path.stem
-                optional = name in {"graph", "net", "upstream"}
-                if optional and CHECKOUT is None:
-                    continue
                 with self.subTest(individual=name):
                     args = [sys.executable, ROOT / "tools/replay.py", targets[name], path, "--json"]
                     if optional:
@@ -460,6 +479,8 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(by_name["match"]["matched_image"], "Product.image")
         self.assertEqual(by_name["match"]["artifact_bytes"], 903)
         self.assertNotIn("matched_image", by_name["data-edit"])
+        self.assertEqual(by_name["no-field"]["matched_image"], "Product.image")
+        self.assertNotIn("Product.Contract", by_name["no-field"]["checked"])
         for dep in ["Product.image", "Product.decode", "Entalith.Wasm.invoke",
                     "Entalith.Polynomial.remainder"]:
             self.assertIn(dep, by_name["product"]["statement"])
@@ -508,13 +529,12 @@ class ReplayTests(unittest.TestCase):
             self.assertIn("Qristal.Recovery.geometry_cover_payload", by_name["upstream"]["dependencies"])
             self.assertEqual(by_name["upstream"]["statement"], by_name["covered"]["statement"])
         print(f"{len(reports)} replay cases", sorted(Counter(r["code"] for r in reports).items()))
-        for label in ("hand", "direct", "repair", "covered", "upstream", "paused", "loose",
-                      "conflict", "sensor", "layout", "product", "unique", "ambiguous", "inconsistent", "graph", "net", "protocol",
-                      "bounded", "bounded_direct"):
-            if label in by_name:
-                row = by_name[label]
-                print(label, *(len(row[k]) for k in ("used", "statement", "dependencies")),
-                      ", ".join(row["axioms"]) or "no axioms")
+        lines = (ROOT / "docs/VALIDATION.md").read_text().splitlines()
+        for row in validation_rows(by_name):
+            print(row)
+            key = row.split("|")[1].strip()
+            with self.subTest(measurement=key):
+                self.assertEqual([s for s in lines if s.startswith(f"| {key} |")], [row])
 
 
 if __name__ == "__main__":

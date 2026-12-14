@@ -13,9 +13,11 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 
 | Document | Purpose |
 | --- | --- |
-| [Replay a decision](REPLAY.md) | Run the `0.0.1` plan launcher, inspect an open premise on an interrupted proof and compare two repairs |
-| [Core 0.0.1](CORE.md) | Build the standalone Lean 4 library, run `leanchecker --fresh` and test an isolated archive |
-| [Validation for 0.0.1](VALIDATION.md) | Repeat the positive and negative controls, compare dependencies and check each plan in a separate process |
+| [Replay a decision](REPLAY.md) | Run the `0.0.5` plan launcher, inspect an open premise on an interrupted proof and compare two repairs |
+| [Core 0.0.5](CORE.md) | Build the standalone Lean 4 library, run `leanchecker --fresh` and test an isolated archive |
+| [Validation for 0.0.5](VALIDATION.md) | Repeat the checks, compare dependencies and replay the public examples individually |
+| [Validation for 0.0.1](VALIDATION-001.md) | Original baseline and policy controls |
+| [A Wasm export](TARGET.md) | Verify the embedded image or compare a file against it and inspect the call precondition |
 | [Reproducing the studies](../experiments/README.md) | Run the finite Python exhaustive checks and optional Qristal Lean/Wasm probes |
 | [Architecture study replay](../experiments/comparison/README.md) | Reproduce the standalone Lean refinement controls and the isolated Why3 and Loom probes |
 
@@ -23,16 +25,16 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 
 | Document | Purpose |
 | --- | --- |
-| [Language and compiler design](LANGUAGE.md) | `0.0.1` data-only `.ent` plan grammar and limits, followed by `Proposed` `0.1` contract sketches |
-| [What a claim means](SEMANTICS.md) | Mathematical meaning of `Claim`, `Holds`, `Realized`, `Bridge`, incomplete-search bounds and binary certificates |
+| [Language and compiler design](LANGUAGE.md) | `0.0.5` data-only `.ent` grammar, typed theorem specialization and limits, followed by `Proposed` `0.1` contract sketches |
+| [What a claim means](SEMANTICS.md) | Mathematical meaning of `Claim`, `Holds`, `Realized`, `Bridge`, incomplete-search bounds, binary certificates and finite safety |
 
 ## Architecture, trust and roadmap
 
 | Document | Purpose |
 | --- | --- |
-| [Verification architecture](ARCHITECTURE.md) | Implemented `0.0.1` boundary, repository codemap, three identity connections, change matrix and obligations `M1`–`M9` |
-| [Security and trust](../SECURITY.md) | Untrusted `.ent` boundary, axiom allowlist, trusted computing base and vulnerability reporting |
-| [Design decisions](DECISIONS.md) | Numbered decisions `ADR-001`–`ADR-031`, rejected shortcuts and conditions for reopening each choice |
+| [Verification architecture](ARCHITECTURE.md) | Implemented `0.0.5` boundary, repository codemap, three identity connections, change matrix and obligations `M1`–`M9` |
+| [Security and trust](../SECURITY.md) | Untrusted plans and artifact bytes, axiom allowlist, trusted computing base and vulnerability reporting |
+| [Design decisions](DECISIONS.md) | Numbered decisions `ADR-001`–`ADR-037`, rejected shortcuts and conditions for reopening each choice |
 | [Roadmap to 1.0](ROADMAP.md) | Evidence-ordered milestones from `0.0.1` through `1.0`, exit tests and scope limits |
 
 ## Empirical and comparative studies
@@ -40,8 +42,9 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 | Document | Purpose |
 | --- | --- |
 | [Evidence from the first experiments](MEASUREMENTS.md) | Lean graph bridge, Rust MIR vs. Wasm lookup inventories, memory-mutation control and finite branch counts |
-| [What Why3 and Loom change about Entalith](COMPARISON.md) | Measured WP/SP obligation growth in Why3, choice-semantics reversals in Loom and architecture trade-offs |
-| [Qristal as a case study](QRISTAL.md) | Nine upstream claims, two `0.0.1` theorem transfers, production call path and a pruning counterexample |
+| [What Why3 and Loom change about Entalith](COMPARISON.md) | Measured WP/SP obligation growth in Why3, choice semantics and a shared state and error contract |
+| [Rust translation trials](SOURCE.md) | hax to Lean and F*, Anneal capture and the missing table-index invariant |
+| [Qristal as a case study](QRISTAL.md) | Nine upstream claims, theorem transfers, net flow, production call path and a pruning counterexample |
 | [Research questions and comparisons](RESEARCH.md) | Falsification protocol, backend adoption criteria and the two-domain authoring and repair study |
 
 ## Contribution and licensing

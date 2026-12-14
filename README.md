@@ -7,7 +7,7 @@ Entalith is an experimental verification language for composing proofs about exi
 
 **Can a decoder certify one answer while part of the search is unfinished?** Imagine two alignments explain the pixels in a damaged QR code. Alignment A gives byte `00`. Work on B stops. Certifying `00` for the image still requires evidence that B cannot produce a different byte.
 
-**0.0.1 prototype.** Today you can combine registered Lean theorems using a restricted plan grammar. New claims and rules still require Lean. The [roadmap](docs/ROADMAP.md) covers user-written contracts, verification of compiled code and portable audit bundles. There is no packaged release.
+**0.0.5 prototype.** A plan can now apply a general theorem to reviewed inputs, check a [compiled Wasm product](docs/TARGET.md) and establish when a [two-job reader](docs/SEMANTICS.md#publication-safety) may publish a result. New claims and rules still require Lean. [User-written contracts and portable audits](docs/ROADMAP.md) are future work. There is no packaged release.
 
 [Documentation](docs/README.md) · [Replay a decision](docs/REPLAY.md) · [Core](docs/CORE.md) · [Language](docs/LANGUAGE.md) · [Validation](docs/VALIDATION.md)
 
@@ -48,17 +48,29 @@ python3 tools/replay.py reader17 examples/repair.ent
 
 Both repairs establish `Reader.GlobalBytes` and exit with code 0. Add `--json` to compare their dependencies and axioms.
 
-## What we know
+## Check a compiled function
 
-- **Proved in Lean.** We characterized when [lower and upper bounds](docs/SEMANTICS.md#what-the-bounds-determine) force a decision. We replayed original [Qristal theorems](docs/QRISTAL.md#theorem-reuse-in-001) for a fixed graph and a modeled exposure. A sensor example uses the same agreement rule without QR imports.
-- **Measured in Wasm.** A compiled field product agreed with a polynomial reference on all 65,536 byte pairs. Changing one byte of exported memory changed one answer while the module bytes stayed identical.
-- **Open.** The [lookup proof](docs/MEASUREMENTS.md#two-views-of-the-lookup) assumes an intact table in a mathematical memory. Decoding the actual module, proving the execution contract and connecting a production caller each need further evidence.
+```sh
+python3 tools/replay.py product examples/product.ent
+```
+
+The [seven steps](examples/product.ent) start from a fixed 903-byte Wasm module. For every pair of i32 inputs the function multiplies their low bytes modulo 0x11D, returns normally and leaves memory unchanged in the [modeled execution](docs/TARGET.md). The 17-page memory must contain the right table at each call. A host write can change `product(1, 1)` from 1 to 0 without changing the module. To check a file as well, add `--artifact path/to/product.wasm`.
+
+## What else can a plan establish?
+
+| Question | Checked result |
+| --- | --- |
+| Can different hidden states yield the same answer? | [Binary certificates](docs/SEMANTICS.md#binary-certificates) prove one output, two competing outputs or no solution for a specified affine system |
+| When may a paused computation publish? | [Finite protocol](docs/SEMANTICS.md#publication-safety) proves safety over all finite traces of two jobs and one epoch change. A stale report breaks a weaker guard |
+| Which results transfer to existing work? | [Qristal proofs](docs/QRISTAL.md) supply graph optimality and a modeled recovery result. A [sensor plan](examples/sensor.ent) shares the projection rule without QR imports |
+
+The [validation record](docs/VALIDATION.md) separates these proofs from finite measurements and rejected plans. The [Rust translation trials](docs/SOURCE.md), production caller and camera model leave additional obligations open.
 
 Run `sh tools/check.sh` for the local checks. With Python alone, `python3 experiments/finite.py` compares exhaustive solutions with binary certificates and counts disagreements between individually unique branches. See the [study instructions](experiments/README.md) for optional inputs.
 
 ## Trust boundary
 
-The submitted plan is the only untrusted input. The reviewer selects a [goal and rule set](review/challenges.toml) and approves a [source lock](review/inputs.toml) independently of that plan. You must trust the host, launcher, auditor, reviewed sources and installed Lean 4.36.0 toolchain. See [security and trust](SECURITY.md) for the exact checks and limitations.
+Treat the submitted plan and any supplied artifact bytes as untrusted. The reviewer selects a [goal and rule set](review/challenges.toml) and approves a [source lock](review/inputs.toml) independently of that plan. You must trust the host, launcher, auditor, reviewed sources and installed Lean 4.36.0 toolchain. See [security and trust](SECURITY.md) for the exact checks and limitations.
 
 ## Why a language?
 
