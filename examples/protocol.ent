@@ -1,0 +1,11 @@
+target protocol;
+derive start using initial;
+derive step using closed;
+derive output using safe;
+derive safeState using induct(start, step, output);
+derive issued using canIssue;
+derive seen using feasible;
+derive absent using noRival;
+derive payload using exclude(seen, absent);
+derive result using release(safeState, issued, payload);
+conclude result;

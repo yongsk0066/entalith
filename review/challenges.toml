@@ -145,3 +145,23 @@ universes = []
 arguments = ["Graph.Edges", "Graph.Vertices", "Graph.balanceLaw", "Graph.test", "Graph.cycle", "Graph.allVertices"]
 premises = ["Graph.NetOK"]
 result = "Graph.Balanced"
+
+[protocol]
+module = "proofs.Publication"
+goal = "Publication.Release"
+scope = "Two jobs, one exposure change from 17 to 18, all finite traces, safety only"
+[protocol.rules]
+initial = "Publication.startOK"
+closed = "Publication.closed"
+safe = "Publication.permitted"
+induct = "Entalith.Protocol.sound"
+canIssue = "Publication.enabled"
+feasible = "Reader.feasible"
+noRival = "Reader.noRival"
+exclude = "Reader.exclude"
+release = "Publication.release"
+[protocol.bindings.induct]
+universes = [0]
+arguments = ["Publication.State", "Publication.Event", "Publication.protocol", "Publication.certificate"]
+premises = ["Publication.Start", "Publication.Closure", "Publication.Permission"]
+result = "Publication.Safety"

@@ -52,7 +52,7 @@ Start from the existing [lookup models](../review/Layout.lean). First bind the e
 - **S05 complete.** Proved M3 for all three [binary witnesses](SEMANTICS.md#binary-certificates). The [net-flow checker](../library/FlowCertificate.lean) reaches the same graph goal. Physical realization and the concrete accumulator remain open.
 - **S06 complete.** [Typed imports](LANGUAGE.md#reviewed-specializations) resolve closed parameters against independent laws. Changed helpers, wrong substitutions and hidden dependencies fail.
 - **S07.** Attempt hax Lean, hax F* and Anneal on the same contract. Record unsupported features and remaining assumptions. Compare a Why3 translation and a Loom local rule on one common bounded computation. Document any blocker and keep only routes that meet the [adoption test](RESEARCH.md#backend-adoption). No adapter is mandatory.
-- **S08.** Replay initial containment, successor closure and safety for one finite protocol. Refuse to widen the job count or infer liveness.
+- **S08 complete.** [Finite publication safety](SEMANTICS.md#publication-safety) covers exactly two jobs, a single epoch advance and all finite traces. Separate counterexamples refute silent widening and unconditional progress.
 
 **Exit test.** Require an actual checked target, a rejected bad representation or prestate, a successful binary witness of each kind and a replayed finite invariant. A wrapper supports a claim about that wrapper only. Logs and exhaustive tests cannot replace a target proof. Narrow the target if blocked and publish the excluded behavior.
 

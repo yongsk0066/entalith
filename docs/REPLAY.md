@@ -67,6 +67,7 @@ Try replacing `using right` with `using later` in a copy. The proposed theorem a
 | `unique` | [unique](../examples/unique.ent) | All solutions project to 00 and at least one exists |
 | `ambiguous` | [ambiguous](../examples/ambiguous.ent) | Two solutions have different projections |
 | `inconsistent` | [inconsistent](../examples/inconsistent.ent) | The equations have no solution |
+| `protocol` | [protocol](../examples/protocol.ent) | [Two-job publication](SEMANTICS.md#publication-safety) is possible and every issued byte is justified |
 | `net` | [net](../examples/net.ent) | The graph goal via a checked vertex enumeration and mathematical net flow |
 | `graph` | [graph](../examples/graph.ent) | Optimality and an exact gap on a fixed two-edge cycle using Qristal |
 | `qristal17` | [upstream](../examples/upstream.ent) | The exposure 17 result through Qristal's geometry cover theorem |

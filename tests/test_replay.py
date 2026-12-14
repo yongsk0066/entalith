@@ -107,6 +107,24 @@ class ReviewTests(unittest.TestCase):
 
 
 class ReplayTests(unittest.TestCase):
+    def protocol_cases(self, case):
+        plan = example("protocol")
+        case("protocol", "protocol", plan)
+        case("three-jobs", "protocol", plan, 1, "expected Publication.ThreeJobs",
+             override={"goal": "Publication.ThreeJobs"})
+        case("progress", "protocol", plan, 1, "expected Publication.Progress",
+             override={"goal": "Publication.Progress"})
+        case("step-for-start", "protocol", plan.replace("start, step", "step, start"),
+             1, "requires Publication.Start")
+        case("no-closure", "protocol", "target protocol;\nderive start using initial;\n"
+             "derive result using induct(start);\nconclude result;",
+             2, "induct.closed requires Publication.Closure")
+        case("no-permission", "protocol", plan.replace("derive output using safe;\n", "")
+             .replace("step, output)", "step)"), 2, "induct.adequate requires Publication.Permission")
+        case("no-payload", "protocol", plan.split("derive seen")[0] +
+             "derive result using release(safeState, issued);\nconclude result;",
+             2, "release.payload requires Reader.GlobalBytes")
+
     def binding_cases(self, case, review):
         for name in ("unique", "ambiguous", "inconsistent"):
             case(name, name, example(name))
@@ -225,6 +243,7 @@ class ReplayTests(unittest.TestCase):
         case("layout", "layout", example("layout"))
         self.product_cases(case, review)
         self.binding_cases(case, review)
+        self.protocol_cases(case)
         case("bounds-alone", "layout", example("layout").replace(
             "derive lookup using whenIntact;\n", "").replace("addresses, lookup", "addresses"),
             2, "combine.contents requires Layout.Preserves")
@@ -304,14 +323,15 @@ class ReplayTests(unittest.TestCase):
             case("upstream", "qristal17", example("upstream"))
 
         with tempfile.TemporaryDirectory(prefix="entalith test ") as tmp:
-            fixtures = ["tests/Adversarial.lean", "tests/Product.lean", "tests/Binary.lean"]
+            fixtures = ["tests/Adversarial.lean", "tests/Product.lean", "tests/Binary.lean", "tests/Protocol.lean"]
             test_sources = {path: (ROOT / path).read_bytes() for path in fixtures}
             test_review = replace(review, sources={**review.sources, **test_sources})
             ws = Workspace(test_review, Path(tmp), CHECKOUT)
             ws.stage("tests.Product")
+            ws.stage("tests.Protocol")
             ws.stage("tests.Binary", main=True)
             oracle = call([ws.lean, "-DautoImplicit=false", "-DwarningAsError=true",
-                           "--run", "tests/Binary.lean"], ws.work, ws.env)
+                           "--run", "tests/Binary.lean", "tests/Protocol.lean"], ws.work, ws.env)
             affine_oracle.check(oracle.decode())
             requests = [req for _, req, _, _ in cases]
             reports = ws.replay(requests)
@@ -328,6 +348,7 @@ class ReplayTests(unittest.TestCase):
                     names.update(binding["premises"])
                     names.add(binding["result"])
             names.update({"Reader.noUniqueAt18", "Layout.withoutIntegrity",
+                          "Publication.exactSet", "Publication.noProgress", "Publication.pendingThird",
                           "Product.wrongPolynomial", "Product.changedTable", "Product.badPrestate",
                           "Entalith.Projection.forced_unique_iff",
                           "Entalith.Projection.forced_conflict_iff",
@@ -358,7 +379,7 @@ class ReplayTests(unittest.TestCase):
                 self.assertIn(reason, report.get("reason", ""))
                 if not code:
                     expected = {"graph": ["propext", "Quot.sound"], "layout": ["propext"]}
-                    if report["target"] in {"product", "unique", "ambiguous", "inconsistent", "net"}:
+                    if report["target"] in {"product", "unique", "ambiguous", "inconsistent", "net", "protocol"}:
                         expected[name] = ["propext", "Quot.sound"]
                     self.assertEqual(report["axioms"], expected.get(name, []))
                     self.assertIn(report["goal"], report["statement"])
@@ -374,6 +395,12 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(by_name["hidden-argument"]["path"],
                          ["Adversarial.hiddenInput", "Adversarial.retainedLaw"])
         self.assertIn("Adversarial.cleanInput", by_name["clean-argument"]["dependencies"])
+        protocol = by_name["protocol"]
+        self.assertEqual(protocol["imports"][0]["binding"]["universes"], [0])
+        for dep in ["Entalith.Protocol.sound", "Entalith.Core.Holds.discharge",
+                    "Publication.certificate", "Reader.exclude"]:
+            self.assertIn(dep, protocol["dependencies"])
+            self.assertNotIn(dep, protocol["statement"])
         self.assertNotIn("matched_image", by_name["product"])
         self.assertEqual(by_name["match"]["matched_image"], "Product.image")
         self.assertEqual(by_name["match"]["artifact_bytes"], 903)
@@ -427,7 +454,7 @@ class ReplayTests(unittest.TestCase):
             self.assertEqual(by_name["upstream"]["statement"], by_name["covered"]["statement"])
         print(f"{len(reports)} replay cases", sorted(Counter(r["code"] for r in reports).items()))
         for label in ("hand", "direct", "repair", "covered", "upstream", "paused", "loose",
-                      "conflict", "sensor", "layout", "product", "unique", "ambiguous", "inconsistent", "graph", "net"):
+                      "conflict", "sensor", "layout", "product", "unique", "ambiguous", "inconsistent", "graph", "net", "protocol"):
             if label in by_name:
                 row = by_name[label]
                 print(label, *(len(row[k]) for k in ("used", "statement", "dependencies")),

@@ -47,8 +47,8 @@ private def lawMatches (env : Environment) (law : Expr) (expected : Name) : Bool
   return info.type == .sort .zero && info.levelParams.isEmpty && info.value == law
 
 private def parameter (env : Environment) (dom : Expr) (arg : Name) : Bool := Id.run do
-  let some (.defnInfo info) := env.find? arg | return false
-  unless info.levelParams.isEmpty do return false
+  let some info := env.find? arg | return false
+  unless info.levelParams.isEmpty && (info matches .defnInfo _ | .inductInfo _) do return false
   -- Even a proof stored as a def must come through a premise.
   let .ok kind := Kernel.check env {} dom | return false
   let .ok false := Kernel.isDefEq env {} kind (.sort .zero) | return false

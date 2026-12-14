@@ -115,6 +115,20 @@ python3 tools/replay.py inconsistent examples/inconsistent.ent
 
 A [control](../tests/Binary.lean) restricts the physical set to 100. Every physical assignment then satisfies the relaxed equations, even though two physical outputs are impossible. The numbers 17–19 identify toy branches. They carry no implicit transfer to camera exposures. The [independent oracle](../tests/affine_oracle.py) checks each candidate in the smaller [finite study](MEASUREMENTS.md) by enumerating assignments. General soundness leaves completeness and efficient witness generation open.
 
+## Publication safety
+
+A report for the right job arrives late, after the exposure changed from 17 to 18. The left job already reported 00 for 18. Accepting the earlier right report would incorrectly allow 00. The [protocol](../review/Protocol.lean) discards that report. The [mutated transition](../tests/Protocol.lean) accepts it and reaches an unsafe state in four events.
+
+```sh
+python3 tools/replay.py protocol examples/protocol.ent
+```
+
+**Proved in Lean 4.36.0** with `propext` and `Quot.sound`. The [reviewed goal](../review/Publication.lean) requires an actual path to issuance and safety for every finite path. An issued state must carry both reports for exposure 17. At least one word must be feasible at that exposure, and every feasible word must parse to 00. The [final proof](../proofs/Publication.lean) supplies the reader result separately from the state invariant. The model permits one advance from 17 to 18, never the reverse. At 18 the reports conflict. A pause prevents issuing even when both reports are available.
+
+The [general rule](../library/Protocol.lean) takes proven covers of the state and event types. It checks containment of every initial state, closure under every event from every invariant state, and permission at every invariant state. Induction over reachability supplies the invariant to the safety rule through `Holds.discharge`. This places no bound on the number of steps. The goal does not mention a proposed enumeration or invariant.
+
+The [fixture](../proofs/Protocol.lean) covers 54 states and 9 events. The invariant admits 17 states. All 17 have constructive paths, including one issued state. The remaining 37 are unreachable. An indefinitely idle execution refutes unconditional progress. Reusing the guard while adding a third job permits issuance with that job pending. The stronger claims are refuted in Lean and rejected as alternate replay goals. Concrete scheduling, host ordering, repeated epochs and fairness remain outside the proof.
+
 ## Numerical and temporal extensions
 
 For approximations with errors $\epsilon$ and $\delta$, a downstream function with Lipschitz constant K gives a combined bound $\delta + K\epsilon$ only on a domain containing the exact and approximated intermediate values. State the norm, units, rounding and exceptional behavior. The first numerical target is a bounded rational or fixed-point sampler. IEEE arithmetic needs its own refinement.

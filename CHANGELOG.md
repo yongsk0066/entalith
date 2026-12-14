@@ -18,3 +18,4 @@
 - Proved a contract for the measured Wasm product export from its exact bytes, including initialization, execution and a separate polynomial long-division proof. Added optional kernel comparison with a supplied file and negative controls.
 - Added general GF(2) certificate soundness, three affine examples and a checked net-flow route to the original graph goal. Compared all 26,624 tiny binary witness candidates with independent enumeration.
 - Added review schema 2 for typed specialization with explicit premises, independent result definitions and a trace of actual substitutions. Check the dependencies of substituted data even when a theorem ignores them.
+- Added finite invariant replay with checked state and event coverage. Tied a two-job protocol to the reader goal, characterized its reachable set and refuted stale-report acceptance, extra jobs and unconditional progress.

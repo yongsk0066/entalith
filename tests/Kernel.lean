@@ -54,6 +54,16 @@ def main (args : List String) : IO Unit := do
   for name in roots do checkAxioms env name
   IO.println s!"axiom cross-check: {roots.length} declarations"
 
+  -- Recheck named controls too, including counterexamples that the positive
+  -- plans cannot use. Keep deliberately bad declarations out of this replay.
+  let regular := roots.toArray.filter fun n => !(`Adversarial).isPrefixOf n
+  let .ok checked := dependencies env regular |
+    throw (IO.userError "failed to collect control dependencies")
+  unless (forbiddenAxioms checked).isEmpty do
+    throw (IO.userError "unapproved control axioms")
+  let _ ← replayClosure checked
+  IO.println s!"control replay: {regular.size} roots, {checked.size} declarations"
+
   let .ok deps := dependencies env #[`Reader.GlobalBytes, `Reader.left] |
     throw (IO.userError "missing test dependencies")
   let kernel ← replayClosure deps
