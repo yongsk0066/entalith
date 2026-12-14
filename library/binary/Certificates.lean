@@ -105,16 +105,37 @@ theorem contradiction_sound (s : System m n k) (w : Contradiction m n)
   rw [← hx, ← dot_combine, equal rows, dot_zero] at one
   cases one
 
-def factor (p : Vec k) : Checker (System m n k) (Factor m n k)
-    (fun s => Unique s.feasible s.output p) :=
-  ⟨fun s w => checkFactor s p w, fun s w h => (factor_sound s p w h).2⟩
+/-- A reviewed branch and ordered column names determine the positions
+    unambiguously. This statement does not mention the proposed witness. -/
+def Identified (expected : Index n) (s : System m n k) : Prop :=
+  s.index.branch = expected.branch ∧
+  ∀ i j, s.index.column i = expected.column j ↔ i = j
 
-def direction : Checker (System m n k) (Direction n)
-    (fun s => Conflict s.feasible s.output) :=
-  ⟨checkDirection, fun s w h => (direction_sound s w h).2⟩
+/-- Keep the public index in the conclusion. Matching the system to the
+    witness alone would allow both to be relabeled together. -/
+def indexed {W : Type} (expected : Index n) (index : W → Index n)
+    (spec : System m n k → Prop) (test : System m n k → W → Bool)
+    (sound : ∀ s w, test s w = true → s.index = index w ∧ spec s) :
+    Checker (System m n k) W (fun s => Identified expected s ∧ spec s) where
+  check s w := matchesIndex expected (index w) && test s w
+  sound s w ok := by
+    obtain ⟨pinned, accepted⟩ := Bool.and_eq_true_iff.mp ok
+    obtain ⟨sameIndex, result⟩ := sound s w accepted
+    have identity := (index_eq pinned).trans sameIndex.symm
+    refine ⟨?_, result⟩
+    rw [identity]
+    exact ⟨rfl, fun i j => ⟨s.distinct i j, congrArg s.index.column⟩⟩
 
-def contradiction : Checker (System m n k) (Contradiction m n)
-    (fun s => ¬ ExistsIn s.feasible) :=
-  ⟨checkContradiction, fun s w h => (contradiction_sound s w h).2⟩
+def factor (expected : Index n) (p : Vec k) : Checker (System m n k) (Factor m n k)
+    (fun s => Identified expected s ∧ Unique s.feasible s.output p) :=
+  indexed expected Factor.index _ (fun s => checkFactor s p) (fun s => factor_sound s p)
+
+def direction (expected : Index n) : Checker (System m n k) (Direction n)
+    (fun s => Identified expected s ∧ Conflict s.feasible s.output) :=
+  indexed expected Direction.index _ checkDirection direction_sound
+
+def contradiction (expected : Index n) : Checker (System m n k) (Contradiction m n)
+    (fun s => Identified expected s ∧ ¬ ExistsIn s.feasible) :=
+  indexed expected Contradiction.index _ checkContradiction contradiction_sound
 
 end Entalith.Binary

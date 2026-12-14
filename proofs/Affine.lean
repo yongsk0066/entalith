@@ -8,9 +8,9 @@ abbrev FactorData := Factor 2 3 2
 abbrev DirectionData := Direction 3
 abbrev ContradictionData := Contradiction 2 3
 
-def factorCheck : Checker Subject FactorData uniqueOutput := factor zero
-def directionCheck : Checker Subject DirectionData twoOutputs := direction
-def contradictionCheck : Checker Subject ContradictionData noInput := contradiction
+def factorCheck : Checker Subject FactorData uniqueOutput := factor (columns 17) zero
+def directionCheck : Checker Subject DirectionData twoOutputs := direction (columns 18)
+def contradictionCheck : Checker Subject ContradictionData noInput := contradiction (columns 19)
 
 def combination : FactorData :=
   ⟨⟨17, Fin.val⟩, bits 1, fun i => if i.val = 0 then bits 3 else bits 2⟩

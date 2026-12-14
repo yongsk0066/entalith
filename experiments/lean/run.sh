@@ -7,8 +7,8 @@ export GIT_NO_REPLACE_OBJECTS=1
 git -C "$src" cat-file -e "$rev^{commit}"
 mkdir "$out"
 cp experiments/lean/Bridge.lean "$out/"
-mkdir "$out/library"
-cp library/Flow.lean "$out/library/"
+mkdir -p "$out/adapters/qristal"
+cp adapters/qristal/Flow.lean "$out/adapters/qristal/"
 cd "$out"
 export LEAN_PATH=.
 git -C "$src" show "$rev:formal/lean4/lean-toolchain" > lean-toolchain
@@ -18,7 +18,7 @@ for module in GraphFace Recovery; do
     git -C "$src" show "$rev:formal/lean4/$module.lean" > "$module.lean"
     lean -o "$module.olean" "$module.lean"
 done
-lean -DwarningAsError=true -o library/Flow.olean library/Flow.lean
+lean -DwarningAsError=true -o adapters/qristal/Flow.olean adapters/qristal/Flow.lean
 lean -DwarningAsError=true Bridge.lean > audit.txt || { cat audit.txt; exit 1; }
 cat audit.txt
 python3 - <<'PY'

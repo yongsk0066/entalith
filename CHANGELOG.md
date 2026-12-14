@@ -20,6 +20,7 @@
 - Added general GF(2) certificate soundness, three affine examples and a checked net-flow route to the original graph goal. Compared all 26,624 tiny binary witness candidates with independent enumeration.
 - Compare an optional artifact against the goal before parsing the plan. Test the CLI with real files and recheck a changed theorem body in a fresh kernel.
 - Added review schema 2 for typed specialization with explicit premises, independent result definitions and a trace of actual substitutions. Check the dependencies of substituted data even when a theorem ignores them.
+- Retained the reviewed branch and column mapping in all three affine results. Moved Qristal flow lemmas outside the shared library and enforce the import boundary in tests.
 - Compared one bounded state update and its error policy in direct Lean, reconstructed plans, WhyML with Z3 and Loom. Checked local correspondence and recorded the assumptions of each route.
 - Added finite invariant replay with checked state and event coverage. Checked actual report values, freshness and coverage of the reader's permitted words. Characterized all reachable states and refuted weaker guards, extra jobs and unconditional progress.
 - Unified the auditor and decoder byte encoding. Proved injectivity, length preservation and agreement of sequential and indexed reads.

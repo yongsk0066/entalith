@@ -1,6 +1,6 @@
 import Entalith
 import review.Graph
-import library.Flow
+import adapters.qristal.Flow
 
 namespace Graph
 open Qristal.GraphFace Entalith.Core Entalith.Flow

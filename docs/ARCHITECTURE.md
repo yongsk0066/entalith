@@ -24,8 +24,9 @@ reviewer selects challenge + source lock
 | --- | --- |
 | [Core](CORE.md) | Claims and their implications, bridges and reconstruction. Only Lean's implicit Init and local Core modules enter the library |
 | [Encoding](../encoding/Octets.lean) | One checked byte representation for the auditor, decoder and table reads. Depends only on Init |
-| [Projection](../library/Projection.lean), [intervals](../library/Intervals.lean) and [flow](../library/Flow.lean) | Domain laws. Flow alone imports Qristal in this layer |
-| [Binary](../library/binary/Certificates.lean), [flow](../library/FlowCertificate.lean) and [invariants](../library/Protocol.lean) | Sound checks over separate models. The first two instantiate [one certificate rule](../library/Certificate.lean). The third discharges safety by induction |
+| [Projection](../library/Projection.lean) and [intervals](../library/Intervals.lean) | Domain laws independent of the application and its checkout |
+| [Qristal flow](../adapters/qristal/Flow.lean) | A separate integration layer relates a mathematical net flow to the upstream balance predicate |
+| [Binary](../library/binary/Certificates.lean), [flow](../adapters/qristal/FlowCertificate.lean) and [invariants](../library/Protocol.lean) | Sound checks over separate models. The first two instantiate [one certificate rule](../library/Certificate.lean). The third discharges safety by induction |
 | [Wasm](../library/wasm/Machine.lean) and [polynomials](../library/Polynomial.lean) | Executable instructions and arithmetic with independent meanings. The [product proof](../proofs/Product.lean) connects them through the actual table |
 | [Review](../review/challenges.toml) | Independently selected roots, models, rule names and scope. [Proofs](../proofs/Reader.lean) supply the registered theorems |
 | [Launcher](../tools/replay.py) | Match the source digests and Lean revision, build required modules from reviewed bytes and pass a request to Lean |
@@ -40,7 +41,8 @@ Build dependencies and proof dependencies differ. The launcher checks the whole 
 ```text
 Entalith/Core/  Claims, bridges and rules built on Lean Init
 encoding/       Target-independent byte operations and uniqueness proofs
-library/        Projection laws, binary and flow certificates, protocols, Wasm and arithmetic
+library/        Projection laws, binary certificates, protocols, Wasm and arithmetic
+adapters/       Qristal-specific net flow, balance and witness checking
 review/         Reviewer-owned models, goals, source digests (inputs.toml) and rule tables
 proofs/         Theorems for the models in review/, independent of the plan parser
 audit/          Data-only .ent reader, specialization, assembly, dependency traversal and kernel replay
@@ -50,7 +52,7 @@ tests/          Core counterexamples, policy controls and end-to-end replay test
 experiments/    Reproducible finite-model, Rust MIR/Wasm, Why3 and Loom research studies
 ```
 
-The [layer test](../tests/test_replay.py) compares every local Lean header in the six implementation directories with the lock and the launcher's view of its imports. [Lean's parser](../tests/Imports.lean) reads the headers without loading upstream modules. Core depends only on itself and Init. Library modules cannot import review models or application proofs. Review models cannot import proofs. The auditor can use Lean, its standard library and the shared byte encoding but cannot import a target. Proofs have no dependency on the auditor. These checks constrain source organization. The fresh kernel separately checks proof dependencies.
+The [layer test](../tests/test_replay.py) compares every local Lean header in the seven implementation directories with the lock and the launcher's view of its imports. [Lean's parser](../tests/Imports.lean) reads the headers without loading upstream modules. Core depends only on itself and Init. Library modules cannot import adapters, upstream declarations, review models or application proofs. The Qristal adapter may import upstream modules and shared libraries. Its declarations remain part of any proof using them. Review models cannot import proofs. The auditor can use Lean, its standard library and the shared byte encoding but cannot import a target. Proofs have no dependency on the auditor. These checks constrain source organization. The fresh kernel separately checks proof dependencies.
 
 ## Three connections
 
@@ -89,11 +91,11 @@ Search can fail, race or use a different solver without changing a goal. An audi
 | Core in Lean/Std | Typed propositions, implication, restriction, composition and transfer | Imports no parser, solver, target or application |
 | Semantic libraries | Core plus an explicit domain model, returning laws and checked rules | Each law names its subject and interpretation. No CLI decisions in a proof |
 | Frontend | Restricted source and approved signatures to a typed goal, import obligations and source map | No implicit choice of semantics, hidden imports or weakening by proof hints |
-| Planner and adapters | A goal to alternative derivations, candidate leaves and diagnostics | May be discarded completely after packaging |
+| Planner and optional search backends | A goal to alternative derivations, candidate leaves and diagnostics | May be discarded completely after packaging |
 | Replay | Approved environment, challenge and a bounded derivation to a reconstructed theorem or error | Resolve references afresh. Every rule and checked witness is applied at its actual type |
 | Policy and CLI | Theorem, dependency audit, scope, target and policy to a decision and explanation | No authority to manufacture a theorem or hide an assumption |
 
-Arrows into Core are imports by its consumers. The execution model for a target belongs in its library. That library can depend on another reviewed theory. Keep the total dependency closure visible. Start with these interfaces inside a small workspace, isolate the Core build and the auditor, and split packages only for real dependency boundaries.
+Arrows into Core are imports by its consumers. The execution model for a target belongs in its library. Keep dependencies on an application in an integration module. The reviewed graph states its goal directly with the upstream definitions, independently of the net-flow adapter. Keep the total dependency closure visible. Start with these interfaces inside a small workspace, isolate the Core build and the auditor, and split packages only for real dependency boundaries.
 
 ### Rules and joins
 
@@ -152,7 +154,7 @@ Only the first profile is implemented. Its name denotes an allowlist. It does no
 | --- | --- | --- |
 | M1 | Compose implications under explicit assumptions | [Entails.trans and entailment_sound](../Entalith/Core/Claim.lean), used for scope in the split |
 | M2 | Transfer guarantees through a covering, preserving relation | [Bridge.trans and bridge_sound](../Entalith/Core/Bridge.lean), exercised by the graph transfer |
-| M3 | Prove soundness for each witness checker | [Three GF(2) theorems](SEMANTICS.md#binary-certificates) at arbitrary dimensions and [net flow](../library/FlowCertificate.lean) with a complete vertex enumeration |
+| M3 | Prove soundness for each witness checker | [Three GF(2) theorems](SEMANTICS.md#binary-certificates) at arbitrary dimensions and [net flow](../adapters/qristal/FlowCertificate.lean) with a complete vertex enumeration |
 | M4 | Restrict scope and discharge assumptions explicitly | [Restriction and discharge](CORE.md#checked-interfaces) proved. [Closed level-zero specialization](LANGUAGE.md#reviewed-specializations) implemented. Arbitrary user substitutions remain open |
 | M5 | Derive an execution contract from generated conditions | [Product-specific execution](TARGET.md) proved by symbolic evaluation. A reusable evaluator proof or VC generator remains open |
 | M6 | Compose quantitative bounds on a common domain | Proposed |

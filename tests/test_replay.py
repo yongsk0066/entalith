@@ -64,9 +64,11 @@ class ReviewTests(unittest.TestCase):
         allowed = {
             "Entalith": {"Entalith", "Init"},
             "encoding": {"encoding", "Init"},
-            "library": {"Entalith", "encoding", "library", "Init", "Std", *upstream},
+            "library": {"Entalith", "encoding", "library", "Init", "Std"},
+            "adapters": {"Entalith", "encoding", "library", "adapters", "Init", "Std", *upstream},
             "review": {"Entalith", "encoding", "library", "review", "Init", "Std", *upstream},
-            "proofs": {"Entalith", "encoding", "library", "review", "proofs", "Init", "Std", *upstream},
+            "proofs": {"Entalith", "encoding", "library", "adapters", "review", "proofs",
+                       "Init", "Std", *upstream},
             "audit": {"audit", "encoding", "Init", "Std", "Lean"},
         }
         files = sorted(f for f in review.sources if f.endswith(".lean"))
@@ -107,7 +109,9 @@ class ReviewTests(unittest.TestCase):
                 ("proofs/Reader.lean", "rightAt 17", "rightAt 19"),
                 ("audit/Assemble.lean", "1024", "4096"),
                 ("audit/Resolve.lean", "info.value == law", "true"),
+                ("library/binary/Certificates.lean", "matchesIndex expected (index w)", "true"),
                 ("review/Affine.lean", "x.testBit i.val", "x.testBit (2 - i.val)"),
+                ("review/Affine.lean", "Identified (columns 17)", "Identified (columns 18)"),
                 ("proofs/Affine.lean", "bits 1, bits 7", "bits 1, bits 0"),
                 ("audit/Kernel.lean", "Quot.sound", "Classical.choice"),
             ]:
@@ -519,6 +523,8 @@ class ReplayTests(unittest.TestCase):
             row = by_name[name]
             self.assertEqual(row["imports"], [{"rule": "Entalith.certify", "binding": {
                 **review.challenges[name]["bindings"]["certify"], "universes": []}}])
+            self.assertIn("Entalith.Binary.Identified", row["statement"])
+            self.assertIn("Entalith.Binary.indexed", row["dependencies"])
             self.assertNotIn("Entalith.certify", row["statement"])
             self.assertNotIn("Affine.combination", row["statement"])
             self.assertLessEqual(set(row["imports"][0]["binding"]["arguments"]),

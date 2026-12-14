@@ -26,9 +26,16 @@ def split : Subject :=
 def empty : Subject :=
   {fixed with index := ⟨19, Fin.val⟩, a := rows 3 3, f := rows 3 3}
 
-def uniqueOutput (s : Subject) := Projection.Unique s.feasible s.output zero
-def twoOutputs (s : Subject) := Projection.Conflict s.feasible s.output
-def noInput (s : Subject) := ¬ Projection.ExistsIn s.feasible
+-- The expected labels come from the challenge, independently of the
+-- matrices and candidate witnesses.
+def columns (branch : Nat) : Index 3 := ⟨branch, Fin.val⟩
+
+def uniqueOutput (s : Subject) :=
+  Identified (columns 17) s ∧ Projection.Unique s.feasible s.output zero
+def twoOutputs (s : Subject) :=
+  Identified (columns 18) s ∧ Projection.Conflict s.feasible s.output
+def noInput (s : Subject) :=
+  Identified (columns 19) s ∧ ¬ Projection.ExistsIn s.feasible
 
 def Fixed : Prop := uniqueOutput fixed
 def Split : Prop := twoOutputs split

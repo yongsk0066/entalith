@@ -14,7 +14,7 @@ sh tools/check.sh --individual --report "$work/local.json"
 sh tools/check.sh --qristal "$q" --individual --report "$work/full.json"
 ```
 
-The [review lock](../review/inputs.toml) has SHA-256 `332c2178d1823f5d07e92059d410e5cfa037386f534296fada883b769868bcdf`. It covers 58 local inputs, including 53 Lean modules. The [registry](../review/challenges.toml) contains 14 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
+The [review lock](../review/inputs.toml) has SHA-256 `2778f6ce7e87c8080755d042ed0990758efeab7cfe8c4cda60e216fab0bd7b21`. It covers 58 local inputs, including 53 Lean modules. The [registry](../review/challenges.toml) contains 14 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
 
 [The runner](../tools/check.sh) builds the library, checks [Core controls](../tests/Core.lean), replays Core with `leanchecker --fresh` and runs the suite. The launcher compiles the remaining reviewed modules on demand. The suite replays the relevant declarations in fresh kernels and checks the CLI in separate processes. The local run checks 16 public examples and the full run checks 19. Both add five `--artifact` invocations using real files, including the text output for a match and a mismatch. We also extracted [Core alone](CORE.md#build-and-check) from the committed tree, built it and repeated its checks. The Core sources are identical to the 0.0.1 baseline. No adjacent application tree or extra Lake package is needed.
 
@@ -36,7 +36,7 @@ Each row gives the file, the requested proposition, decision, applied rules, dec
 
 | Plan | Goal | Decision | Rules | Statement | Total | Axioms |
 | --- | --- | --- | ---: | ---: | ---: | --- |
-| [ambiguous](../examples/ambiguous.ent) | `Affine.Split` | Accepted | 2 | 442 | 533 | propext, Quot.sound |
+| [ambiguous](../examples/ambiguous.ent) | `Affine.Split` | Accepted | 2 | 445 | 536 | propext, Quot.sound |
 | [bounded](../examples/bounded.ent) | `Bounded.Valid` | Accepted | 3 | 159 | 368 | propext |
 | [bounded_direct](../examples/bounded_direct.ent) | `Bounded.Valid` | Accepted | 1 | 159 | 375 | propext |
 | [conflict](../examples/conflict.ent) | `Reader.Ambiguous` | Accepted | 1 | 38 | 94 | None |
@@ -44,7 +44,7 @@ Each row gives the file, the requested proposition, decision, applied rules, dec
 | [direct](../examples/direct.ent) | `Reader.GlobalBytes` | Accepted | 3 | 35 | 110 | None |
 | [graph](../examples/graph.ent) | `Graph.Minimum` | Accepted | 3 | 153 | 1,650 | propext, Quot.sound |
 | [hand](../examples/hand.ent) | `Reader.GlobalBytes` | Accepted | 1 | 35 | 46 | None |
-| [inconsistent](../examples/inconsistent.ent) | `Affine.Empty` | Accepted | 2 | 439 | 525 | propext, Quot.sound |
+| [inconsistent](../examples/inconsistent.ent) | `Affine.Empty` | Accepted | 2 | 442 | 528 | propext, Quot.sound |
 | [layout](../examples/layout.ent) | `Layout.Agreement` | Accepted | 4 | 349 | 392 | propext |
 | [loose](../examples/loose.ent) | `Reader.BoundsLimit` | Accepted | 6 | 40 | 154 | None |
 | [net](../examples/net.ent) | `Graph.Minimum` | Accepted | 4 | 153 | 1,678 | propext, Quot.sound |
@@ -53,7 +53,7 @@ Each row gives the file, the requested proposition, decision, applied rules, dec
 | [protocol](../examples/protocol.ent) | `Publication.Release` | Accepted | 14 | 509 | 846 | propext, Quot.sound |
 | [repair](../examples/repair.ent) | `Reader.GlobalBytes` | Accepted | 5 | 35 | 122 | None |
 | [sensor](../examples/sensor.ent) | `Sensor.Status` | Accepted | 3 | 114 | 211 | None |
-| [unique](../examples/unique.ent) | `Affine.Fixed` | Accepted | 2 | 447 | 536 | propext, Quot.sound |
+| [unique](../examples/unique.ent) | `Affine.Fixed` | Accepted | 2 | 451 | 540 | propext, Quot.sound |
 | [upstream](../examples/upstream.ent) | `Reader.GlobalBytes` | Accepted | 7 | 35 | 159 | None |
 
 The five completed reader routes share exactly the same statement dependency set. The two graph plans share another, as do the two bounded plans. The direct reader proof still has the smallest closure for that goal. A new [authoring study](RESEARCH.md#authoring-and-repair) must compare the work of making a change as well as the final proof.
@@ -69,14 +69,14 @@ The full suite adds three upstream successes, a changed graph and a missing net-
 
 - **Artifact.** Two isolated builds matched the [MIR and Wasm inventory](MEASUREMENTS.md#two-views-of-the-lookup). The command with `--artifact` accepted the rebuilt file and rejected separate low-bit changes at byte offsets 63 and 135. The original image matched even with an empty, unfinished or malformed plan. The first two plans stayed open and the third remained invalid. The original with the arithmetic premise removed left `contract.field` open. A changed image produced a rejection in all four cases. The [Lean controls](../tests/Product.lean) distinguish a malformed program, a different valid table, an invalid prestate, exhaustion and a trap. [Two header changes](TARGET.md#which-changes-matter) alter instantiation even though both files still decode successfully. The unedited instance supports memory growth. [Encoding proofs](../encoding/Octets.lean) check injectivity and indexing separately.
 - **Arithmetic.** The [host probe](../experiments/wasm/check.mjs) agreed on 65,536 byte pairs. The wrong polynomial changed 63,232 results. Flipping the first exponent bit changed one, and restoration eliminated that difference. The [initializer study](../proofs/Initializer.lean) separately establishes the mathematical loop bound and checks the modeled writes. Neither fixture supplies a premise of the product theorem.
-- **Certificates.** The [Python oracle](../tests/affine_oracle.py) and [Lean checks](../tests/Binary.lean) agreed on the acceptance bit of every one of 26,624 candidates across 512 systems. There were 266 unique, 78 ambiguous and 168 inconsistent systems. Tests also change the branch, column order, witness, factorization and output. A single tight but unbalanced edge has a lowering shift.
+- **Certificates.** The [Python oracle](../tests/affine_oracle.py) and [Lean checks](../tests/Binary.lean) agreed on the acceptance bit of every one of 26,624 candidates across 512 systems. There were 266 unique, 78 ambiguous and 168 inconsistent systems. Tests also change the branch, column order, witness, factorization and output. Relabeling both inputs together still fails the independent index check. A single tight but unbalanced edge has a lowering shift.
 - **Substitution.** Rebinding the input, changing a witness type, changing a law or level and binding a proof directly in a data slot all fail. A record with a valid proof field passes. Replacing that field with a forbidden dependency fails. Even an ignored parameter exposes its retained axiom. Replacing a helper, instruction or transition under its original name breaks its source digest. Schema 1 requires its original launcher.
 - **Publication.** Removing closure, permission, either required branch law or coverage leaves an obligation. A static result fails at the publication goal. [Transition controls](../tests/Protocol.lean) refute three weaker guards. The [independent model](../tests/protocol_oracle.py) agrees with all 1,950 transitions and the exact 17 reachable states. An idle trace and a third pending job independently refute stronger goals.
 - **Interpretation.** Both bounded routes fail when asked to prove that errors are impossible. A separate direct proof gives a counterexample. As in the reader split, dropping one branch leaves the join open.
 
 ### Kernel controls
 
-[Boundary tests](../tests/Kernel.lean) cross-checked transitive axiom sets against Lean's `collectAxioms` for 144 named declarations in the full run. Excluding deliberately adversarial declarations, a separate fresh replay covered 127 roots and 3,161 reachable declarations, including the mathematical counterexamples. The kernel rejected a genuine proof of `Reader.Left` submitted at `Reader.GlobalBytes`. Separately, replay failed when the test replaced the body of `Reader.left` with `Reader.right` inside the declaration set and kept the original type. The policy blocked a proof hole, classical choice, unapproved axioms through aliases and opaque definitions, partial and unsafe declarations and native evaluation evidence. The batch environment includes [deliberately bad rules](../tests/Adversarial.lean). Its saved JSON is test output and has no authority to approve a plan.
+[Boundary tests](../tests/Kernel.lean) cross-checked transitive axiom sets against Lean's `collectAxioms` for 144 named declarations in the full run. Excluding deliberately adversarial declarations, a separate fresh replay covered 127 roots and 3,162 reachable declarations, including the mathematical counterexamples. The kernel rejected a genuine proof of `Reader.Left` submitted at `Reader.GlobalBytes`. Separately, replay failed when the test replaced the body of `Reader.left` with `Reader.right` inside the declaration set and kept the original type. The policy blocked a proof hole, classical choice, unapproved axioms through aliases and opaque definitions, partial and unsafe declarations and native evaluation evidence. The batch environment includes [deliberately bad rules](../tests/Adversarial.lean). Its saved JSON is test output and has no authority to approve a plan.
 
 ### A policy change found during review
 

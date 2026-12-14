@@ -25,7 +25,7 @@ git clone https://github.com/yongsk0066/qristal.git "$q"
 git -C "$q" checkout --detach 32a1f7aeb52f8fdc4203a1220038c009104d770a
 ```
 
-Use elan with Lean 4.36.0 installed. [The runner](lean/run.sh) builds both upstream modules and checks [the seven conclusions](lean/Bridge.lean). To repeat the policy control, in a temporary copy replace the `rw` block and `omega` in [the shared flow lemma](../library/Flow.lean) named `split_sum` with `grind only`, retaining the two `simp only` lines. Run again with a fresh output name. Require an unapproved axiom diagnostic for `Classical.choice`.
+Use elan with Lean 4.36.0 installed. [The runner](lean/run.sh) builds both upstream modules and checks [the seven conclusions](lean/Bridge.lean). To repeat the policy control, in a temporary copy replace the `rw` block and `omega` in [the shared flow lemma](../adapters/qristal/Flow.lean) named `split_sum` with `grind only`, retaining the two `simp only` lines. Run again with a fresh output name. Require an unapproved axiom diagnostic for `Classical.choice`.
 
 ```sh
 sh experiments/lean/run.sh "$q" "$work/lean"

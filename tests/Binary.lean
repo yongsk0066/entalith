@@ -30,7 +30,23 @@ example : compose vacuous.mix empty.a = empty.f := by
   exact Finite.of_all (p := fun i => same (compose vacuous.mix empty.a i) (empty.f i))
     (by decide) i |> equal |> (fun eq => congrFun eq j)
 example : plus (mul vacuous.mix empty.b) empty.offset = zero := equal (by decide)
-example : factorCheck.check empty vacuous = false := rfl
+example : checkFactor empty zero vacuous = false := rfl
+
+-- A consistent joint rename passes the mathematics but changes the subject.
+def renamed := {fixed with index := columns 20}
+def other := {combination with index := columns 20}
+example : checkFactor renamed zero other = true := rfl
+example : factorCheck.check renamed other = false := rfl
+
+def shifted : Index 3 := ⟨17, fun i => i.val + 1⟩
+def relabeled : Subject := {fixed with
+  index := shifted
+  distinct := fun _ _ h => Fin.ext (Nat.add_right_cancel h)}
+example : checkFactor relabeled zero {combination with index := shifted} = true := rfl
+example : factorCheck.check relabeled {combination with index := shifted} = false := rfl
+
+example (result : Fixed) (i j : Fin 3) (sameName : fixed.index.column i = j.val) :
+    i = j := (result.1.2 i j).mp sameName
 
 -- A subset of the relaxed assignments need not contain the second witness.
 def physical (x : Vec 3) : Prop := x = bits 1

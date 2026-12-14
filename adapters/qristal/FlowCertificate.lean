@@ -1,4 +1,4 @@
-import library.Flow
+import adapters.qristal.Flow
 import Entalith.Core.Rule
 
 namespace Entalith.Flow

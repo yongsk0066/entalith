@@ -1,6 +1,6 @@
 import review.GraphFlow
 import proofs.Graph
-import library.FlowCertificate
+import adapters.qristal.FlowCertificate
 import library.Certificate
 
 namespace Graph
