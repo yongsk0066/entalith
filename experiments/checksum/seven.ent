@@ -1,0 +1,56 @@
+module Seven;
+import affine;
+contract highBit = unique bits 1 at 1;
+
+-- Keep checksum positions 0, 3, 4, 6, 8, 12 and 15.
+-- Both headers are possible. XORing the seven rows gives payload bit 7.
+branch headerA id 65 inputs 16 {
+  equation 1000101100100000 = 0;
+  equation 0001000101100100 = 1;
+  equation 0000100010110010 = 1;
+  equation 1000100100001100 = 1;
+  equation 1010001001000011 = 0;
+  equation 1000100110001000 = 1;
+  equation 0011000100110001 = 1;
+  project 1000000000000000 xor 0;
+  project 0100000000000000 xor 0;
+  project 0010000000000000 xor 0;
+  project 0001000000000000 xor 0;
+  project 0000100000000000 xor 0;
+  project 0000010000000000 xor 0;
+  project 0000001000000000 xor 0;
+  project 0000000100000000 xor 0;
+  observe 00000001 xor 0;
+}
+
+branch headerB id 66 inputs 16 {
+  equation 1000101100100000 = 1;
+  equation 0001000101100100 = 0;
+  equation 0000100010110010 = 0;
+  equation 1000100100001100 = 0;
+  equation 1010001001000011 = 0;
+  equation 1000100110001000 = 0;
+  equation 0011000100110001 = 0;
+  project 1000000000000000 xor 0;
+  project 0100000000000000 xor 0;
+  project 0010000000000000 xor 0;
+  project 0001000000000000 xor 0;
+  project 0000100000000000 xor 0;
+  project 0000010000000000 xor 0;
+  project 0000001000000000 xor 0;
+  project 0000000100000000 xor 0;
+  observe 00000001 xor 0;
+}
+
+certificate first for headerA at 1 observes 1 {
+  witness 1000101100000000;
+  mix 1111111;
+}
+
+certificate second for headerB at 1 observes 1 {
+  witness 1001001100000000;
+  mix 1111111;
+}
+
+compose result using agree over branches;
+conclude result;

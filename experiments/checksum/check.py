@@ -1,4 +1,4 @@
-"""Check one data-only contract against a finite CRC32 experiment and a lost bit."""
+"""Compare two data-only proofs and a lost-bit failure to a finite CRC32 experiment."""
 from __future__ import annotations
 
 import argparse
@@ -17,6 +17,9 @@ DRIVER = HERE.parents[1] / "bin/entalith"
 SOURCE = HERE / "record.ent"
 GOAL = HERE / "record.json"
 TAG = 0xEE1F
+KEPT = 0x9159
+SEVEN_GOAL = HERE / "seven.json"
+SEVEN_SOURCE = HERE / "seven.ent"
 
 
 def require(test, reason):
@@ -48,10 +51,59 @@ def enumerate_records(goal):
                     matches.append((body.hex(), (body[1] >> 7) & 1))
     require(readings[16] == [("41a518", 1), ("41c4c0", 1)], "unexpected full observations")
     require(readings[15] == readings[16] + [("422912", 0), ("4248ca", 0)], "unexpected rivals")
-    print(f"{len(stream)//2} records, low-16 stream SHA-256 {sha256(stream).hexdigest()}")
+    identity = sha256(stream).hexdigest()
+    require(identity in (HERE / "README.md").read_text(), "unpublished checksum stream")
+    print(f"{len(stream)//2} records, low-16 stream SHA-256 {identity}")
     for n, matches in readings.items():
         print(f"{n} bits retained", matches)
     return bytes(stream)
+
+
+def check_masks(goal, stream):
+    """Classify all subsets of these 16 positions for this particular reading."""
+    selected = [i for i in range(16) if KEPT >> i & 1]
+    reduced = deepcopy(goal)
+    for b in reduced["branches"]:
+        b["equations"] = [b["equations"][i] for i in selected]
+        b["rhs"] = "".join(b["rhs"][i] for i in selected)
+    require(reduced == json.loads(SEVEN_GOAL.read_bytes()), "unexpected seven-bit model")
+    rivals = [0] * 65536
+    examples = {}
+    for j, header in enumerate(b"AB"):
+        first_bytes = set()
+        count = 0
+        for x in range(65536):
+            pos = 2 * (65536 * j + x)
+            delta = int.from_bytes(stream[pos:pos+2], "little") ^ TAG
+            if delta & KEPT == 0:
+                first_bytes.add(x & 255)
+                count += 1
+            if x & 128 == 0:
+                rivals[delta] += 1
+                if delta.bit_count() == 1:
+                    record = bytes((header, x & 255, x >> 8)).hex()
+                    examples.setdefault(delta.bit_length() - 1, record)
+        require(count == 512 and first_bytes == set(range(128, 256)), "unexpected possibilities")
+    # Each counterexample changes one retained bit and nothing else in
+    # the 16-bit checksum. Removing that bit therefore defeats any subset.
+    require(sorted(examples) == selected, "unexpected one-bit counterexamples")
+    page = (HERE / "README.md").read_text()
+    for bit, record in examples.items():
+        hex_bytes = bytes.fromhex(record).hex(" ").upper()
+        require(f"| {bit} | `{hex_bytes}` |" in page, f"missing counterexample for bit {bit}")
+    # A missing-bit mask admits exactly those rivals whose differences are
+    # subsets of it. Accumulate the counts with a subset sum transform.
+    for i in range(16):
+        bit = 1 << i
+        for missing in range(65536):
+            if missing & bit:
+                rivals[missing] += rivals[missing ^ bit]
+    # A full-reading witness satisfies every subset, so existence is fixed.
+    for missing, count in enumerate(rivals):
+        require((count == 0) == (missing & KEPT == 0), f"mask {missing:#x}")
+    require(rivals.count(0) == 512, "unexpected number of sufficient masks")
+    print(f"{rivals.count(0)} of 65536 masks force bit 7, minimum mask {KEPT:#06x}")
+    print("Single-bit counterexamples", sorted(examples.items()))
 
 
 def lose_bit(goal, source):
@@ -102,6 +154,9 @@ def replay(directory, goal):
             edited["reason"])
     print(f"16 bits {valid['status']} and {audited['status']}, 15 bits {edited['status']}")
     print(edited["reason"])
+    seven = cli(directory, 0, "verify", SEVEN_SOURCE, "--expect", SEVEN_GOAL)
+    require(seven["approved"] and seven["status"] == "ACCEPTED", "seven-bit proof failed")
+    print("7 selected bits", seven["status"], "1024 compatible records")
 
 
 def main():
@@ -110,6 +165,7 @@ def main():
     args = parser.parse_args()
     model = json.loads(GOAL.read_bytes())
     stream = enumerate_records(model)
+    check_masks(model, stream)
     if args.go:
         env = dict(os.environ, GOWORK="off", GOPROXY="off", GOTOOLCHAIN="local")
         other = subprocess.check_output(["go", "run", "oracle.go"], cwd=HERE, env=env, timeout=180)

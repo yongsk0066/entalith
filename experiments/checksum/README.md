@@ -31,6 +31,27 @@ The [proof](record.ent) has two different obligations.
 - **Header A.** The witness is `A5 18`. XORing equation rows 4, 5, 8, 10 and 12, numbered from zero, leaves exactly bit 7 on the left and 1 on the right. This establishes the bit for every solution without proving a unique byte.
 - **Header B.** XORing rows 0, 3, 5, 6, 10 and 15 leaves no input bits on the left and 1 on the right. This contradiction rules out the branch. The [agreement rule](../../docs/SEMANTICS.md#public-observations) retains both branches and the feasible witness from A.
 
+## Which seven bits suffice?
+
+Keeping the right **seven** bits can be more informative for this question than keeping the lowest fifteen. Number the checksum bits from the least significant bit at position zero. Keep positions 0, 3, 4, 6, 8, 12 and 15. The mask is `0x9159` and the retained value is `0x8019`.
+
+```sh
+bin/entalith explain experiments/checksum/seven.ent --expect experiments/checksum/seven.json
+```
+
+The [smaller goal](seven.json) leaves 512 payloads under each header. For either header every possible first byte from `80` to `FF` in hex still occurs. The [contract](seven.ent) uses a feasible witness per header and XORs all seven rows for each. Both sums establish that the high bit is set. The kernel checks this sufficiency argument.
+
+**Why every selected bit matters.** Each record below has the flag clear and differs from `0xEE1F` in exactly one of the low 16 checksum positions. Omitting that position admits the counterexample even when all other positions are kept.
+
+| Position omitted | Record in hex | Position omitted | Record in hex |
+| ---: | --- | ---: | --- |
+| 0 | `42 10 5E` | 3 | `42 5C 5E` |
+| 4 | `41 2E 58` | 6 | `42 08 15` |
+| 8 | `41 21 04` | 12 | `41 2E 2A` |
+| 15 | `42 29 12` | | |
+
+The [experiment](check.py) counts opposite answers by their checksum differences. For each mask of missing bits, it sums the counts for all subsets of that mask. Exactly 512 of the 65,536 possible retained masks force the flag to one. They are precisely the supersets of `0x9159`. A witness for the full checksum also works for every subset. This minimality result comes from exhaustive measurement for this reading, record layout and choice of flag.
+
 ## Check the link to running code
 
 ```sh

@@ -66,7 +66,7 @@ Try [a telemetry model](contracts/telemetry.ent), [an impossible branch](docs/LA
 
 ## Recover a bit from a checksum
 
-A damaged three-byte record has two possible originals. Both set the flag we need. [The CRC32 example](experiments/checksum/README.md) checks a flag certificate for one header and a contradiction for the other. Removing a single checksum bit admits two records with the flag clear.
+A damaged three-byte record has two possible originals. Both set the flag we need. [The CRC32 example](experiments/checksum/README.md) proves that result. Keeping the lowest 15 checksum bits loses the guarantee. Keeping [seven specific bits](experiments/checksum/README.md#which-seven-bits-suffice) preserves it across 1,024 possible records.
 
 ```sh
 bin/entalith explain experiments/checksum/record.ent --expect experiments/checksum/record.json
