@@ -1,0 +1,21 @@
+name: Language or rule proposal
+description: Suggest a contract, a reusable proof rule, a new example or a change to the workflow.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What would you like to verify?
+      description: Describe the result and any assumptions it depends on. Use a public or synthetic example.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What should change?
+      description: Show where the current workflow falls short and how the proposed change would help.
+  - type: textarea
+    id: controls
+    attributes:
+      label: How could we test it?
+      description: A case that should pass and a similar case that should stay open or be rejected are especially useful.

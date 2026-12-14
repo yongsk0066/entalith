@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a vulnerability privately
+    url: https://github.com/yongsk0066/entalith/security/advisories/new
+    about: Use a private report for sensitive findings, including a way to obtain a false approval.

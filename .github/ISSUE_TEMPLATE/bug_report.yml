@@ -1,0 +1,27 @@
+name: Replay or tooling problem
+description: Report a failed build, an unexpected replay decision or a confusing diagnostic.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report will be public. Use a synthetic example and remove local paths, credentials and real payloads.
+        For a possible false approval or another sensitive finding, [report privately](https://github.com/yongsk0066/entalith/security/advisories/new).
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What did you expect and what happened?
+      description: For a replay, give the selected challenge, the reported decision and the premise in question.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How can we reproduce it?
+      description: Include the command and a public example name or a minimal plan.
+      placeholder: python3 tools/replay.py reader17 examples/paused.ent
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the Entalith commit, operating system and versions of Python and Lean if known.

@@ -1,5 +1,7 @@
 # Contributing to Entalith
 
+Use the [issue forms](https://github.com/yongsk0066/entalith/issues/new/choose) for a reproducible problem or a proposal. A small public plan and the expected decision help others reproduce it. Send possible false approvals and sensitive findings through the [private reporting channel](SECURITY.md).
+
 ## Where a change belongs
 
 Write public documentation in English. Use a short example before introducing notation. Give each decision or result one home and link to it from summaries.
