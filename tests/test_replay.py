@@ -20,7 +20,8 @@ import affine_oracle
 
 sys.path.insert(0, str(ROOT / "tools"))
 from replay import (
-    ARTIFACT_LIMIT, PLAN_LIMIT, Review, ReviewError, Workspace, bounded_read, call, read_plan, render,
+    ARTIFACT_LIMIT, PLAN_LIMIT, Review, ReviewError, Workspace, bounded_read, call,
+    imports, read_plan, render,
 )
 
 CHECKOUT = None
@@ -33,6 +34,36 @@ def example(name):
 
 
 class ReviewTests(unittest.TestCase):
+    def test_review_layers(self):
+        review = Review.load()
+        # The Core cannot import a target. A review can use a library but
+        # cannot import a candidate proof. The auditor knows no application.
+        upstream = set(review.lock["qristal"]["modules"])
+        allowed = {
+            "Entalith": {"Entalith", "Init"},
+            "library": {"Entalith", "library", "Init", "Std", *upstream},
+            "review": {"Entalith", "library", "review", "Init", "Std", *upstream},
+            "proofs": {"Entalith", "library", "review", "proofs", "Init", "Std", *upstream},
+            "audit": {"audit", "Init", "Std", "Lean"},
+        }
+        files = sorted(f for f in review.sources if f.endswith(".lean"))
+        tree = {str(p.relative_to(ROOT)) for layer in allowed
+                for p in (ROOT / layer).rglob("*.lean")}
+        self.assertEqual(set(files), tree | {"Entalith.lean"})
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Workspace(review, Path(tmp))
+            raw = call([ws.lean, "-DautoImplicit=false", "-DwarningAsError=true",
+                        "--run", "tests/Imports.lean", *files], ROOT, ws.env)
+        for file, line in zip(files, raw.splitlines(), strict=True):
+            with self.subTest(module=file):
+                actual = json.loads(line)
+                self.assertEqual(actual, imports(review.sources[file]))
+                layer = file.removesuffix(".lean").split("/")[0]
+                for name in actual:
+                    self.assertIn(name.split(".")[0], allowed[layer])
+                    if name.split(".")[0] not in ("Init", "Std", "Lean") and name not in upstream:
+                        self.assertIn(name.replace(".", "/") + ".lean", review.sources)
+
     def test_pinned_helper_and_challenge(self):
         original = Review.load()
         with tempfile.TemporaryDirectory() as tmp:
@@ -42,6 +73,9 @@ class ReviewTests(unittest.TestCase):
                 shutil.copyfile(ROOT / file, root / file)
             self.assertEqual(Review.load(root).identity, original.identity)
             for file, old, new in [
+                ("review/Protocol.lean", "newer = s.newer", "True"),
+                ("review/Product.lean", "invoke code m 22", "invoke code m 21"),
+                ("library/wasm/Machine.lean", "off.val + x.val", "(off.val + x.val) % (2^32)"),
                 ("review/Reader.lean", ".twin => 0x00", ".twin => 0x11"),
                 ("review/challenges.toml", "Reader.GlobalBytes", "Reader.Left"),
                 ("proofs/Reader.lean", "rightAt 17", "rightAt 19"),
@@ -339,7 +373,7 @@ class ReplayTests(unittest.TestCase):
             ws.stage("tests.Protocol")
             ws.stage("tests.Binary", main=True)
             oracle = call([ws.lean, "-DautoImplicit=false", "-DwarningAsError=true",
-                           "--run", "tests/Binary.lean", "tests/Protocol.lean"], ws.work, ws.env)
+                           "--run", "tests/Binary.lean"], ws.work, ws.env)
             affine_oracle.check(oracle.decode())
             requests = [req for _, req, _, _ in cases]
             reports = ws.replay(requests)

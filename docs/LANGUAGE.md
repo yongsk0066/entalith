@@ -1,6 +1,6 @@
 # Language and compiler design
 
-**Implemented in 0.0.1.** A plan in `.ent` selects and composes already specialized Lean theorems. The [walkthrough](REPLAY.md) starts with an unfinished proof. The contract language below is proposed for 0.1. There is no installed `entalith` binary.
+**Implemented in 0.0.5.** A plan in `.ent` selects and composes registered Lean theorems. A reviewer may specialize a theorem with typed arguments outside the plan. The [walkthrough](REPLAY.md) starts with an unfinished proof. The contract language below is proposed for 0.1. There is no installed `entalith` binary.
 
 ## Plan grammar
 
@@ -26,7 +26,7 @@ The [reader](../audit/Plan.lean) accepts ASCII, spaces, tabs, LF or CRLF, blank 
 
 The reviewer selects the [challenge and aliases](../review/challenges.toml) outside the file. The [assembler](../audit/Assemble.lean) checks arguments in order, against the names of closed propositions in each theorem's type. An equivalent alias requires a reviewed conversion. No imports, proof scripts, evaluation, substitutions, status records or user-supplied Lean expressions are accepted. A missing final argument or conclusion can leave a plan open. A reference to a nonexistent label is malformed.
 
-Limits are 16,384 input bytes, 512 bytes per line before LF, 64 steps and 1,024 rule occurrences per expanded term. A shared premise counts at each use for this last limit. These bounds constrain the plan. They do not bound the cost of compiling a reviewed library or checking a theorem. The [exit codes](REPLAY.md#read-a-report) describe this prototype.
+Limits are 16,384 input bytes, 512 bytes per line before LF, 64 steps and 1,024 units per expanded term. Count one per rule and one per supplied data argument, with shared premises counted at each use. These bounds constrain the plan. They do not bound the cost of compiling a reviewed library or checking a theorem. The [exit codes](REPLAY.md#read-a-report) describe this prototype.
 
 ## Reviewed specializations
 

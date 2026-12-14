@@ -1,19 +1,19 @@
 # Verification architecture
 
-The [0.0.1 prototype](REPLAY.md) checks a composition of existing theorems. Each target owns its interpretation. Lean checks the mathematical result. The later contract frontend, execution libraries and offline bundle format are proposed.
+The [0.0.5 prototype](REPLAY.md) combines registered theorems at independently chosen goals. Each target owns its interpretation. The same auditor checks direct proofs, specialized certificates, a finite protocol and a [compiled product](TARGET.md). User-written contracts, a general execution library and portable offline bundles remain proposed.
 
 ## Implemented boundary
 
 ```text
-reviewer selects challenge + source lock          candidate supplies .ent bytes
+reviewer selects challenge + source lock          candidate supplies .ent and optional image
                   |                                           |
           approved declarations                            parse plan
                   |                                           |
                   +----------- assemble typed steps <---------+
                                      |
-                   trace types, bodies and axiom paths
+                   trace types, arguments, bodies and axiom paths
                                      |
-                 fresh kernel checks each step and root
+                 fresh kernel checks steps, root and image equality
                                      |
                    scoped result or first blocking issue
 ```
@@ -22,27 +22,31 @@ reviewer selects challenge + source lock          candidate supplies .ent bytes
 | --- | --- |
 | [Core](CORE.md) | Claims and their implications, bridges and reconstruction. Only Lean's implicit Init and local Core modules enter the library |
 | [Projection](../library/Projection.lean), [intervals](../library/Intervals.lean) and [flow](../library/Flow.lean) | Domain laws. Flow alone imports Qristal in this layer |
+| [Binary](../library/binary/Certificates.lean), [flow](../library/FlowCertificate.lean) and [invariants](../library/Protocol.lean) | Sound checks over separate models. The first two instantiate [one certificate rule](../library/Certificate.lean). The third discharges safety by induction |
+| [Wasm](../library/wasm/Machine.lean) and [polynomials](../library/Polynomial.lean) | Executable instructions and arithmetic with independent meanings. The [product proof](../proofs/Product.lean) connects them through the actual table |
 | [Review](../review/challenges.toml) | Independently selected roots, models, rule names and scope. [Proofs](../proofs/Reader.lean) supply the registered theorems |
 | [Launcher](../tools/replay.py) | Match the source digests and Lean revision, build required modules from reviewed bytes and pass a request to Lean |
-| [Plan reader](../audit/Plan.lean) and [assembler](../audit/Assemble.lean) | Read a bounded acyclic plan and apply closed theorems at named propositions. A failed step retains its well-typed prefix |
-| [Kernel interface](../audit/Kernel.lean) | Follow declaration dependencies, inspect axioms, replay into an empty kernel and check an expression at a supplied proposition. No plan grammar or application types |
+| [Plan reader](../audit/Plan.lean) and [assembler](../audit/Assemble.lean) | Read a bounded acyclic plan. [Resolve](../audit/Resolve.lean) typed data arguments and instantiated laws, then apply theorems at named propositions. A failed step retains its well-typed prefix |
+| [Kernel interface](../audit/Kernel.lean) | Follow declaration dependencies, inspect axioms, replay into an empty kernel and check an expression at a supplied proposition. A supplied image adds an equality check against a definition reachable from the statement. No plan grammar or application types |
 | [Coordinator](../audit/Main.lean) | Select the independent root, apply policy, check the prefix and any complete proof, and return diagnostics |
 
-Build dependencies and proof dependencies differ. The launcher checks the whole local lock on each run. The audit traverses the goal and applied rules. For opaque declarations it also checks the [partial implementation flag](../SECURITY.md#current-replay-boundary) in the pinned environment. The first is deliberately conservative. The second exposes the assumptions behind a particular result. Neither enables incremental reuse today. See the [negative controls](VALIDATION.md#failure-controls).
+Build dependencies and proof dependencies differ. The launcher checks the whole local lock on each run. The audit traverses the goal, applied rules, arguments and their laws. For opaque declarations it also checks the [partial implementation flag](../SECURITY.md#current-replay-boundary) in the pinned environment. The first is deliberately conservative. The second exposes the assumptions behind a particular result. Neither enables incremental reuse today. See the [negative controls](VALIDATION.md#failure-controls).
 
 ### Repository layout
 
 ```text
 Entalith/Core/  Claims, bridges and rules built on Lean Init
-library/        Reusable projection and interval laws plus the GraphFace flow lemma
+library/        Projection laws, binary and flow certificates, protocols, Wasm and arithmetic
 review/         Reviewer-owned models, goals, source digests (inputs.toml) and rule tables
 proofs/         Theorems for the models in review/, independent of the plan parser
-audit/          Data-only .ent reader, nominal assembler, dependency crawler and kernel replay
+audit/          Data-only .ent reader, specialization, assembly, dependency traversal and kernel replay
 tools/          Isolated staging launcher (replay.py) and local test runner (check.sh)
-examples/       Candidate .ent derivations (11 public cases, including open and conflict plans)
+examples/       Candidate .ent derivations (19 public cases, including open and conflict plans)
 tests/          Core counterexamples, policy controls and end-to-end replay tests
 experiments/    Reproducible finite-model, Rust MIR/Wasm, Why3 and Loom research studies
 ```
+
+The [layer test](../tests/test_replay.py) compares every local Lean header in these five implementation directories with the lock and the launcher's view of its imports. [Lean's parser](../tests/Imports.lean) reads the headers without loading upstream modules. Core depends only on itself and Init. Library modules cannot import review models or application proofs. Review models cannot import proofs. The auditor can use Lean and its standard library but cannot import a target. Proofs have no dependency on the auditor. These checks constrain source organization. The fresh kernel separately checks proof dependencies.
 
 ## Three connections
 
@@ -144,16 +148,16 @@ Only the first profile is implemented. Its name denotes an allowlist. It does no
 | --- | --- | --- |
 | M1 | Compose implications under explicit assumptions | [Entails.trans and entailment_sound](../Entalith/Core/Claim.lean), used for scope in the split |
 | M2 | Transfer guarantees through a covering, preserving relation | [Bridge.trans and bridge_sound](../Entalith/Core/Bridge.lean), exercised by the graph transfer |
-| M3 | Prove soundness for each witness checker | Finite controls only |
-| M4 | Restrict scope and discharge assumptions explicitly | [Restriction and discharge](CORE.md#checked-interfaces) proved. Parametric import resolution remains open |
-| M5 | Derive an execution contract from generated conditions | Open |
+| M3 | Prove soundness for each witness checker | [Three GF(2) theorems](SEMANTICS.md#binary-certificates) at arbitrary dimensions and [net flow](../library/FlowCertificate.lean) with a complete vertex enumeration |
+| M4 | Restrict scope and discharge assumptions explicitly | [Restriction and discharge](CORE.md#checked-interfaces) proved. [Closed level-zero specialization](LANGUAGE.md#reviewed-specializations) implemented. Arbitrary user substitutions remain open |
+| M5 | Derive an execution contract from generated conditions | [Product-specific execution](TARGET.md) proved by symbolic evaluation. A reusable evaluator proof or VC generator remains open |
 | M6 | Compose quantitative bounds on a common domain | Proposed |
 | M7 | Preserve feasible-world coverage through search | [Static decision rules and limits](SEMANTICS.md#what-the-bounds-determine) proved. Operational preservation open |
-| M8 | Simulate concrete transitions and preserve safety | Upstream finite states checked, implementation bridge open |
-| M9 | Connect exact bytes and permitted prestates to invocation behavior | [Array and address agreement](MEASUREMENTS.md#two-views-of-the-lookup) proved for mathematical views. Byte decoding and execution open |
+| M8 | Simulate concrete transitions and preserve safety | [Two-job safety](SEMANTICS.md#publication-safety) by induction. Simulation of actual scheduling code remains open |
+| M9 | Connect exact bytes and permitted prestates to invocation behavior | [Decoding through execution](TARGET.md) proved for one fixed envelope. General fragment and second target open |
 
 ## First artifact contract
 
-For a pinned product module, show decoding and validation yield the intended export and data layout. Establish a valid instantiation and prove that, for each pair of byte inputs and each allowed prestate, execution terminates without trapping and returns the product modulo 0x11D. Separate memory safety from table correctness. Prove preservation of relevant memory for repeated calls or recheck the premise each time.
+[Product.Contract](../review/Product.lean) binds a pinned image to a valid instantiation and every permitted later call. For each pair of i32 inputs it requires normal return, unchanged memory and the product of the low bytes modulo 0x11D. The [plan](../examples/product.ent) separates bounds, table integrity and arithmetic so that each can fail independently. Repeated calls must still meet the precondition after any host write.
 
-A small initial evaluator needs i32 constants and locals, bit masking, zero tests, structured blocks, conditional branches, addition and unsigned byte loads. Preserve the distinction between a return, a trap and an exhausted evaluator. Keep unsupported imports, indirect calls and unmodeled side effects outside the accepted subset. A proof for this module alone leaves the original Rust source, production application and host runtime outside its scope.
+The [current evaluator](../library/wasm/Machine.lean) uses i32 constants and locals, bit masking, zero tests, structured blocks, conditional branches, addition and unsigned byte loads. It distinguishes return, trap and exhaustion. The fixed decoder excludes imports, indirect calls and unmodeled side effects. A proof for this module alone leaves the original Rust source, production application and host runtime outside its scope.

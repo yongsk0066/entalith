@@ -50,6 +50,11 @@ def bounded_read(path: Path, kind: str, limit: int) -> bytes:
     return data
 
 
+def imports(data: bytes) -> list[str]:
+    """Reviewed headers use one plain import per line, checked against Lean in tests."""
+    return [line[7:].strip() for line in data.decode().splitlines() if line.startswith("import ")]
+
+
 def read_plan(path: Path) -> str:
     return bounded_read(path, "plan", PLAN_LIMIT).decode("ascii")
 
@@ -145,13 +150,10 @@ class Workspace:
             data = self.review.sources[path]
         else:
             raise ReviewError(f"unreviewed module {module}")
-        # Reviewed modules use one simple import per line. No package manager
-        # or build script from an application is invoked.
-        for line in data.decode().splitlines():
-            if line.startswith("import "):
-                name = line[7:].strip()
-                if name.split(".")[0] not in ("Init", "Std", "Lean"):
-                    self.stage(name)
+        # No package manager or build script from an application is invoked.
+        for name in imports(data):
+            if name.split(".")[0] not in ("Init", "Std", "Lean"):
+                self.stage(name)
         dest = self.work / path
         dest.parent.mkdir(exist_ok=True, parents=True)
         dest.write_bytes(data)
