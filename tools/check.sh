@@ -1,7 +1,9 @@
 #!/bin/sh
-# From the Entalith root. Pass --qristal <checkout> for three plans using two external modules.
+# Run from the Entalith root. A plan --report also gets a .contracts.json companion.
 set -eu
 lake build
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/Core.lean
 lake env leanchecker --fresh --verbose Entalith
 python3 tests/test_replay.py "$@"
+python3 tests/test_language.py --companion "$@"
+python3 experiments/authoring/run.py

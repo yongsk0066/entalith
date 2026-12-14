@@ -1,0 +1,620 @@
+{
+  "trials": [
+    {
+      "case": "reader/paused",
+      "parent": null,
+      "goal_sha256": "c52a5c2c21e8ce4e4ad96661c73ea13cd11f3bd269f803fefc55d936ef8846dc",
+      "oracle": null,
+      "contract": "OPEN",
+      "diagnostic": "join.branchB requires Reader.Right",
+      "prefix": 5,
+      "direct": "type mismatch",
+      "axioms": null,
+      "statement": null,
+      "closures": null,
+      "lean": {
+        "proof": 2,
+        "all": 6,
+        "bytes": 144,
+        "lines": 6,
+        "proof_lines": 2
+      },
+      "ent": {
+        "proof": 7,
+        "all": 10,
+        "bytes": 324,
+        "lines": 10,
+        "proof_lines": 7
+      }
+    },
+    {
+      "case": "reader/cover",
+      "parent": "reader/paused",
+      "goal_sha256": "c52a5c2c21e8ce4e4ad96661c73ea13cd11f3bd269f803fefc55d936ef8846dc",
+      "oracle": null,
+      "contract": "ACCEPTED",
+      "diagnostic": null,
+      "prefix": 7,
+      "direct": "verified",
+      "axioms": [],
+      "statement": 35,
+      "closures": [
+        142,
+        141
+      ],
+      "lean": {
+        "proof": 1,
+        "all": 1,
+        "bytes": 150,
+        "lines": 6,
+        "proof_lines": 2
+      },
+      "ent": {
+        "proof": 2,
+        "all": 2,
+        "bytes": 296,
+        "lines": 11,
+        "proof_lines": 8
+      }
+    },
+    {
+      "case": "reader/exclude",
+      "parent": "reader/paused",
+      "goal_sha256": "c52a5c2c21e8ce4e4ad96661c73ea13cd11f3bd269f803fefc55d936ef8846dc",
+      "oracle": null,
+      "contract": "ACCEPTED",
+      "diagnostic": null,
+      "prefix": 3,
+      "direct": "verified",
+      "axioms": [],
+      "statement": 35,
+      "closures": [
+        111,
+        110
+      ],
+      "lean": {
+        "proof": 1,
+        "all": 1,
+        "bytes": 123,
+        "lines": 6,
+        "proof_lines": 2
+      },
+      "ent": {
+        "proof": 6,
+        "all": 6,
+        "bytes": 199,
+        "lines": 7,
+        "proof_lines": 4
+      }
+    },
+    {
+      "case": "reader/stale",
+      "parent": "reader/paused",
+      "goal_sha256": "c52a5c2c21e8ce4e4ad96661c73ea13cd11f3bd269f803fefc55d936ef8846dc",
+      "oracle": null,
+      "contract": "REJECTED",
+      "diagnostic": "join.branchB requires Reader.Right, b proves Reader.RightLater",
+      "prefix": 6,
+      "direct": "type mismatch",
+      "axioms": null,
+      "statement": null,
+      "closures": null,
+      "lean": {
+        "proof": 1,
+        "all": 1,
+        "bytes": 150,
+        "lines": 6,
+        "proof_lines": 2
+      },
+      "ent": {
+        "proof": 2,
+        "all": 2,
+        "bytes": 296,
+        "lines": 11,
+        "proof_lines": 8
+      }
+    },
+    {
+      "case": "recovery/one",
+      "parent": null,
+      "goal_sha256": "a0696900474c1c449e05df47004ff7f942d222623ddc41ad3049b87d7d11620d",
+      "oracle": true,
+      "contract": "ACCEPTED",
+      "diagnostic": null,
+      "prefix": 3,
+      "direct": "verified",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "statement": 1497,
+      "closures": [
+        1593,
+        1587
+      ],
+      "lean": {
+        "proof": 4,
+        "all": 11,
+        "bytes": 455,
+        "lines": 11,
+        "proof_lines": 4
+      },
+      "ent": {
+        "proof": 9,
+        "all": 20,
+        "bytes": 479,
+        "lines": 20,
+        "proof_lines": 9
+      }
+    },
+    {
+      "case": "recovery/two",
+      "parent": "recovery/one",
+      "goal_sha256": "32b2c64aab3b7a98f5c7b3f572cc87208ed7072248b1607f8e2e5ae833b32e93",
+      "oracle": true,
+      "contract": "ACCEPTED",
+      "diagnostic": null,
+      "prefix": 5,
+      "direct": "verified",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "statement": 1497,
+      "closures": [
+        1597,
+        1587
+      ],
+      "lean": {
+        "proof": 4,
+        "all": 6,
+        "bytes": 746,
+        "lines": 15,
+        "proof_lines": 6
+      },
+      "ent": {
+        "proof": 8,
+        "all": 16,
+        "bytes": 816,
+        "lines": 35,
+        "proof_lines": 16
+      }
+    },
+    {
+      "case": "recovery/old-root",
+      "parent": "recovery/two",
+      "goal_sha256": "11253c326d797d0fe38faa20d20daa39d5dd67de99e246df3e36eede6f137884",
+      "oracle": true,
+      "contract": "REJECTED",
+      "diagnostic": "expected epoch 18, received 17",
+      "prefix": 0,
+      "direct": "type mismatch",
+      "axioms": null,
+      "statement": null,
+      "closures": null,
+      "lean": {
+        "proof": 0,
+        "all": 0,
+        "bytes": 746,
+        "lines": 15,
+        "proof_lines": 6
+      },
+      "ent": {
+        "proof": 0,
+        "all": 0,
+        "bytes": 816,
+        "lines": 35,
+        "proof_lines": 16
+      }
+    },
+    {
+      "case": "recovery/old-evidence",
+      "parent": "recovery/two",
+      "goal_sha256": "11253c326d797d0fe38faa20d20daa39d5dd67de99e246df3e36eede6f137884",
+      "oracle": true,
+      "contract": "REJECTED",
+      "diagnostic": "certificate l belongs to epoch 17, expected 18",
+      "prefix": 0,
+      "direct": "type mismatch",
+      "axioms": null,
+      "statement": null,
+      "closures": null,
+      "lean": {
+        "proof": 0,
+        "all": 1,
+        "bytes": 746,
+        "lines": 15,
+        "proof_lines": 6
+      },
+      "ent": {
+        "proof": 0,
+        "all": 1,
+        "bytes": 816,
+        "lines": 35,
+        "proof_lines": 16
+      }
+    },
+    {
+      "case": "recovery/renew",
+      "parent": "recovery/old-evidence",
+      "goal_sha256": "11253c326d797d0fe38faa20d20daa39d5dd67de99e246df3e36eede6f137884",
+      "oracle": true,
+      "contract": "ACCEPTED",
+      "diagnostic": null,
+      "prefix": 5,
+      "direct": "verified",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "statement": 1497,
+      "closures": [
+        1597,
+        1587
+      ],
+      "lean": {
+        "proof": 2,
+        "all": 2,
+        "bytes": 746,
+        "lines": 15,
+        "proof_lines": 6
+      },
+      "ent": {
+        "proof": 2,
+        "all": 2,
+        "bytes": 816,
+        "lines": 35,
+        "proof_lines": 16
+      }
+    },
+    {
+      "case": "recovery/swap",
+      "parent": "recovery/two",
+      "goal_sha256": "2698c51864fcfd6bf25ba20d67134c8de51c43b5a573f324573ec10d9bb3b7fe",
+      "oracle": true,
+      "contract": "ACCEPTED",
+      "diagnostic": null,
+      "prefix": 5,
+      "direct": "verified",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "statement": 1497,
+      "closures": [
+        1597,
+        1587
+      ],
+      "lean": {
+        "proof": 0,
+        "all": 1,
+        "bytes": 746,
+        "lines": 15,
+        "proof_lines": 6
+      },
+      "ent": {
+        "proof": 0,
+        "all": 2,
+        "bytes": 816,
+        "lines": 35,
+        "proof_lines": 16
+      }
+    },
+    {
+      "case": "recovery/change",
+      "parent": "recovery/swap",
+      "goal_sha256": "d40a46890abce54df284e482bcd894a23a77a6d2a56acea99abedbdaaa3247ac",
+      "oracle": false,
+      "contract": "REJECTED",
+      "diagnostic": "east does not map the certified value to 00",
+      "prefix": 3,
+      "direct": "type mismatch",
+      "axioms": null,
+      "statement": null,
+      "closures": null,
+      "lean": {
+        "proof": 0,
+        "all": 1,
+        "bytes": 746,
+        "lines": 15,
+        "proof_lines": 6
+      },
+      "ent": {
+        "proof": 0,
+        "all": 1,
+        "bytes": 816,
+        "lines": 35,
+        "proof_lines": 16
+      }
+    },
+    {
+      "case": "recovery/restore",
+      "parent": "recovery/change",
+      "goal_sha256": "2698c51864fcfd6bf25ba20d67134c8de51c43b5a573f324573ec10d9bb3b7fe",
+      "oracle": true,
+      "contract": "ACCEPTED",
+      "diagnostic": null,
+      "prefix": 5,
+      "direct": "verified",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "statement": 1497,
+      "closures": [
+        1597,
+        1587
+      ],
+      "lean": {
+        "proof": 0,
+        "all": 1,
+        "bytes": 746,
+        "lines": 15,
+        "proof_lines": 6
+      },
+      "ent": {
+        "proof": 0,
+        "all": 1,
+        "bytes": 816,
+        "lines": 35,
+        "proof_lines": 16
+      }
+    },
+    {
+      "case": "recovery/witness-101",
+      "parent": "recovery/two",
+      "goal_sha256": "32b2c64aab3b7a98f5c7b3f572cc87208ed7072248b1607f8e2e5ae833b32e93",
+      "oracle": true,
+      "contract": "REJECTED",
+      "diagnostic": "l witness does not satisfy the equations of west",
+      "prefix": 0,
+      "direct": "type mismatch",
+      "axioms": null,
+      "statement": null,
+      "closures": null,
+      "lean": {
+        "proof": 1,
+        "all": 1,
+        "bytes": 746,
+        "lines": 15,
+        "proof_lines": 6
+      },
+      "ent": {
+        "proof": 1,
+        "all": 1,
+        "bytes": 816,
+        "lines": 35,
+        "proof_lines": 16
+      }
+    },
+    {
+      "case": "recovery/witness-011",
+      "parent": "recovery/two",
+      "goal_sha256": "32b2c64aab3b7a98f5c7b3f572cc87208ed7072248b1607f8e2e5ae833b32e93",
+      "oracle": true,
+      "contract": "ACCEPTED",
+      "diagnostic": null,
+      "prefix": 5,
+      "direct": "verified",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "statement": 1497,
+      "closures": [
+        1597,
+        1587
+      ],
+      "lean": {
+        "proof": 1,
+        "all": 1,
+        "bytes": 746,
+        "lines": 15,
+        "proof_lines": 6
+      },
+      "ent": {
+        "proof": 1,
+        "all": 1,
+        "bytes": 816,
+        "lines": 35,
+        "proof_lines": 16
+      }
+    },
+    {
+      "case": "recovery/reformat",
+      "parent": "recovery/two",
+      "goal_sha256": "32b2c64aab3b7a98f5c7b3f572cc87208ed7072248b1607f8e2e5ae833b32e93",
+      "oracle": true,
+      "contract": "ACCEPTED",
+      "diagnostic": null,
+      "prefix": 5,
+      "direct": "verified",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "statement": 1497,
+      "closures": [
+        1597,
+        1587
+      ],
+      "lean": {
+        "proof": 1,
+        "all": 1,
+        "bytes": 748,
+        "lines": 15,
+        "proof_lines": 6
+      },
+      "ent": {
+        "proof": 6,
+        "all": 18,
+        "bytes": 798,
+        "lines": 35,
+        "proof_lines": 16
+      }
+    },
+    {
+      "case": "telemetry/one",
+      "parent": null,
+      "goal_sha256": "0577f381b765a2f2b97af660da9785622fb523312f261f0ff2dda56bc00e8561",
+      "oracle": true,
+      "contract": "ACCEPTED",
+      "diagnostic": null,
+      "prefix": 3,
+      "direct": "verified",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "statement": 1497,
+      "closures": [
+        1593,
+        1587
+      ],
+      "lean": {
+        "proof": 4,
+        "all": 11,
+        "bytes": 461,
+        "lines": 11,
+        "proof_lines": 4
+      },
+      "ent": {
+        "proof": 9,
+        "all": 19,
+        "bytes": 493,
+        "lines": 19,
+        "proof_lines": 9
+      }
+    },
+    {
+      "case": "telemetry/two",
+      "parent": "telemetry/one",
+      "goal_sha256": "c30c907a0d9a6e3f3334d7d14e6909d93f8482dae56e96aaa2fc1db975ac71f1",
+      "oracle": true,
+      "contract": "ACCEPTED",
+      "diagnostic": null,
+      "prefix": 5,
+      "direct": "verified",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "statement": 1497,
+      "closures": [
+        1597,
+        1587
+      ],
+      "lean": {
+        "proof": 4,
+        "all": 6,
+        "bytes": 746,
+        "lines": 15,
+        "proof_lines": 6
+      },
+      "ent": {
+        "proof": 7,
+        "all": 12,
+        "bytes": 743,
+        "lines": 30,
+        "proof_lines": 15
+      }
+    },
+    {
+      "case": "telemetry/old-root",
+      "parent": "telemetry/two",
+      "goal_sha256": "b02a661614773261a9a3bbaca5df1d6696f3cb81c8088c4484bee1fe1203c306",
+      "oracle": true,
+      "contract": "REJECTED",
+      "diagnostic": "expected epoch 43, received 42",
+      "prefix": 0,
+      "direct": "type mismatch",
+      "axioms": null,
+      "statement": null,
+      "closures": null,
+      "lean": {
+        "proof": 0,
+        "all": 0,
+        "bytes": 746,
+        "lines": 15,
+        "proof_lines": 6
+      },
+      "ent": {
+        "proof": 0,
+        "all": 0,
+        "bytes": 743,
+        "lines": 30,
+        "proof_lines": 15
+      }
+    },
+    {
+      "case": "telemetry/old-evidence",
+      "parent": "telemetry/two",
+      "goal_sha256": "b02a661614773261a9a3bbaca5df1d6696f3cb81c8088c4484bee1fe1203c306",
+      "oracle": true,
+      "contract": "REJECTED",
+      "diagnostic": "certificate pair belongs to epoch 42, expected 43",
+      "prefix": 0,
+      "direct": "type mismatch",
+      "axioms": null,
+      "statement": null,
+      "closures": null,
+      "lean": {
+        "proof": 0,
+        "all": 1,
+        "bytes": 746,
+        "lines": 15,
+        "proof_lines": 6
+      },
+      "ent": {
+        "proof": 0,
+        "all": 1,
+        "bytes": 743,
+        "lines": 30,
+        "proof_lines": 15
+      }
+    },
+    {
+      "case": "telemetry/renew",
+      "parent": "telemetry/old-evidence",
+      "goal_sha256": "b02a661614773261a9a3bbaca5df1d6696f3cb81c8088c4484bee1fe1203c306",
+      "oracle": true,
+      "contract": "ACCEPTED",
+      "diagnostic": null,
+      "prefix": 5,
+      "direct": "verified",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "statement": 1497,
+      "closures": [
+        1597,
+        1587
+      ],
+      "lean": {
+        "proof": 2,
+        "all": 2,
+        "bytes": 746,
+        "lines": 15,
+        "proof_lines": 6
+      },
+      "ent": {
+        "proof": 2,
+        "all": 2,
+        "bytes": 743,
+        "lines": 30,
+        "proof_lines": 15
+      }
+    }
+  ],
+  "old_receipts_rejected": [
+    "recovery/two",
+    "recovery/old-root",
+    "recovery/old-evidence",
+    "recovery/swap",
+    "recovery/change",
+    "telemetry/two",
+    "telemetry/old-root",
+    "telemetry/old-evidence"
+  ]
+}
