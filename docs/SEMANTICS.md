@@ -1,0 +1,88 @@
+# What a claim means
+
+**Proposed semantics.** The small [Lean study](../experiments/lean/Bridge.lean) checks the transfer rule and two applications. It does not implement this whole design.
+
+## An example with two branches
+
+Suppose a reader sees a damaged symbol. Two different alignments explain the pixels. Under alignment A the equations force the payload `00`. Under B they force `11`. A proof of uniqueness for each alignment is compatible with ambiguity for the image. If A finishes and B times out, the useful answer is a candidate `00` with an unresolved obligation for B.
+
+Calling an answer unique requires fixing the output first. A codeword, parsed bytes, a displayed string and physical coordinates induce different equivalence relations. Two codewords can agree on bytes. Identical text can conceal different bytes.
+
+## Statements and evidence
+
+A statement consists of a typed subject X and predicates D, A and G on X. D describes the input and execution domain. A lists assumptions. G states the guarantee.
+
+$$
+\mathrm{Holds}(D,A,G) := \forall x:X,\ D(x) \Rightarrow A(x) \Rightarrow G(x).
+$$
+
+The subject may be a mathematical value, source execution, machine trace or a particular call. Where the conclusion depends on a graph, byte sequence, epoch or parser, include that parameter in the statement. Make it impossible to relabel a proof about graph g as one about graph g′ without an explicit equality or transport proof.
+
+Record the proof, identity of referenced definitions, scope, provenance and trusted components separately. A manifest can identify a statement but carries no logical force. Keep at least these questions independent.
+
+| Question | Examples |
+| --- | --- |
+| What happened during checking? | Checked, disproved, open, timed out, unsupported, stale |
+| What supports the conclusion? | Kernel proof, proved checker with checked input, external tool, assumption |
+| Where does it hold? | A whole declared domain, finite model, bounded prefix, single instance |
+| What was checked? | Definition, source model, specific bytes, execution result |
+| Is it admissible? | Project policy accepts, rejects or needs review |
+
+A kernel proof over a three-job abstraction remains a statement about three jobs. An external tool may handle a larger domain with additional assumptions. Neither fact orders the two results by a single score.
+
+## Transfer and refinement
+
+For concrete claim C, abstract claim S and relation R, require both obligations below, together with a proof of S.
+
+$$
+\begin{aligned}
+D_C(x) \land A_C(x) &\Rightarrow
+ \exists y,\ D_S(y) \land A_S(y) \land R(x,y),\\
+R(x,y) \land G_S(y) &\Rightarrow G_C(x).
+\end{aligned}
+$$
+
+Every relevant concrete execution needs a related abstract execution. Choosing a single successful path cannot rule out another path that traps. Termination needs progress as well as coverage. Liveness additionally needs a justification for stuttering, divergence and fairness. A bounded evaluator that runs out of fuel has established neither success nor divergence.
+
+To replace a contract while preserving callers, show that the old precondition implies the new one and that the new guarantee implies the old one under the old precondition. Compare termination, exceptions, memory effects, cost and environment assumptions as well. Test that valid calls exist. A checker which rejects every input can satisfy a one-way soundness implication.
+
+## Inference with incomplete search
+
+Fix observations y, a model M and the feasible worlds W consistent with both. Maintain evidence for the inclusions
+
+$$
+L \subseteq W_M(y) \subseteq U.
+$$
+
+L contains certified feasible examples. U covers everything still possible, including work deferred by a budget. Let P project a world onto the chosen output. The following rules are sufficient and deliberately incomplete.
+
+| Decision | Required evidence |
+| --- | --- |
+| Unique p | Some world in L and every world in U projects to p |
+| Ambiguous | Two worlds in L with different projections |
+| Inconsistent | U is empty or a direct proof excludes all of W |
+| Unknown | None of the preceding obligations has been met |
+
+An alternative proof of uniqueness supplies one feasible witness for p and rules out the existence of any feasible world with output different from p. This can succeed with a loose U. It gives a strong direct baseline against which to compare a certificate built from individual branches.
+
+If parsing can fail, choose whether failure belongs to the output or whether validity is an explicit premise of the model. An empty set of valid explanations cannot establish that the scene has no symbol unless the model justifies that inference. A claim about the physical original additionally assumes the real world belongs to W.
+
+At a split, cover the parent by its children. When dropping a region, exclude all feasible worlds in that region. When pausing, keep its unresolved contribution in U. A new exposure needs a relation between tracks and a new observation model. Carry shared latent variables across frames. Only eliminate variables shown to be local to one exposure.
+
+## Binary certificates
+
+For one branch over GF(2), write the observation as $Ax=b$ and output as $Fx \oplus c$. Here c can represent the reference word before a correction. All witnesses include the same branch identity, column order and dimensions.
+
+| Claim | Witness and checks | Reason |
+| --- | --- | --- |
+| A unique output p | $Ax_0=b$, $F=MA$, $p=Mb\oplus c$ | Every solution gives p and one exists |
+| Two possible outputs | $Ax_0=b$, $Ah=0$, $Fh\ne0$ | $x_0$ and $x_0\oplus h$ differ after projection |
+| No solution | $u^TA=0$, $u^Tb=1$ | A solution would imply $0=1$ |
+
+These implications concern the stated equations. If the equations only overapproximate a physical branch, their solutions are insufficient as feasible-world witnesses. A separate realization argument must lift each proposed lower witness back to W. Upper bounds need the opposite inclusion. This asymmetry also applies when an optimizer discards an expensive alternative. See the [two-vertex example](QRISTAL.md#a-counterexample-to-pruning).
+
+## Numerical and temporal extensions
+
+For approximations with errors $\epsilon$ and $\delta$, a downstream function with Lipschitz constant K gives a combined bound $\delta + K\epsilon$ only on a domain containing the exact and approximated intermediate values. State the norm, units, rounding and exceptional behavior. The first numerical target is a bounded rational or fixed-point sampler. IEEE arithmetic needs its own refinement.
+
+For finite state safety, check initial states, closure under every permitted successor and the invariant on the closed set. To reuse this with a concrete scheduler, relate each concrete step to a model step or allowed stutter and transfer the property. Logical work budgets do not bound elapsed device time. An adaptive error ledger also needs valid conditional risk bounds given earlier choices before adding them has a probabilistic interpretation.

@@ -7,10 +7,10 @@ Write public documentation in English. Use a short example before introducing no
 | Reader's question | Source of truth |
 | --- | --- |
 | What can I use today? | [README](README.md) and [changes](CHANGELOG.md) |
-| What does an assertion mean? | The semantics and language pages in `docs/` |
-| What did a run establish? | A dated measurement in `docs/` with its inputs in `experiments/` |
-| Why did a design choice change? | A numbered decision, including alternatives and a condition for reopening it |
-| What remains to be done? | The roadmap, ordered by evidence dependencies |
+| What does an assertion mean? | [Semantics](docs/SEMANTICS.md) and [language](docs/LANGUAGE.md) |
+| What did a run establish? | [Measurement record](docs/MEASUREMENTS.md) and [replay](experiments/README.md) |
+| Why did a design choice change? | A [numbered decision](docs/DECISIONS.md), including alternatives and a condition for reopening it |
+| What remains to be done? | The [roadmap](docs/ROADMAP.md), ordered by evidence dependencies |
 | What must I trust? | [Security and trust](SECURITY.md) |
 
 Keep external research examples optional. Use an explicit revision and an input directory supplied by the reader. A fresh clone must pass documentation checks without a neighboring checkout, private files, network access or generated outputs.

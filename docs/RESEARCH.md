@@ -1,0 +1,31 @@
+# Research questions and comparisons
+
+**Hypothesis.** A bounded search can certify a projected result without enumerating every hidden variable if its remaining regions carry checkable summaries. Entalith should make the cost of building, checking and maintaining these summaries visible.
+
+## A test that could change the design
+
+Use the same finite recovery model, branch identities, observation errors, parser and output equivalence for each method. Pause after one branch, change the exposure and repeat with a deliberately stale witness. Include conflicting singletons, an empty feasible set and a loose outer approximation. Test two different codewords that parse to the same bytes.
+
+1. Write the complete composition directly in Lean with the same statements and axioms. Use the existing [upstream cover](QRISTAL.md) as the starting point.
+2. For each proposed payload p, supply a feasible witness and independently refute the existence of a feasible output different from p. Account for the correctness of the constraint encoding.
+3. Combine per-branch evidence and upper bounds in the proposed language. Allow search to stop early only if the summaries cover every unfinished branch relevant to the answer.
+
+Keep the original component-only checks as a diagnostic control. A stronger specification can catch more errors regardless of the language. Compare methods 1–3 on equal claims and include every external assumption.
+
+Report wrong confirmations, correct decisions, unknowns, unsupported inputs, proof search and replay cost, memory, witness size and rechecking after a changed branch. Count handwritten definitions and supporting proof code along with surface syntax. For device experiments, separate witness generation from checking and compare the same ordered inputs and build under matching budgets. A method that always abstains has no incorrect confirmations.
+
+If the direct exclusion proof is smaller and equally reusable, support it as an alternative certificate. If the surface merely renames Lean declarations and leaves all integration work unchanged, the language design still needs work.
+
+## Prior work and what to reuse
+
+| Question | Reference | Consequence for this study |
+| --- | --- | --- |
+| Can multiple provers or verification modes share a frontend? | [Why3](https://why3.org/) and [Loom](https://github.com/verse-lab/loom) | Compare authoring and reuse on identical obligations |
+| Can witnesses be connected to verified checkers? | [Verification of Certifying Computations](https://www21.in.tum.de/~boehmes/certifying_algorithms.pdf) | Include implementation refinement in the baseline |
+| How do we enclose uncertain inputs? | [Jaulin and Walter on set inversion](https://www.sciencedirect.com/science/article/abs/pii/0005109893901064) | Inner and outer sets have substantial precedent |
+| How do we certify projected solutions? | [Projected enumeration in VeriPB](https://aoertel.de/publications/2026-certifying-enumeration-and-maybe-counting/) and [VeriPB](https://veripb.org/) | Compare certificates preserving just the variables that determine the requested result |
+| Can a Rust translation serve as the subject? | [hax manual](https://pereq.dev/hax/manual/) and [Anneal trust model](https://github.com/google/anneal/blob/main/docs/trust-model.md) | Record MIR capture settings, translation assumptions, library models and build differences |
+| Can we reuse an execution semantics? | [WebAssembly execution](https://webassembly.github.io/spec/core/exec/modules.html), [Lean Wasm](https://github.com/plum-umd/lean-wasm) and [Lean vcgen](https://lean-lang.org/doc/reference/latest/releases/v4.35.0/) | Evaluate the observed integer fragment first. The Lean Wasm project reports a 4.27.0 pin. Compatibility with 4.36.0 remains open |
+| How do we check statement identity? | [Validating a Lean Proof](https://lean-lang.org/doc/reference/latest/ValidatingProofs/) and [Anneal threat model](https://github.com/google/anneal/blob/main/THREAT_MODEL.md) | Independently review the intended declaration, all definitions it depends on and any trust waivers |
+
+This is a targeted comparison. Novelty remains open. A useful first research result would characterize which summaries preserve projected outputs under interruption, how the actual checker enforces the conditions and when the resulting evidence is smaller than direct exclusion.

@@ -1,0 +1,76 @@
+# Language and compiler design
+
+**Proposal.** No `.ent` parser or `entalith` binary is distributed. This page describes the intended user interaction and the obligations the compiler must generate. Treat every snippet as a design example.
+
+## A first contract
+
+A person verifying a program should be able to name an external subject, state a property and see which arguments remain open. The implementation stays in its original language. The smallest useful example combines two facts about the same invocation.
+
+```text
+module study.field;
+import lean "Field" as F;
+target mul = wasm "locked:product";
+
+contract Product(a: Bits<8>, b: Bits<8>) {
+    target mul;
+    requires F.table_intact(mul, pre);
+    ensures result == F.polynomial(a, b);
+    terminates;
+    prove using auto;
+}
+
+claim Executed : F.runs_table_lookup(mul) prove using lean F.execution;
+claim Algebra : F.table_agrees(mul) prove using lean F.table_proof;
+bridge Lookup {
+    from Executed;
+    to Algebra;
+    map using F.decode_arguments;
+    prove using lean F.lookup_relation;
+}
+compose VerifiedProduct {
+    use Executed, Algebra, Lookup;
+    conclude Product;
+    prove using auto;
+}
+policy release {
+    require VerifiedProduct;
+    evidence kernel | certified_checker;
+    lock contracts;
+}
+```
+
+The names in `F` stand for future declarations. The execution lemma must cover normal return, traps and termination for the declared prestate. The algebra lemma must identify the very same table. A bridge relates the machine arguments and table reads to the mathematical ones. A bare `use` list cannot derive the conclusion. The compiler must also reject circular proof dependencies. The contract's proof hint can request the composed proof, but the composition may use only its statement as a goal.
+
+For the [measured module](MEASUREMENTS.md#field-multiplication), the ABI takes two i32 values, whereas the contract quantifies over byte values. The bridge must specify zero extension and the interpretation of the return value. A wider input contract needs a truncation rule. The environment must establish table integrity at the call. It cannot be inferred from the digest alone.
+
+## Frontend contract
+
+The proposed first surface includes `module`, `import`, `target`, limited `spec` and `assume`, `contract`, `claim`, `certificate`, `bridge`, `compose`, `policy` and proof hints. Begin with Bool, Nat, Int, explicitly sized bit vectors, finite inputs and simple expressions. A claim may refer to reviewed Lean definitions. General matrices and quantified graph syntax can wait. Record operator precedence, binder scope, literal bounds, target selection and diagnostic locations in conformance tests before freezing syntax.
+
+- A mathematical Int does not overflow. Each machine operation needs a width, signedness and arithmetic convention. Reject ambiguous conversions.
+- A witness names its claim and input. A graph minimum and a uniquely parsed payload have different claim types even if the return bytes match.
+- A runtime result records the exact observations, branch, epoch and checked output. An immutable snapshot or checked reference must survive until the result is issued.
+- Untrusted files cannot inject Lean commands, tactics, IO, axioms or arbitrary modules. Import approved proof declarations through an explicit interface.
+
+## Checking a file
+
+1. Resolve project settings, locked inputs, dependency versions and supported targets.
+2. Parse the restricted surface, retain source spans and reject ambiguous bindings.
+3. Translate declarations to typed [statements](SEMANTICS.md). Compare the result and referenced definitions with an independently reviewed challenge.
+4. Bind each execution claim to the chosen model or module, ABI and environment. Generate obligations for representation, coverage, effects and termination.
+5. Let tactics and external tools search. Replay acceptable proofs, preserve remaining assumptions and compose only by checked rules.
+6. Audit the result against a separate policy. Cache changes invalidate all dependent statements, even if the top-level source text is unchanged.
+
+The planned `check` command resolves syntax and types. `verify` checks required proofs and policy. `explain` reports the first unresolved premise with its source span and affected conclusions. `audit` replays an evidence bundle without repeating proof search. For verification and audit, reserve exit codes 0 for policy satisfaction, 1 for a confirmed violation, 2 for an unresolved requirement and 3 for invalid inputs or tool failures.
+
+## Example diagnostic
+
+```text
+GlobalBytes remains open
+  proved    branch A, payload 00, exposure 17
+  pending   branch B, suspended before its final constraint
+  required  exclude B or prove that all its feasible words parse to 00
+  retained  local certificate for A
+```
+
+An earlier exposure's completed B cannot fill that gap without a checked registration and identity relation. A useful frontend must produce this distinction for a user who has never edited Lean. The [roadmap](ROADMAP.md) calls for a separate basic example with a user-written contract, certificate and composition.

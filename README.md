@@ -1,21 +1,31 @@
 # Entalith
 
-Entalith is a proposed language for checking how guarantees about a program fit together. It starts with a question from QR recovery. If a decoder returns one answer before its budget runs out, what evidence would establish that no other answer was possible?
+Entalith is a proposed verification language for programs written in existing languages. It starts with a question from QR recovery. **If a decoder returns one answer before its budget runs out, what evidence would establish that no other answer was possible?**
 
-A proof about a fixed graph can certify a minimum. A second proof can show that one system of equations has a unique output. A decoder still needs a reason to rule out other graphs, connect the equations to this input and identify the bytes it returned.
+Suppose two alignments explain the pixels. One forces the bytes `00` and the other forces `11`. Both local proofs are valid. A claim about the whole image needs a reason to exclude one alignment. Entalith aims to make that missing argument visible and check it against the input, implementation and returned result.
 
-**Research stage.** The language, file format and command line are under design. There is no released verifier.
+**Research stage.** The repository contains replayable studies and a proposed language design. There is no released verifier or `.ent` parser.
 
-Read [how we document claims](CONTRIBUTING.md) and the [trust boundaries](SECURITY.md).
+[Language example](docs/LANGUAGE.md) · [Semantics](docs/SEMANTICS.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md)
 
-## First studies
+## Try the smallest study
 
-- [Which Qristal statements can be reused?](docs/QRISTAL.md)
-- [What passed, what changed under a control, and what remains open?](docs/MEASUREMENTS.md)
-- [How to reproduce the studies](experiments/README.md)
-
-Try the finite experiments with Python 3.11 or later.
+Run with Python 3.11 or later. No external repository is required.
 
 ```sh
 python3 experiments/finite.py
 ```
+
+The script compares binary certificates with exhaustive solutions. It then combines pairs of branches and checks decisions under incomplete information. Look for `disagreeing_singletons`. It counts pairs in which each branch forces exactly one output and those outputs differ.
+
+## What we know
+
+- **Proved in Lean.** On a fixed finite graph, zero net flow at every vertex supplies the balance premise needed by an existing optimality theorem. A separate result makes existence explicit in a payload agreement theorem.
+- **Measured in Wasm.** A compiled field product agreed with a polynomial reference on all 65,536 byte pairs. Changing one byte of exported memory changed one answer while the module bytes stayed identical.
+- **Open.** The compiled execution contract, the connection to the production caller and coverage of real observations each need separate evidence.
+
+See [measurements and controls](docs/MEASUREMENTS.md), [reproduction instructions](experiments/README.md) and [the Qristal case study](docs/QRISTAL.md).
+
+## Project guide
+
+[Design decisions](docs/DECISIONS.md) explain the current choices. [Research questions](docs/RESEARCH.md) define the comparisons that could change them. Read [contribution and documentation rules](CONTRIBUTING.md), [security and trust](SECURITY.md) and [changes](CHANGELOG.md) before proposing a change.
