@@ -8,6 +8,7 @@ from pathlib import Path
 from replay import Review, bounded_read, digest
 
 GOAL_LIMIT = 65_536
+RECORD_LIMIT = 256
 OBSERVATION = "entalith.observation/1"
 REVIEWED = "entalith.reviewed/1"
 
@@ -78,6 +79,9 @@ def observation(obj: dict) -> dict:
     if not isinstance(obj["branches"], list) or not 1 <= len(obj["branches"]) <= 8:
         raise ValueError("expected 1..8 branches")
     seen, branches = set(), []
+    # Count a canonical family using one observation certificate per branch.
+    # Any refutation is shorter. This is a shape bound, independent of proof.
+    records = 5
     for i, b in enumerate(obj["branches"]):
         context = f"branches[{i}]"
         fields(b, {"id", "inputs", "equations", "rhs", "project", "offset", "observe", "bias"},
@@ -92,6 +96,9 @@ def observation(obj: dict) -> dict:
         view = _rows(b, "observe", "bias", len(project["rows"]), context)
         if len(view["rows"]) != width:
             raise ValueError(f"{context}.observe needs {width} rows")
+        records += 5 + len(eq["rows"]) + len(project["rows"]) + 2 * width
+        if records > RECORD_LIMIT:
+            raise ValueError(f"model exceeds {RECORD_LIMIT} normalized records")
         source = {"epoch": epoch, "branch": branch, "inputs": inputs,
                   "equations": eq["rows"], "rhs": eq["offset"], "project": project}
         branches.append({"source": source, "view": view})

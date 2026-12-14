@@ -96,7 +96,10 @@ def parseDocument (text : String) : Checked Document := do
     | ["conclude", id, ";"] =>
       checkName r 1 id
       conclusion := some r
+    | "conclude" :: _ => invalid r.span "expected conclude name;"
     | first :: label :: rest =>
+      unless ["branch", "certificate", "claim", "bridge", "compose"].contains first do
+        invalid (r.pos 0) "expected a declaration, proof step or conclusion"
       checkName r 1 label
       if defined.contains label then invalid (r.pos 1) s!"duplicate name {label}"
       defined := label :: defined
@@ -115,13 +118,16 @@ def parseDocument (text : String) : Checked Document := do
   if let some b := current then invalid b.header.span "unclosed declaration"
   return ⟨name, profile, h, contract, blocks, steps, conclusion⟩
 
-/-- Proof arguments have their own namespace. Only factor references data.
-    Remove that parameter before checking the shared proof graph. -/
+def Line.takesCertificate (l : Line) : Bool :=
+  l.form == "claim" && (l.rule == "factor" || l.rule == "contradiction")
+
+/-- Proof arguments have their own namespace. Remove certificate data
+    arguments before checking the shared proof graph. -/
 def proofPlan (d : Document) : Checked Plan := do
   let mut names := []
   let mut steps := #[]
   for l in d.steps do
-    let dataArg := d.profile == .affine && l.form == "claim" && l.rule == "factor"
+    let dataArg := d.profile == .affine && l.takesCertificate
     let args := if dataArg then [] else l.args
     for (arg, i) in args.zipIdx do
       unless names.contains arg do

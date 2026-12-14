@@ -8,15 +8,23 @@ private def location (span : Span) : Json :=
   Json.mkObj [("line", toJson span.line), ("column", toJson span.column),
               ("end_column", toJson span.endColumn)]
 
+private def evidenceView (c : Certificate) : Json :=
+  let fields := [("name", toJson c.name), ("for", toJson c.subject.name),
+                 ("span", location c.block.header.span),
+                 ("branch", toJson c.subject.branch.source.branch)]
+  let factor := fun (stage : String) (value : Nat) (w : Observation.Witness) =>
+    Json.mkObj (fields ++ [("stage", toJson stage), ("value", toJson value),
+                           ("input", toJson w.input), ("mix", toJson w.mix), ("epoch", toJson w.epoch)])
+  match c.evidence with
+  | .projection value w => factor "projection" value w
+  | .observation value w => factor "observation" value w
+  | .contradiction epoch rows =>
+    Json.mkObj (fields ++ [("stage", toJson "contradiction"), ("mix", toJson [rows]),
+                           ("epoch", toJson epoch)])
+
 private def modelView (m : Model) : Json :=
-  let certs := m.certificates.map fun c =>
-    Json.mkObj [("name", toJson c.name), ("for", toJson c.subject.name),
-                ("stage", toJson (if c.stage == .projection then "projection" else "observation")),
-                ("span", location c.block.header.span), ("value", toJson c.value),
-                ("input", toJson c.witness.input), ("mix", toJson c.witness.mix),
-                ("branch", toJson c.witness.branch), ("epoch", toJson c.witness.epoch)]
   Json.mkObj [("target", toJson m.target), ("branches", toJson (m.subjects.map (·.name))),
-              ("certificates", Json.arr certs)]
+              ("certificates", Json.arr (m.certificates.map evidenceView))]
 
 private def trace (doc : Document) (assembly : Assembly) : Json :=
   Json.arr ((doc.steps.zip assembly.steps).map fun (l, proof) =>
@@ -54,7 +62,9 @@ def diagnostic (e : Diagnostic) (doc : Option Document := none) : Json :=
 -- It supplies no proof and is never inserted into the derivation.
 private def hint (env : Environment) (req : Request) (required : Judgment) : String := Id.run do
   if req.expected.isSome then
-    return s!"derive {required.label} using observed bits or an observe bridge, then pass it to agree in branch order"
+    if required.type.isAppOf ``Observation.Vacant then
+      return s!"derive {required.label} using contradiction with a mix that yields 0 = 1"
+    return s!"for {required.label}, supply a feasible witness and use observes or an observe bridge. For an impossible branch, prove a contradiction instead"
   let matchesType := req.review.rules.filterMap fun (alias, _) =>
     match registered env req.review ⟨0, "", alias, []⟩ with
     | .ok app => if app.conclusion.type == required.type then some alias else none
@@ -62,7 +72,7 @@ private def hint (env : Environment) (req : Request) (required : Judgment) : Str
   if matchesType.isEmpty then return s!"supply an earlier proof of {required.label}"
   return s!"try {String.intercalate " or " matchesType} to derive {required.label}"
 
-private def diagnose {m n k : Nat} (c : Certificate) (label : String)
+private def diagnose {m n k : Nat} (c : Certificate) (value : Nat) (label : String)
     (s : Binary.System m n k) (w : Binary.Factor m n k) : Option (Span × String) := do
   if !Binary.same (Binary.mul s.a w.witness) s.b then
     let row ← c.block.body[0]?
@@ -71,18 +81,57 @@ private def diagnose {m n k : Nat} (c : Certificate) (label : String)
     if !Binary.same (s.f i) (Binary.compose w.mix s.a i) then
       let row ← c.block.body[i.val + 1]?
       return (row.pos 1, s!"{c.name} mix does not reconstruct {label} row {i.val} of {c.subject.name}")
-  if !Binary.same (s.output w.witness) (Observation.bits _ c.value) then
+  if !Binary.same (s.output w.witness) (Observation.bits _ value) then
     return (c.block.header.pos 7, s!"{c.name} disagrees with the {label} of its witness")
   none
 
-/-- Refine the location only after kernel conversion has refused evidence.
-    This computation can change a diagnostic, never the verdict or proof. -/
+/-- This computation can change a diagnostic, never the verdict or proof.
+    Completed steps are checked separately by the kernel. -/
+private def inspectEvidence (target : Expectation) (c : Certificate) : Option (Span × String) := do
+  let b := c.subject.branch
+  match c.evidence with
+  | .projection value w => diagnose c value "projection" b.source.system (w.data b.source)
+  | .observation value w =>
+    diagnose c value "observation" b.observed (w.data b.source b.view.rows.length)
+  | .contradiction epoch rows =>
+    guard (!Observation.refutes target.epoch target.width b epoch rows)
+    let row ← c.block.body[0]?
+    return (row.pos 1, s!"{c.name} mix must derive 0 = 1 from the equations of {c.subject.name}")
+
 private def badEvidence (model : Model) (line : Nat) : Option (Span × String) := do
   let c ← model.certificates.find? (·.block.header.span.line == line)
-  let b := c.subject.branch
-  match c.stage with
-  | .projection => diagnose c "projection" b.source.system (c.witness.data b.source)
-  | .observation => diagnose c "observation" b.observed (c.witness.data b.source b.view.rows.length)
+  inspectEvidence model.target c
+
+/-- Suggestions beyond the first gap do not participate in assembly.
+    A diagnostic pass can flag a faulty row without extending the prefix. -/
+private def laterIssues (model : Model) (gap : Nat) (typesOnly : Bool) : Array Json := Id.run do
+  let g := model.target
+  let mut issues := #[]
+  for a in model.subjects.extract (gap + 1) model.subjects.size do
+    let some c := model.certificates.find? (·.subject.name == a.name) |
+      issues := issues.push (Json.mkObj [("span", location (a.block.header.pos 1)),
+        ("reason", toJson s!"missing certificate for {a.name}")])
+      continue
+    if typesOnly then continue
+    if let some (s, detail) := inspectEvidence g c then
+      issues := issues.push (Json.mkObj [("span", location s), ("reason", toJson detail)])
+    else if let .projection value _ := c.evidence then
+      unless Observation.maps g.epoch g.width g.answer a.branch.source a.branch.view value do
+        issues := issues.push (Json.mkObj [("span", location (c.block.header.pos 7)),
+          ("reason", toJson s!"{a.name} does not map the certified value to the answer")])
+  return issues
+
+private def remedy (env : Environment) (req : Request) (proof : Derivation)
+    (required : Judgment) (slot : Option Nat) (result : Json) : Json := Id.run do
+  let fallback := result.setObjVal! "hint" (toJson (hint env req required))
+  let some model := proof.model | return fallback
+  unless proof.source.steps.any (·.origin == .family) do return fallback
+  let some gap := slot | return fallback
+  let some a := model.subjects[gap]? | return fallback
+  let help := s!"add a certificate for {a.name} before agree over branches. Supply a witness or prove a contradiction"
+  let issues := laterIssues model gap req.typesOnly
+  let report := result.setObjVal! "hint" (toJson help)
+  return if issues.isEmpty then report else report.setObjVal! "advisories" (Json.arr issues)
 
 def annotate (env : Environment) (req : Request) (proof : Derivation)
     (report : Json) : Json := Id.run do
@@ -105,8 +154,8 @@ def annotate (env : Environment) (req : Request) (proof : Derivation)
         let isBare := row.tokens.size == 5
         span := row.pos (if isBare then 4 else min (5 + 2*i) (row.tokens.size - 2))
       if let some needed := stop.required then
-        result := (result.setObjVal! "required" (toJson needed.label)).setObjVal!
-          "hint" (toJson (hint env req needed))
+        result := result.setObjVal! "required" (toJson needed.label)
+        result := remedy env req proof needed stop.argument result
   return atSpan result span (affected doc line)
 
 end Entalith.Language

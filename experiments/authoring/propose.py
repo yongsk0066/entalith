@@ -6,11 +6,12 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
-from goals import GOAL_LIMIT, decode, observation
-from replay import bounded_read
+from goals import GOAL_LIMIT, RECORD_LIMIT, decode, observation
+from replay import PLAN_LIMIT, bounded_read
 
 
-def solve(branch: dict, answer: str) -> tuple[str, list[str]]:
+def solve(branch: dict, answer: str) -> tuple[str | None, list[str]]:
+    """Return an assignment and factors, or no assignment and one refutation."""
     # Use the leftmost printed bit as the high bit throughout this producer.
     # Each pivot retains a mask of the equations XORed to obtain it.
     pivots = {}
@@ -33,7 +34,7 @@ def solve(branch: dict, answer: str) -> tuple[str, list[str]]:
         if mask:
             pivots[1 << (mask.bit_length() - 1)] = equation
         elif bit:
-            raise ValueError(f"branch {branch['id']} has no feasible witness")
+            return None, [format(equation[2], f"0{width}b")]
 
     value = 0
     for pivot in sorted(pivots):
@@ -61,6 +62,7 @@ def propose(obj: dict) -> str:
     answer, epoch = obj["answer"], obj["epoch"]
     lines = ["module Proposed;", "import affine;", f"contract status = unique bits {answer} at {epoch};"]
     evidence = []
+    inhabited = False
     for i, b in enumerate(obj["branches"]):
         word, mix = solve(b, answer)
         lines.append(f"branch b{i} id {b['id']} inputs {b['inputs']} {{")
@@ -70,12 +72,19 @@ def propose(obj: dict) -> str:
             lines.extend(f"  {rule} {row} {op} {bit};"
                          for row, bit in zip(b[rows], b[constants], strict=True))
         lines.append("}")
+        if word is None:
+            evidence.extend([f"certificate c{i} for b{i} at {epoch} impossible {{",
+                             f"  mix {mix[0]};", "}"])
+            continue
+        inhabited = True
         evidence.extend([f"certificate c{i} for b{i} at {epoch} observes {answer} {{",
                          f"  witness {word};", *(f"  mix {row};" for row in mix), "}"])
+    if not inhabited:
+        raise ValueError("no feasible branch")
     lines.extend(evidence)
     lines.extend(["compose result using agree over branches;", "conclude result;"])
     source = "\n".join(lines) + "\n"
-    if len(lines) > 256 or len(source) > 16384:
+    if len(lines) > RECORD_LIMIT or len(source) > PLAN_LIMIT:
         raise ValueError("candidate exceeds the language limits")
     return source
 

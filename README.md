@@ -22,6 +22,8 @@ elan run --install "$(cat lean-toolchain)" lean --version
 bin/entalith explain contracts/parity.ent --expect goals/parity.json
 ```
 
+Each invocation compiles the reviewed modules in a fresh directory. On our test machine this can take tens of seconds before the first result appears. See [audit timings](experiments/authoring/README.md#audit-cost-and-limits).
+
 The [goal](goals/parity.json) fixes the alternatives, equations, interpretation and answer. The [source](contracts/parity.ent) must agree and provide a proof. `ACCEPTED` covers all satisfying binary assignments at epoch 6. The model cannot establish which physical readings are possible.
 
 ## Try a repair
@@ -60,7 +62,7 @@ bin/entalith verify contracts/recovery.ent --expect goals/recovery.json --bundle
 bin/entalith audit "$work/recovery.vproof" --expect goals/recovery.json --source contracts/recovery.ent
 ```
 
-Try [another domain](contracts/telemetry.ent), [generate a candidate](experiments/authoring/README.md#suggest-a-certificate) or [write your own](docs/LANGUAGE.md#write-a-contract). `check` can report `TYPED` even for an incorrect witness. Use `verify`, `explain` or `audit` for a proof decision.
+Try [a telemetry model](contracts/telemetry.ent), [an impossible branch](docs/LANGUAGE.md#account-for-an-impossible-branch), [generate a candidate](experiments/authoring/README.md#suggest-a-certificate) or [write your own](docs/LANGUAGE.md#write-a-contract). `check` can report `TYPED` even for an incorrect witness. Use `verify`, `explain` or `audit` for a proof decision.
 
 ## Check a compiled function
 

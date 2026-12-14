@@ -488,6 +488,8 @@ class ReplayTests(unittest.TestCase):
                           "Bounded.boundaryErrors", "Reference.original", "Reference.sameClaim",
                           "Reference.usingOriginal", "Reference.twoViews",
                           "Reference.rawNotFixed", "Reference.publicParity",
+                          "Reference.mixed", "Reference.lateSample", "Reference.noneFeasible",
+                          "Entalith.Observation.refuted", "Entalith.Observation.noAnswer",
                           "Entalith.Observation.Branch.observed_output",
                           "Entalith.Observation.certifiedView",
                           "Publication.exactSet", "Publication.noProgress", "Publication.pendingThird",

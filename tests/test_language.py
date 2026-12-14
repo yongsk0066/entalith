@@ -7,6 +7,7 @@ from copy import deepcopy
 import json
 import os
 from pathlib import Path
+from statistics import median
 import subprocess
 import sys
 import tempfile
@@ -62,6 +63,19 @@ class InputTests(unittest.TestCase):
         self.assertEqual(parsed["branches"][0]["source"]["rhs"], 1)
         self.assertEqual(parsed["branches"][1]["view"]["offset"], 3)
         self.assertEqual(observation(decode(canonical(raw))), parsed)
+
+    def test_goal_budget(self):
+        # Each branch has 37 fixed records for a 16-bit answer plus one
+        # record per equation and projection. Exactly 256 records fit.
+        b = {"inputs": 32, "equations": ["0"*32]*16, "rhs": "0"*16,
+             "project": ["0"*32]*10, "offset": "0"*10,
+             "observe": ["0"*10]*16, "bias": "1"*16}
+        raw = {"format": "entalith.observation/1", "answer": "1"*16, "epoch": 2**32 - 1,
+               "branches": [dict(b, id=2**32 - 1 - i) for i in range(4)]}
+        with self.assertRaisesRegex(ValueError, "normalized records"):
+            observation(raw)
+        raw["branches"][0].update(equations=b["equations"][:-1], rhs="0"*15)
+        self.assertEqual(len(observation(raw)["branches"]), 4)
 
     def test_never_select_tools_from_a_submission(self):
         review = Review.load()
@@ -171,6 +185,11 @@ class LanguageTests(unittest.TestCase):
         self.assertEqual(r["family"]["statement"], r["telemetry"]["statement"])
         self.assertEqual([s["generated"] for s in r["family"]["derivation"]], [True]*3 + [False])
         self.assertEqual(r["missing-first"]["checked"], [])
+        self.assertNotIn("advisories", r["missing-first"])
+        self.assertIn("add a certificate for west", r["missing-first"]["hint"])
+        self.assertEqual(r["bad-after-gap"]["checked"], [])
+        self.assertIn("witness does not satisfy", r["bad-after-gap"]["advisories"][0]["reason"])
+        self.assertEqual(r["gaps"]["advisories"][0]["reason"], "missing certificate for east")
         self.assertEqual(r["missing-last"]["checked"], r["recovery"]["checked"][:2])
         self.assertEqual(r["paused"]["required"], "Reader.Right")
         self.assertIn("right", r["paused"]["hint"])
@@ -205,6 +224,38 @@ class LanguageTests(unittest.TestCase):
             self.assertEqual(r["upstream"]["statement"], r["covered"]["statement"])
             self.assertIn("Qristal.Recovery.geometry_cover_payload", r["upstream"]["dependencies"])
 
+    def test_reference_types(self):
+        # Compare the actual goal reader and term builder with fixed reference
+        # theorems. No source text, certificate or submitted result is needed.
+        targets = ["recovery", "parity", "gate", "gate-swapped"]
+        requests = [self.rows[name].submission.goal.request(self.review, "", None, check=False)
+                    for name in targets]
+        self.ws.stage("proofs.Observation")
+        (self.work / "references.json").write_bytes(canonical(requests))
+        (self.work / "Reference.lean").write_bytes((ROOT / "tests/Reference.lean").read_bytes())
+        output = call([self.ws.lean, "-DwarningAsError=true", "-DautoImplicit=false",
+                       "--run", "Reference.lean", "references.json"], self.work, self.ws.env)
+        self.assertEqual(output.decode().splitlines(), [
+            "Reference.twoViews", "Reference.publicParity", "Reference.mixed", "Reference.lateSample"])
+
+    def test_mixed_feasibility(self):
+        r = self.reports
+        for key in ("used", "statement", "dependencies", "axioms", "checked"):
+            self.assertEqual(r["gate"][key], r["gate-expanded"][key])
+        self.assertEqual(r["gate"]["checked"][:2], ["Aligned live = 1 at 5", "Vacant dead at 5"])
+        self.assertEqual(r["gate-swapped"]["checked"][:2], r["gate"]["checked"][:2][::-1])
+        self.assertEqual(r["no-sample"]["checked"], ["Vacant dead at 5"])
+        self.assertNotIn("input", r["gate"]["model"]["certificates"][1])
+        self.assertIn("Entalith.Binary.contradiction", r["gate"]["dependencies"])
+        self.assertIn("Entalith.Observation.consVacant", r["gate"]["dependencies"])
+        self.assertNotIn("Entalith.Observation.Vacant", r["gate"]["statement"])
+        self.assertEqual(r["wrong-refutation"]["affected"], ["absent", "empty", "whole", "alarm"])
+        self.assertEqual(r["wrong-refutation"]["checked"], ["Aligned live = 1 at 5"])
+        self.assertIn("contradiction", r["omitted-refutation"]["hint"])
+        for name, possible in (("gate", ["1"]), ("gate-swapped", ["1"]), ("no-sample", []),
+                               ("false-omission", ["1", "0"])):
+            self.assertEqual(oracle.outcomes(self.rows[name].submission.goal.description), possible)
+
     def test_all_one_bit_cases(self):
         for observed in (False, True):
             matrix = list(oracle.tiny(observed=observed))
@@ -226,7 +277,7 @@ class LanguageTests(unittest.TestCase):
                   flush=True)
 
     def test_packet(self):
-        for name in ("covered", "recovery", "telemetry", "parity", "image"):
+        for name in ("covered", "recovery", "telemetry", "parity", "gate", "image"):
             item = self.rows[name].submission
             data = pack(item, self.reports[name])
             packet = Packet.read(self.review, item.goal, data, source=item.source, artifact=item.artifact)
@@ -238,6 +289,25 @@ class LanguageTests(unittest.TestCase):
                 Packet.read(self.review, item.goal, data, artifact=b"")
             with self.assertRaisesRegex(ReviewError, "independent goal"):
                 Packet.read(self.review, goal(self.review, "reader18"), data)
+
+    def test_published_bundle(self):
+        # Timing varies. Its review, bundle identity and aggregation must
+        # agree across a clean build, the batch and the publication.
+        path = ROOT / "experiments/authoring"
+        sample = json.loads((path / "timing.json").read_bytes())
+        item = self.rows["recovery"].submission
+        data = pack(item, self.reports["recovery"])
+        self.assertEqual(sample["review"], self.review.identity)
+        self.assertEqual(sample["bundle"], digest(data))
+        self.assertEqual(sample["bytes"], len(data))
+        prose = (path / "README.md").read_text()
+        self.assertIn(f"{len(data):,}-byte recovery bundle", prose)
+        for key in ("fresh", "same_workspace"):
+            times = sample["seconds"][key]
+            self.assertEqual(len(times), 5)
+            self.assertTrue(all(t > 0 for t in times))
+            self.assertEqual(sample["medians"][key], median(times))
+            self.assertIn(f"{median(times):.3f} seconds", prose)
 
     def test_reject_bundle_metadata(self):
         item = self.rows["recovery"].submission
@@ -276,7 +346,8 @@ class LanguageTests(unittest.TestCase):
         # unkeyed source digest. The kernel must check the substituted plan.
         packets = []
         for name, edit in [("recovery", "witness"), ("recovery", "missing-view"),
-                           ("covered", "host-command"), ("covered", "stale"), ("image", "changed-image")]:
+                           ("covered", "host-command"), ("covered", "stale"), ("image", "changed-image"),
+                           ("gate", "wrong-refutation")]:
             original = self.rows[name].submission
             changed = self.rows[edit].submission
             obj = decode(pack(original, self.reports[name]))
@@ -288,7 +359,7 @@ class LanguageTests(unittest.TestCase):
             packet = Packet.read(self.review, original.goal, canonical(obj) + b"\n")
             packets.append(packet)
         replies = run(self.ws, [p.item for p in packets])
-        self.assertEqual([r["code"] for r in replies], [1, 2, 3, 1, 1])
+        self.assertEqual([r["code"] for r in replies], [1, 2, 3, 1, 1, 1])
         for p, fresh in zip(packets, replies, strict=True):
             rejected = p.compare(fresh)
             self.assertEqual(rejected["status"], "REJECTED")
@@ -332,6 +403,14 @@ class LanguageTests(unittest.TestCase):
             cli(1, "verify", bad, "--expect", expect, "--bundle", bundle)
             self.assertFalse(bundle.exists())
             cli(0, "verify", source, "--expect", expect, "--bundle", bundle)
+            before = bundle.read_bytes()
+            occupied = json.loads(cli(3, "verify", source, "--expect", expect,
+                                      "--bundle", bundle, "--json"))
+            self.assertIn("already exists", occupied["reason"])
+            self.assertEqual(bundle.read_bytes(), before)
+            missing = json.loads(cli(3, "verify", source, "--expect", expect,
+                                     "--bundle", outside / "none/x", "--json"))
+            self.assertIn("directory does not exist", missing["reason"])
             single = decode(bundle.read_bytes())
             self.assertEqual(single["report"], self.reports["recovery"])
             fresh = json.loads(cli(0, "audit", bundle, "--expect", expect, "--source", source, "--json"))

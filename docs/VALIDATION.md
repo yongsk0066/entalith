@@ -16,11 +16,11 @@ sh tools/check.sh --individual --report "$work/local.json"
 sh tools/check.sh --qristal "$q" --individual --report "$work/full.json"
 ```
 
-The [review lock](../review/inputs.toml) has SHA-256 `4cbc03bb992ec19ce861d39e57ff2fc7f32b9d0286099802a645ee2be05997c1`. It covers 72 local inputs, including 64 Lean modules. The [registry](../review/challenges.toml) contains 14 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
+The [review lock](../review/inputs.toml) has SHA-256 `4503ca063278659346cc955e4e4669498db691bbad9f1fb48bd72e753e3cea8e`. It covers 72 local inputs, including 64 Lean modules. The [registry](../review/challenges.toml) contains 14 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
 
 [The runner](../tools/check.sh) builds the library, checks [Core controls](../tests/Core.lean), replays Core with `leanchecker --fresh` and runs the plan suite, contract suite and paired authoring experiments. The two JSON reports for the full run are `full.json` and `full.json.contracts.json`. The launcher compiles the remaining reviewed modules on demand. The suite replays the relevant declarations in fresh kernels and checks the CLI in separate processes. The local plan suite checks 16 public plans and the full run checks 19. Both add five `--artifact` invocations using real files, including the text output for a match and a mismatch. We also extracted [Core alone](CORE.md#build-and-check) from the committed tree, built it and repeated its checks. The Core sources are identical to the 0.0.1 baseline. No adjacent application tree or extra Lake package is needed.
 
-The full run used a fresh local clone and Git objects from the public upstream revision. The individual processes ran from outside the checkout with deliberately unrelated Lean paths. The local run used Python 3.11.17 and the full run used 3.15.3. We compare all 97 shared plan reports and 81 shared contract reports across the two runs. This is a single-host result. The [CI jobs](../.github/workflows/verification.yml) check the same source on Ubuntu. Independent user reproduction remains open.
+The full run used a fresh local clone and Git objects from the public upstream revision. The individual processes ran from outside the checkout with deliberately unrelated Lean paths. The local run used Python 3.11.17 and the full run used 3.15.3. We compare all 97 shared plan reports and 103 shared contract reports across the two runs. This is a single-host result. The [CI jobs](../.github/workflows/verification.yml) check the same source on Ubuntu. Independent user reproduction remains open.
 
 ## Milestone evidence
 
@@ -32,7 +32,7 @@ The full run used a fresh local clone and Git objects from the public upstream r
 | S07 | [One state change](COMPARISON.md#one-bounded-computation) with two error policies, and [three translation attempts](SOURCE.md) on the same source assertion | No external result entered strict replay |
 | S08 | [Publication safety](SEMANTICS.md#publication-safety) for arbitrary finite traces plus constructive reachability of all 17 invariant states | Exactly two jobs, one possible epoch advance. Progress and an extra job are refuted |
 | S09 | [Bounded declarations](LANGUAGE.md#contract-grammar) and positions, with independent decoding of the expected model | ASCII, explicit bit widths and fixed interpretations |
-| S10 | [Raw and public certificates](SEMANTICS.md#public-observations), a proved observation bridge, branch expansion and reviewed imports | The current agreement strategy requires evidence of feasibility in every branch |
+| S10 | [Factor and contradiction certificates](SEMANTICS.md#public-observations), a proved observation bridge, branch expansion and reviewed imports | The union must have a sample. Each branch must show agreement or impossibility |
 | S11 | [Check, verify, explain and audit](AUDIT.md), including fresh verification and full packet comparison | Preinstalled approved checkout and toolchain. No proof cache or authorship guarantee |
 | S12 | [Paired authoring](../experiments/authoring/README.md), [exhaustive small models](#contract-controls), real Wasm comparison and missing-branch repair | A finite study. Human effort and independent crate validation remain open |
 
@@ -42,15 +42,17 @@ The [case definitions](../tests/contract_cases.py) specify the expected reason a
 
 | Group | Cases | Accepted | Rejected | Open | Invalid | Typed only |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Local contracts | 11 | 9 | 1 | 1 | 0 | 0 |
-| Contracts with Qristal | 12 | 10 | 1 | 1 | 0 | 0 |
-| Syntax and typing | 42 | 8 | 1 | 5 | 26 | 2 |
-| Semantic edits | 28 | 0 | 27 | 1 | 0 | 0 |
+| Local contracts | 12 | 10 | 1 | 1 | 0 | 0 |
+| Contracts with Qristal | 13 | 11 | 1 | 1 | 0 | 0 |
+| Syntax and typing | 55 | 10 | 1 | 9 | 33 | 2 |
+| Semantic edits | 36 | 0 | 35 | 1 | 0 | 0 |
 
 - **Repair.** [An unfinished join](../contracts/paused.ent) retains five checked steps. Its sixth premise is missing at line 11, column 52. [Coverage](../contracts/covered.ent) and [exclusion](../contracts/exclude.ent) close the same root. [A later summary](../contracts/stale.ent) proves a different judgment. [The conflict](../contracts/conflict.ent) positively proves ambiguity under a separate exposure.
 - **Identity and scope.** Vary a branch identifier, equation, right side, projection, offset, view, bias, epoch, witness, combination, order or output. Changing both the goal and one decoder still fails at the actual mathematical bridge when the decoded answer changes. The valid western witness `011` can replace `100`. Reversing certificate declarations preserves the expanded proof. A missing branch remains open.
-- **Handoff.** Five forged successes replace a witness, omit a branch, inject a host command, change an exposure or alter image bytes. The controls recompute the submitted digest. Fresh replay refuses all five. Another 21 packet controls change JSON structure, size, format, assumptions, dependencies, types, reported terms or source identity. Exact external goal, source and artifact comparisons are tested separately.
-- **Isolation.** In `--individual` mode the contract CLI runs outside the checkout with an unrelated Lean environment, a decoy Python module and only a Python interpreter on the parent search path. Verification and audit use the selected Lean installation. A macOS run with network access denied also audited the recovery bundle. Tests do not provide a general sandbox.
+- **Meaning.** The [reference check](../tests/Reference.lean) compares four independently decoded goals against the types of four [handwritten theorems](../proofs/Observation.lean), including two with reversed branch order. Kernel conversion matches the intended four and distinguishes all twelve other pairs. A fresh kernel checks each reference proof at the generated type.
+- **Feasibility.** In the [gate](../contracts/gate.ent) the first branch supplies a witness and the second derives $0=1$. Exchanging branch order succeeds only with a matching goal. Omitting the refutation leaves an open slot. A zero combination, an incorrect row, a stale stamp, every branch empty and a claimed contradiction for a real competing answer all fail.
+- **Handoff.** Six forged successes replace a witness, omit a branch, inject a host command, change an exposure, alter image bytes or substitute an invalid contradiction. The controls recompute the submitted digest. Fresh replay refuses all six. Another 21 packet controls change JSON structure, size, format, assumptions, dependencies, types, reported terms or source identity. Exact external goal, source and artifact comparisons are tested separately.
+- **Isolation.** In `--individual` mode the contract CLI runs outside the checkout with an unrelated Lean environment, a decoy Python module and only a Python interpreter on the parent search path. Verification and audit use the selected Lean installation. A macOS run with network access denied audited recovery and a separately rebuilt product image. Tests do not provide a general sandbox.
 - **Execution.** [Product verification](../contracts/product.ent) checks seven rules, 2,061 statement declarations and 2,299 total declarations. The rebuilt 903-byte image matched `Product.image`. A modified last byte and an appended zero failed, including a malformed plan with the wrong image. See [the runtime comparison](TARGET.md) for execution coverage.
 
 ### Precision of the proof route
@@ -63,6 +65,8 @@ The [independent oracle](../tests/observation_oracle.py) enumerates every possib
 | Factor the composed observation | 44 | 0 | 0 | 84 |
 
 In all four missed cases the linear projection can vary while the view ignores it. The [two-bit counterexample](../proofs/Observation.lean) also exhibits a nonconstant view that identifies two possible words. These results establish neither general completeness nor a production recovery rate.
+
+For two branches, the [same enumerator](../tests/observation_oracle.py) varies the one-bit equation, right side and observation bias independently on each side and tries both answers. The projection and the linear part of the view are identities. Of 128 goals, eight have the proposed answer with both branches feasible, and 16 have it with one branch empty. The checker accepts all 24. It refuses the other 104, including all eight empty unions. The [producer controls](../experiments/authoring/controls.py) also check a separate proposed proof for each of the 24 true goals.
 
 The [multi-branch study](../experiments/authoring/README.md#generated-branch-combinations) independently enumerates 1,704 candidate assignments across 32 generated models. The checker accepts all 32 proofs and rejects 32 damaged proofs and 32 incorrect answers. Those counts are separate from the one-bit controls.
 
@@ -98,8 +102,8 @@ The five completed reader routes share exactly the same statement dependency set
 
 | Suite | Cases | Accepted | Rejected | Open | Invalid | Axiom checks | Replay roots | Reachable declarations |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Local | 97 | 22 | 41 | 17 | 17 | 134 | 117 | 3,063 |
-| With Qristal | 102 | 25 | 42 | 18 | 17 | 152 | 135 | 3,232 |
+| Local | 97 | 22 | 41 | 17 | 17 | 139 | 122 | 3,078 |
+| With Qristal | 102 | 25 | 42 | 18 | 17 | 157 | 140 | 3,247 |
 
 The full suite adds three upstream successes, a changed graph and a missing net-flow check. Counts include whitespace variants and test-only registrations. The public files alone yield 18 approvals and one open plan. An accepted conflict is a proof that two distinct outputs are possible. The [four plan exit codes](REPLAY.md#read-a-report) describe the submitted derivation. A rejected derivation does not establish the negation of its goal.
 

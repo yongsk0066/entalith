@@ -18,7 +18,7 @@ For three negative controls change only the indicated application in `fromBranch
 | `lower W L realize` | `lower W L outer` | A cover from W to U cannot realize L in W |
 | `⟨w, a, b⟩` | `⟨w, b, a⟩` | Agreement on B supplied where A was required |
 
-These are Lean type checks on the fixture. The proposed Entalith compiler and its diagnostics remain open.
+This fixture measures direct Lean type checks. The [contract driver](../../docs/AUDIT.md) checks `.ent` files and locates missing arguments. Compiling arbitrary execution contracts remains open.
 
 ## Why3
 

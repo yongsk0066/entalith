@@ -129,8 +129,8 @@
       ],
       "statement": 1497,
       "closures": [
-        1593,
-        1587
+        1596,
+        1590
       ],
       "lean": {
         "proof": 4,
@@ -162,8 +162,8 @@
       ],
       "statement": 1497,
       "closures": [
-        1597,
-        1587
+        1600,
+        1590
       ],
       "lean": {
         "proof": 4,
@@ -249,8 +249,8 @@
       ],
       "statement": 1497,
       "closures": [
-        1597,
-        1587
+        1600,
+        1590
       ],
       "lean": {
         "proof": 2,
@@ -282,8 +282,8 @@
       ],
       "statement": 1497,
       "closures": [
-        1597,
-        1587
+        1600,
+        1590
       ],
       "lean": {
         "proof": 0,
@@ -342,8 +342,8 @@
       ],
       "statement": 1497,
       "closures": [
-        1597,
-        1587
+        1600,
+        1590
       ],
       "lean": {
         "proof": 0,
@@ -402,8 +402,8 @@
       ],
       "statement": 1497,
       "closures": [
-        1597,
-        1587
+        1600,
+        1590
       ],
       "lean": {
         "proof": 1,
@@ -435,8 +435,8 @@
       ],
       "statement": 1497,
       "closures": [
-        1597,
-        1587
+        1600,
+        1590
       ],
       "lean": {
         "proof": 1,
@@ -468,8 +468,8 @@
       ],
       "statement": 1497,
       "closures": [
-        1593,
-        1587
+        1596,
+        1590
       ],
       "lean": {
         "proof": 4,
@@ -501,8 +501,8 @@
       ],
       "statement": 1497,
       "closures": [
-        1597,
-        1587
+        1600,
+        1590
       ],
       "lean": {
         "proof": 4,
@@ -588,8 +588,8 @@
       ],
       "statement": 1497,
       "closures": [
-        1597,
-        1587
+        1600,
+        1590
       ],
       "lean": {
         "proof": 2,
@@ -675,6 +675,14 @@
     "verified": 32,
     "refused": 64
   },
+  "unions": {
+    "models": 128,
+    "two_feasible_true": 8,
+    "one_feasible_true": 16,
+    "all_empty_refused": 8,
+    "false_refused": 104,
+    "additional_proposals_verified": 24
+  },
   "review_changes": {
     "unrelated": {
       "changed_file": "proofs/Reader.lean",
@@ -687,8 +695,8 @@
       "changed_file": "library/binary/Observation.lean",
       "old_receipt": "rejected",
       "fresh": "ACCEPTED",
-      "before": 1587,
-      "after": 1587
+      "before": 1590,
+      "after": 1590
     }
   }
 }

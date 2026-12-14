@@ -62,14 +62,33 @@ Try replacing `mix 1;` with `mix 0;` in a copy. The widths still type-check. Ver
 
 In [recovery.ent](../contracts/recovery.ent) the western projection is `00` and the eastern one is `11`. The eastern observation inverts both bits. Both branches must prove `00` at epoch 17. Run `bin/entalith explain contracts/recovery.ent --expect goals/recovery.json`.
 
-| Certificate | Meaning of each `mix` row | Result of `factor` | Remaining work |
+| Certificate | Meaning of each `mix` row | Rule and result | Remaining work |
 | --- | --- | --- | --- |
-| `gives bits` | Reconstruct one projection row | `Raw` at this source and value | `bridge name using observe(raw);` checks that the observation maps that value to the public answer |
-| `observes bits` | Reconstruct one row of the composition of projection and observation | `Aligned` for this branch, epoch and public answer | Pass the result directly to `agree` |
+| `gives bits` | Reconstruct one projection row | `factor` gives `Raw` at this source and value | `bridge name using observe(raw);` checks that the observation maps that value to the public answer |
+| `observes bits` | Reconstruct one row of the composition of projection and observation | `factor` gives `Aligned` for this branch, epoch and public answer | Pass the result directly to `agree` |
+| `impossible` | Derive a contradiction from the equations | `contradiction` gives `Vacant` | Pass the result to `agree` and supply a feasible sample on another branch |
 
-For either route, count one `mix` bit per equation and one row per certified bit. Check affine offsets separately from linear masks. For example, in the western branch, `110` XOR `011` is `101`. The mask `11` selects both equations. The right sides give `1` XOR `0`. The projection offset `1` changes that result to `0`. Changing a coefficient, offset or epoch changes the question even if one witness still yields the same bits.
+For `gives` and `observes`, count one `mix` bit per equation and one row per certified bit. An `observe` mask has one bit per `project` row. Use one `observe` row per bit of the public answer. For projection $Fx+c$ and observation $Gy+d$, the public offset is $(Gc) \oplus d$. See the [composition law](SEMANTICS.md#public-observations). Check affine offsets separately from linear masks. For example, in the western branch, `110` XOR `011` is `101`. The mask `11` selects both equations. The right sides give `1` XOR `0`. The projection offset `1` changes that result to `0`. Changing a coefficient, offset or epoch changes the question even if one witness still yields the same bits.
 
-A `gives` certificate can be stronger than necessary. If the projection is ambiguous, try `observes`. If a declared branch has no feasible witness, these rules cannot close it. The older [inconsistency rule](../examples/inconsistent.ent) proves a separate named proposition. It cannot silently remove a branch from this contract.
+If the projection is ambiguous, try `observes`. The branch referenced by `for` supplies the numeric id and column order. The verifier compares these with the independent model. A certificate repeats the epoch. The name alone cannot authenticate the origin of evidence.
+
+### Account for an impossible branch
+
+In [gate.ent](../contracts/gate.ent), one branch requires $x=1$ and the other requires both $x=0$ and $x=1$. Selecting both equations in the second branch gives $0=1$ by XOR. No witness exists there. Keep both branches in the [goal](../goals/gate.json) and give the second one a single combination.
+
+```text
+certificate absent for dead at 5 impossible {
+  mix 11;
+}
+```
+
+Use `claim empty using contradiction(absent);` and pass `empty` in the corresponding slot of `agree`. It cannot supply an observed value. At least one branch must establish the answer with a feasible witness.
+
+```sh
+bin/entalith explain contracts/gate.ent --expect goals/gate.json
+```
+
+Change `mix 11;` to `mix 10;` in a copy. Only one equation remains selected, so the verifier rejects the attempted contradiction. If you simply omit the certificate and use the family form below, the proof remains open.
 
 ## Combine branches
 
@@ -80,7 +99,7 @@ compose status using agree over branches;
 conclude status;
 ```
 
-Use this as the only proof step before `conclude`. The [elaborator](../language/Elaborate.lean) visits branches in goal order, selects their certificates by branch, emits a `factor` application and adds `observe` only for a projection. It then supplies the aligned results to `agree`. No witness is inferred. A missing certificate leaves the first such branch open. Later branches have no checked steps in that prefix. `explain` shows the expansion with source locations. JSON marks the generated steps.
+Use this as the only proof step before `conclude`. The [elaborator](../language/Elaborate.lean) visits branches in goal order, selects their certificates by branch, emits a `factor` application and adds `observe` only for a projection. For an impossible branch it emits `contradiction`. It supplies all results to `agree` in order. No witness is inferred. A missing certificate leaves the first such branch open. Later branches have no checked steps in that prefix. `explain` shows the expansion with source locations. It can flag later omissions and bad evidence as advisories without treating them as checked. JSON marks the generated steps.
 
 ## Reviewed imports
 
@@ -112,8 +131,9 @@ branch    = "branch" name "id" nat "inputs" nat "{"
 equation  = "equation" bits "=" bit ";"
 projection= "project" bits "xor" bit ";"
 view      = "observe" bits "xor" bit ";"
-cert      = "certificate" name "for" name "at" nat ("gives" | "observes") bits "{"
-            "witness" bits ";" ( "mix" bits ";" )+ "}"
+cert      = "certificate" name "for" name "at" nat ( factor | refutation )
+factor    = ("gives" | "observes") bits "{" "witness" bits ";" ( "mix" bits ";" )+ "}"
+refutation= "impossible" "{" "mix" bits ";" "}"
 step      = ("claim" | "bridge" | "compose") name "using" name [ arguments ] ";"
 arguments = "(" name { "," name } ")"
 family    = "compose" name "using" "agree" "over" "branches" ";"
@@ -123,7 +143,7 @@ bits      = bit+
 bit       = "0" | "1"
 ```
 
-`registeredGoal` is the literal dotted name from the selected registry entry. The grammar describes complete sources. The driver also diagnoses incomplete proofs. Contract, branch, certificate and step names share one namespace. The module name labels the document. Arguments must refer to earlier proof steps, except that `factor` takes exactly one declared certificate. Only `bridge` with `observe` accepts a raw claim. Every step must contribute to the conclusion. A missing final premise can leave a proof open. A forward reference is invalid.
+`registeredGoal` is the literal dotted name from the selected registry entry. The grammar describes complete sources. The driver also diagnoses incomplete proofs. Contract, branch, certificate and step names share one namespace. The module name labels the document. Arguments refer to earlier proof steps, except for the single certificate argument of `factor` and `contradiction`. The affine forms are `claim` with `factor` or `contradiction`, `bridge` with `observe` on a raw claim, and `compose` with `agree`. Every step must contribute to the conclusion. A missing final premise can leave a proof open. A forward reference is invalid.
 
 | Input | Limit |
 | --- | --- |
@@ -133,6 +153,8 @@ bit       = "0" | "1"
 | Alternatives | 1–8 branches, distinct numeric identifiers, at most one certificate per branch |
 | Dimensions | 1–32 input bits, 1–16 rows each for equations, projection and observation |
 | Goal file | ASCII JSON up to 65,536 bytes, exact field sets, no duplicate keys or floating-point values |
+
+The goal decoder also checks an aggregate size bound. Start with five records for the header, family step and conclusion. Add five per branch for the two blocks and a witness, then one per equation, one per projection and two per observation. This count must fit in 256 records. It reserves room for a compact `observes` proof of the given shape. A particular spelling still has to satisfy the byte and line limits.
 
 All branches have the same public width. Their input, equation and projection widths may differ. Every mask, answer, offset, bias, witness and combination has its exact declared or inferred width. `rhs` is ordered by equation, `offset` by projection row and `bias` by observation row. JSON integers must be integers even for 0 and 1. Source spans use one-based positions with an exclusive end column and count each tab once.
 

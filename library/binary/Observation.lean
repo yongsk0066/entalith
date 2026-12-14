@@ -109,31 +109,81 @@ def read (x : Sample) : Nat → Bool :=
 def Contract (epoch width answer : Nat) (branches : List Branch) : Prop :=
   Unique (permitted epoch branches) (fun x (i : Fin width) => read x i.val) (bits width answer)
 
-def Covered (epoch width answer : Nat) (branches : List Branch) : Prop :=
-  ∀ b, b ∈ branches → Aligned epoch width answer b
+/-- A contradiction is evidence about a particular branch. It provides
+    no witness and no answer. -/
+def Vacant (epoch width : Nat) (b : Branch) : Prop :=
+  b.source.epoch = epoch ∧ b.view.rows.length = width ∧
+  ¬ ExistsIn b.source.system.feasible
 
-theorem nil (epoch width answer : Nat) : Covered epoch width answer [] :=
-  fun _ h => nomatch h
+def refutes (epoch width : Nat) (b : Branch) (stamp rows : Nat) : Bool :=
+  (b.source.epoch == epoch && b.view.rows.length == width && stamp == epoch) &&
+  (Binary.contradiction b.source.index).check b.source.system
+    ⟨b.source.index, bits _ rows⟩
 
-theorem cons (epoch width answer : Nat) (b : Branch) (rest : List Branch)
-    (hb : Aligned epoch width answer b) (hr : Covered epoch width answer rest) :
-    Covered epoch width answer (b :: rest) := by
+theorem refuted (epoch width : Nat) (b : Branch) (stamp rows : Nat)
+    (ok : refutes epoch width b stamp rows = true) : Vacant epoch width b := by
+  obtain ⟨tags, valid⟩ := Bool.and_eq_true_iff.mp ok
+  obtain ⟨time, size⟩ := Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp tags).1
+  have result := certify _ _ _ (Binary.contradiction b.source.index) b.source.system
+    ⟨b.source.index, bits _ rows⟩ valid
+  exact ⟨Nat.eq_of_beq_eq_true time, Nat.eq_of_beq_eq_true size, result.2⟩
+
+/-- The Boolean index records whether the union is inhabited. Each
+    branch has either a feasible agreement or a proof of impossibility.
+    The presence condition is proved in both directions. -/
+def Covered (epoch width answer : Nat) (branches : List Branch) (live : Bool) : Prop :=
+  (live = true ↔ ExistsIn (permitted epoch branches)) ∧
+  ∀ b, b ∈ branches → Aligned epoch width answer b ∨ Vacant epoch width b
+
+theorem nil (epoch width answer : Nat) : Covered epoch width answer [] false := by
+  refine ⟨⟨(fun h => nomatch h), ?_⟩, fun _ h => nomatch h⟩
+  rintro ⟨_, h, _⟩
+  nomatch h
+
+theorem cons (epoch width answer : Nat) (b : Branch) (rest : List Branch) {live : Bool}
+    (hb : Aligned epoch width answer b) (hr : Covered epoch width answer rest live) :
+    Covered epoch width answer (b :: rest) true := by
+  obtain ⟨x, hx⟩ := hb.2.2.1
+  refine ⟨⟨fun _ => ⟨⟨b, x⟩, .head _, hb.1, hx⟩, fun _ => rfl⟩, ?_⟩
   intro other member
   rcases List.mem_cons.mp member with rfl | tail
-  · exact hb
-  · exact hr other tail
+  · exact .inl hb
+  · exact hr.2 other tail
+
+theorem consVacant (epoch width answer : Nat) (b : Branch) (rest : List Branch) {live : Bool}
+    (hb : Vacant epoch width b) (hr : Covered epoch width answer rest live) :
+    Covered epoch width answer (b :: rest) live := by
+  refine ⟨⟨?_, ?_⟩, ?_⟩
+  · intro yes
+    obtain ⟨x, mem, valid⟩ := hr.1.mp yes
+    exact ⟨x, .tail _ mem, valid⟩
+  · rintro ⟨x, member, valid⟩
+    rcases List.mem_cons.mp member with rfl | tail
+    · exact False.elim (hb.2.2 ⟨x.input, valid.2⟩)
+    · exact hr.1.mpr ⟨x, tail, valid⟩
+  · intro other member
+    rcases List.mem_cons.mp member with rfl | tail
+    · exact .inr hb
+    · exact hr.2 other tail
+
+theorem noAnswer (epoch width answer : Nat) (branches : List Branch)
+    (proof : Covered epoch width answer branches false) :
+    ¬ Contract epoch width answer branches := by
+  intro h
+  have eq := proof.1.mpr h.1
+  nomatch eq
 
 theorem agree (epoch width answer : Nat) (head : Branch) (tail : List Branch)
-    (proof : Covered epoch width answer (head :: tail)) :
+    (proof : Covered epoch width answer (head :: tail) true) :
     Contract epoch width answer (head :: tail) := by
-  have first := proof head (.head _)
-  obtain ⟨x, hx⟩ := first.2.2.1
-  refine ⟨⟨⟨head, x⟩, .head _, first.1, hx⟩, ?_⟩
+  refine ⟨proof.1.mp rfl, ?_⟩
   intro sample hs _
-  obtain ⟨_, size, _, sameOutput⟩ := proof sample.branch hs.1
-  have eq := sameOutput sample.input hs.2.2 trivial
-  funext i
-  have lt : i.val < sample.branch.view.rows.length := size.symm ▸ i.isLt
-  exact (dite_eq_left lt).trans (congrFun eq ⟨i.val, lt⟩)
+  rcases proof.2 sample.branch hs.1 with present | absent
+  · obtain ⟨_, size, _, sameOutput⟩ := present
+    have eq := sameOutput sample.input hs.2.2 trivial
+    funext i
+    have lt : i.val < sample.branch.view.rows.length := size.symm ▸ i.isLt
+    exact (dite_eq_left lt).trans (congrFun eq ⟨i.val, lt⟩)
+  · exact False.elim (absent.2.2 ⟨sample.input, hs.2.2⟩)
 
 end Entalith.Observation

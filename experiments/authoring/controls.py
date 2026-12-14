@@ -183,3 +183,37 @@ def heterogeneous_controls(ws):
                 raise AssertionError(result.get("reason", "unexpected verdict"))
     return {"models": count, "branches": branches, "raw_ambiguous": ambiguous,
             "feasible": feasible, "verified": count, "refused": 2 * count}
+
+
+def union_controls(ws):
+    """Check every attempted proof and separately replay generated positive cases."""
+    from observation_oracle import pairs
+
+    batch = []
+    both = one = impossible = 0
+    for model, source, truth, empty in pairs():
+        goal = Goal(model, observation(model))
+        batch.append((Submission(goal, source), truth))
+        try:
+            suggested = propose(model)
+        except ValueError:
+            if truth:
+                raise AssertionError("missed a true union")
+        else:
+            if not truth:
+                raise AssertionError("producer returned a false union")
+            batch.append((Submission(goal, suggested), True))
+        both += truth and empty == 0
+        one += truth and empty == 1
+        impossible += empty == 2
+    if (both, one, impossible, len(batch)) != (8, 16, 8, 152):
+        raise AssertionError("unexpected union coverage")
+    for offset in range(0, len(batch), 24):
+        block = batch[offset:offset+24]
+        results = run(ws, [item for item, _ in block])
+        for (item, yes), result in zip(block, results, strict=True):
+            if result["approved"] != yes or result["code"] != int(not yes):
+                raise AssertionError((item.goal.description, result.get("reason")))
+    return {"models": 128, "two_feasible_true": both, "one_feasible_true": one,
+            "all_empty_refused": impossible, "false_refused": 128 - both - one,
+            "additional_proposals_verified": both + one}

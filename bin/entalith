@@ -51,6 +51,13 @@ def installation(prefix: Path | None, review: Review) -> Path:
 
 
 def execute(args) -> list[dict]:
+    if args.bundle:
+        # Fail before compilation for a known bad destination. The exclusive
+        # open after verification remains authoritative if the path changes.
+        if os.path.lexists(args.bundle):
+            raise ValueError("bundle output already exists, supply a new path")
+        if not args.bundle.parent.is_dir():
+            raise ValueError("bundle output directory does not exist")
     review = Review.load()
     goal = Goal.select(review, args.expect)
     image = bounded_read(args.artifact, "artifact", ARTIFACT_LIMIT) if args.artifact else None
@@ -91,6 +98,9 @@ def render(r: dict, explain: bool) -> str:
             lines.append("affected  " + ", ".join(impact))
         if hint := r.get("hint"):
             lines.append("hint      " + hint)
+        for note in r.get("advisories", []):
+            pos = note["span"]
+            lines.append(f"advisory  {pos['line']}:{pos['column']}-{pos['end_column']}  {note['reason']}")
     if explain:
         checked = len(r.get("checked", []))
         for i, step in enumerate(r.get("derivation", [])):

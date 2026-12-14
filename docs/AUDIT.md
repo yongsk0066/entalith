@@ -28,13 +28,13 @@ The first command checks declarations, goals, rule signatures, connections and p
 | `explain` | `ACCEPTED` | The same verification with the derivation and diagnostic context shown |
 | `audit` | `AUDITED` | A fresh verification succeeded and the entire canonical bundle matched |
 
-A successful command exits with 0. For evidence use `approved`, the status and the exact requested goal. Exit 1 (`REJECTED`) indicates a failed premise, disagreement, review violation or invalidated approval. This alone cannot prove the negation of the goal. Exit 2 (`OPEN`) means evidence is still missing. Exit 3 (`INVALID`) indicates malformed input, a limit or a tool failure. A purported success that replays as open is rejected as a bundle.
+**Exit 0 from `check` only means that typing succeeded.** For an automated approval, require exit 0 from `verify` or `audit`, `approved` equal to `true` and the expected status and goal. `explain` makes the same proof decision as `verify`. Exit 1 (`REJECTED`) indicates a failed premise, disagreement, review violation or invalidated approval. This alone cannot prove the negation of the goal. Exit 2 (`OPEN`) means evidence is still missing. Exit 3 (`INVALID`) indicates malformed input, a limit or a tool failure. A purported success that replays as open is rejected as a bundle.
 
 `check`, `verify` and `explain` accept up to 32 inputs with one expectation. A batch stages modules once and replays each proof in its own kernel. The process returns the first applicable code in the order 3, 1, 2, 0. With `--json`, a single result is an object and multiple results form an ordered array. Driver failures can stop the whole invocation. `--bundle` is restricted to `verify` with one input.
 
 ## Hand off a proof
 
-The author uses a new output path. An open, refused or typed-only result cannot issue a bundle. Existing files are never overwritten.
+The author uses a new output path. An open, refused or typed-only result cannot issue a bundle. An existing path or missing output directory is reported before compilation. A final exclusive file creation prevents overwriting an existing file.
 
 ```sh
 work=$(mktemp -d)
@@ -91,8 +91,8 @@ The [evidence driver](../tools/evidence.py) emits `entalith.proof/1`. Its canoni
 | `assumptions` | Bind the review digest, Lean revision, policy, scope and actual axiom list |
 | `report` | Reconstruct the judgments, arguments, ordered references, hashes, statement dependencies and proof dependencies, then compare the whole bundle byte for byte |
 
-`derivation` describes assembled steps. Only `checked` records proof terms that passed the kernel. `typed` is the corresponding list for a type-only run. `model` shows resolved masks, branch ids, widths and witness data for an authored observation. `imports` lists specialized reviewed arguments. `span` gives a one-based line and half-open column interval. `affected` lists dependent labels and the requested contract. `hint` names a potential repair. No hint can discharge an obligation.
+`derivation` describes assembled steps. Only `checked` records proof terms that passed the kernel. `typed` is the corresponding list for a type-only run. `model` shows resolved masks, branch ids, widths and witness data for an authored observation. `imports` lists specialized reviewed arguments. `span` gives a one-based line and half-open column interval. `affected` lists dependent labels and the requested contract. `hint` names a potential repair. In an open branch family, `advisories` can flag problems after the first gap. These messages are diagnostic only. No hint can discharge an obligation.
 
-`statement` lists declarations reachable from the requested type. `dependencies` also includes the actual rule terms and side conditions of assembled steps. Two goals with different data can have identical declaration lists. Compare the full expected model and the checked root. Digests assist comparison. The independently trusted lock and replay provide the decision.
+`statement` lists declarations reachable from the requested type. `dependencies` also includes the actual rule terms and side conditions of assembled steps. Two goals with different data can have identical declaration lists. A label such as `Unique 00 at 17 across 2 branches` omits the equations. Compare the full expected model and the checked root. The `goal_sha256` field identifies the canonical goal description, including all branches and offsets. The independently trusted lock and replay provide the decision.
 
 The driver rejects duplicate keys, unknown bundle formats and mismatched reports. It ignores any stored success while reconstructing a fresh request. Recheck with the matching source revision whenever the lock changes. See [the trust boundary](../SECURITY.md) for assumptions about host code, installation, resource exhaustion and capabilities outside this version.

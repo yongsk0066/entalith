@@ -62,6 +62,8 @@ def cases(review: Review, upstream: bool, image: bytes):
                          ("recovery", "recovery"), ("parity", "parity"),
                          ("telemetry", "telemetry"), ("product", "product")):
         case(name, target, contract(name), group="example")
+    gate = contract("gate")
+    case("gate", "gate", gate, group="example")
     family = contract("family")
     case("family", "telemetry", family, group="example")
     case("paused", "reader17", contract("paused"), 2, "join.branchB requires Reader.Right", ")",
@@ -72,6 +74,8 @@ def cases(review: Review, upstream: bool, image: bytes):
         case("upstream", "qristal17", contract("upstream"), group="example")
 
     case("crlf", "reader17", c.replace("\n", "\r\n"))
+    case("bare-cr", "reader17", c.rstrip() + "\r", 3, "expected ASCII", "\r")
+    case("bare-cr-comment", "reader17", c + "--last\r", 3, "expected ASCII", "\r")
     case("tabs", "reader17", c.replace(" ", "\t"))
     case("whole-line-comment", "reader17", "-- by exact a\n" + c)
     case("no-final-newline", "reader17", c.rstrip())
@@ -97,6 +101,10 @@ def cases(review: Review, upstream: bool, image: bytes):
          3, "unreachable step other")
     case("unregistered", "reader17", replace(c, "using right", "using guess"),
          1, "unregistered rule guess", "guess")
+    case("missing-terminator", "reader17", replace(c, "conclude answer;", "conclude answer"),
+         3, "expected conclude name;", "conclude answer")
+    case("wrong-keyword", "reader17", replace(c, "conclude answer;", "finish answer;"),
+         3, "expected a declaration", "finish")
     case("no-conclusion", "reader17", c.split("conclude")[0], 2, "missing conclusion")
     case("extra-premise", "reader17", replace(c, "parts, a, b)", "parts, a, b, seen)"),
          3, "no premise for seen", "seen")
@@ -136,6 +144,11 @@ def cases(review: Review, upstream: bool, image: bytes):
          joined[joined.index("compose result"):])
     case("missing-first", "recovery", joined[:joined.index("certificate l")] +
          joined[joined.index("certificate r"):], 2, "agree.west requires", "branches")
+    behind = joined[:joined.index("certificate l")] + joined[joined.index("certificate r"):]
+    case("bad-after-gap", "recovery", replace(behind, "witness 11;", "witness 00;"),
+         2, "agree.west requires", "branches")
+    case("gaps", "recovery", joined[:joined.index("certificate l")] +
+         joined[joined.index("compose result"):], 2, "agree.west requires", "branches")
     case("missing-last", "recovery", joined[:joined.index("certificate r")] +
          joined[joined.index("compose result"):], 2, "agree.east requires", "branches")
     case("unused-certificate", "recovery", r[:r.index("claim b")] +
@@ -146,6 +159,52 @@ def cases(review: Review, upstream: bool, image: bytes):
          "agree over branches"), 3, "requires the affine import", "over")
     case("generated-bad-witness", "telemetry", replace(family, "witness 011", "witness 001"),
          1, "witness does not satisfy", "001", group="semantic")
+
+    # Contradictory alternatives count towards coverage, never existence.
+    folded = gate[:gate.index("claim actual")] + "compose whole using agree over branches;\nconclude whole;\n"
+    case("gate-expanded", "gate", folded)
+    swapped = deepcopy(goal(review, "gate").description)
+    swapped["branches"].reverse()
+    late = (folded[:folded.index("branch live")] +
+            folded[folded.index("branch dead"):folded.index("certificate on")] +
+            folded[folded.index("branch live"):folded.index("branch dead")] +
+            folded[folded.index("certificate on"):])
+    case("gate-swapped", Goal(swapped, observation(swapped)), late)
+    case("missing-refutation", "gate", replace(gate, "  mix 11;\n", ""), 2, "needs a contradiction row")
+    case("extra-refutation", "gate", replace(gate, "  mix 11;", "  mix 11;\n  mix 10;"),
+         3, "exactly one contradiction row")
+    case("refutation-with-input", "gate", replace(gate, "mix 11;", "witness 10;"),
+         3, "expected mix bits")
+    case("refutation-width", "gate", replace(gate, "mix 11;", "mix 1;"), 3, "expected 2 bits", "1")
+    case("omitted-refutation", "gate", folded[:folded.index("certificate absent")] +
+         folded[folded.index("compose whole"):], 2, "agree.dead requires", "branches")
+    case("wrong-refutation", "gate", replace(gate, "mix 11;", "mix 10;"),
+         1, "must derive 0 = 1", "10", group="semantic")
+    case("zero-refutation", "gate", replace(folded, "mix 11;", "mix 00;"),
+         1, "must derive 0 = 1", "00", group="semantic")
+    case("stale-refutation", "gate", replace(gate, "dead at 5", "dead at 6"),
+         1, "belongs to epoch 6", "6", group="semantic")
+    case("wrong-rule", "gate", replace(gate, "contradiction(absent)", "factor(absent)"),
+         1, "absent requires contradiction", "factor", group="semantic")
+    case("observe-contradiction", "gate",
+         replace(gate, "compose whole using agree(actual, empty);",
+                 "bridge forged using observe(empty);\ncompose whole using agree(actual, forged);"),
+         1, "proves impossibility", "observe", group="semantic")
+    case("empty-for-live", "gate", replace(gate, "agree(actual, empty)", "agree(empty, actual)"),
+         1, "agree.live requires Aligned live", "empty", group="semantic")
+    dead = deepcopy(swapped)
+    del dead["branches"][1]
+    dead_only = (late[:late.index("branch live")] + late[late.index("certificate absent"):])
+    case("no-sample", Goal(dead, observation(dead)), dead_only,
+         1, "agree needs a feasible branch", "agree", group="semantic")
+    # Supply an impossible claim about a feasible branch. A real witness on
+    # another branch must never justify dropping the feasible alternative.
+    live = deepcopy(goal(review, "gate").description)
+    live["branches"][1]["rhs"] = "00"
+    changed = replace(gate, "  equation 1 = 0;\n  equation 1 = 1;",
+                      "  equation 1 = 0;\n  equation 1 = 0;")
+    case("false-omission", Goal(live, observation(live)), changed,
+         1, "must derive 0 = 1", "11", group="semantic")
 
     # Mutations preserve the grammar. Some also change the independent
     # target to exercise the mathematical check past the identity gate.

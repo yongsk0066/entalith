@@ -61,4 +61,23 @@ theorem publicParity : Contract 6 1 1 [swapped] :=
   agree _ _ _ _ _ (cons _ _ _ _ _
     (certifiedView _ _ _ swapped ⟨6, 20, 1, [1]⟩ rfl) (nil _ _ _))
 
+/-- One feasible alternative suffices. Neither dropping the second
+    branch nor postulating a witness for it would prove this goal. -/
+def live : Branch := ⟨⟨5, 1, 1, [1], 1, ⟨[1], 0⟩⟩, ⟨[1], 0⟩⟩
+def dead : Branch := ⟨⟨5, 2, 1, [1, 1], 2, ⟨[1], 0⟩⟩, ⟨[1], 0⟩⟩
+
+theorem present : Aligned 5 1 1 live :=
+  certifiedView _ _ _ live ⟨5, 1, 1, [1]⟩ rfl
+
+theorem vacant : Vacant 5 1 dead := refuted _ _ dead 5 3 rfl
+
+theorem mixed : Contract 5 1 1 [live, dead] :=
+  agree _ _ _ _ _ (cons _ _ _ _ _ present (consVacant _ _ _ _ _ vacant (nil _ _ _)))
+
+theorem lateSample : Contract 5 1 1 [dead, live] :=
+  agree _ _ _ _ _ (consVacant _ _ _ _ _ vacant (cons _ _ _ _ _ present (nil _ _ _)))
+
+theorem noneFeasible (answer : Nat) : ¬ Contract 5 1 answer [dead] :=
+  noAnswer _ _ _ _ (consVacant _ _ _ _ _ vacant (nil _ _ _))
+
 end Reference

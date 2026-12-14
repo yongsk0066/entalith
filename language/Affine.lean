@@ -24,18 +24,26 @@ structure Alternative where
   block : Block
   branch : Branch
 
-inductive Stage where
-  | projection
-  | observation
-  deriving BEq
+/-- Refutations have no assignment or projected value. Keep them separate
+    from the two forms of factor evidence all the way to term construction. -/
+inductive Evidence where
+  | projection (value : Nat) (witness : Witness)
+  | observation (value : Nat) (witness : Witness)
+  | contradiction (epoch rows : Nat)
 
 structure Certificate where
   name : String
   block : Block
   subject : Alternative
-  stage : Stage
-  value : Nat
-  witness : Witness
+  evidence : Evidence
+
+def Certificate.vacant (c : Certificate) : Bool :=
+  match c.evidence with
+  | .contradiction .. => true
+  | _ => false
+
+def Certificate.rule (c : Certificate) : String :=
+  if c.vacant then "contradiction" else "factor"
 
 structure Model where
   target : Expectation
@@ -97,20 +105,29 @@ private def readBranch (b : Block) (epoch width : Nat) : Checked Alternative := 
 private def readCertificate (b : Block) (subjects : Array Alternative) (target : Nat) :
     Checked Certificate := do
   let h := b.header
-  let ["certificate", name, "for", subject, "at", stamp, verb, value, "{"] := h.words |
-    invalid h.span "expected certificate name for branch at epoch gives or observes bits {"
+  let "certificate" :: name :: "for" :: subject :: "at" :: stamp :: kind := h.words |
+    invalid h.span "expected certificate name for branch at epoch"
   let some alt := subjects.find? (·.name == subject) |
     invalid (h.pos 3) s!"unknown branch {subject}"
   let s := alt.branch.source
   let epoch ← natural (h.pos 5) stamp 4294967295
   if epoch != s.epoch then
     denied (h.pos 5) s!"certificate {name} belongs to epoch {epoch}, expected {s.epoch}"
-  let (stage, size) ← match verb with
-    | "gives" => pure (Stage.projection, s.project.rows.length)
-    | "observes" => pure (Stage.observation, alt.branch.view.rows.length)
+  if kind == ["impossible", "{"] then
+    if b.body.isEmpty then
+      throw ⟨.pending, h.span, s!"{name} needs a contradiction row"⟩
+    let [row] := b.body.toList | invalid h.span "expected exactly one contradiction row"
+    let ["mix", mask, ";"] := row.words | invalid row.span "expected mix bits;"
+    let rows ← readBits (row.pos 1) mask s.equations.length
+    return ⟨name, b, alt, .contradiction epoch rows⟩
+  let [verb, value, "{"] := kind |
+    invalid h.span "expected gives bits, observes bits or impossible"
+  let size ← match verb with
+    | "gives" => pure s.project.rows.length
+    | "observes" => pure alt.branch.view.rows.length
     | _ => invalid (h.pos 6) "choose gives for projected bits or observes for public bits"
   let answer ← readBits (h.pos 7) value size
-  if stage == .observation && answer != target then
+  if verb == "observes" && answer != target then
     denied (h.pos 7) s!"{name} observes different bits from the contract"
   let row :: rest := b.body.toList |
     throw ⟨.pending, h.span, s!"{name} needs a feasible witness"⟩
@@ -123,7 +140,9 @@ private def readCertificate (b : Block) (subjects : Array Alternative) (target :
   if mix.size < size then
     throw ⟨.pending, h.span, s!"{name} needs a mix row for output bit {mix.size}"⟩
   if mix.size > size then invalid h.span "too many mix rows"
-  return ⟨name, b, alt, stage, answer, ⟨epoch, s.branch, input, mix.toList⟩⟩
+  let w : Witness := ⟨epoch, s.branch, input, mix.toList⟩
+  let ev := if verb == "gives" then Evidence.projection answer w else .observation answer w
+  return ⟨name, b, alt, ev⟩
 
 def readModel (doc : Document) : Checked Model := do
   let c := doc.contract

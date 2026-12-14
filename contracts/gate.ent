@@ -1,0 +1,28 @@
+module Gate;
+import affine;
+contract alarm = unique bits 1 at 5;
+
+branch live id 1 inputs 1 {
+  equation 1 = 1;
+  project 1 xor 0;
+  observe 1 xor 0;
+}
+branch dead id 2 inputs 1 {
+  equation 1 = 0;
+  equation 1 = 1;
+  project 1 xor 0;
+  observe 1 xor 0;
+}
+
+certificate on for live at 5 observes 1 {
+  witness 1;
+  mix 1;
+}
+certificate absent for dead at 5 impossible {
+  mix 11;
+}
+
+claim actual using factor(on);
+claim empty using contradiction(absent);
+compose whole using agree(actual, empty);
+conclude whole;

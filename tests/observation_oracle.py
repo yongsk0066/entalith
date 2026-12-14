@@ -102,3 +102,31 @@ def heterogeneous():
                     for i in range(1 + k % 4)]
         yield {"format": "entalith.observation/1", "epoch": k + 512,
                "answer": answer, "branches": branches}
+
+
+def pairs():
+    """All pairs of one-bit equations and view biases at both possible answers."""
+    for key in bits(7):
+        answer = key[-1]
+        branches, declarations, certificates = [], [], []
+        for i, (a, rhs, bias) in enumerate((key[:3], key[3:6])):
+            name = f"side{i}"
+            b = {"id": i, "inputs": 1, "equations": [a], "rhs": rhs, "project": ["1"],
+                 "offset": "0", "observe": ["1"], "bias": bias}
+            branches.append(b)
+            declarations.extend([f"branch {name} id {i} inputs 1 {{", f"equation {a} = {rhs};",
+                                 "project 1 xor 0;", f"observe 1 xor {bias};", "}"])
+            header = f"certificate proof{i} for {name} at 4"
+            if a == "0" and rhs == "1":
+                certificates.extend([header + " impossible {", "mix 1;", "}"])
+            else:
+                # When a = 0 this attempted factor cannot reconstruct the
+                # identity, even if the suggested input happens to work.
+                certificates.extend([header + f" observes {answer} {{", f"witness {rhs};",
+                                     f"mix {a};", "}"])
+        g = {"format": "entalith.observation/1", "epoch": 4, "branches": branches, "answer": answer}
+        source = "\n".join(["module Pair;", "import affine;", f"contract output = unique bits {answer} at 4;",
+                            *declarations, *certificates, "compose both using agree over branches;",
+                            "conclude both;", ""])
+        empty = sum(not list(worlds(b)) for b in branches)
+        yield g, source, set(outcomes(g)) == {answer}, empty

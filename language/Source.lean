@@ -43,9 +43,9 @@ def checkName (r : Row) (i : Nat) (name : String) : Checked Unit := do
 
 private def word (c : Char) : Bool := c.isAlphanum || c == '_' || c == '.'
 
-private def lex (n : Nat) (raw : String) : Checked (Option Row) := do
+private def lex (n : Nat) (raw : String) (hasLF : Bool) : Checked (Option Row) := do
   if raw.utf8ByteSize > 512 then invalid ⟨n, 513, 514⟩ "line exceeds 512 bytes"
-  let text := (raw.dropSuffix "\r").toString
+  let text := if hasLF then (raw.dropSuffix "\r").toString else raw
   for (c, i) in text.toList.zipIdx do
     unless c == '\t' || (32 ≤ c.toNat && c.toNat ≤ 126) do
       invalid ⟨n, i+1, i+2⟩ "expected ASCII, tab or line ending"
@@ -72,8 +72,10 @@ private def lex (n : Nat) (raw : String) : Checked (Option Row) := do
 def tokenize (text : String) : Checked (Array Row) := do
   if text.utf8ByteSize > 16384 then invalid ⟨1, 1, 2⟩ "source exceeds 16384 bytes"
   let mut rows := #[]
-  for (line, i) in (text.splitOn "\n").zipIdx do
-    if let some row ← lex (i+1) line then
+  let lines := text.splitOn "\n"
+  let count := lines.length
+  for (line, i) in lines.zipIdx do
+    if let some row ← lex (i+1) line (decide (i+1 < count)) then
       if rows.size ≥ 256 then invalid row.span "more than 256 records"
       rows := rows.push row
   return rows
