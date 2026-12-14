@@ -10,6 +10,16 @@ With Lean 4.36.0 installed via elan, run the following. Require exit zero and fi
 lean +leanprover/lean4:v4.36.0 experiments/lean/Refinement.lean
 ```
 
+For three negative controls change only the indicated application in `fromBranches` in separate temporary copies. Lean 4.36.0 rejected each with an application type mismatch. Verify the reason in each case.
+
+| Original argument | Replacement | Expected missing or mismatched evidence |
+| --- | --- | --- |
+| `⟨w, a, b⟩` | `⟨w, a⟩` | Both child agreements required |
+| `lower W L realize` | `lower W L outer` | A cover from W to U cannot realize L in W |
+| `⟨w, a, b⟩` | `⟨w, b, a⟩` | Agreement on B supplied where A was required |
+
+These are Lean type checks on the fixture. The proposed Entalith compiler and its diagnostics remain open.
+
 ## Why3
 
 Use Node 26.15.0. The [script](why3.mjs) checks the worker digest before evaluation, sends the small ASCII ParseBuffer messages specified in the [worker protocol](https://gitlab.inria.fr/why3/why3/-/blob/7dcb42aa35b474b1b6c2d72df5fd52599c5f15ad/src/trywhy3/worker_proto.ml) and inspects the generated solver input. This decoder handles only the observed response format. A new worker requires a new review. If the live URL has changed, supply a previously verified copy at the published digest.
