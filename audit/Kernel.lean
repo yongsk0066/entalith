@@ -1,3 +1,4 @@
+import Lean.Compiler.Old
 import Lean.Util.FoldConsts
 import Lean.Replay
 
@@ -18,13 +19,22 @@ private def references (ci : ConstantInfo) : NameSet := Id.run do
     for other in info.all do names := names.insert other
   return names
 
+-- In Lean 4.36 a recursive partial definition has an opaque logical name.
+-- Its compiled companion carries the partial flag. Inspect that flag without
+-- executing the companion or attributing its body to the proof term.
+private def hasPartialImplementation (env : Kernel.Environment) (ci : ConstantInfo) : Bool :=
+  match ci with
+  | .opaqueInfo _ => (env.find? (Compiler.mkUnsafeRecName ci.name)).any ConstantInfo.isPartial
+  | _ => false
+
 /-- Traverse types and bodies, including proofs hidden behind earlier theorems.
     Mutual inductives are a unit of kernel replay. -/
 private partial def visit (env : Kernel.Environment) (n : Name) (seen : Closure) :
     Except DependencyError Closure := do
   if seen.contains n then return seen
   let some ci := env.find? n | throw (.missing n)
-  if ci.isUnsafe || ci.isPartial then throw (.unsupported n)
+  if ci.isUnsafe || ci.isPartial || hasPartialImplementation env ci then
+    throw (.unsupported n)
   let mut next := seen.insert n ci
   for dep in references ci do next ← visit env dep next
   return next

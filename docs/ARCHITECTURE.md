@@ -28,7 +28,7 @@ reviewer selects challenge + source lock          candidate supplies .ent bytes
 | [Kernel interface](../audit/Kernel.lean) | Follow declaration dependencies, inspect axioms, replay into an empty kernel and check an expression at a supplied proposition. No plan grammar or application types |
 | [Coordinator](../audit/Main.lean) | Select the independent root, apply policy, check the prefix and any complete proof, and return diagnostics |
 
-Build dependencies and proof dependencies differ. The launcher checks the whole local lock on each run. The audit traverses only the goal and the rules applied in the derivation. The first is deliberately conservative. The second exposes the assumptions behind a particular result. Neither enables incremental reuse today. See the [negative controls](VALIDATION.md#failure-controls).
+Build dependencies and proof dependencies differ. The launcher checks the whole local lock on each run. The audit traverses the goal and applied rules. For opaque declarations it also checks the [partial implementation flag](../SECURITY.md#current-replay-boundary) in the pinned environment. The first is deliberately conservative. The second exposes the assumptions behind a particular result. Neither enables incremental reuse today. See the [negative controls](VALIDATION.md#failure-controls).
 
 ### Repository layout
 

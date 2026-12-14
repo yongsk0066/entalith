@@ -13,3 +13,4 @@
 - Added a restricted plan reader and a reviewer-selected replay command. Check the actual dependencies and axioms, recheck terms in a fresh Lean kernel and diagnose open premises. Added CI and negative controls.
 - Completed the 0.0.1 local milestone and recorded the remaining execution obligations. Cross-checked all public plans in fresh processes and separated local and upstream CI jobs.
 - Added Apache-2.0 and MIT dual-license files, a documentation index, a repository codemap and full replay prefix diagnostics in the public walkthroughs.
+- Strengthened the replay policy for recursive partial definitions. Added controls for ordinary and axiom-dependent opaque proofs, native evaluation and partial implementations. Check the walkthrough output against the CLI renderer.

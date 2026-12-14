@@ -54,7 +54,9 @@ The sensor shares the [covered projection rule](../library/Projection.lean) with
 
 ## Failure controls
 
-**Measured.** The full suite matched all 43 expected decisions and diagnostic checks. There were 13 accepted, 13 rejected, 6 open and 11 invalid cases. These include repeated positives with whitespace changes and test-only registrations. These regression counts say nothing about field error rates. The 40-case local suite omits graph acceptance, graph substitution and the upstream recovery proof.
+**Measured.** The full suite matched all 47 expected decisions and diagnostic checks. There were 14 accepted, 16 rejected, 6 open and 11 invalid cases. The 44-case local suite omits graph acceptance, graph substitution and the upstream recovery proof. These totals include whitespace variants and test-only registrations. They provide no estimate of field error rates.
+
+The initial 43 cases at `4488358` retained their decisions, diagnostics, declaration sets and axiom lists. The source lock changed. Four additional cases check ordinary opaque evidence, a law hidden inside an opaque proof, a recursive partial definition and a proof using native evaluation.
 
 | Change | Required observation |
 | --- | --- |
@@ -65,9 +67,18 @@ The sensor shares the [covered projection rule](../library/Projection.lean) with
 | Use bounds alone | The lookup still needs `Layout.Preserves`. A separate counterexample at (1, 1) shows why |
 | Retain a law as an axiom | Direct use fails the theorem check. Indirect use reports `Adversarial.hidden → Adversarial.aliasLaw → Adversarial.retainedLaw` |
 | Import the same axiom without using it | A clean theorem still passes. The dependency report omits that law |
+| Wrap a reviewed proof or a retained law in an opaque declaration | The reviewed proof passes. The retained law appears in the path through `Adversarial.opaqueLaw` |
+| Depend on a recursive `partial def` through its logical name | Reject `Adversarial.partialValue` before collecting axioms |
+| Prove arithmetic using `native_decide` | Reject the compiler-generated axiom in the dependency path |
 | Rename an equivalent proposition | The required nominal identity is missing |
 | Inject a command, forge success, introduce a cycle, disconnect a step or exceed plan limits | Invalid, with no approval |
 
-Separate tests change the parser helper, required goal, proof, term limit and axiom allowlist one at a time. Each changed source fails its original digest. No plan can change the registered challenge. [Kernel controls](../tests/Kernel.lean) bypass assembly to submit a real proof of `Reader.Left` at `Reader.GlobalBytes`. The kernel reports a type mismatch. The policy also identifies `sorryAx`. The full run cross-checks transitive axiom sets for 45 named declarations against Lean's `collectAxioms`, including the [deliberately bad rules](../tests/Adversarial.lean).
+Separate tests change the parser helper, required goal, proof, term limit and axiom allowlist one at a time. Each changed source fails its original digest. No plan can change the registered challenge. [Kernel controls](../tests/Kernel.lean) bypass assembly to submit a real proof of `Reader.Left` at `Reader.GlobalBytes`. The kernel reports a type mismatch. The policy also identifies `sorryAx`. The full run cross-checks transitive axiom sets for 48 named declarations against Lean's `collectAxioms`, including the [deliberately bad rules](../tests/Adversarial.lean).
+
+### A policy change found during review
+
+On Lean 4.36.0 the test function has an opaque logical declaration and a separate compiled declaration marked partial. The previous check saw only the first name and accepted the test proof. The [auditor](../audit/Kernel.lean) now checks the companion flag for opaque declarations. A positive control still accepts an ordinary opaque proof. This is a restriction on admissible dependencies. The earlier observation did not establish an inconsistency in Lean.
+
+The four controls use the same test-only registrations before and after the change. Only the partial case changes decision. No public plan can register these declarations. The tests also compare the [documented diagnostic](REPLAY.md#find-the-missing-premise) with the renderer, replacing the review digest with a placeholder.
 
 **Open.** A successful replay depends on the [review boundary](../SECURITY.md). This suite establishes neither correctness of the launcher and auditor for arbitrary inputs nor independence of the Lean implementation. A successful ambiguity proof is a positive result about two witnesses. A rejected proof by itself gives no counterexample.

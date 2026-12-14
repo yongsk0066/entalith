@@ -15,10 +15,39 @@ def checkAxioms (env : Environment) (name : Name) : IO Unit := do
   unless axiomNames deps == reference.qsort Name.lt do
     throw (IO.userError s!"axiom disagreement at {name}: {axiomNames deps} vs {reference}")
 
+def checkRejectedDependencies (env : Environment) : IO Unit := do
+  let op := `Adversarial.partialValue
+  let impl := Compiler.mkUnsafeRecName op
+  unless (env.find? op).any (fun ci => ci matches .opaqueInfo _) &&
+      (env.find? impl).any ConstantInfo.isPartial do
+    throw (IO.userError "review the toolchain's partial declaration representation")
+  for name in [`Adversarial.unsafeValue, op, impl] do
+    match dependencies env #[name] with
+    | .error (.unsupported n) => unless n == name do
+        throw (IO.userError s!"wrong unsupported dependency {n}")
+    | _ => throw (IO.userError s!"expected an unsupported declaration at {name}")
+
+  let .error (.unsupported n) := dependencies env #[`Adversarial.viaPartial] |
+    throw (IO.userError "policy missed a transitive partial dependency")
+  unless n == op do throw (IO.userError s!"wrong partial dependency {n}")
+
+  let .ok opaqueDeps := dependencies env #[`Adversarial.throughOpaque] |
+    throw (IO.userError "cannot inspect the opaque proof")
+  unless forbiddenAxioms opaqueDeps == #[`Adversarial.retainedLaw] do
+    throw (IO.userError "policy missed a law used through an opaque proof")
+
+  let .ok nativeDeps := dependencies env #[`Adversarial.computed] |
+    throw (IO.userError "cannot inspect the native proof")
+  let blocked := forbiddenAxioms nativeDeps
+  unless blocked.any (fun n => n.toString.contains "native_decide") do
+    throw (IO.userError s!"policy missed native evaluation: {blocked}")
+  IO.println s!"rejected unsafe, partial, opaque axiom and native evidence {blocked}"
+
 def main (args : List String) : IO Unit := do
   initSearchPath (← findSysroot)
   let (mods, decls) := args.span (· != "--roots")
   let env ← importModules (mods.toArray.map (fun s => {module := s.toName})) {}
+  checkRejectedDependencies env
   let roots := (decls.drop 1).map String.toName
   unless roots.contains `Adversarial.hidden && roots.contains `Reader.join do
     throw (IO.userError "missing control declarations")

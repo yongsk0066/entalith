@@ -16,7 +16,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from replay import PLAN_LIMIT, Review, ReviewError, Workspace, call, read_plan
+from replay import PLAN_LIMIT, Review, ReviewError, Workspace, call, read_plan, render
 
 CHECKOUT = None
 REPORT = None
@@ -106,6 +106,16 @@ class ReplayTests(unittest.TestCase):
                     tested.append(name)
         print(f"{len(tested)} individual CLI reports match the batch", ", ".join(tested))
 
+    def check_walkthrough(self, paused):
+        # Document the current diagnostic without pinning a changing review hash.
+        lines = render(paused).splitlines()
+        self.assertTrue(lines[-1].startswith("review  " + paused["review_sha256"]))
+        excerpt = "\n".join(lines[:-1])
+        full = render(paused).replace(paused["review_sha256"], "<sha256>")
+        for path, expected in [("README.md", excerpt), ("docs/REPLAY.md", full)]:
+            with self.subTest(document=path):
+                self.assertIn(f"```text\n{expected}\n```", (ROOT / path).read_text())
+
     def test_registered_plans(self):
         review = Review.load()
         # The test harness is a separate reviewer for the adversarial inputs.
@@ -115,7 +125,8 @@ class ReplayTests(unittest.TestCase):
         control = dict(challenge, module="tests.Adversarial",
                        rules={**challenge["rules"], **{
                            k: "Adversarial." + k for k in
-                           ("retainedLaw", "hidden", "choice", "clean", "renamed", "duplicate")}})
+                           ("retainedLaw", "hidden", "choice", "clean", "renamed", "duplicate",
+                            "viaOpaque", "throughOpaque", "viaPartial", "viaNative")}})
         cases = []
 
         def case(name, target, plan, code=0, reason="", *, override=None):
@@ -178,6 +189,10 @@ class ReplayTests(unittest.TestCase):
             ("retainedLaw", 1, "is not a theorem"),
             ("hidden", 1, "Adversarial.retainedLaw"),
             ("choice", 1, "Classical.choice"),
+            ("viaOpaque", 0, ""),
+            ("throughOpaque", 1, "Adversarial.retainedLaw"),
+            ("viaPartial", 1, "unsupported dependency Adversarial.partialValue"),
+            ("viaNative", 1, "native_decide"),
             ("clean", 0, ""),
             ("renamed", 1, "requires Reader.Right, b proves Adversarial.AliasRight"),
         ]:
@@ -204,6 +219,9 @@ class ReplayTests(unittest.TestCase):
             approvals = [req["review"] for req in requests]
             modules = sorted({approval["moduleName"] for approval in approvals})
             names = {name for approval in approvals for _, name in approval["rules"]}
+            # The partial dependency must stop traversal before axiom collection.
+            # Boundary.lean checks the wrapper and both underlying declarations.
+            names.remove("Adversarial.viaPartial")
             names.update(approval["goal"] for approval in approvals)
             names.update({"Reader.noUniqueAt18", "Layout.withoutIntegrity",
                           "Entalith.Projection.forced_unique_iff",
@@ -220,6 +238,7 @@ class ReplayTests(unittest.TestCase):
             self.assertIn("hole rejected", result)
             print(result.strip())
         by_name = {name: report for (name, *_), report in zip(cases, reports, strict=True)}
+        self.check_walkthrough(by_name["paused"])
         if INDIVIDUAL:
             self.compare_individual(cases, by_name)
         if REPORT:
@@ -258,6 +277,11 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(by_name["hidden"]["path"], [
             "Adversarial.hidden", "Adversarial.aliasLaw", "Adversarial.retainedLaw"])
         self.assertEqual(by_name["choice"]["path"][-1], "Classical.choice")
+        self.assertIn("Adversarial.opaqueFact", by_name["viaOpaque"]["dependencies"])
+        self.assertEqual(by_name["throughOpaque"]["path"], [
+            "Adversarial.throughOpaque", "Adversarial.opaqueLaw", "Adversarial.retainedLaw"])
+        self.assertIn("native_decide", by_name["viaNative"]["path"][-1])
+        self.assertNotIn("checked", by_name["viaPartial"])
         self.assertFalse(any(n.startswith(("Qristal.", "Reader.", "Graph."))
                              for n in by_name["sensor"]["dependencies"]))
         self.assertEqual(by_name["covered"]["checked"][-1], "Reader.GlobalBytes")

@@ -22,4 +22,23 @@ theorem renamed : AliasRight := Reader.right
 
 theorem duplicate (a b : Reader.Right) : Reader.Right := And.left (And.intro a b)
 
+-- Check the dependency walker directly, independently of rule registration.
+opaque opaqueFact : Reader.Right := Reader.right
+theorem viaOpaque : Reader.Right := opaqueFact
+
+opaque opaqueLaw : Reader.Right := retainedLaw
+theorem throughOpaque : Reader.Right := opaqueLaw
+
+theorem computed : 1 + 1 = 2 := by native_decide
+
+unsafe def unsafeValue : Nat := 42
+partial def partialValue (n : Nat) : Nat :=
+  if n = 0 then 0 else partialValue (n - 1)
+
+theorem viaPartial : Reader.Right :=
+  (And.intro (Eq.refl (partialValue 1)) Reader.right).2
+
+theorem viaNative : Reader.Right :=
+  (And.intro computed Reader.right).2
+
 end Adversarial
