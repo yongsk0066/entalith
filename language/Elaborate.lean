@@ -11,7 +11,7 @@ structure Request where
   expected : Option Expectation := none
   execution : Option Invocation.Input := none
   typesOnly : Bool := false
-  deriving FromJson
+  deriving FromJson, ToJson
 
 def Request.goal (r : Request) : Judgment :=
   match r.execution, r.expected with

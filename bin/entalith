@@ -50,7 +50,7 @@ def installation(prefix: Path | None, review: Review) -> Path:
     return prefix
 
 
-def execute(args) -> list[dict]:
+def execute(args, review: Review, goal: Goal) -> list[dict]:
     if args.bundle:
         # Fail before compilation for a known bad destination. The exclusive
         # open after verification remains authoritative if the path changes.
@@ -58,8 +58,6 @@ def execute(args) -> list[dict]:
             raise ValueError("bundle output already exists, supply a new path")
         if not args.bundle.parent.is_dir():
             raise ValueError("bundle output directory does not exist")
-    review = Review.load()
-    goal = Goal.select(review, args.expect)
     image = bounded_read(args.artifact, "artifact", ARTIFACT_LIMIT) if args.artifact else None
     packet = None
     if args.command == "audit":
@@ -130,8 +128,11 @@ def render(r: dict, explain: bool) -> str:
 
 def main():
     args = arguments()
+    goal = None
     try:
-        reports = execute(args)
+        review = Review.load()
+        goal = Goal.select(review, args.expect)
+        reports = execute(args, review, goal)
         if args.json:
             print(json.dumps(reports[0] if len(reports) == 1 else reports, sort_keys=True))
         else:
@@ -143,11 +144,16 @@ def main():
         return next(code for code in (3, 1, 2, 0) if code in codes)
     except (ReviewError, OSError, ValueError, RuntimeError, KeyError, subprocess.TimeoutExpired) as exc:
         code = 1 if isinstance(exc, ReviewError) else 3
+        failure = {"status": STATUSES[code], "code": code, "approved": False,
+                   "mode": args.command, "reason": str(exc)}
+        if goal is not None:
+            failure.update(goal_sha256=goal.identity, target=goal.target)
         if args.json:
-            print(json.dumps({"status": STATUSES[code], "code": code, "approved": False,
-                              "reason": str(exc)}))
+            print(json.dumps(failure))
         else:
             print(f"{STATUSES[code]}  {exc}", file=sys.stderr)
+            if goal is not None:
+                print(f"goal      {goal.identity}", file=sys.stderr)
         return code
 
 

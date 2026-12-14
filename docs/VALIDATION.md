@@ -1,10 +1,8 @@
-# Validation for 0.2.0
+# Validation for 0.3.0
 
-2026-12-15 · Source release · Apple Silicon · Lean 4.36.0
+2026-12-15 · Development checks · Apple Silicon · Lean 4.36.0
 
-**0.2 execution.** The [binary grammar](../library/wasm/Module.lean) and [invocation semantics](../library/wasm/Execution.lean) cover both the read-only [product](../contracts/repeat.ent) and a [stateful accumulator](../contracts/accumulate.ent). See the [0.1 record](VALIDATION-010.md) for the previous measurements.
-
-**Continuity.** The [0.1 development record](VALIDATION-010.md) covers observation contracts and the [first authoring study](../experiments/authoring/README.md). This [release](../CHANGELOG.md#020) carries those features forward. [The comparison](#compare-with-01) identifies every changed field in the earlier reports.
+**Continuity.** The [0.2 release](VALIDATION-020.md) introduced execution contracts. The [comparison](#compare-with-02) records one incorrect goal identifier in its test generator. The [0.1 development record](VALIDATION-010.md) covers authored contracts and the [first authoring study](../experiments/authoring/README.md).
 
 **Proved.** The [observation library](../library/binary/Observation.lean) composes evidence across branches with distinct input widths and output maps. The [direct reference](../proofs/Observation.lean) proves equivalence to the fixed affine example, then combines it with a second branch. The existing plan suite remains a regression control. See the [0.0.5 record](VALIDATION-005.md) and [0.0.1 record](VALIDATION-001.md) for previous measurements.
 
@@ -18,7 +16,7 @@ sh tools/check.sh --individual --report "$work/local.json"
 sh tools/check.sh --qristal "$q" --individual --report "$work/full.json"
 ```
 
-The [review lock](../review/inputs.toml) has SHA-256 `8185e9f792a3708906d979cba9f7fce00d08ceaaaf5e24dd9256f81ea25a00f7`. It covers 85 local inputs, including 77 Lean modules. The [registry](../review/challenges.toml) contains 16 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
+The [review lock](../review/inputs.toml) has SHA-256 `692251057e3f17b5916ad44e56b67fffb495022e0760c64c9e86414275a2e212`. It covers 85 local inputs, including 77 Lean modules. The [registry](../review/challenges.toml) contains 16 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
 
 [The runner](../tools/check.sh) builds the library, checks [Core controls](../tests/Core.lean), replays Core with `leanchecker --fresh` and runs the plan suite, contract suite, paired authoring experiments, [checksum study](../experiments/checksum/README.md) and [join and checkpoint controls](../experiments/execution/README.md). The two JSON reports for the full run are `full.json` and `full.json.contracts.json`. The launcher compiles the remaining reviewed modules on demand. The suite replays the relevant declarations in fresh kernels and checks the CLI in separate processes. The local plan suite checks 16 public plans and the full run checks 19. Both add five `--artifact` invocations using real files, including the text output for a match and a mismatch. We also extracted [Core alone](CORE.md#build-and-check) from the committed tree, built it and repeated its checks. The Core sources are identical to the 0.0.1 baseline. No adjacent application tree or extra Lake package is needed.
 
@@ -41,6 +39,7 @@ The full run used a fresh local clone and Git objects from the public upstream r
 | S14 | [Evaluator correspondence](TARGET.md#evaluation-and-traps), [two-call composition](TARGET.md#two-calls) and [exact joins](../experiments/execution/README.md#branch-joins) | Loop-free code. Growth can succeed. [Four Wasm paths](../tests/Invocation.lean) use one continuation. A separate integer fixture measures proof replay |
 | S15 | [Compiled accumulator](MEASUREMENTS.md#stateful-accumulation) stores a byte. An unregistered [boundary trace](LANGUAGE.md#write-an-execution-trace) observes a store before a trap | No compiler refinement or production QR invocation |
 | S16 | [Checkpoint theorem](../library/wasm/Resume.lean), [14 edit comparisons](../experiments/execution/README.md#editing-a-trace), stale packets rejected | Fixed ABI and review. Cross-version proof reuse remains open |
+| S25 | [Bind every decoded request](AUDIT.md#identify-a-submission) and [reverse the two event cases](#compare-with-02) | The installed tools, lock and hash function remain trusted |
 
 ## Contract controls
 
@@ -159,38 +158,36 @@ The policy also blocked a proof hole, classical choice, unapproved axioms throug
 
 The [original partial-definition regression](VALIDATION-001.md#a-policy-change-found-during-review) remains covered. In this Lean revision the auditor checks both the opaque logical name and its compiler companion. A permitted ordinary opaque proof still passes.
 
-## Compare with 0.1
+## Compare with 0.2
 
-All 102 earlier plans and 104 earlier contract cases kept their decisions, locations, checked steps, assumptions and policy. The review digest changed throughout. Both declaration lists changed for the product plans `match`, `no-field` and `product` and for the contracts `image` and `product`. The shared decoder and machine are reachable from each. Two invalid contracts, `no-import` and `solver-import`, now list `wasm` in the expected import syntax. The contract matrix adds 40 cases. No approval from an older review is reused.
+The 0.2 case generator shared a mutable list of events across two submissions. `wasm-table` retained the model with expected return 28, but its description changed to 29 before the report was written. Its digest then matched `wasm-actual`. This affected a generated rejection. The standalone CLI reads one independent goal per invocation.
 
-Use a clone with the previous development revision available, the full reports above and an absolute path for `q`. The following check compares every old field and fails on unlisted differences. It also checks that both historical input sets are present. Use the [0.1 record](VALIDATION-010.md#compare-with-005) and [0.0.5 record](VALIDATION-005.md#compare-with-001) for earlier comparisons.
+The [regression test](../tests/test_language.py) generates the pair in both orders and replays from two distinct JSON files. `wasm-table` now has goal SHA-256 `0b5ba8de449f97aa5ff659875df0721586bbea26d63557f52f0b60a585fc9652`. It fails at line 14 with expected return 28 and observed 29. `wasm-actual` expects 29 with revised observations, keeps `75a897995c036f543645132937b9379f9be20ba80ab156d11db3c5b72c5f5507` and passes. Both orders give identical per-case reports. The test also substitutes the goal, source, check mode and registry in a rejected reply. Each substitution must fail the [input comparison](AUDIT.md#identify-a-submission).
+
+Compare all fields with the previous release using a checkout containing its tag, the full reports above and an absolute path for `q`.
 
 ```sh
 q=$(cd "$q" && pwd -P)
 mkdir "$work/previous"
-git archive 71bcb4d57044257fb4e08296ff48df01bc03fba8 | tar -xf - -C "$work/previous"
+git archive v0.2.0 | tar -xf - -C "$work/previous"
 (cd "$work/previous" && python3 tests/test_replay.py --qristal "$q" --report "$work/old.json")
 (cd "$work/previous" && python3 tests/test_language.py --qristal "$q" --report "$work/old.json.contracts.json")
 python3 - "$work" <<'PY'
 import json, sys
 from pathlib import Path
 work = Path(sys.argv[1])
-for extra, count, added, digest, products in [
-    ("", 102, 0, "test_base_review_sha256", {"match", "no-field", "product"}),
-    (".contracts.json", 104, 40, "review_sha256", {"image", "product"}),
+for extra, count, changed in [
+    ("", 102, {"test_base_review_sha256"}),
+    (".contracts.json", 144, {"review_sha256", "inputs_sha256"}),
 ]:
     old, new = [json.loads((work / (name + ".json" + extra)).read_text())
                 for name in ("old", "full")]
-    assert len(old) == count and len(new) == count + added and old.keys() <= new.keys()
+    assert len(old) == count and old.keys() == new.keys()
     for case, a in old.items():
         b = new[case]
         diff = {k for k in a.keys() | b.keys() if k not in a or k not in b or a[k] != b[k]}
-        allowed = {digest}
-        if case in products:
-            allowed |= {"statement", "dependencies"}
-        if extra and case in {"no-import", "solver-import"}:
-            allowed.add("reason")
-        assert diff == allowed, (case, diff)
+        correction = {"goal_sha256"} if extra and case == "wasm-table" else set()
+        assert diff == changed | correction, (case, diff)
     print(count, "prior cases compared")
 PY
 ```

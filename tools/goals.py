@@ -149,23 +149,55 @@ def invocation(obj: dict) -> dict:
     return {"name": obj["export"], "build": obj["build"], "events": events}
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True, init=False)
 class Goal:
-    description: dict
-    expected: dict | None
+    """One validated value. Every view, including the Lean model, is disposable."""
+
+    _encoded: bytes
+
+    def __init__(self, description: dict):
+        encoded = canonical(description)
+        if len(encoded) > GOAL_LIMIT:
+            raise ValueError(f"goal exceeds {GOAL_LIMIT} bytes")
+        object.__setattr__(self, "_encoded", encoded)
+        # Validate the exact bytes that will be identified, before returning.
+        self._model()
+
+    @property
+    def description(self) -> dict:
+        return decode(self._encoded)
+
+    def _model(self) -> dict | None:
+        obj = self.description
+        if obj.get("format") == REVIEWED:
+            fields(obj, {"format", "challenge"}, "reviewed goal")
+            if not isinstance(obj["challenge"], str):
+                raise ValueError("expected a registered challenge name")
+            return None
+        return invocation(obj) if obj.get("format") == WASM else observation(obj)
+
+    @property
+    def expected(self) -> dict | None:
+        return self._model()
+
+    @classmethod
+    def from_file(cls, data: bytes) -> Goal:
+        goal = cls(decode(data))
+        if goal.expected is None:
+            raise ValueError("select a registered challenge by name")
+        return goal
 
     @classmethod
     def select(cls, review: Review, selector: str) -> Goal:
         if selector in review.challenges:
-            return cls({"format": REVIEWED, "challenge": selector}, None)
+            return cls({"format": REVIEWED, "challenge": selector})
         if not selector.endswith(".json"):
             raise ValueError("expected a registered challenge name or a goal .json file")
-        obj = decode(bounded_read(Path(selector), "goal", GOAL_LIMIT))
-        return cls(obj, invocation(obj) if obj.get("format") == WASM else observation(obj))
+        return cls.from_file(bounded_read(Path(selector), "goal", GOAL_LIMIT))
 
     @property
     def identity(self) -> str:
-        return digest(canonical(self.description))
+        return digest(self._encoded)
 
     @property
     def wasm(self) -> bool:
@@ -201,4 +233,7 @@ class Goal:
             req = {"review": {"target": self.target, "moduleName": "library.binary.View",
                               "goal": "Entalith.Observation.Contract", "rules": [], "bindings": []},
                    "plan": source, "expected": self.expected, "artifact": None}
-        return {**req, "typesOnly": check}
+        # Spell out defaults so the entire decoded Lean request can be
+        # compared canonically even for rejected and incomplete sources.
+        req["review"].setdefault("image", None)
+        return {"expected": None, "execution": None, "artifact": None, **req, "typesOnly": check}

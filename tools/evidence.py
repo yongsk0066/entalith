@@ -18,6 +18,12 @@ class Submission:
     artifact: bytes | None = None
     check: bool = False
 
+    def __post_init__(self):
+        if type(self.goal) is not Goal or type(self.source) is not str or type(self.check) is not bool:
+            raise TypeError("expected a goal, source text and Boolean check mode")
+        if self.artifact is not None and type(self.artifact) is not bytes:
+            raise TypeError("expected immutable artifact bytes")
+
     def request(self, review: Review) -> dict:
         if not self.source.isascii() or len(self.source) > PLAN_LIMIT:
             raise ValueError(f"expected ASCII source up to {PLAN_LIMIT} bytes")
@@ -26,7 +32,34 @@ class Submission:
         return self.goal.request(review, self.source, self.artifact, check=self.check)
 
 
-def _finish(ws: Workspace, item: Submission, result: dict) -> dict:
+@dataclass(frozen=True, slots=True)
+class Snapshot:
+    """Proof inputs only. The lock covers local and approved upstream sources."""
+
+    item: Submission
+    review: str
+    lean: str
+    policy: str
+    payload: bytes
+
+    @classmethod
+    def capture(cls, review: Review, item: Submission) -> Snapshot:
+        return cls(item, review.identity, review.lock["lean_commit"], POLICY,
+                   canonical(item.request(review)))
+
+    @property
+    def identity(self) -> str:
+        return digest(canonical({"goal": self.item.goal.identity, "request": digest(self.payload),
+                                 "review": self.review, "lean": self.lean, "policy": self.policy}))
+
+
+def _finish(ws: Workspace, snapshot: Snapshot, reply: dict) -> dict:
+    if (snapshot.review, snapshot.lean, snapshot.policy) != (ws.review.identity, ws.commit, POLICY):
+        raise ReviewError("replay environment changed")
+    if canonical(reply.get("input")) != snapshot.payload:
+        raise ReviewError("elaborated request differs from the submission")
+    item = snapshot.item
+    result = reply["report"]
     code = result.get("code")
     if type(code) is not int or code not in range(4):
         raise RuntimeError("invalid verdict from the kernel driver")
@@ -35,11 +68,12 @@ def _finish(ws: Workspace, item: Submission, result: dict) -> dict:
     status = "TYPED" if item.check and code == 0 else STATUSES[code]
     report = dict(result, target=target, policy=POLICY, status=status, approved=approved,
                   mode="check" if item.check else "verify", scope=item.goal.scope(ws.review),
-                  lean=ws.commit, review_sha256=ws.review.identity,
+                  lean=ws.commit, review_sha256=ws.review.identity, inputs_sha256=snapshot.identity,
                   goal_sha256=item.goal.identity, source_sha256=digest(item.source.encode("ascii")))
-    if code == 0:
-        if item.goal.expected is not None and canonical(result["model"]["target"]) != canonical(item.goal.expected):
+    if item.goal.expected is not None and (not code or "model" in result):
+        if canonical(result["model"]["target"]) != canonical(item.goal.expected):
             raise ReviewError("elaborated model differs from the decoded independent goal")
+    if code == 0:
         judgments = [step["result"] for step in result["derivation"]]
         prefix = result["typed" if item.check else "checked"]
         if not judgments or prefix != judgments or judgments[-1] != result["goal"]:
@@ -50,7 +84,7 @@ def _finish(ws: Workspace, item: Submission, result: dict) -> dict:
             # Cross-check the actual marked integer used by the elaborator.
             # The marker is the highest byte, including for a final zero.
             packed = "1" + item.artifact[::-1].hex()
-            if not code and result["model"]["packed_hex"] != packed:
+            if (not code or "model" in result) and result["model"]["packed_hex"] != packed:
                 raise ReviewError("elaborated image differs from the supplied bytes")
             if approved:
                 report["matched_image"] = "goal SHA-256"
@@ -62,14 +96,19 @@ def _finish(ws: Workspace, item: Submission, result: dict) -> dict:
 def run(ws: Workspace, submissions: list[Submission]) -> list[dict]:
     if not ws.offline:
         raise ValueError("contract verification requires an installed toolchain")
-    requests = [item.request(ws.review) for item in submissions]
-    results = ws.run_requests(requests, language=True)
-    return [_finish(ws, item, result) for item, result in zip(submissions, results, strict=True)]
+    snapshots = [Snapshot.capture(ws.review, item) for item in submissions]
+    replies = ws.run_requests([decode(s.payload) for s in snapshots], language=True)
+    return [_finish(ws, s, reply) for s, reply in zip(snapshots, replies, strict=True)]
 
 
 def pack(item: Submission, report: dict) -> bytes:
     if item.check or report.get("approved") is not True:
         raise ValueError("only a verified derivation can be packaged")
+    image = digest(item.artifact) if item.artifact is not None else None
+    if (report.get("mode") != "verify" or report.get("goal_sha256") != item.goal.identity
+            or report.get("source_sha256") != digest(item.source.encode("ascii"))
+            or report.get("artifact_sha256") != image):
+        raise ReviewError("verified report belongs to a different submission")
     envelope = {
         "format": BUNDLE_FORMAT,
         "goal": item.goal.description,

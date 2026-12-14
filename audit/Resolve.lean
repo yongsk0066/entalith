@@ -23,7 +23,7 @@ structure Challenge where
   rules : List (String × String)
   bindings : List (String × Binding) := []
   image : Option String := none
-  deriving FromJson
+  deriving FromJson, ToJson
 
 structure Signature where
   name : Name

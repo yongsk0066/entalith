@@ -1,8 +1,12 @@
 # Changes
 
+## Unreleased
+
+- Fixed a shared event list in the execution controls. [One rejected case](docs/VALIDATION.md#compare-with-02) reported the identifier of a later goal. Bind each verified or rejected reply to the entire request decoded by Lean. The [new review](docs/AUDIT.md#identify-a-submission) requires fresh bundles.
+
 ## 0.2.0
 
-2026-12-15 · [Validation](docs/VALIDATION.md) · [Upgrade from 0.0.5](docs/AUDIT.md#prepare-once)
+2026-12-15 · [Validation](docs/VALIDATION-020.md) · [Upgrade from 0.0.5](docs/AUDIT.md#prepare-once)
 
 This release includes the 0.1 development milestone and a [verified execution fragment](docs/TARGET.md). Use Python 3.11 or later and Lean 4.36.0. The grammar and proof bundles are experimental. Existing plan sources keep their original launcher. Bundle version 1 requires an exact review match. Audit older packets with their original approved checkout, or issue a new packet under this review.
 
@@ -13,7 +17,7 @@ This release includes the 0.1 development milestone and a [verified execution fr
 - Proved [decoder and typing correspondence](docs/TARGET.md#supported-binary-grammar), totality of the typed fragment, evaluator correspondence and the effect of an insufficient budget. Compared supported cases with [two separate engines](experiments/execution/README.md#binary-comparison).
 - Composed [two calls](docs/TARGET.md#two-calls) on a read-only product and a stateful byte accumulator built from Qristal field arithmetic. Checked permitted writes, growth and a broken table. The proof excludes the compiler, production caller and graph module.
 - Proved [exact state joins](experiments/execution/README.md#branch-joins) and [safe prefix reuse](experiments/execution/README.md#editing-a-trace). A public audit still replays the entire proof. Independent modules may build in parallel in the same fresh workspace.
-- Retained all earlier plan and contract decisions. [The comparison](docs/VALIDATION.md#compare-with-01) records the changed closures and diagnostics.
+- Retained all earlier plan and contract decisions. [The comparison](docs/VALIDATION-020.md#compare-with-01) records the changed closures and diagnostics.
 
 ### Contract language introduced during 0.1 development
 

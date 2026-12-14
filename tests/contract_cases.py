@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import re
 
 from evidence import Submission
-from goals import Goal, invocation, observation
+from goals import Goal
 from replay import ROOT, Review, digest, read_plan
 
 
@@ -44,7 +44,7 @@ def replace(text, before, after):
     return text.replace(before, after, 1)
 
 
-def cases(review: Review, upstream: bool, image: bytes, tiny: bytes):
+def cases(review: Review, upstream: bool, image: bytes, tiny: bytes, *, actual_first=False):
     rows = []
 
     def case(name, target, source, code=0, reason="", token="", *, group="syntax",
@@ -73,7 +73,7 @@ def cases(review: Review, upstream: bool, image: bytes, tiny: bytes):
              1, f"compose.frame requires {subject}.Stable", group="semantic")
         case(key + "-artifact", key, source, 1, "artifact differs", group="semantic",
              artifact=data[:-1] + bytes([data[-1] ^ 1]))
-    trace_cases(review, case, tiny)
+    trace_cases(review, case, tiny, actual_first)
     gate = contract("gate")
     case("gate", "gate", gate, group="example")
     family = contract("family")
@@ -181,7 +181,7 @@ def cases(review: Review, upstream: bool, image: bytes, tiny: bytes):
             folded[folded.index("branch dead"):folded.index("certificate on")] +
             folded[folded.index("branch live"):folded.index("branch dead")] +
             folded[folded.index("certificate on"):])
-    case("gate-swapped", Goal(swapped, observation(swapped)), late)
+    case("gate-swapped", Goal(swapped), late)
     case("missing-refutation", "gate", replace(gate, "  mix 11;\n", ""), 2, "needs a contradiction row")
     case("extra-refutation", "gate", replace(gate, "  mix 11;", "  mix 11;\n  mix 10;"),
          3, "exactly one contradiction row")
@@ -207,7 +207,7 @@ def cases(review: Review, upstream: bool, image: bytes, tiny: bytes):
     dead = deepcopy(swapped)
     del dead["branches"][1]
     dead_only = (late[:late.index("branch live")] + late[late.index("certificate absent"):])
-    case("no-sample", Goal(dead, observation(dead)), dead_only,
+    case("no-sample", Goal(dead), dead_only,
          1, "agree needs a feasible branch", "agree", group="semantic")
     # Supply an impossible claim about a feasible branch. A real witness on
     # another branch must never justify dropping the feasible alternative.
@@ -215,7 +215,7 @@ def cases(review: Review, upstream: bool, image: bytes, tiny: bytes):
     live["branches"][1]["rhs"] = "00"
     changed = replace(gate, "  equation 1 = 0;\n  equation 1 = 1;",
                       "  equation 1 = 0;\n  equation 1 = 0;")
-    case("false-omission", Goal(live, observation(live)), changed,
+    case("false-omission", Goal(live), changed,
          1, "must derive 0 = 1", "11", group="semantic")
 
     # Mutations preserve the grammar. Some also change the independent
@@ -252,7 +252,7 @@ def cases(review: Review, upstream: bool, image: bytes, tiny: bytes):
          2, "agree.east requires Aligned east", ")", group="semantic")
     changed = deepcopy(goal(review, "recovery").description)
     changed["branches"][1]["bias"] = "01"
-    case("changed-decoder", Goal(changed, observation(changed)),
+    case("changed-decoder", Goal(changed),
          replace(r, "observe 10 xor 1", "observe 10 xor 0"), 1,
          "east does not map the certified value", group="semantic")
     case("wrong-observed-value", "parity", replace(p, "observes 1", "observes 0"),
@@ -276,7 +276,7 @@ def cases(review: Review, upstream: bool, image: bytes, tiny: bytes):
     return rows
 
 
-def trace_cases(review, case, tiny):
+def trace_cases(review, case, tiny, actual_first):
     """Change just the source, then change both it and the independent goal."""
     data = image_bytes(review, "Accumulator")
     s, n = contract("session"), contract("neighbor")
@@ -305,8 +305,8 @@ def trace_cases(review, case, tiny):
          group="trace", artifact=tiny)
 
     def submit(key, source, target, binary, code=0, reason="", *, check=False):
-        obj = dict(target, image_sha256=digest(binary))
-        case(key, Goal(obj, invocation(obj)), source, code, reason, check=check,
+        obj = dict(deepcopy(target), image_sha256=digest(binary))
+        case(key, Goal(obj), source, code, reason, check=check,
              group="trace", artifact=binary)
 
     submit("relabeled", n.replace("hand_v1", "hand_v2"), dict(edge.description, build="hand_v2"), tiny)
@@ -335,9 +335,14 @@ def trace_cases(review, case, tiny):
     broken = deepcopy(session.description)
     broken["events"][7] = ["write", 1048576, 0]
     broken_source = replace(s, "write 1049345 value 77", "write 1048576 value 0")
-    submit("wasm-table", broken_source, broken, data, 1, "expected return 28, observed 29")
+    revised = deepcopy(broken)
     for i in (8, 9):
-        broken["events"][i][-1] = 29
-    broken["events"][10][-1] = 0
-    submit("wasm-actual", broken_source.replace(" 28;", " 29;").replace("equals 77", "equals 0"),
-           broken, data)
+        revised["events"][i][-1] = 29
+    revised["events"][10][-1] = 0
+    pair = [
+        ("wasm-table", broken_source, broken, data, 1, "expected return 28, observed 29"),
+        ("wasm-actual", broken_source.replace(" 28;", " 29;").replace("equals 77", "equals 0"),
+         revised, data),
+    ]
+    for args in reversed(pair) if actual_first else pair:
+        submit(*args)

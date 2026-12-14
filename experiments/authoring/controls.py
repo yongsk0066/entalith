@@ -6,7 +6,7 @@ import tempfile
 
 from evidence import Packet, Submission, pack, run
 from fixtures import change, edits
-from goals import Goal, observation
+from goals import Goal
 from observation_oracle import tiny
 from propose import propose
 from replay import Review, ReviewError, Workspace, digest
@@ -30,7 +30,7 @@ def boundaries():
                       "project": rows, "offset": "0" * outputs, "bias": "0" * outputs,
                       "observe": [unit(j, outputs) for j in range(outputs)]}
                      for i in range(branches)]}
-        yield Goal(model, observation(model))
+        yield Goal(model)
 
 
 def expanded(ws, index, baseline):
@@ -154,7 +154,7 @@ def heterogeneous_controls(ws):
             branches += 1
             feasible += len(solutions)
             ambiguous += len({raw for _, raw, _ in solutions}) > 1
-        target = Goal(model, observation(model))
+        target = Goal(model)
         text = propose(model)
         submissions.append((Submission(target, text), ""))
 
@@ -171,7 +171,7 @@ def heterogeneous_controls(ws):
         if {out for _, _, out in worlds(first)} == {model["answer"]}:
             raise AssertionError("decoder mutation has no effect")
         new = text.replace(f"observe 110 xor {before[0]};", f"observe 110 xor {after[0]};", 1)
-        other = Goal(changed, observation(changed))
+        other = Goal(changed)
         submissions.append((Submission(other, new), "disagrees with the observation"))
 
     for offset in range(0, len(submissions), 24):
@@ -192,7 +192,7 @@ def union_controls(ws):
     batch = []
     both = one = impossible = 0
     for model, source, truth, empty in pairs():
-        goal = Goal(model, observation(model))
+        goal = Goal(model)
         batch.append((Submission(goal, source), truth))
         try:
             suggested = propose(model)

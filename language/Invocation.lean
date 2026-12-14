@@ -19,7 +19,7 @@ structure Target where
 structure Input where
   target : Target
   image : List Nat
-  deriving FromJson
+  deriving FromJson, ToJson
 
 structure Model where
   target : Target

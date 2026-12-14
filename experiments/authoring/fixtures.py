@@ -7,7 +7,7 @@ from difflib import SequenceMatcher
 from pathlib import Path
 
 from contract_cases import contract, goal
-from goals import Goal, observation
+from goals import Goal
 
 HERE = Path(__file__).resolve().parent
 
@@ -86,14 +86,14 @@ def standalone(review, name, second, cert, claim, first_label, last_label):
         (f"def {second} ", "def second ", "theorem b ", "theorem right "))) + "\n"
     base = change(base, "[first, second]", "[first]")
     base = change(base, "(cons _ _ _ _ _ right (nil _ _ _))", "(nil _ _ _)")
-    one = Trial(f"{name}/one", None, first, base, Goal(single, observation(single)))
+    one = Trial(f"{name}/one", None, first, base, Goal(single))
     yield one
     both = one.edit(f"{name}/two", source=ent, direct=lean, target=g)
     yield both
     old = g.description["epoch"]
     new = old + 1
     shifted = {**g.description, "epoch": new}
-    later = Goal(shifted, observation(shifted))
+    later = Goal(shifted)
     yield both.edit(f"{name}/old-root", "mismatch", target=later)
     stale = both.edit(f"{name}/old-evidence", "refuse", target=later,
                       source=change(ent, f"at {old};", f"at {new};"),
@@ -110,14 +110,14 @@ def standalone(review, name, second, cert, claim, first_label, last_label):
                      source=change(ent, "observe 10 xor 1;\n  observe 01 xor 1;",
                                    "observe 01 xor 1;\n  observe 10 xor 1;"),
                      direct=change(lean, "⟨east, ⟨[1, 2], 3⟩⟩", "⟨east, ⟨[2, 1], 3⟩⟩"),
-                     target=Goal(swapped, observation(swapped)))
+                     target=Goal(swapped))
     yield same
     broken = deepcopy(swapped)
     broken["branches"][1]["bias"] = "01"
     changed = same.edit("recovery/change", "false",
                         source=change(same.source, "observe 01 xor 1;", "observe 01 xor 0;"),
                         direct=change(same.direct, "⟨east, ⟨[2, 1], 3⟩⟩", "⟨east, ⟨[2, 1], 2⟩⟩"),
-                        target=Goal(broken, observation(broken)))
+                        target=Goal(broken))
     yield changed
     yield changed.edit("recovery/restore", source=same.source, direct=same.direct, target=same.target)
     for word, number, outcome in (("101", 5, "refuse"), ("011", 6, "accept")):

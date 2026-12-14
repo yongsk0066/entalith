@@ -12,6 +12,14 @@ elan run --install "$(cat lean-toolchain)" lean --version
 
 The driver uses an installed Lean 4.36.0 with revision `611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9`. It looks under the selected elan home or accepts `--lean-prefix` with the installation directory containing `bin/lean`. A matching revision string alone cannot authenticate binaries. You can run the source CLI as `bin/entalith` or `python3 -ISB bin/entalith`. No Lake build, network access, Git checkout of an application or solver installation is required for local goals after setup.
 
+## Identify a submission
+
+`goal_sha256` names the canonical JSON value of the independently selected goal. A registered goal uses `{"challenge":"reader17","format":"entalith.reviewed/1"}`, for example. The [decoder](../tools/goals.py) stores one immutable byte string and derives fresh views of the description and model. A formatting change to the goal file preserves this identifier. Errors after selection also carry it. Errors before a successful selection cannot name a decoded goal.
+
+`inputs_sha256` identifies [the complete replay inputs](../tools/evidence.py). It covers the goal digest, exact decoded request (source including line endings, model, registry entry, image and type-only flag), review lock digest, Lean revision and policy. The review pins the approved import hashes. The launcher checks the sources it stages. Lean returns the decoded request even on failure and the launcher compares every field before associating the result with a submission. An early input error may have no replay identity.
+
+An audit reconstructs the same proof inputs as verification. The command, bundle identity and any additional local comparisons are separate. A digest is an identifier. Approval requires fresh replay. Version 1 bundles still require an exact review match. Use the original approved installation to audit older packets, or verify the source again under this review and issue a new bundle.
+
 ## Inspect and repair
 
 ```sh

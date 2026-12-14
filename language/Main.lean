@@ -32,4 +32,6 @@ def main (args : List String) : IO Unit := do
   let modules := (requests.map (·.review.moduleName.toName)).eraseDups
   let env ← importModules (modules.toArray.map (fun n => { module := n })) {}
   for req in requests do
-    IO.println (← checkRequest env req).compress
+    -- Bind each answer to the value actually decoded, including on error.
+    let report ← checkRequest env req
+    IO.println (Json.mkObj [("input", toJson req), ("report", report)]).compress

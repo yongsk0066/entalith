@@ -21,7 +21,7 @@ sys.path.insert(2, str(ROOT / "experiments/execution"))
 from assembled import PROGRAMS
 from images import neighbor
 from contract_cases import cases, goal, image_bytes
-from evidence import BUNDLE_LIMIT, STATUSES, Packet, Submission, pack, run
+from evidence import BUNDLE_LIMIT, STATUSES, Packet, Snapshot, Submission, pack, run
 from goals import Goal, canonical, decode, invocation, observation
 import observation_oracle as oracle
 from replay import PLAN_LIMIT, Review, ReviewError, Workspace, call, digest
@@ -89,6 +89,27 @@ class InputTests(unittest.TestCase):
             with self.assertRaisesRegex(ReviewError, "SHA-256"):
                 g.request(review, "", binary, check=False)
         self.assertEqual(invocation(decode(canonical(g.description))), g.expected)
+
+    def test_immutable_views(self):
+        review = Review.load()
+        for key in ("neighbor", "recovery"):
+            original = goal(review, key)
+            raw = original.description
+            g = Goal(raw)
+            item = Submission(g, "", neighbor() if g.wasm else None)
+            snap = Snapshot.capture(review, item)
+            for view in (raw, g.description, g.expected):
+                (view["events"] if g.wasm else view["branches"]).clear()
+            item.request(review).clear()
+            self.assertEqual(g.description, original.description)
+            self.assertEqual(g.expected, original.expected)
+            self.assertEqual(Snapshot.capture(review, item), snap)
+            self.assertNotEqual(Snapshot.capture(review, Submission(g, "", item.artifact, True)).identity,
+                                snap.identity)
+            with self.assertRaises(TypeError):
+                Submission(g, "", bytearray(b"x"))
+        with self.assertRaises(ValueError):
+            Goal.from_file(canonical(goal(review, "reader17").description))
 
     def test_goal_budget(self):
         # Each branch has 37 fixed records for a 16-bit answer plus one
@@ -199,6 +220,10 @@ class LanguageTests(unittest.TestCase):
             r = self.reports[name]
             with self.subTest(case=name):
                 self.assertEqual(r["code"], c.code, r.get("reason"))
+                self.assertEqual(r["goal_sha256"], digest(canonical(item.goal.description)))
+                self.assertEqual(r["inputs_sha256"], Snapshot.capture(self.review, item).identity)
+                if item.goal.expected is not None and "model" in r:
+                    self.assertEqual(item.goal.expected, r["model"]["target"])
                 self.assertIn(c.reason, r.get("reason", ""))
                 self.assertEqual(r["approved"], not c.code and not item.check)
                 expected = "TYPED" if not c.code and item.check else STATUSES[c.code]
@@ -321,7 +346,7 @@ class LanguageTests(unittest.TestCase):
             old = byte[2]
             byte[2] = 3 - old
             new = src.replace(f"byte 65535 equals {old};", f"byte 65535 equals {byte[2]};", 1)
-            items.append(Submission(Goal(wrong, invocation(wrong)), new, binary))
+            items.append(Submission(Goal(wrong), new, binary))
         reports = run(self.ws, items)
         for yes, no in zip(reports[::2], reports[1::2], strict=True):
             self.assertTrue(yes["approved"], yes.get("reason"))
@@ -350,7 +375,7 @@ class LanguageTests(unittest.TestCase):
             binary = original.replace(bytes.fromhex(old), bytes.fromhex(new), 1)
             self.assertNotEqual(binary, original)
             raw = dict(item.goal.description, image_sha256=digest(binary))
-            requests.append(Submission(Goal(raw, invocation(raw)), item.source, binary))
+            requests.append(Submission(Goal(raw), item.source, binary))
         for (_, _, reason), answer in zip(changes, run(self.ws, requests), strict=True):
             with self.subTest(reason=reason):
                 self.assertEqual(answer["status"], "REJECTED")
@@ -388,7 +413,7 @@ class LanguageTests(unittest.TestCase):
         for binary in (at, over, small, stack):
             obj = dict(base, image_sha256=digest(binary),
                        events=[["pages", 1]]*15 + [["call", 0, 0, 1]])
-            items.append(Submission(Goal(obj, invocation(obj)), source, binary))
+            items.append(Submission(Goal(obj), source, binary))
         items.append(Submission(items[0].goal, source.replace("call", "pages 1;\ncall"), at))
         good, excess, missed, invalid, many = run(self.ws, items)
         self.assertTrue(good["approved"], good.get("reason"))
@@ -432,9 +457,57 @@ class LanguageTests(unittest.TestCase):
         for field, value in (("packed_hex", "1"), ("target", r["relabeled"]["model"]["target"])):
             bad = deepcopy(r["neighbor"])
             bad["model"][field] = value
-            with patch.object(self.ws, "run_requests", return_value=[bad]):
+            reply = {"input": item.request(self.review), "report": bad}
+            with patch.object(self.ws, "run_requests", return_value=[reply]):
                 with self.assertRaisesRegex(ReviewError, "elaborated"):
                     run(self.ws, [item])
+
+    def test_independent_event_goals(self):
+        names = ["wasm-table", "wasm-actual"]
+        expected = {
+            "wasm-table": "0b5ba8de449f97aa5ff659875df0721586bbea26d63557f52f0b60a585fc9652",
+            "wasm-actual": "75a897995c036f543645132937b9379f9be20ba80ab156d11db3c5b72c5f5507",
+        }
+        for reverse in (False, True):
+            matrix = cases(self.review, False, self.image, neighbor(), actual_first=reverse)
+            pair = [c for c in matrix if c.name in expected]
+            self.assertEqual([c.name for c in pair], names[::-1] if reverse else names)
+            with tempfile.TemporaryDirectory() as tmp:
+                items = []
+                for c in pair:
+                    item = c.submission
+                    path = Path(tmp) / (c.name + ".json")
+                    path.write_bytes(canonical(item.goal.description) + b"\n")
+                    independent = Goal.select(self.review, str(path))
+                    self.assertEqual(independent.identity, expected[c.name])
+                    items.append(Submission(independent, item.source, item.artifact))
+                for c, r in zip(pair, run(self.ws, items), strict=True):
+                    self.assertEqual(r, self.reports[c.name])
+                    self.assertEqual(r["approved"], c.name == "wasm-actual")
+                    self.assertEqual(r["goal_sha256"], expected[c.name])
+                    value = r["model"]["target"]["events"][8]["call"]["value"]
+                    if c.name == "wasm-table":
+                        self.assertEqual((value, r["line"]), (28, 14))
+                        self.assertIn("expected return 28, observed 29", r["reason"])
+                    else:
+                        self.assertEqual(value, 29)
+
+    def test_rejected_input_binding(self):
+        item = self.rows["wasm-table"].submission
+        other = self.rows["wasm-actual"].submission
+        rejected = self.reports["wasm-table"]
+        for key in ("execution", "plan", "typesOnly", "review"):
+            changed = item.request(self.review)
+            changed[key] = {"typesOnly": True, "review": {}}.get(key, other.request(self.review)[key])
+            reply = {"input": changed, "report": rejected}
+            with patch.object(self.ws, "run_requests", return_value=[reply]):
+                with self.assertRaisesRegex(ReviewError, "elaborated request"):
+                    run(self.ws, [item])
+        corrupt = dict(rejected, model=self.reports["wasm-actual"]["model"])
+        reply = {"input": item.request(self.review), "report": corrupt}
+        with patch.object(self.ws, "run_requests", return_value=[reply]):
+            with self.assertRaisesRegex(ReviewError, "elaborated model"):
+                run(self.ws, [item])
 
     def test_reference_types(self):
         # Compare the actual goal reader and term builder with fixed reference
@@ -485,7 +558,7 @@ class LanguageTests(unittest.TestCase):
             counts = Counter()
             for start in range(0, len(matrix), 32):
                 batch = matrix[start:start+32]
-                items = [Submission(Goal(g, observation(g)), p) for _, g, p, _, _ in batch]
+                items = [Submission(Goal(g), p) for _, g, p, _, _ in batch]
                 replies = run(self.ws, items)
                 for (key, _, _, truth, expected), row in zip(batch, replies, strict=True):
                     with self.subTest(observed=observed, key=key):
@@ -506,6 +579,8 @@ class LanguageTests(unittest.TestCase):
             data = pack(item, self.reports[name])
             packet = Packet.read(self.review, item.goal, data, source=item.source, artifact=item.artifact)
             self.assertEqual(packet.item, item)
+            with self.assertRaisesRegex(ReviewError, "different submission"):
+                pack(Submission(item.goal, item.source + " ", item.artifact), self.reports[name])
             self.assertEqual(packet.compare(self.reports[name])["status"], "AUDITED")
             with self.assertRaisesRegex(ReviewError, "supplied source"):
                 Packet.read(self.review, item.goal, data, source=item.source + " ")
@@ -553,7 +628,8 @@ class LanguageTests(unittest.TestCase):
             (("report", "checked"), []), (("report", "model", "target", "epoch"), 18),
             (("report", "derivation", 0, "theorem"), "Other.rule"),
             (("report", "derivation", 0, "span", "line"), 9000),
-            (("report", "source_sha256"), ""), (("report", "extra"), True),
+            (("report", "source_sha256"), ""), (("report", "inputs_sha256"), ""),
+            (("report", "extra"), True),
         ):
             obj = decode(data)
             field = obj
@@ -627,7 +703,11 @@ class LanguageTests(unittest.TestCase):
             self.assertIn("matched embedded image", audited.splitlines()[1])
             self.assertIn(digest(neighbor()), audited.splitlines()[1])
             image.write_bytes(neighbor()[:-1])
-            cli(1, "verify", edge, "--expect", identity, "--artifact", image)
+            mismatch = decode(cli(1, "verify", edge, "--expect", identity,
+                                  "--artifact", image, "--json").encode())
+            self.assertEqual(mismatch["goal_sha256"], self.reports["neighbor"]["goal_sha256"])
+            self.assertFalse(mismatch["approved"])
+            self.assertIn("goal SHA-256", mismatch["reason"])
             cli(1, "audit", packet, "--expect", identity, "--artifact", image)
             source = paths / "recovery.ent"
             expect = ROOT / "goals/recovery.json"
