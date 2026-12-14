@@ -81,7 +81,7 @@ limit = "Reader.insufficient"
 [product]
 module = "proofs.Product"
 goal = "Product.Contract"
-scope = "Pinned product.wasm, two i32 arguments narrowed to bytes, 17 pages, intact table at each call"
+scope = "Pinned product.wasm, two i32 arguments narrowed to bytes, initially 17 pages, at least 17 pages with intact table at each call"
 image = "Product.image"
 [product.rules]
 decode = "Product.decoded"

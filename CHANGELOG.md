@@ -16,6 +16,7 @@
 - Strengthened the replay policy for recursive partial definitions. Added controls for ordinary and axiom-dependent opaque proofs, native evaluation and partial implementations. Check the walkthrough output against the CLI renderer.
 - Added public issue forms for replay problems and language proposals, with a separate route for private reports.
 - Proved a contract for the measured Wasm product export from its exact bytes, including initialization, execution and a separate polynomial long-division proof. Added optional kernel comparison with a supplied file and negative controls.
+- Connected decoded sizes, page count and segment offset to Wasm initialization. Proved the call precondition survives prefix-preserving growth and checked two valid module edits in Lean and Node.
 - Added general GF(2) certificate soundness, three affine examples and a checked net-flow route to the original graph goal. Compared all 26,624 tiny binary witness candidates with independent enumeration.
 - Added review schema 2 for typed specialization with explicit premises, independent result definitions and a trace of actual substitutions. Check the dependencies of substituted data even when a theorem ignores them.
 - Compared one bounded state update and its error policy in direct Lean, reconstructed plans, WhyML with Z3 and Loom. Checked local correspondence and recorded the assumptions of each route.

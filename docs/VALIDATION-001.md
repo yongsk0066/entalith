@@ -1,6 +1,6 @@
 # Validation for 0.0.1
 
-Historical baseline at `6a4a547`. Use that checkout to repeat the counts. See [current validation](VALIDATION.md) for the later lock, tests and results.
+Historical baseline at `6a4a547`. Use that checkout to repeat the counts. Relative links follow the tree being viewed. Read this page at `6a4a547` via its [original path](https://github.com/yongsk0066/entalith/blob/6a4a5473b8a4c3e6615683f3d96835799b567aa1/docs/VALIDATION.md) for the original files. See [current validation](VALIDATION.md) for the later lock, tests and results.
 
 2026-12-14 · Local milestone · Lean 4.36.0 · Python 3.15.3 · Apple Silicon
 

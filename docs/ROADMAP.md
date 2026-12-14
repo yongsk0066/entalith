@@ -69,12 +69,12 @@ Start with the [unique-output fixture](../review/Affine.lean). A user should sta
 
 ## 0.2 — Prove the supported execution fragment
 
-- **S13.** Define supported sections, validation, ABI, instruction semantics, instantiation, host assumptions, effects and permitted prestates. Reject unsupported bytes before approval.
+- **S13.** Generalize the [single-module shape](TARGET.md) to a specified fragment. Prove correspondence for decoding and stack validation across the fragment. Define the ABI, effects, host assumptions and permitted prestates. Reject unsupported bytes before approval.
 - **S14.** Prove M5 and M9 through a checked evaluator or a sound local VC generator. Separate normal return, trap, divergence and evaluator exhaustion. Exercise a state join and compare against direct expansion on the [branch family](COMPARISON.md#measured-generation-cost).
-- **S15.** Apply the fragment to an actual compiled module. If S04 proved the product, require a second contract exercising a different operation or effect. Record the gap to the production caller.
+- **S15.** Apply the fragment to a second compiled module with an operation or effect beyond the S04 product export. Record the gap to the production caller.
 - **S16.** Replay independently after changes to bytes, build identity, ABI and table state. Compare incremental and clean decisions.
 
-**Exit test.** Reconstruct the contract from exact bytes through invocation. Demonstrate one valid repeat call and one changed prestate that cannot reuse approval. Keep the supported subset small. An unproved decoder or an implicit reliance on the host blocks this milestone.
+**Exit test.** Use the same proved decoder, validator and invocation rules on both compiled modules. Exercise a second call and reject evidence carried across a prestate change that breaks the contract. Keep the supported subset small. An unproved decoder or an implicit reliance on the host blocks this milestone.
 
 ## 0.5 — Cross the application boundary
 

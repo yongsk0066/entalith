@@ -54,7 +54,7 @@ Both repairs establish `Reader.GlobalBytes` and exit with code 0. Add `--json` t
 python3 tools/replay.py product examples/product.ent
 ```
 
-The [seven steps](examples/product.ent) start from a fixed 903-byte Wasm module. For every pair of i32 inputs the function multiplies their low bytes modulo 0x11D, returns normally and leaves memory unchanged in the [modeled execution](docs/TARGET.md). The 17-page memory must contain the right table at each call. A host write can change `product(1, 1)` from 1 to 0 without changing the module. To check a file as well, add `--artifact path/to/product.wasm`.
+The [seven steps](examples/product.ent) start from a fixed 903-byte Wasm module. For every pair of i32 inputs the function multiplies their low bytes modulo 0x11D, returns normally and leaves memory unchanged in the [modeled execution](docs/TARGET.md). Memory starts at 17 pages and may grow. Each call requires the original table at the same addresses. A host write can change `product(1, 1)` from 1 to 0 without changing the module. To check a file as well, add `--artifact path/to/product.wasm`.
 
 ## What else can a plan establish?
 

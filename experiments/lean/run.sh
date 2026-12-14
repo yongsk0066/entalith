@@ -1,9 +1,10 @@
 #!/bin/sh
 set -eu
-src=$(cd "${1:?pass the Qristal checkout}" && pwd -P)
+src=$(cd "${1:?pass a Qristal repository}" && pwd -P)
 out=${2:?pass a fresh output directory}
 rev=32a1f7aeb52f8fdc4203a1220038c009104d770a
-test "$(git -C "$src" rev-parse HEAD)" = "$rev"
+export GIT_NO_REPLACE_OBJECTS=1
+git -C "$src" cat-file -e "$rev^{commit}"
 mkdir "$out"
 cp experiments/lean/Bridge.lean "$out/"
 mkdir "$out/library"

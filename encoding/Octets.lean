@@ -113,4 +113,22 @@ theorem sized_encode {xs : List Nat} {n : Nat} (ok : encode xs = some n) :
   rw [sized, h]
   rfl
 
+private theorem shorter {bytes i j : Nat} (lt : i < j) (nz : drop bytes i ≠ 0) :
+    drop bytes j < drop bytes i := by
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_lt lt
+  rw [Nat.add_assoc, drop, Nat.mul_add, Nat.shiftRight_add]
+  change drop bytes i >>> (8 * (k+1)) < drop bytes i
+  rw [Nat.shiftRight_eq_div_pow]
+  exact Nat.div_lt_self (Nat.pos_of_ne_zero nz)
+    (Nat.one_lt_pow (Nat.ne_of_gt (Nat.mul_pos (by decide) (Nat.succ_pos k))) (by decide))
+
+/-- Matching nonempty encoded tails determine the byte count uniquely.
+    Empty payloads still have a nonzero marker. -/
+theorem sameOffset {bytes i j : Nat} (same : drop bytes i = drop bytes j)
+    (nz : drop bytes i ≠ 0) : i = j := by
+  rcases Nat.lt_trichotomy i j with lt | eq | gt
+  · exact False.elim ((Nat.ne_of_lt (shorter lt nz)) same.symm)
+  · exact eq
+  · exact False.elim ((Nat.ne_of_lt (shorter gt (same ▸ nz))) same)
+
 end Entalith.Octets

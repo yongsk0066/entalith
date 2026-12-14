@@ -156,10 +156,10 @@ Only the first profile is implemented. Its name denotes an allowlist. It does no
 | M6 | Compose quantitative bounds on a common domain | Proposed |
 | M7 | Preserve feasible-world coverage through search | [Static decision rules and limits](SEMANTICS.md#what-the-bounds-determine) proved. Operational preservation open |
 | M8 | Simulate concrete transitions and preserve safety | [Two-job safety](SEMANTICS.md#publication-safety) by induction. Simulation of actual scheduling code remains open |
-| M9 | Connect exact bytes and permitted prestates to invocation behavior | [Decoding through execution](TARGET.md) proved for one fixed envelope. General fragment and second target open |
+| M9 | Connect exact bytes and permitted prestates to invocation behavior | [Decoding through execution](TARGET.md) proved for one compiled image. General fragment and second target open |
 
 ## First artifact contract
 
 [Product.Contract](../review/Product.lean) binds a pinned image to a valid instantiation and every permitted later call. For each pair of i32 inputs it requires normal return, unchanged memory and the product of the low bytes modulo 0x11D. The [plan](../examples/product.ent) separates bounds, table integrity and arithmetic so that each can fail independently. Repeated calls must still meet the precondition after any host write.
 
-The [current evaluator](../library/wasm/Machine.lean) uses i32 constants and locals, bit masking, zero tests, structured blocks, conditional branches, addition and unsigned byte loads. It distinguishes return, trap and exhaustion. The fixed decoder excludes imports, indirect calls and unmodeled side effects. A proof for this module alone leaves the original Rust source, production application and host runtime outside its scope.
+The [current evaluator](../library/wasm/Machine.lean) uses i32 constants and locals, bit masking, zero tests, structured blocks, conditional branches, addition and unsigned byte loads. It distinguishes return, trap and exhaustion. The restricted [module decoder](../library/wasm/Module.lean) passes parsed sizes and the segment offset to the initializer. It excludes imports, indirect calls and unmodeled side effects. A proof for this module alone leaves the original Rust source, production application and host runtime outside its scope.

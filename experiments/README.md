@@ -16,7 +16,7 @@ See the [isolated replay instructions](comparison/README.md) for a standalone Le
 
 ## Optional Qristal studies
 
-Use a disposable directory and the public input below. An existing checkout at this exact commit also works. The two scripts extract committed inputs with Git into fresh directories and ignore uncommitted changes. Use a working path without spaces for the Rust flags.
+Use a disposable directory and the public input below. The Lean and Wasm runners also accept a repository containing this commit without a checkout. Both scripts extract committed inputs with Git into fresh directories and ignore uncommitted changes. Use a working path without spaces for the Rust flags.
 
 ```sh
 work=$(mktemp -d)
@@ -49,7 +49,7 @@ for f in "$work/wasm/"*.wasm; do
 done
 ```
 
-The optional upstream baseline needs Node, elan and Java. Its runner uses a checksum-pinned TLC jar. It may download the jar unless `TLA2TOOLS_JAR` points to a local copy. Use a disposable clean checkout. Inspect upstream code before running it.
+The optional upstream baseline needs the pinned revision checked out, plus Node, elan and Java. Its runner uses a checksum-pinned TLC jar. It may download the jar unless `TLA2TOOLS_JAR` points to a local copy. Use a disposable clean checkout. Inspect upstream code before running it.
 
 ```sh
 (cd "$q" && node formal/verify-formal.mjs)

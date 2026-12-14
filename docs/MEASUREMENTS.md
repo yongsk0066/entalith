@@ -48,7 +48,7 @@ The product export masks both i32 arguments to eight bits. Either zero operand e
 | Correct modulus, host flips the low bit of the first exponent byte | 1 |
 | Host restores that byte, correct modulus | 0 |
 
-The changed answer was `product(1,1) = 0`. The host changed the memory after instantiation. A digest of the module would still match. An additional out-of-domain call `product(256,1)` returned zero through truncation. The first contract should quantify over byte inputs and require an intact table at invocation. A fresh instance or an isolation argument can discharge the latter condition. An exhaustive VM comparison leaves the decoder, execution semantics, implementation of the VM and reference relation unproved.
+The changed answer was `product(1,1) = 0`. The host changed the memory after instantiation. A digest of the module would still match. An additional call outside the byte sweep, `product(256,1)`, returned zero through truncation. The [subsequent contract](TARGET.md#which-changes-matter) covers all i32 inputs, their low-byte projection and prefix-preserving memory growth. Each invocation requires an intact table. An exhaustive VM comparison leaves the decoder, execution semantics, implementation of the VM and reference relation unproved.
 
 ### Two views of the lookup
 

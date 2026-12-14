@@ -3,8 +3,16 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-function load(name) {
+const inventory = JSON.parse(readFileSync(new URL('./inspection.json', import.meta.url)));
+
+function load(name, edit) {
   const bytes = readFileSync(join(process.argv[2], name + '.wasm'));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), inventory[name].sha256);
+  if (edit) {
+    const [offset, expected, replacement] = edit;
+    assert.equal(bytes[offset], expected);
+    bytes[offset] = replacement;
+  }
   const module = new WebAssembly.Module(bytes);
   assert.deepEqual(WebAssembly.Module.imports(module), []);
   const { exports } = new WebAssembly.Instance(module);
@@ -22,11 +30,11 @@ function polynomial(a, b, modulus) {
 }
 
 const gf = load('product');
-function differences(modulus) {
+function differences(modulus, product = gf.product) {
   let mismatches = 0;
   for (let a = 0; a < 256; a++) {
     for (let b = 0; b < 256; b++) {
-      if (gf.product(a, b) !== polynomial(a, b, modulus)) mismatches++;
+      if (product(a, b) !== polynomial(a, b, modulus)) mismatches++;
     }
   }
   return mismatches;
@@ -34,7 +42,7 @@ function differences(modulus) {
 assert.equal(differences(0x11d), 0);
 assert.equal(gf.product(256, 1), 0);
 const wrongField = differences(0x11b);
-assert.ok(wrongField > 0);
+assert.equal(wrongField, 63232);
 // For the measured layout, exp[0] is used by (1,1) and log[1] is zero.
 const memory = new Uint8Array(gf.memory.buffer);
 const offset = 1048576;
@@ -46,6 +54,21 @@ assert.equal(altered, 1);
 memory[offset] ^= 1;
 assert.equal(differences(0x11d), 0);
 console.log({ pairs: 65536, wrongField, altered, restored: 0 });
+
+// Distinguish host growth, a different initial allocation and a shifted
+// active data segment. All three changes leave the instruction bytes alone.
+assert.equal(gf.memory.grow(1), 17);
+assert.equal(gf.memory.buffer.byteLength, 18 * 65536);
+assert.equal(differences(0x11d), 0);
+const larger = load('product', [32, 17, 18]);
+assert.equal(larger.memory.buffer.byteLength, 18 * 65536);
+assert.equal(differences(0x11d, larger.product), 0);
+const moved = load('product', [128, 0x80, 0x81]);
+assert.equal(moved.memory.buffer.byteLength, 17 * 65536);
+assert.equal(moved.product(2, 2), 0);
+const shifted = differences(0x11d, moved.product);
+assert.equal(shifted, 64781);
+console.log({ afterGrowth: 0, largerInitial: 0, shifted });
 
 const { triangle } = load('triangle');
 let valid = 0, accepted = 0, invalid = 0, optima = 0, unsoundWithoutBalance = 0;

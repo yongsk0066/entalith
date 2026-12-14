@@ -4,15 +4,23 @@ namespace Entalith.Wasm
 
 open Octets
 
-/-- The actual offsets include redundant zero groups. A u32 uses at most five
-    groups and must still fit after the groups have been joined. -/
-def unsigned : Nat → Nat → Option (Nat × Nat)
+/-- Up to five base-128 groups. The fifth has only four payload bits.
+    Redundant zero or sign groups are legal, including the load offsets in
+    the measured binary. Return a 32-bit pattern even for a signed immediate. -/
+private def groups (signed : Bool) : Nat → Nat → Option (Nat × Nat)
   | 0, _ => none
   | fuel+1, input => do
     let (b, tail) ← octet input
-    if b < 128 then return (b, tail)
-    let (hi, rest) ← unsigned fuel tail
-    return (b - 128 + hi * 128, rest)
+    if b < 128 then
+      if fuel = 0 then
+        guard (if signed then b < 8 || b ≥ 120 else b < 16)
+      let value := if signed && b ≥ 64 then 2^32 - 128 + b else b
+      return (value, tail)
+    let (hi, rest) ← groups signed fuel tail
+    return ((b - 128 + hi * 128) % (2^32), rest)
+
+def readU32 := groups false 5
+def readI32 := groups true 5
 
 def localIndex (input : Nat) : Option (Local × Nat) := do
   match ← octet input with
@@ -21,13 +29,13 @@ def localIndex (input : Nat) : Option (Local × Nat) := do
   | (2, rest) => return (.l2, rest)
   | _ => none
 
-/-- Only signed LEB encodings of 0 and 255 are in this instruction alphabet. -/
+/-- Only the constants 0 and 255 are in this instruction alphabet. -/
 def decodeOp (opcode input : Nat) : Option (Op × Nat) := do
   match opcode with
   | 0x41 =>
-    match ← octet input with
+    match ← readI32 input with
     | (0, rest) => return (.const 0, rest)
-    | (0xff, rest) => return (.const 255, ← strip rest [1])
+    | (255, rest) => return (.const 255, rest)
     | _ => none
   | 0x20 =>
     let (i, rest) ← localIndex input
@@ -43,7 +51,7 @@ def decodeOp (opcode input : Nat) : Option (Op × Nat) := do
   | 0x45 => return (.eqz, input)
   | 0x0d => return (.brIf, ← strip input [0])
   | 0x2d =>
-    let (offset, rest) ← unsigned 5 (← strip input [0])
+    let (offset, rest) ← readU32 (← strip input [0])
     if h : offset < 2^32 then return (.load8 ⟨offset, h⟩, rest)
     none
   | _ => none
@@ -58,14 +66,13 @@ def sequence (stop : Nat) : Nat → Nat → Option (List Op × Nat)
     return (instruction :: ops, endPos)
 
 /-- One block with no parameters or results, delimited by block, end and end.
-    Length agreement includes the function end. -/
-def decodeCode (len bytes : Nat) : Option Code := do
+    Leave the tail after the function end for the enclosing size check. -/
+def decodeCode (len bytes : Nat) : Option (Code × Nat) := do
   let (setup, pre) ← sequence 0x02 len bytes
   let (body, post) ← sequence 0x0b len (← strip pre [0x40])
   let (finish, rest) ← sequence 0x0b len post
-  guard (rest == drop bytes len)
   let code := Code.mk setup body finish
   guard (valid code)
-  return code
+  return (code, rest)
 
 end Entalith.Wasm

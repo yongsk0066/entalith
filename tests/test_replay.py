@@ -96,6 +96,7 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(Review.load(root).identity, original.identity)
             for file, old, new in [
                 ("review/Protocol.lean", "newer = s.newer", "True"),
+                ("library/wasm/Module.lean", "init m.pages m.base m.length", "init 17 1048576 768"),
                 ("review/Product.lean", "invoke code m 22", "invoke code m 21"),
                 ("library/wasm/Machine.lean", "off.val + x.val", "(off.val + x.val) % (2^32)"),
                 ("review/Reader.lean", ".twin => 0x00", ".twin => 0x11"),
@@ -222,6 +223,8 @@ class ReplayTests(unittest.TestCase):
         case("match", "product", plan, artifact=data)
         for label, altered in [
             ("code-edit", data[:63] + b"\x01" + data[64:]),
+            ("moved-segment", data[:128] + b"\x81" + data[129:]),
+            ("larger-memory", data[:32] + b"\x12" + data[33:]),
             ("data-edit", data[:135] + b"\x00" + data[136:]),
             ("trailing", data + b"\x00"),
             ("short", data[:-1]),
@@ -413,6 +416,8 @@ class ReplayTests(unittest.TestCase):
             names.update({"Reader.noUniqueAt18", "Layout.withoutIntegrity",
                           "Entalith.Octets.encode_injective", "Entalith.Octets.readPrefix",
                           "Entalith.Octets.readAfter", "Entalith.Octets.sized_encode",
+                          "Entalith.Octets.sameOffset", "Entalith.Wasm.installed",
+                          "Product.extendsCall", "Product.wrongLayout",
                           "Bounded.boundaryErrors",
                           "Publication.exactSet", "Publication.noProgress", "Publication.pendingThird",
                           "Product.Initializer.writes", "Product.Initializer.covers",
@@ -482,6 +487,8 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(by_name["no-field"]["matched_image"], "Product.image")
         self.assertNotIn("Product.Contract", by_name["no-field"]["checked"])
         for dep in ["Product.image", "Product.decode", "Entalith.Wasm.invoke",
+                    "Entalith.Wasm.decodeModule", "Entalith.Wasm.instantiate",
+                    "Entalith.Wasm.readU32", "Entalith.Wasm.readI32", "Product.LayoutOK",
                     "Entalith.Polynomial.remainder"]:
             self.assertIn(dep, by_name["product"]["statement"])
         for dep in ["Entalith.Polynomial.product_correct", "Entalith.LogTable.sound",

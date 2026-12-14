@@ -19,11 +19,18 @@ structure Memory where
   data : Nat → Byte
 
 /-- One active segment on otherwise zero-initialized pages. -/
+def withSegment (pages base len bytes : Nat) : Memory :=
+  ⟨pages * 65536, fun addr =>
+    if base ≤ addr ∧ addr - base < len then Octets.atOffset bytes (addr - base) else 0⟩
+
 def init (pages base len bytes : Nat) : Option Memory :=
   if pages ≤ 65536 && base + len ≤ pages * 65536 && Octets.sized bytes len then
-    some ⟨pages * 65536, fun addr =>
-      if base ≤ addr ∧ addr - base < len then Octets.atOffset bytes (addr - base) else 0⟩
+    some (withSegment pages base len bytes)
   else none
+
+/-- An extension may append arbitrary bytes, but cannot change the old prefix. -/
+def Memory.Extends (next prior : Memory) : Prop :=
+  prior.size ≤ next.size ∧ ∀ i, i < prior.size → next.data i = prior.data i
 
 inductive Local where
   | l0 | l1 | l2
