@@ -30,9 +30,9 @@ def exercise(engine, work):
     issued = {}
     costs = {}
 
-    def measure(name, fn):
+    def measure(name, fn, *args, **kwargs):
         start = time.perf_counter()
-        value = fn()
+        value = fn(*args, **kwargs)
         costs[name] = round(time.perf_counter()-start, 3)
         return value
 
@@ -40,8 +40,8 @@ def exercise(engine, work):
         output = work / (name + ".ent")
         cmd = [sys.executable, "-ISB", ROOT/"bin/entalith-search", "--expect", expect, "--artifact", image,
                "--json", "--output", output, *args]
-        result = measure("draft-" + name, lambda: subprocess.run(
-            cmd, cwd=work, stdin=subprocess.DEVNULL, capture_output=True, timeout=360))
+        result = measure("draft-" + name, subprocess.run, cmd, cwd=work,
+                         stdin=subprocess.DEVNULL, capture_output=True, timeout=360)
         if refusal:
             require(result.returncode == 3 and refusal in result.stderr.decode()
                     and not output.exists(), (name, result.stderr[-500:]))
@@ -55,8 +55,7 @@ def exercise(engine, work):
         return output
 
     def check(name, src, status, bundle=None, mode="verify", supplied=True):
-        report = measure(name, lambda: cli(mode, src, goal, artifact=image if supplied else None,
-                                           bundle=bundle))
+        report = measure(name, cli, mode, src, goal, artifact=image if supplied else None, bundle=bundle)
         require(report["status"] == status, (name, report["status"], report.get("reason")))
         require(report["approved"] is (status in ("ACCEPTED", "AUDITED")), name)
         require(report["artifact_sha256"] == digest, name)
@@ -126,7 +125,7 @@ def exercise(engine, work):
         target = work / (name + ".json")
         target.write_text(json.dumps(spec | update), encoding="ascii")
         planned = draft(name, expect=target)
-        result = measure(name, lambda: cli("verify", planned, target, artifact=image))
+        result = measure(name, cli, "verify", planned, target, artifact=image)
         require(result["status"] == "ACCEPTED" and result["approved"]
                 and result["goal_sha256"] == issued[name]["goal_sha256"]
                 and result["sampling"]["charges"] == charges
@@ -149,7 +148,7 @@ def exercise(engine, work):
         calls.extend(issued[name]["calls"])
         require(issued[name]["paused"] is (n < 2), "unexpected pause")
     require(calls == [[i, 202] for i in range(11, 25)] + [[62, 204], [5, 186]], "missed or repeated call")
-    large = measure("two-resumes", lambda: cli("verify", last, many, artifact=image))
+    large = measure("two-resumes", cli, "verify", last, many, artifact=image)
     require(large["approved"] and large["status"] == "ACCEPTED"
             and all(large["goal_sha256"] == issued[f"batch-{i}"]["goal_sha256"] for i in range(3))
             and large["sampling"]["charges"] == 31 and len(large["sampling"]["records"]) == 66

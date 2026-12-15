@@ -99,9 +99,11 @@ def summarize(data):
             **dict(zip(["combinations", "checked", "verified", "dropped", "unverified"], counts, strict=True))))
     for key in ("raster", "signs", "codewords", "payload"):
         require(len(result["chart"]) == 2 and len({c[key] for c in result["chart"]}) == 2, key)
-    for syntax, collision, limits, clipped, complete, budget, ledger, counts, choices, payload in data["CAP"]:
+    for row in data["CAP"]:
+        status, syntax, collision, limits, clipped, complete, budget, ledger, counts, choices, payload = row
+        require(status == "Feasible", "unexpected cap outcome")
         result["caps"].append(dict(screen=syntax, collide=collision, retain=limits[0], verify=limits[1],
-            clipped=clipped, complete=complete, budget_stop=budget, ledger_stop=ledger, outcome="feasible",
+            clipped=clipped, complete=complete, budget_stop=budget, ledger_stop=ledger, outcome=status.lower(),
             choices=choices, payload=bytes(payload).hex() if payload else None,
             **dict(zip(["strict", "collisions", "syntax_checked", "syntax_rejected", "exact", "verified",
                         "dropped", "unverified"], counts, strict=True))))

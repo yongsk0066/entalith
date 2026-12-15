@@ -27,19 +27,19 @@ def affine():
     def dot(a, b):
         return (a & b).bit_count() % 2
 
+    def apply(r, s, x):
+        return dot(r, x) + 2 * dot(s, x)
+
+    def combine(r, s, m):
+        return (r if m & 1 else 0) ^ (s if m & 2 else 0)
+
     for r, s, b, f, c in product(bits, bits, bits, bits, range(2)):
-        def apply(x):
-            return dot(r, x) + 2 * dot(s, x)
-
-        def combine(m):
-            return (r if m & 1 else 0) ^ (s if m & 2 else 0)
-
-        solutions = [x for x in bits if apply(x) == b]
+        solutions = [x for x in bits if apply(r, s, x) == b]
         truth = {dot(f, x) ^ c for x in solutions}
-        values = {dot(m, b) ^ c for m in bits if combine(m) == f}
+        values = {dot(m, b) ^ c for m in bits if combine(r, s, m) == f}
         unique = values if solutions else set()
-        ambiguous = bool(solutions) and any(apply(h) == 0 and dot(f, h) for h in bits)
-        empty = any(combine(m) == 0 and dot(m, b) for m in bits)
+        ambiguous = bool(solutions) and any(apply(r, s, h) == 0 and dot(f, h) for h in bits)
+        empty = any(combine(r, s, m) == 0 and dot(m, b) for m in bits)
         check(unique == (truth if len(truth) == 1 else set())
               and ambiguous == (len(truth) == 2) and empty == (not truth), (r, s, b, f, c))
         counts[classify(truth, truth)] += 1

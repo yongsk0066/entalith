@@ -53,7 +53,6 @@ jobs:
         run: |
           python3 -ISB experiments/editor/check.py
           python3 -ISB experiments/editor/report.py --check
-          python3 -ISB tests/test_scheduler.py
           python3 -ISB tests/test_lsp.py --prepared "$RUNNER_TEMP/frontend"
           python3 -ISB experiments/session/interactive.py "$RUNNER_TEMP/interactive.jsonl" \
             --prepared "$RUNNER_TEMP/frontend" --rounds 1 --repeats 1
@@ -62,6 +61,9 @@ jobs:
           npm ci --prefix editors/vscode --ignore-scripts --no-audit --no-fund
           node --check editors/vscode/extension.cjs
           node --check experiments/editor/vscode.cjs
+      - name: Exercise every measurement path once without ranking the timings
+        if: matrix.suite == 'editor'
+        run: python3 -ISB experiments/session/measure.py "$RUNNER_TEMP/trial.jsonl" --rounds 1
       - name: Check the edit model, advisory CLI and generation against finite oracles
         if: matrix.suite == 'repair'
         run: |
@@ -104,7 +106,6 @@ jobs:
       - name: Compare source, session and native replay and test the prefix, raw decoder and CLI
         if: matrix.suite == 'session'
         run: |
-          python3 -ISB tests/test_session.py
           python3 -ISB tests/session_matrix.py --qristal "$RUNNER_TEMP/qristal" --linked
           python3 -ISB experiments/session/check.py --cost "$RUNNER_TEMP/cost.jsonl"
           python3 -ISB experiments/session/decoder.py

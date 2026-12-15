@@ -93,6 +93,10 @@ def check_measurements(files):
         row = data.get(field) if field and isinstance(data, dict) else data
         require(isinstance(row, dict) and row.get("review") == review,
                 f"{name} requires new measurements under the staged review lock")
+    name = "experiments/callers/results.json"
+    pin = tomllib.loads(files["review/inputs.toml"])["qristal"]["commit"]
+    require(name in files and json.loads(files[name]).get("commit") == pin,
+            f"{name} requires caller results for the pinned Qristal commit")
 
 
 def check_text(name, body):

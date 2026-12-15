@@ -90,7 +90,11 @@ def execute(args, review: Review, goal: Goal, files: SuppliedFiles, session=None
             raise ValueError("a session takes one source at a time")
         # Reject bad source encodings and image bindings before entering the
         # build. Only failures inside the trusted operation retire the session.
-        submissions[0].request(review)
+        request = submissions[0].request(review)
+        if session.approved_imports is None:
+            # A goal outside the local installation is a command error.
+            # Once configured, missing or changed imports remain fatal.
+            review.resolve(request["review"]["moduleName"])
         with session.request() as ws:
             reports = run(ws, submissions)
             build = asdict(ws.build)

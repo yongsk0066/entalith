@@ -20,12 +20,10 @@ def check(output: str) -> None:
         feasible = {x for x in bits if obs[x] == b}
         truth = {result[x] for x in feasible}
 
-        def factors(p, x, m):
-            # Compare the two linear maps extensionally on every input.
-            return (x in feasible and p == dot(m, b) ^ c
-                    and all(dot(m, obs[y]) == dot(f, y) for y in bits))
-
-        fixed = [factors(p, x, m) for p, x, m in product(binary, bits, bits)]
+        # Compare each pair of linear maps once on every input.
+        factors = {m for m in bits if all(dot(m, obs[y]) == dot(f, y) for y in bits)}
+        fixed = [x in feasible and p == (dot(m, b) ^ c) and m in factors
+                 for p, x, m in product(binary, bits, bits)]
         split = [x in feasible and x ^ h in feasible and result[x] != result[x ^ h]
                  for x, h in product(bits, repeat=2)]
         empty = [dot(u, b) and all(dot(u, value) == 0 for value in obs) for u in bits]

@@ -40,7 +40,7 @@ def controls(review, root):
     return result
 
 
-def compare(review, prefix, imports, group, entries, session, linked=None):
+def compare(review, prefix, imports, group, entries, session, *, reverse, linked=None):
     plans = group.startswith("plans")
     names, items, expected = zip(*entries, strict=True)
     require(len(names) == len(set(names)), "duplicate case")
@@ -52,7 +52,12 @@ def compare(review, prefix, imports, group, entries, session, linked=None):
             reports.extend(ws.replay(batch) if plans else run(ws, batch))
     packets = 0
     verdicts = Counter()
-    for i, (label, item, reference, want) in enumerate(zip(names, items, reports, expected, strict=True), 1):
+    # Keep the clean batches fixed while changing which imports a session
+    # has seen and which other goals previously used them.
+    requests = list(zip(names, items, reports, expected, strict=True))
+    if reverse:
+        requests.reverse()
+    for i, (label, item, reference, want) in enumerate(requests, 1):
         with session.request() as ws:
             actual, = ws.replay([item]) if plans else run(ws, [item])
             if (actual["status"] if isinstance(want, str)
@@ -97,7 +102,7 @@ def change_import(imports, contracts, stores):
     print("Changed import refused before reuse by", len(stores), "stores", flush=True)
 
 
-def main(checkout, native):
+def main(checkout, native, reverse):
     review = Review.load()
     prefix = installation(None, review)
     with tempfile.TemporaryDirectory() as tmp:
@@ -113,10 +118,11 @@ def main(checkout, native):
         for name, item, code, _ in plans:
             rows = extra if item["review"]["moduleName"] == "tests.Adversarial" else ordinary
             rows.append((name, item, code))
-        compare(review, prefix, imports, "plans", ordinary, session)
+        print("Session order within each family", "reverse" if reverse else "forward", flush=True)
+        compare(review, prefix, imports, "plans", ordinary, session, reverse=reverse)
         test = controls(review, Path(tmp) / "test")
         comparison = ReviewSession(test, prefix, imports)
-        compare(test, prefix, imports, "plans with adversarial module", extra, comparison)
+        compare(test, prefix, imports, "plans with adversarial module", extra, comparison, reverse=reverse)
         comparison.close()
 
         linked = None
@@ -127,11 +133,11 @@ def main(checkout, native):
         contracts = cases(review, checkout is not None, image_bytes(review), neighbor())
         require(len(contracts) == (144 if checkout else 143), "contract coverage")
         compare(review, prefix, imports, "contracts", [(c.name, c.submission, c.code) for c in contracts],
-                session, linked)
+                session, reverse=reverse, linked=linked)
         sampling = list(suite())
         require(len(sampling) == 90, "sampling coverage")
         compare(review, prefix, imports, "sampling", [(c.name, c.item, c.status) for c in sampling],
-                session, linked)
+                session, reverse=reverse, linked=linked)
         if checkout:
             change_import(imports, contracts, [session, linked] if linked else [session])
         if linked:
@@ -143,5 +149,6 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--qristal", type=Path)
     p.add_argument("--linked", action="store_true", help="also test the experimental native contract driver")
+    p.add_argument("--reverse", action="store_true", help="reverse each family's session requests only")
     args = p.parse_args()
-    main(args.qristal, args.linked)
+    main(args.qristal, args.linked, args.reverse)

@@ -16,8 +16,13 @@ def Profile.tag : Profile → String
   | .wasm => "wasm"
   | .sampling => "sampling"
 
+/-- Only these forms can open a data block, before the first proof step. -/
+def blockProfiles : List (String × String) :=
+  [("branch", "affine"), ("certificate", "affine"), ("trace", "wasm"),
+   ("candidates", "sampling"), ("schedule", "sampling")]
+
 def blockForm (word : String) : Bool :=
-  ["branch", "certificate", "trace", "candidates", "schedule"].contains word
+  (blockProfiles.lookup word).isSome
 
 /-- The proof reader and navigation index agree on data arguments. -/
 def dataRole : String → String → Option String
@@ -123,16 +128,11 @@ def parseRows (rows : Array Row) : Checked Document := do
       checkName r 1 label
       if defined.contains label then invalid (r.pos 1) s!"duplicate name {label}"
       defined := label :: defined
-      if blockForm first then
-        if first == "trace" then
-          unless profile == .wasm && steps.isEmpty do
-            invalid (r.pos 0) "trace requires import wasm and must precede all steps"
-        else if first == "candidates" || first == "schedule" then
-          unless profile == .sampling && steps.isEmpty do
-            invalid (r.pos 0) s!"{first} requires import sampling and must precede all steps"
-        else
-          unless profile == .affine && steps.isEmpty do
+      if let some required := blockProfiles.lookup first then
+        unless profile.tag == required && steps.isEmpty do
+          if required == "affine" then
             invalid (r.pos 0) "affine declarations must precede all steps"
+          invalid (r.pos 0) s!"{first} requires import {required} and must precede all steps"
         unless rest.getLast? == some "{" do invalid r.span "expected opening brace"
         current := some {header := r}
       else

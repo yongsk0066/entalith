@@ -84,6 +84,17 @@ def records():
     yield "whitespace", b"\t\r\n " + raw + b"\r\n", True
 
 
+def match_result(label, goal, raw):
+    result = json.loads(raw)
+    require((result is None) == (goal is None), (label, "decoder disagreement"))
+    if result is None:
+        return "invalid"
+    decoded = result["canonical"].encode("ascii")
+    require(decoded == canonical(goal.description) and digest(decoded) == goal.identity, (label, "identity"))
+    require(canonical(result["target"]) == canonical(goal.expected), (label, "target"))
+    return "decoded"
+
+
 def compare(ws):
     names, expected = [], []
     for index, (label, data, valid) in enumerate(records()):
@@ -99,16 +110,30 @@ def compare(ws):
     lines = study(ws, "Raw", *names).splitlines()
     outcomes = Counter()
     for (label, goal), raw in zip(expected, lines, strict=True):
-        result = json.loads(raw)
-        require((result is None) == (goal is None), (label, "decoder disagreement"))
-        if result is None:
-            outcomes["invalid"] += 1
-        else:
-            decoded = result["canonical"].encode("ascii")
-            require(decoded == canonical(goal.description) and digest(decoded) == goal.identity, (label, "identity"))
-            require(canonical(result["target"]) == canonical(goal.expected), (label, "target"))
-            outcomes["decoded"] += 1
+        outcomes[match_result(label, goal, raw)] += 1
     print("Observation decoder", len(lines), dict(outcomes))
+
+
+def substitutions(ws):
+    seed = canonical(json.loads((ROOT / "goals/parity.json").read_bytes()))
+    path = ws.work / "seed.json"
+    path.write_bytes(seed)
+    lines = study(ws, "Raw", "--substitute", path.name).splitlines()
+    require(len(lines) == 255 * len(seed) == 47175, "single-byte coverage")
+    outcomes = Counter()
+    identities = set()
+    edits = ((i, b) for i, old in enumerate(seed) for b in range(256) if b != old)
+    for (i, b), raw in zip(edits, lines, strict=True):
+        try:
+            goal = Goal.from_file(seed[:i] + bytes([b]) + seed[i+1:])
+        except ValueError:
+            goal = None
+        outcomes[match_result((i, b), goal, raw)] += 1
+        if goal is not None:
+            identities.add(goal.identity)
+    require(outcomes["decoded"] == 48, "expected 13 bits, 9 epoch edits and 26 identifier edits")
+    require(len(identities) == 41, "expected equivalent spellings of identifiers 0 and 2")
+    print("Single-byte substitutions", len(lines), dict(outcomes), len(identities), "identities")
 
 
 if __name__ == "__main__":
@@ -117,3 +142,4 @@ if __name__ == "__main__":
         ws = Workspace(review, Path(tmp), installed=installation(None, review))
         ws.stage("language.Affine")
         compare(ws)
+        substitutions(ws)

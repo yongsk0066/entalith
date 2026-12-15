@@ -58,7 +58,7 @@ class DocumentationTests(unittest.TestCase):
                 docs.check_client({**files, "editors/vscode/package.json": changed}, package)
 
     def test_each_recording_uses_the_current_review(self):
-        lock = "a sample lock\n"
+        lock = '[qristal]\ncommit = "selected"\n'
         sample = {"review": sha256(lock.encode()).hexdigest()}
         records = {
             "experiments/authoring/timing.json": sample,
@@ -75,7 +75,11 @@ class DocumentationTests(unittest.TestCase):
         files = {name: json.dumps(data) + ("\n{}\n" if name.endswith(".jsonl") else "")
                  for name, data in records.items()}
         files["review/inputs.toml"] = lock
+        callers = "experiments/callers/results.json"
+        files[callers] = json.dumps(dict(commit="selected"))
         docs.check_measurements(files)
+        with self.assertRaisesRegex(SystemExit, callers):
+            docs.check_measurements({**files, callers: json.dumps(dict(commit="stale"))})
         for name in records:
             with self.subTest(name=name), self.assertRaisesRegex(SystemExit, name):
                 docs.check_measurements({**files, name: files[name].replace(sample["review"], "stale")})

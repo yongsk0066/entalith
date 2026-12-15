@@ -30,7 +30,7 @@ bin/entalith explain contracts/parity.ent --expect goals/parity.json
 
 The commands use the default branch. To reproduce [0.6.0](CHANGELOG.md#060), run `git switch --detach v0.6.0` after cloning and before installing Lean. An older bundle needs [its original reviewed checkout](docs/AUDIT.md#upgrade-from-05).
 
-The first build can take tens of seconds. In a [15-request comparison](experiments/session/README.md#successive-reviews) on one Apple M2 Max, the median total fell from 180.51 seconds with separate commands to 32.48 seconds in a session, including preparation. Later replies in the session took a median of 1.61 seconds.
+The first build can take tens of seconds. In a [15-request comparison](experiments/session/README.md#successive-reviews) on one Apple M2 Max, the median total fell from 188.57 seconds with separate commands to 33.74 seconds in a session, including preparation. Later replies in the session took a median of 1.71 seconds. The [editor](docs/EDITOR.md) keeps a separate analyzer for navigation. Each editor verification still starts with a clean build.
 
 The [goal](goals/parity.json) fixes the alternatives, equations, interpretation and answer. The [source](contracts/parity.ent) must agree and provide a proof. `ACCEPTED` covers all satisfying binary assignments at epoch 6. The model cannot establish which physical readings are possible.
 

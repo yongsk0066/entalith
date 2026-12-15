@@ -237,6 +237,23 @@ class Protocol(unittest.TestCase):
         self.assertEqual(self.errors(), [])
         self.assertIn("boardA.observe", self.query("hover", 18, 13)["contents"]["value"])
 
+    def test_declarations_stop_at_first_proof(self):
+        self.open("")
+        for name, blocks, steps in (
+            ("family", {"branch", "certificate"}, {"claim", "bridge", "compose"}),
+            ("neighbor", {"trace"}, {"claim"}),
+            ("sampling/early", {"candidates", "schedule"}, {"claim", "compose"}),
+        ):
+            with self.subTest(name=name):
+                lines = contract(name).splitlines()
+                i = next(i for i, line in enumerate(lines) if line.startswith(("claim ", "compose ")))
+                lines[i:i+1] = ["", lines[i], ""]
+                self.change("\n".join(lines) + "\n")
+                self.assertEqual(self.errors(), [])
+                for line, expected in ((i, blocks | steps | {"conclude"}),
+                                       (i+2, steps | {"conclude"}), (len(lines), set())):
+                    self.assertEqual({x["label"] for x in self.query("completion", line, 0)}, expected)
+
     def test_unfinished_block(self):
         self.open(contract("neighbor").replace("trace edge {", "trace {")
                   .replace("  byte 0 equals 12;", "  "))

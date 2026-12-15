@@ -37,7 +37,8 @@ fn entalith_caps() {
             payload = h.payload.raw_bytes;
         }
         println!(
-            "CAP {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}",
+            "CAP {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}",
+            format!("{:?}", r.status),
             screen,
             collide,
             [keep, verify],

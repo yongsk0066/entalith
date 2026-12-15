@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from copy import deepcopy
 import itertools
 import json
 from pathlib import Path
@@ -44,24 +45,26 @@ def cases(engine: Path):
             "oracle differs from rounded mean")
     image = (engine / "pair_mean.wasm").read_bytes()
     sources = {k: (SOURCES / (k + ".ent")).read_text() for k in ("early", "complete", "direct")}
+    # Each case varies the same world in a single captured goal.
+    base_goal = json.loads(GOAL.read_bytes())
+    lo, hi = base_goal["observed"]
+
+    def hit(w):
+        a, b = w["taps"]
+        return lo <= values[256*a+b] <= hi
+
+    def retain(w, down):
+        ideal = sum(w["ideal"])
+        # Enumerate the ABI values independently of the proved
+        # greatest-multiple test. The fixed band is a single even code.
+        return any(v % 2 == 0 and ideal-down <= 4*v <= ideal+6 for v in range(lo, hi+1))
+
     cases = []
     for x, y, i, j in itertools.product(range(8, 13), range(8, 13), range(-1, 2), range(-1, 2)):
         u, v = 4*x+i, 4*y+j
-        obj = json.loads(GOAL.read_bytes())
+        obj = deepcopy(base_goal)
         obj["worlds"][2].update(taps=[x, y], ideal=[u, v])
         goal = Goal(obj)
-        lo, hi = obj["observed"]
-
-        def hit(w):
-            a, b = w["taps"]
-            return lo <= values[256*a+b] <= hi
-
-        def retain(w, down):
-            ideal = sum(w["ideal"])
-            # Enumerate the ABI values independently of the proved
-            # greatest-multiple test. The fixed band is a single even code.
-            return any(v % 2 == 0 and ideal-down <= 4*v <= ideal+6 for v in range(lo, hi+1))
-
         first, twin, other = obj["worlds"]
         require(hit(first) and hit(twin) and first["byte"] == twin["byte"] == "00", "lower witness")
         truth = {w["byte"] for w in obj["worlds"] if hit(w)} == {"00"}

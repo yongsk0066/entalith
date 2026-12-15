@@ -15,7 +15,7 @@ bin/entalith audit "$work/test/flags.vproof" --source "$work/test/flags.ent" \
 
 Read [the generator](dense.py) and inspect those two input files. The contract uses 16,384 bytes and 256 records. Its [independent checker](flags.py) enumerates **327,680** layout and word pairs. Each layout has 128 distinct intermediate values. Every permitted word gives `1010101`, written in the language's column order. The session verifies a six-step derivation and a separate process audits the [recorded packet](flags.json). The check uses public commands and file formats only.
 
-Now inspect `changed.ent` and `changed.json`. One projection bit changes on both sides. In the first layout `b6900000` and `b6910001` now give `1010101` and `0010101`. The requested guarantee has become false. The session restores the compiler products and rejects the proof. It creates no second packet. The prior packet also fails against the revised inputs. The command below deliberately exits with code 1.
+Now inspect `changed.ent` and `changed.json`. One projection bit changes on both sides. In the first layout `b6900000` and `b6910001` now give `1010101` and `0010101`. The requested guarantee has become false. The session restores the compiler products and rejects the proof. The verifier identifies observation row zero of `codec0` as the first failed reconstruction. It creates no second packet. A separate audit of the prior packet refuses the different independent goal. The command below deliberately exits with code 1.
 
 ```sh
 bin/entalith verify "$work/test/changed.ent" --expect "$work/test/changed.json"
@@ -35,43 +35,43 @@ A [separate program change](../status/README.md#review-an-in-place-rebuild) test
 
 [The recording](review.jsonl) includes the protocol hash, input identities, baseline report and packet digests, completion order, cumulative microseconds at each reply or batch and total time through shutdown. Each timed run loads the same comparison bytes before the clock starts. The timer includes input acquisition, checking, comparison and any issuance. It excludes installation, fixture materialization, baseline creation, parent harness startup and final disposal of the outer test directory. A batch reply cannot supply an earlier edit on demand.
 
-Time pairs give median / nearest-rank p95. The first-reply comparison uses the difference within each round, with positive values indicating extra delay. The largest delay is zero if every first reply is at least as fast as clean replay. Total and first result each have five observations per arm. Later results pool 70 consecutive differences per sequential arm. Peak memory is the maximum observed `ru_maxrss` for the timing process and separately for its waited-for children, in MiB. Neither value measures a simultaneous whole process tree. A win means a strictly lower paired total for the first named arm. Speedup is the median of the five within-round ratios. Break-even is the first result after which every remaining cumulative time, including that result, is strictly lower.
+Time pairs give median / nearest-rank p95. The first-reply comparison uses the difference within each round, with positive values indicating extra delay. The largest delay is zero if every first reply is at least as fast as clean replay. Total and first result each have five observations per arm, so p95 in those columns is the maximum. Later results pool 70 consecutive differences per sequential arm. Peak memory is the maximum observed `ru_maxrss` for the timing process and separately for its waited-for children, in MiB. Neither value measures a simultaneous whole process tree. A win means a strictly lower paired total for the first named arm. Speedup is the median of the five within-round ratios. Break-even is the first result after which every remaining cumulative time, including that result, is strictly lower.
 
 | Arm | Total s | First result s | Later results s | Peak parent / children MiB |
 | --- | ---: | ---: | ---: | ---: |
-| clean | 180.51 / 185.18 | 11.92 / 12.28 | 11.85 / 13.21 | 30.3 / 1231.2 |
-| session | 32.48 / 37.13 | 11.82 / 14.71 | 1.61 / 1.96 | 30.5 / 1229.0 |
-| linked | 28.58 / 30.36 | 15.90 / 17.17 | 1.01 / 1.29 | 58.6 / 856.0 |
-| groups | 97.86 / 102.41 | batch | batch | 32.9 / 1230.7 |
-| mixed | 18.76 / 19.35 | batch | batch | 37.1 / 1230.9 |
+| clean | 188.57 / 211.48 | 13.43 / 15.06 | 12.51 / 15.86 | 30.2 / 1229.5 |
+| session | 33.74 / 37.13 | 11.96 / 13.81 | 1.71 / 2.07 | 30.3 / 1229.5 |
+| linked | 31.37 / 32.74 | 17.75 / 18.41 | 1.07 / 1.48 | 59.0 / 856.5 |
+| groups | 106.62 / 113.99 | batch | batch | 33.4 / 1232.6 |
+| mixed | 20.16 / 22.37 | batch | batch | 37.7 / 1230.6 |
 
 | Pair | Wins | Paired median speedup | Break-even by round |
 | --- | ---: | ---: | --- |
-| session vs clean | 5/5 | 5.48× | 1, 2, 1, 1, 1 |
-| linked vs clean | 5/5 | 6.16× | 2, 2, 2, 2, 2 |
-| linked vs session | 5/5 | 1.12× | 10, 5, 9, 8, 9 |
-| mixed vs groups | 5/5 | 5.24× | batch |
+| session vs clean | 5/5 | 5.63× | 1, 1, 1, 1, 1 |
+| linked vs clean | 5/5 | 6.14× | 2, 2, 2, 2, 2 |
+| linked vs session | 5/5 | 1.09× | 10, 11, 12, 8, 12 |
+| mixed vs groups | 5/5 | 5.19× | batch |
 
 | First reply vs clean | Slower starts | Median difference s | Largest delay s |
 | --- | ---: | ---: | ---: |
-| session | 1/5 | -0.10 | 2.44 |
-| linked | 5/5 | +4.16 | 4.89 |
+| session | 0/5 | -0.74 | 0.00 |
+| linked | 5/5 | +4.29 | 5.35 |
 
 - Each session compiled 52 imports and restored 688 out of 740 required across the 15 requests.
-- Session build in a separate run took 10.67 / 10.94 s.
-- Native build and link took 14.48 / 15.79 s.
-- Independent audit of reader took 12.21 / 14.48 s.
-- Independent audit of early took 12.27 / 13.15 s.
+- Session build in a separate run took 11.29 / 13.23 s.
+- Native build and link took 15.99 / 16.91 s.
+- Independent audit of reader took 12.51 / 16.88 s.
+- Independent audit of early took 12.99 / 14.87 s.
 
-**Use a session for successive edits.** Across five pairs on an Apple M2 Max with macOS 27.3, Python 3.15.3 and Lean 4.36.0, the median total fell from 180.51 to 32.48 seconds. The median of the five paired speedups was 5.48×. Cumulative time was lower by the second reply in every pair. A session starting with the reader built 52 imports. A session starting with the early stop built 48 and added four on the second request. The entry point still ran 15 times. The session skipped no proof checks. A recipient's clean audit still paid for a build.
+**Use a session for successive edits.** Across five pairs on an Apple M2 Max with macOS 27.3, Python 3.15.3 and Lean 4.36.0, the median total fell from 188.57 to 33.74 seconds. The median of the five paired speedups was 5.63×. Cumulative time was lower at every reply in every pair. A session starting with the reader built 52 imports. A session starting with the early stop built 48 and added four on the second request. The entry point still ran 15 times. The session skipped no proof checks. A recipient's clean audit still paid for a build.
 
-**Keep the ordinary CLI for one submission.** First replies for the session were close to clean in four pairs but 2.44 seconds slower in the other. The native control had the lowest total of the three sequential paths and beat the session consistently by replies 5–10, depending on the round. It started slower than clean every time. Its 1.12× median advantage over the session across the full sequence includes building locally but omits the cost of distributing, maintaining and authenticating another executable. Keep it as a comparison while measuring longer projects.
+**Keep the ordinary CLI for one submission.** The first session reply came 0.30 to 2.70 seconds earlier in these five pairs. Both paths built all the imports they needed for that reply. The difference cannot be attributed to reuse. The native control had the lowest total of the three sequential paths and stayed ahead of the session from replies 8–12, depending on the round. It started slower than clean every time. Its 1.09× median advantage over the session across the full sequence includes building locally but omits the cost of distributing, maintaining and authenticating another executable. Keep it as a comparison while measuring longer projects.
 
-**Separate batches from editing.** The mixed internal batch had all 15 questions up front and only returned reports. Its 18.76 seconds is a useful target for a future project command. Today's CLI can already check a group of files with one expectation and one image. Use the session if later questions depend on earlier replies or the reviewer needs to issue packets.
+**Separate batches from editing.** The mixed internal batch had all 15 questions up front and only returned reports. Its 20.16 seconds is a useful target for a future project command. Today's CLI can already check a group of files with one expectation and one image. Use the session if later questions depend on earlier replies or the reviewer needs to issue packets.
 
-All five rounds are included. The host retained OS caches and had other activity, including a separate low-priority kernel check during the second round. The timings describe this workload on this host. They give no general latency bound.
+All five rounds are included. The host retained OS caches and normal desktop activity. The timings describe this workload on this host. They give no general latency bound.
 
-**Isolation and agreement.** All timed answers are compared to complete canonical reports for the same review. Check the actual packet bytes and digest on issue. For audit, first require `AUDITED`, audit mode and the issued digest, then compare with the verification report. [The larger differential study](../../tests/session_matrix.py) compares source-built batches of up to 12 with one fresh verifier process per session request. Each reference family uses a single workspace. The full suite includes pinned upstream objects. After all four comparisons, the test changes one byte in a private copy of an imported Lean source, preserving file size and modification time. The reviewer must detect the change before restoring the old product and retire the store.
+**Isolation and agreement.** All timed answers are compared to complete canonical reports for the same review. Check the actual packet bytes and digest on issue. For audit, first require `AUDITED`, audit mode and the issued digest, then compare with the verification report. [The larger differential study](../../tests/session_matrix.py) compares source-built batches of up to 12 with one fresh verifier process per session request. Each reference family uses a single workspace. The full suite includes pinned upstream objects. With `--reverse`, the reference batches stay fixed and each family of session and native requests runs in the opposite order. After all four comparisons, the test changes one byte in a private copy of an imported Lean source, preserving file size and modification time. The reviewer must detect the change before restoring the old product and retire the store.
 
 | Family | Reports compared | Approved contract packets compared |
 | --- | ---: | ---: |
@@ -80,7 +80,7 @@ All five rounds are included. The host retained OS caches and had other activity
 | Authored contracts | 144 | 28 |
 | Sampling | 90 | 18 |
 
-All 336 reports and 46 eligible packets matched. The [integrity tests](../../tests/test_session.py) also cover changed products, paths, modes, missing files, a replaced manifest, review and toolchain drift, framing errors and a clean recipient. The native control also runs the 144 contract and 90 sampling requests against those references. It uses the same kernel. It cannot catch errors shared by both drivers.
+All 336 reports and 46 eligible packets matched. We repeated each family in reverse session order on macOS with the original reference order. All comparisons still matched. Both runs cover the same cases. The [integrity tests](../../tests/test_session.py) also cover changed products, paths, modes, missing files, a replaced manifest, review and toolchain drift, framing errors and a clean recipient. The native control also runs the 144 contract and 90 sampling requests against those references. It uses the same kernel. It cannot catch errors shared by both drivers.
 
 [The transfer check](../../docs/VALIDATION.md#session-controls) moved actual packets between macOS and a network-isolated Ubuntu container. For one local reproduction, [the CLI test](../../tests/test_session.py) gives the recipient a new directory with the lock and its listed sources. It supplies the expected reader separately and compares the complete audit response with the verification response after accounting for mode and status. These results cover the tested controls. Keep the [host assumptions](../../SECURITY.md#review-sessions) in force.
 
@@ -98,50 +98,50 @@ A `Prefix` is indexed by the image, scene, complete schedule and reached state. 
 
 [Generate](check.py) five suffix variants for each history length. Change the owner consistently in the last reservation and submission. Longer histories pad the common part with pause and resume events. For each length, compare a fresh full proof with a proof using an already elaborated prefix theorem. [The timer](Cost.lean) checks equality of the root types, collects dependencies, replays them in a fresh kernel and checks the term. The continuation must include the saved theorem in its closure. The full term must omit it.
 
-[The 45 samples](cost.jsonl) report median / p95 for five observations per row. `save` is a separate measurement of checking the prefix alone. It is already a dependency of `part`, so adding the two times would double count. The timers begin with available proof terms. They exclude parsing, term elaboration, compilation, transport and disk storage. A lower root check measures saved reduction work only.
+[The 45 samples](cost.jsonl) report median / p95 for five observations per row. Here p95 is the maximum. `save` is a separate measurement of checking the prefix alone. It is already a dependency of `part`, so adding the two times would double count. The timers begin with available proof terms. They exclude parsing, term elaboration, compilation, transport and disk storage. A lower root check measures saved reduction work only.
 
 | Events | Proof | Declarations | Collect ms | Replay ms | Root ms | Total ms |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| 10 | full | 3057 | 50.66 / 51.14 | 655.90 / 660.51 | 5.69 / 5.81 | 712.25 / 716.69 |
-| 10 | part | 3069 | 51.20 / 51.65 | 660.18 / 663.43 | 2.68 / 3.24 | 713.87 / 717.19 |
-| 10 | save | 2702 | 41.64 / 42.98 | 500.19 / 504.14 | 3.37 / 3.63 | 545.46 / 550.00 |
-| 64 | full | 3057 | 50.75 / 52.73 | 653.71 / 658.25 | 12.70 / 12.94 | 716.85 / 723.35 |
-| 64 | part | 3069 | 50.70 / 51.62 | 665.69 / 667.24 | 2.59 / 2.90 | 718.90 / 720.76 |
-| 64 | save | 2702 | 41.79 / 42.14 | 496.73 / 499.11 | 10.56 / 10.73 | 548.85 / 551.40 |
-| 124 | full | 3057 | 51.28 / 52.00 | 655.27 / 658.48 | 22.93 / 23.29 | 730.56 / 732.91 |
-| 124 | part | 3069 | 50.61 / 52.66 | 676.43 / 723.26 | 2.79 / 3.08 | 729.50 / 776.31 |
-| 124 | save | 2702 | 42.03 / 42.82 | 500.62 / 502.42 | 17.81 / 17.92 | 559.72 / 562.66 |
+| 10 | full | 3057 | 50.46 / 50.74 | 649.26 / 656.13 | 5.32 / 5.86 | 705.31 / 711.50 |
+| 10 | part | 3069 | 51.24 / 51.60 | 656.41 / 659.33 | 2.58 / 2.64 | 710.41 / 712.83 |
+| 10 | save | 2702 | 41.83 / 43.05 | 497.87 / 571.33 | 3.63 / 4.02 | 543.54 / 618.13 |
+| 64 | full | 3057 | 50.06 / 51.22 | 656.93 / 669.67 | 13.30 / 13.63 | 720.11 / 733.03 |
+| 64 | part | 3069 | 52.07 / 55.40 | 667.75 / 675.03 | 2.79 / 2.97 | 723.20 / 730.06 |
+| 64 | save | 2702 | 41.76 / 43.06 | 499.02 / 506.77 | 10.18 / 10.86 | 550.55 / 559.08 |
+| 124 | full | 3057 | 51.01 / 52.44 | 652.75 / 662.53 | 21.01 / 23.41 | 724.98 / 735.98 |
+| 124 | part | 3069 | 51.55 / 53.22 | 669.05 / 727.65 | 2.59 / 2.96 | 724.77 / 781.17 |
+| 124 | save | 2702 | 42.41 / 42.89 | 496.93 / 502.52 | 17.15 / 17.57 | 555.97 / 562.56 |
 
-For 124 events the median final term check falls from 22.93 ms to 2.79 ms. The continuation adds 12 declarations, including evidence of prefix success. The corresponding total medians are 730.56 and 729.50 ms. Paired totals improve in only three of five comparisons at 10 events, one at 64 and three at 124. None clears the four-win criterion even before charging storage and handoff. Keep full replay. Reusing a successfully elaborated term can reduce the final check while still leaving the main cost of re-establishing its dependencies.
+For 124 events the median final term check falls from 21.01 ms to 2.59 ms. The continuation adds 12 declarations, including evidence of prefix success. The corresponding total medians are 724.98 and 724.77 ms. Paired totals improve in none of the five comparisons at 10 events, two at 64 and two at 124. None clears the four-win criterion even before charging storage and handoff. Keep full replay. Reusing a successfully elaborated term can reduce the final check while still leaving the main cost of re-establishing its dependencies.
 
 ## Foreground and background
 
 [The load test](interactive.py) sends full-document LSP traffic to one worker. Each burst edits 31 dense documents and then a short foreground reader. It asks for all 32 symbol lists, checks names and diagnostic versions and waits for every reply. It also issues a cancellation, replaces the foreground document 20 more times and checks every surviving document. The [control launcher](queue_control.py) disables promotion or compact encoding independently. FIFO still coalesces replaced work.
 
-[The recording](interactive.jsonl) contains eight rotated rounds and six bursts per process. Startup runs through initialization with a prepared analyzer. The foreground timer starts just before the short edit. The whole burst starts before the first dense edit and ends after the last reply. Timings are median / p95, with eight startup and 48 burst observations per arm. Every process must answer all 259 requests once, including initialization and shutdown. A cancellation may race with normal completion.
+[The recording](interactive.jsonl) contains eight rotated rounds and six bursts per process. Startup runs through initialization with a prepared analyzer. The foreground timer starts just before the short edit. The whole burst starts before the first dense edit and ends after the last reply. Timings are median / p95, with eight startup and 48 burst observations per arm. The startup p95 is the maximum. Every process must answer all 259 requests once, including initialization and shutdown. A cancellation may race with normal completion.
 
 Use the median of each round's six observations when counting faster rounds in the second table.
 
 | Scheduler and frame | Startup ms | Foreground ms | Whole burst ms | Cancellations |
 | --- | ---: | ---: | ---: | ---: |
-| fair-compact | 384.38 / 407.48 | 8.90 / 12.38 | 375.27 / 470.47 | 8/8 |
-| fifo-full | 391.45 / 449.16 | 459.21 / 518.53 | 464.80 / 527.33 | 8/8 |
-| fair-full | 395.05 / 480.96 | 10.67 / 14.80 | 428.53 / 522.11 | 8/8 |
-| fifo-compact | 386.67 / 437.98 | 371.00 / 449.70 | 376.46 / 454.41 | 8/8 |
+| fair-compact | 380.42 / 396.72 | 8.79 / 9.55 | 371.39 / 392.43 | 8/8 |
+| fifo-full | 382.06 / 391.59 | 414.59 / 460.95 | 419.20 / 466.76 | 8/8 |
+| fair-full | 378.93 / 432.18 | 10.55 / 11.30 | 417.62 / 438.73 | 8/8 |
+| fifo-compact | 379.77 / 427.70 | 367.05 / 412.99 | 372.07 / 418.60 | 8/8 |
 
 | Change | Faster foreground rounds | Faster whole rounds |
 | --- | ---: | ---: |
 | fifo-full → fair-compact | 8/8 | 8/8 |
 | fifo-full → fair-full | 8/8 | 5/8 |
-| fifo-compact → fair-compact | 8/8 | 4/8 |
-| fair-full → fair-compact | 8/8 | 7/8 |
-| fifo-full → fifo-compact | 7/8 | 7/8 |
+| fifo-compact → fair-compact | 8/8 | 3/8 |
+| fair-full → fair-compact | 8/8 | 8/8 |
+| fifo-full → fifo-compact | 8/8 | 8/8 |
 
-The dense worker reply shrank from 121,910 to 64,140 bytes.
+The dense worker reply shrank from 121,969 to 64,199 bytes.
 
-The small worker reply shrank from 13,973 to 11,322 bytes.
+The small worker reply shrank from 14,028 to 11,377 bytes.
 
-The timing host was an Apple M2 Max running macOS 27.3 with Python 3.15.3 and Lean 4.36.0. Both changes together reduced the foreground median from 459.21 to 8.90 ms, and the whole burst from 464.80 to 375.27 ms. All 8,288 replies were accounted for. Compare promotion alone at fixed encoding. It helped the foreground in all eight pairs at either encoding. The total time with compact frames improved in only four pairs when promotion was added. The encoding itself reduced total time in seven pairs under each scheduler. We keep both changes for their distinct effects on this workload. The priority rule preserves a turn for older work. The results offer no hard deadline under arbitrary edits or load.
+On one Apple M2 Max running macOS 27.3, Python 3.15.3 and Lean 4.36.0, the foreground median fell from 414.59 to 8.79 ms and the whole burst from 419.20 to 371.39 ms. All 8,288 replies were accounted for. At either frame size, promotion helped the foreground in all eight pairs. With compact frames it helped the whole burst in just three pairs. Compact encoding reduced the whole burst time in all eight pairs under either scheduler. The two changes address different costs. The priority rule preserves a turn for older work. These observations give no hard deadline under other edit patterns or loads.
 
 ### How long can a pending key wait
 
@@ -149,7 +149,11 @@ Assume calls keep completing, pending keys keep their places across replacements
 
 With 32 pending keys, at most 31 are ahead, giving 159 turns. With 33 pending, the queue must free space before appending. Its first service or removal leaves at most 32 keys. Therefore **at most 160 other jobs** can start before the watched key receives a turn, excluding an already active call. Clock time is unbounded. Superseded text can be discarded, and an endlessly changing document can keep losing its result.
 
-[Kernel replay](Replay.lean) checks four roots over 1,587 declarations with `propext` and `Quot.sound`. [The Python tests](../../tests/test_scheduler.py) reach 160 preceding services in an isolated queue with 33 keys and continuous promotions. They also check all 414 partial foreground orders for one through five keys. These tests relate the model to the implementation on selected schedules. A proof covering Python execution, OS scheduling and the entire editor protocol remains open.
+[Kernel replay](Replay.lean) checks four roots over 1,587 declarations with `propext` and `Quot.sound`. [The Python tests](../../tests/test_scheduler.py) reach 160 preceding services in an isolated queue with 33 keys and continuous promotions. They also check all 414 partial foreground orders for one through five keys.
+
+[Record the Python queue](observe.py) after each submission, withdrawal and dispatch. [Lean](Observe.lean) reconstructs the streak from zero and checks every observed pending list against a `Move`. For each initial key it constructs a `Wait` up to the actual dispatch, applies `bounded` and returns the service count. The recorder compares that count with the observed position. The test includes all 2,371 partial foreground orders for one through six keys and a continuous-arrival case with replacements and a withdrawal. All 13,725 initial keys matched. Four negative controls failed as intended, including a real queue run with a fifth consecutive promotion, an altered list, a withdrawn initial key resubmitted under the same name and a missing final dispatch.
+
+The model allows any eligible promotion. It does not specify the choice among waiting foreground requests. The Python ordering tests check that separately. This connects the theorem to the recorded histories. A proof covering arbitrary Python execution, OS scheduling and the entire editor protocol remains open.
 
 ### Two open buffers
 
@@ -161,7 +165,11 @@ Both Neovim 0.13.0 on macOS arm64 and VS Code 1.150.0 on Ubuntu 24.04 arm64 pass
 
 [The Lean prototype](Raw.lean) reads the original bounded ASCII file for `entalith.observation/1`. It checks lexical constraints before JSON loses number spellings. The [pinned Lean parser](https://github.com/leanprover/lean4/blob/611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9/src/Lean/Data/Json/Parser.lean#L220-L235) checks duplicate object keys after unescaping. Schema, limits, matrix shapes and bit order are checked independently of the Python decoder. The two paths share target data types with the frontend.
 
-[The comparison](decoder.py) checks 271 inputs including reordered or escaped data, duplicate keys, numeric forms, booleans, lengths, branch counts, malformed bytes and 256 versus 257 records. Both routes decoded the same 110 inputs and rejected the other 161. Every decoded value matched the complete target fields and canonical bytes used for the goal digest. This pilot gives no general parser-equivalence theorem. It excludes other goal formats. The shipping launcher still selects goals through [Python](../../tools/goals.py).
+[The comparison](decoder.py) checks 271 inputs including reordered or escaped data, duplicate keys, numeric forms, booleans, lengths, branch counts, malformed bytes and 256 versus 257 records. Both routes decoded the same 110 inputs and rejected the other 161. Every decoded value matched the complete target fields and canonical bytes used for the goal digest.
+
+An exhaustive edit test starts with the 185-byte canonical form of [parity.json](../../goals/parity.json). Each implementation replaces each byte independently with all 255 other byte values. The two decoders agreed on all **47,175 substitutions**, including 47,127 refusals. Among 48 accepted edits, 13 flip a bit, nine change the epoch and 26 change the branch identifier. They produce 41 distinct canonical goals. For instance, changing `20` to `-0` or replacing its first digit with a JSON space gives the same identifier. Each accepted edit must match in target fields, canonical bytes and digest. This checks decoding. A syntactically valid goal still needs its own evidence.
+
+This pilot gives no general parser-equivalence theorem. It excludes other goal formats. The shipping launcher still selects goals through [Python](../../tools/goals.py).
 
 ## Repeat the checks
 
@@ -171,6 +179,7 @@ Run from the Entalith root with the [installed toolchain](../../docs/AUDIT.md#pr
 work=$(mktemp -d)
 python3 -ISB tests/test_session.py
 python3 -ISB tests/session_matrix.py --qristal "$q" --linked
+python3 -ISB tests/session_matrix.py --qristal "$q" --linked --reverse
 python3 -ISB tests/test_scheduler.py
 python3 -ISB experiments/session/check.py --record "$work/changes.json" --cost "$work/cost.jsonl"
 python3 -ISB experiments/session/decoder.py

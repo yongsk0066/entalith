@@ -66,9 +66,9 @@ def expanded(ws, index, baseline):
     for key, obj, _, truth, _ in tiny(observed=True):
         try:
             propose(obj)
-        except ValueError:
+        except ValueError as exc:
             if truth:
-                raise AssertionError(f"missed the true answer for {key}")
+                raise AssertionError(f"missed the true answer for {key}") from exc
         else:
             if not truth:
                 raise AssertionError(f"proposed a false answer for {key}")
@@ -196,9 +196,9 @@ def union_controls(ws):
         batch.append((Submission(goal, source), truth))
         try:
             suggested = propose(model)
-        except ValueError:
+        except ValueError as exc:
             if truth:
-                raise AssertionError("missed a true union")
+                raise AssertionError("missed a true union") from exc
         else:
             if not truth:
                 raise AssertionError("producer returned a false union")

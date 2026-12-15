@@ -85,7 +85,7 @@ The [client experiment](../experiments/sampling/README.md#editor-and-offline-che
 
 [Analysis](ANALYSIS.md) uses the proposed interpretation. The analysis process cannot approve evidence. A broken declaration can leave later names navigable. Advisory errors after a gap do not increase the checked prefix. The retained [plan grammar](REPLAY.md) supports navigation and analysis. Use its own launcher to replay plans.
 
-The server runs one fresh CLI review at a time. A second document can queue a review. You can navigate while it runs. A result notification is a **historical snapshot**. Request a new hover to check whether the result is still available. Changing a document, reopening it, replacing an input, changing policy or losing a worker can retire a result even if an undo restores the original bytes. A cancelled request may have completed just before cancellation. Audit any existing packet independently.
+The server runs one verification at a time. A second document can queue a verification. You can navigate while it runs. A result notification is a **historical snapshot**. Request a new hover to check whether the result is still available. Changing a document, reopening it, replacing an input, changing policy or losing a worker can retire a result even if an undo restores the original bytes. A cancelled request may have completed just before cancellation. Audit any existing packet independently.
 
 Use local regular files. The server compares the exact synchronized text to disk, including line endings. A client that normalizes a BOM, newline or line endings can require a new save. Review external files as stable inputs. The [delivery checks](ARCHITECTURE.md#editor-and-verifier) sample file metadata on a 200 ms interval and reread content before delivery and on a new hover. Detection can take longer under load. A notification or an open tooltip can still show a past result. These checks cannot establish an atomic snapshot across independent writers. Stop the client before updating an installation. For confidential inputs review the [trust boundary](../SECURITY.md#editor-installations) before using a client.
 
@@ -93,7 +93,7 @@ Use local regular files. The server compares the exact synchronized text to disk
 
 Try opening the [paused reader](../contracts/paused.ent) in a second buffer during verification of the [complete reader](../contracts/covered.ent). You can inspect a repair in the second buffer. Cancelling its preview lets an outstanding analysis reply drain before the next query. A worker failure still retires results from its generation. The [two-client check](../experiments/session/README.md#two-open-buffers) exercises both buffers, undo, cancellation and a fresh audit.
 
-The editor starts the ordinary verifier for a review. To share compilation across a sequence of saved edits, use the separate [CLI session](SESSION.md).
+Every editor verification still pays the cost of a clean CLI build. A [repair preview](../repair/service.py) for a registered program can run an additional CLI type check in parallel. This can use two builds at once. The preview cannot approve a proof. To share compilation across a sequence of saved edits, use the separate [CLI session](SESSION.md).
 
 ## Connect another client
 

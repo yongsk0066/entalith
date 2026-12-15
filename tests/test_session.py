@@ -13,9 +13,10 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "experiments/wasm")]
 from evidence import Packet, Submission, pack, run
+from frontend import catalogue
 from goals import Goal, canonical
 from images import neighbor
-from replay import Review, ReviewError, Workspace, digest, installation
+from replay import ImportsRequired, Review, ReviewError, Workspace, digest, installation
 from review_session import ReviewSession, _inspect
 
 
@@ -196,6 +197,49 @@ class Client(unittest.TestCase):
                 self.assertEqual(last["report"]["status"], "REJECTED")
                 self.assertIn("reviewed input changed: proofs/Reader.lean", last["report"]["reason"])
                 self.assertFalse((cwd / "a.vproof").exists())
+
+    def test_catalogue_checks_transitive_imports(self):
+        reviewed = Review.load()
+        local = {r["target"] for r in catalogue(reviewed, upstream=False)}
+        complete = {r["target"] for r in catalogue(reviewed, upstream=True)}
+        self.assertEqual(complete, reviewed.challenges.keys())
+        self.assertEqual(complete - local, {"graph", "net", "qristal17"})
+        for name in complete - local:
+            root = reviewed.challenges[name]["module"]
+            with self.subTest(name=name):
+                with self.assertRaises(ImportsRequired):
+                    reviewed.resolve(root)
+                with self.assertRaisesRegex(ReviewError, "reviewed input changed"):
+                    reviewed.resolve(root, upstream=lambda _: b"")
+
+    def test_optional_import_boundary(self):
+        local = dict(source=str(ROOT / "contracts/covered.ent"), expect="reader17")
+        external = dict(source=str(ROOT / "contracts/upstream.ent"), expect="qristal17",
+                        bundle="upstream.vproof")
+        with tempfile.TemporaryDirectory() as tmp:
+            cwd = Path(tmp)
+
+            def review(commands, *args):
+                p = subprocess.run([ROOT / "bin/entalith", "session", "--json", *args],
+                                   cwd=cwd, capture_output=True, timeout=240,
+                                   input=b"".join(canonical(cmd) + b"\n" for cmd in commands))
+                self.assertEqual(p.returncode, 3, p.stderr)
+                self.assertFalse((cwd / "upstream.vproof").exists())
+                return list(map(json.loads, p.stdout.splitlines()))
+
+            first, absent, last = review([local, external, local])
+            self.assertTrue(first["report"]["approved"])
+            self.assertEqual(absent["report"]["status"], "INVALID")
+            self.assertIn("requires --imports", absent["report"]["reason"])
+            self.assertFalse(absent["closed"])
+            self.assertIsNone(absent["build"])
+            self.assertEqual(last["report"], first["report"])
+            self.assertEqual(last["build"]["restored"], first["build"]["compiled"])
+            # A configured directory is part of the trusted build.
+            missing, = review([external, local], "--imports", cwd)
+            self.assertTrue(missing["closed"])
+            self.assertIsNone(missing["build"])
+            self.assertIn("regular import file", missing["report"]["reason"])
 
     def test_session(self):
         review = Review.load()

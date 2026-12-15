@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable, Set
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from graphlib import TopologicalSorter
@@ -30,6 +31,10 @@ class CommandLine(argparse.ArgumentParser):
 
 class ReviewError(Exception):
     """An input failed to match the independent review."""
+
+
+class ImportsRequired(ValueError):
+    """The command needs an optional input outside the selected installation."""
 
 
 def digest(data: bytes) -> str:
@@ -124,6 +129,36 @@ class Review:
         data = call(["git", "--no-replace-objects", "cat-file", "blob", obj], checkout)
         return inspect_source(obj, data, pin["modules"][module])
 
+    def resolve(self, *roots: str, upstream: Callable[[str], bytes] | None = None,
+                built: Set[str] = frozenset()) -> dict[str, bytes]:
+        """Use the same graph for local availability and actual compilation.
+
+        The default is a pure query on the reviewed bytes. Only the build
+        workspace supplies a reader for pinned external sources. Check the
+        pinned digest here regardless of how those bytes were obtained.
+        """
+        sources: dict[str, bytes] = {}
+
+        def visit(name):
+            if name in sources or name in built:
+                return
+            path = str(module_file(name))
+            if name in self.lock["qristal"]["modules"]:
+                if upstream is None:
+                    raise ImportsRequired(f"{name} requires --imports with approved source files")
+                data = inspect_source(name, upstream(name), self.lock["qristal"]["modules"][name])
+            elif path in self.sources:
+                data = self.sources[path]
+            else:
+                raise ReviewError(f"unreviewed module {name}")
+            sources[name] = data
+            for dep in dependencies(data):
+                visit(dep)
+
+        for root in roots:
+            visit(root)
+        return sources
+
 
 def installation(prefix: Path | None, review: Review) -> Path:
     if prefix is None:
@@ -172,34 +207,16 @@ class Workspace:
         if self.commit != review.lock["lean_commit"]:
             raise ReviewError(f"unexpected Lean revision {self.commit}")
 
-    def _source(self, module: str) -> bytes:
-        path = str(module_file(module))
-        upstream = self.review.lock["qristal"]["modules"]
-        if module in upstream:
-            if not self.offline:
-                return self.review.upstream(self.checkout, module)
-            if self.approved_imports is None:
-                raise ValueError(f"{module} requires --imports with approved source files")
-            source = self.approved_imports / (module + ".lean")
-            return inspect_source(module, bounded_read(source, "import", 4_194_304), upstream[module])
-        if path not in self.review.sources:
-            raise ReviewError(f"unreviewed module {module}")
-        return self.review.sources[path]
+    def _external(self, module: str) -> bytes:
+        if not self.offline:
+            return self.review.upstream(self.checkout, module)
+        source = self.approved_imports / (module + ".lean")
+        return bounded_read(source, "import", 4_194_304)
 
     def sources_for(self, *roots: str) -> dict[str, bytes]:
         """Resolve before building, including pinned imports requested by the reviewer."""
-        sources: dict[str, bytes] = {}
-
-        def visit(name):
-            if name in sources or name in self.built:
-                return
-            data = sources[name] = self._source(name)
-            for dep in dependencies(data):
-                visit(dep)
-
-        for root in roots:
-            visit(root)
-        return sources
+        read = None if self.offline and self.approved_imports is None else self._external
+        return self.review.resolve(*roots, upstream=read, built=self.built)
 
     def stage(self, module: str, *, main: bool = False, emit_c: bool = False) -> None:
         self.compile(self.sources_for(module), main=module if main else None, emit_c=emit_c)

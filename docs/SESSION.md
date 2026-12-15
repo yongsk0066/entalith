@@ -59,7 +59,9 @@ Spelling and line endings in the source matter. Each request captures its inputs
 
 Each envelope carries a one-based `sequence`, `report`, `build` and `closed`. Apply the [ordinary verdict checks](AUDIT.md) to `report`. Even a successful `check` has `approved: false`. A completed build lists `driver`, `compiled` and `restored`. These module names describe work, carry no proof authority and never enter the packet. The entry point runs from source. A command failure can leave `build` null.
 
-An ordinary `OPEN`, `REJECTED` or malformed command can be followed by a corrected submission. On `closed: true` discard the session. A failed build, a change to the review, a damaged product or a failed binding check during replay retires the store. Inspect the failure and start a separate clean invocation with trusted inputs. The launcher does not silently retry. On EOF the process discards its products and exits with the first code present in the priority order `3` (invalid), `1` (rejected), `2` (open), `0` (all successful or no requests).
+After an ordinary `OPEN`, `REJECTED` or malformed command, you can submit a correction. If you start without `--imports` and ask for `qristal17`, only that command fails. Expect `INVALID`, no build and `closed: false`. You can still review local goals. Start a new session with `--imports` for the external goal.
+
+On `closed: true` discard the session. Once you select an import directory, missing or changed files in the requested dependency graph are fatal. A failed build, a change to the review, a damaged product or a failed binding check during replay retires the store. Inspect the failure and start a separate clean invocation with trusted inputs. The launcher does not silently retry. On EOF the process discards its products and exits with the first code present in the priority order `3` (invalid), `1` (rejected), `2` (open), `0` (all successful or no requests).
 
 ## What survives a request
 

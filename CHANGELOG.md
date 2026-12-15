@@ -1,14 +1,12 @@
 # Changes
 
-## Unreleased
-
 ## 0.6.0
 
 2026-12-15 · [Validation](docs/VALIDATION.md) · [Upgrade from 0.5](docs/AUDIT.md#upgrade-from-05)
 
 - [Review successive edits](docs/SESSION.md) with `bin/entalith session`. Reuse reviewed compiler products for one session. Compare canonical reports and packets with clean builds, then audit the packet in a separate process. The source grammar, proof rules and packet format remain unchanged. The lock and analyzer installation change.
 - Keep navigation and repair previews available during an independent verification. [Recover after a mismatched save](docs/EDITOR.md) with a full replacement or reopen. Use the same recovery locations with and without a selected goal. Completion choices now come from Lean.
-- [Compare the costs](experiments/session/README.md) of a clean review, a session, a native driver and batches. For 15 successive requests the session took a median of 32.48 seconds, down from 180.51 seconds for separate builds on one machine. Check strict continuations at every split, compare a Lean decoder on raw observation goals and exercise [two Qristal callers](experiments/callers/README.md).
+- [Compare the costs](experiments/session/README.md) of a clean review, a session, a native driver and batches. For 15 successive requests the session took a median of 33.74 seconds, down from 188.57 seconds for separate builds on one machine. Check strict continuations at every split, compare a Lean decoder on raw observation goals and exercise [two Qristal callers](experiments/callers/README.md).
 - Added a [continuation and observation study](docs/REUSE.md#a-proof-that-can-travel) with checked positive and negative goals. A [population change](docs/REUSE.md#six-records-with-different-lifetimes) tests why unchanged declaration names can mask a changed interpretation.
 - Added controls for the verifier's Python imports and revised the [0.6–1.0 roadmap](docs/ROADMAP.md#06-to-09--test-changes-across-projects).
 

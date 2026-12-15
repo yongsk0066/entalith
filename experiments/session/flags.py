@@ -82,18 +82,22 @@ def run(folder):
     require(not second["closed"] and not second["build"]["compiled"] and second["build"]["restored"],
             "expected a warm second verification")
     require(no["status"] == "REJECTED" and no["code"] == 1 and not no["approved"] and
+            no["reason"] == "decoded0 mix does not reconstruct observation row 0 of codec0" and
             not (folder / "changed.vproof").exists(), no.get("reason"))
     path = folder / "flags.vproof"
     packet = path.read_bytes()
     require(sha256(packet).hexdigest() == yes["bundle_sha256"], "unexpected packet")
-    for name, expected in (("flags", "AUDITED"), ("changed", "REJECTED")):
+    for name, issued, expected in (("flags", yes, "AUDITED"), ("changed", no, "REJECTED")):
         proc = subprocess.run([CLI, "audit", path, "--expect", name+".json", "--source", name+".ent", "--json"],
                               cwd=folder, capture_output=True, timeout=420)
         report = json.loads(proc.stdout)
         require(report["status"] == expected and report["approved"] == (expected == "AUDITED")
-                and report["code"] == proc.returncode, ("recipient", report.get("reason")))
-        if name == "flags":
-            require(report["bundle_sha256"] == yes["bundle_sha256"], "audit read a different packet")
+                and report["code"] == proc.returncode == issued["code"], ("recipient", report.get("reason")))
+        require(report["bundle_sha256"] == yes["bundle_sha256"], "audit read a different packet")
+        for field in ("review_sha256", "source_sha256", "goal_sha256"):
+            require(report[field] == issued[field], ("audit input", name, field))
+        if name == "changed":
+            require(report["reason"] == "bundled goal differs from the independent goal", report["reason"])
     result.update(review=yes["review_sha256"], inputs=yes["inputs_sha256"], changed_inputs=no["inputs_sha256"],
                   packet=yes["bundle_sha256"], size=len(packet), checked=len(yes["checked"]), axioms=yes["axioms"])
     return result

@@ -89,16 +89,17 @@ private def sites (h : Header) (row : Row) : Array Json := Id.run do
 /-- Recovery and completion share the block state. Send each menu once,
     including in a partial document that has no named declarations yet. -/
 private def keywords (h : Header) : Json :=
-  let body := if h.plan then ["derive", "conclude"] else
-    let common := ["claim", "compose", "conclude"]
+  let blocks := blockProfiles.filterMap fun (word, profile) =>
+    if h.profile == profile then some word else none
+  let steps := if h.plan then ["derive", "conclude"] else
     match h.profile with
-    | "affine" => common ++ ["branch", "certificate", "bridge"]
-    | "sampling" => common ++ ["candidates", "schedule"]
-    | "wasm" => ["trace", "claim", "conclude"]
-    | _ => common
+    | "affine" => ["claim", "bridge", "compose", "conclude"]
+    | "wasm" => ["claim", "conclude"]
+    | _ => ["claim", "compose", "conclude"]
   Json.mkObj [
     ("start", toJson ["module", "target"]), ("module", toJson ["import"]),
-    ("import", toJson ["contract"]), ("body", toJson body),
+    ("import", toJson ["contract"]), ("body", toJson (blocks ++ steps)),
+    ("steps", toJson steps), ("done", Json.arr #[]),
     ("profile", toJson ["reviewed", "affine", "wasm", "sampling"]),
     ("candidates", toJson ["world"]),
     ("schedule", toJson ["take", "cancel", "pause", "resume", "split", "witness", "narrow", "prune"]),
@@ -111,6 +112,7 @@ def build (h : Header) (rows : Array Row) (compact : Bool := false) : Json := Id
   let mut refs := #[]
   let mut records := #[]
   let mut block := ""
+  let mut phase := "body"
   for row in rows do
     let kind := row.words.headD ""
     let proof := proofForm h kind
@@ -118,8 +120,10 @@ def build (h : Header) (rows : Array Row) (compact : Bool := false) : Json := Id
       block := ""
     let inside := block
     if blockForm kind then block := kind
-    let menu := if block != "" then block else
-      if !h.plan && ["module", "import"].contains kind then kind else "body"
+    if kind == "conclude" then phase := "done"
+    if proof && phase == "body" then phase := "steps"
+    let menu := if phase != "body" then phase else if block != "" then block else
+      if !h.plan && ["module", "import"].contains kind then kind else phase
     let tokens := row.tokens.map fun t =>
       if compact then Json.arr #[toJson t.text, toJson t.span.column, toJson t.span.endColumn]
       else Json.mkObj [("text", toJson t.text), ("span", location t.span)]

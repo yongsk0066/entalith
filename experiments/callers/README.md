@@ -39,10 +39,10 @@ For two vertices, write `x` for their integer difference. Two parallel rows with
 
 At `w = 6, v = 1, d = −1` the positive move costs seven extra units while the negative move costs five. Checking only the first would give the wrong answer at bound five. Raising `w` to seven makes the address fixed at five and movable at six.
 
-[The Rust comparison](axis.rs) exercises `AxisFace::checked` with explicit balanced flows, `graph_tv_cost` at 19 shifts from −9 to 9, and `persistent` for both roots. Use `0 ≤ v ≤ w ≤ 12`, jumps −3 through 3 and excess budgets 0 through 8. Each of the **11,466** queries runs with quotas 64 and 0.
+[The Rust comparison](axis.rs) exercises `AxisFace::checked` with explicit balanced flows, `graph_tv_cost` at 19 shifts from −9 to 9, and `persistent` for both roots. Use `0 ≤ v ≤ w ≤ 12`, jumps −3 through 3 and excess budgets 0 through 8. There are 91 weight pairs, seven jumps, two choices of root and nine budgets. Each of the **11,466** queries runs with quotas 64 and 0.
 
 - At quota 64 every bit for the non-root vertex agreed with the threshold. The root bit was always set.
-- Of 1,274 queries at excess five, 494 were fixed. Exactly 194 had minimum excess five or six. The two unit moves gave opposite decisions in 612.
+- At excess five the 1,274 queries cover 637 distinct weight and jump combinations, each under both roots. The address stayed fixed in 494 queries (247 combinations). The minimum excess was five or six in 194 (97 combinations). The two unit moves gave opposite decisions in 612 (306 combinations).
 - At quota zero there were 18 missed positives at five and no false positives on the full grid. A clear bit leaves the question open.
 
 These calls use the explicit-flow entry point. [The chart's actual address path](../../docs/QRISTAL.md#relative-addresses) reconstructs flow, reduces a graph and intersects both axes. Stable row identities, indices, arithmetic and both directed cut arguments for that path remain open.

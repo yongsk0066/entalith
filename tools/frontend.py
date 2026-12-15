@@ -9,21 +9,21 @@ from pathlib import Path
 import tempfile
 
 from goals import Goal, canonical, decode, fields
-from replay import (ARTIFACT_LIMIT, PLAN_LIMIT, Review, ReviewError, Workspace, bounded_read,
-                    call, digest, imports, installation)
+from replay import (ARTIFACT_LIMIT, PLAN_LIMIT, ImportsRequired, Review, ReviewError, Workspace,
+                    bounded_read, call, digest, installation)
 
 
 def catalogue(review: Review, upstream: bool) -> list[dict]:
     """Compute a closed environment before receiving the first document."""
-    def local(name: str) -> bool:
-        if name in review.lock["qristal"]["modules"]:
-            return upstream
-        if name.split(".")[0] in ("Init", "Lean", "Std"):
-            return True
-        return all(local(dep) for dep in imports(review.sources[name.replace(".", "/") + ".lean"]))
-
-    return [review.request(key, "")["review"] for key, c in review.challenges.items()
-            if local(c["module"])]
+    available = []
+    for key, case in review.challenges.items():
+        if not upstream:
+            try:
+                review.resolve(case["module"])
+            except ImportsRequired:
+                continue
+        available.append(review.request(key, "")["review"])
+    return available
 
 
 def default_dir(review: Review) -> Path:

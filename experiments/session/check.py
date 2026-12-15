@@ -11,6 +11,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from workload import HERE, ROOT, Review, canonical, digest, require
+from observe import check_service
 from evidence import Packet, Submission, pack, run
 from fixtures import GOALS, image, source
 from goals import Goal
@@ -148,6 +149,7 @@ def cost(ws, path):
 
 def main(args):
     with build() as ws:
+        check_service(ws, study)
         record = dict(review=ws.review.identity, kernel=proof(ws), changes=matrix(ws))
         print(record["kernel"])
         for label, row in record["changes"].items():
