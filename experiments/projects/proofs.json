@@ -7,9 +7,16 @@
     "dependencies": 2033,
     "goals": 4,
     "refused": 12,
-    "theorems": 13
+    "theorems": 13,
+    "translation": {
+      "axioms": [
+        "propext"
+      ],
+      "dependencies": 1011,
+      "theorems": 6
+    }
   },
-  "review": "ad26ce5e65a74928b27f358ef719f4039ada8e50e2c097b4bc3bb38cd397eec6",
+  "review": "76d4b9ea9ade9154ed36d14ae4ea0305545da815b5cd2a75cf14d3781525c6fd",
   "solver": {
     "2": {
       "ambiguous": 78,

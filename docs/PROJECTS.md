@@ -61,7 +61,7 @@ bin/entalith project "$work/next/project.json" --expect goals/board/roots.json \
   --reuse "$work/board.vproof" --bundle "$work/next.vproof"
 ```
 
-The first failure is in `Alarm.ent` on line 13. The earlier proof now lives at epoch 43. Its declaration is on line 14 in `Board.ent`. Both consumers fail. The heartbeat still checks and there is no `next.vproof`. Use `--json` for the full edge and source location. `first` identifies the first failure in the approved order. A module's `failure.cause` follows a failed dependency, including a re-export. For an existing proof of a different type, `failure.declaration` points to its definition.
+The first failure is in `Alarm.ent` on line 13. The earlier proof now lives at epoch 43. Its declaration is on line 14 in `Board.ent`. Both consumers fail. The heartbeat still checks and there is no `next.vproof`. Use `--json` for the full edge and source location. `first` identifies the first failure in the approved order. A module's `failure.cause` follows a failed dependency, including a re-export. For an existing proof of a different type, `failure.declaration` points to its definition. A local failure such as a missing conclusion has no imported premise, even when the last line contains `borrow`. [Launcher refusals](AUDIT.md#identify-a-submission) identify the inputs available before checking stopped.
 
 Restore the original epoch and change one projection coefficient instead. This time expect `OPEN` and exit 2.
 
@@ -82,6 +82,22 @@ bin/entalith audit-project "$work/service.vproof" --expect goals/repaired/roots.
 
 This handoff covers **only Service under the revised question**. It cannot be audited as a solution for the three original roots. The [repair comparison](../experiments/projects/README.md#repair-one-consumer) also checks the new service proof while retaining the broken alarm and the independent heartbeat. The whole project still fails.
 
+## Export only the projections
+
+A provider may have no display of its own. [This version of Board](../contracts/group/Board.ent) starts with `contract measurements = projections;`. It proves two facts together. One branch says `inputs 4 at 42` for the flags. Another says `inputs 2 at 6` for the heartbeat. Each ends after its `project` rows. The [manifest](../contracts/group/project.json) exports both claims. The same three independent questions still apply.
+
+```sh
+bin/entalith project contracts/group/project.json --expect goals/board/roots.json \
+  --bundle "$work/group.vproof"
+bin/entalith audit-project "$work/group.vproof" --expect goals/board/roots.json \
+  --source contracts/group/project.json
+bin/entalith verify contracts/board/Pulse.ent --expect goals/board/Pulse.json
+```
+
+The first two commands check and audit all three consumers. The last verifies the heartbeat alone using the original [local calculation](../contracts/board/Pulse.ent). The [group version](../contracts/group/Pulse.ent) borrows that same fact from Board. Its proof now depends on Board even though its goal is unchanged.
+
+A group has one to eight branches. Each needs a distinct epoch and branch ID pair and exactly one `claim` using `infer`. Export every claim. The checker proves their conjunction in claim order, or the claim itself for a single branch. It rejects `observe`, `conclude` or a reviewer root here. A failed module exports nothing, even if its first step checked. Keep independent evidence in separate modules when the conclusions must survive different failures.
+
 ## Choose the files
 
 | Who supplies it | Format and interpretation |
@@ -91,13 +107,14 @@ This handoff covers **only Service under the revised question**. It cannot be au
 | Reviewer installation | The [complete lock](../review/inputs.toml), policy and installed Lean revision are independent of both sets of files. |
 | Issuer | [`entalith.proof/2`](#hand-off-a-project) binds the selected roots and the full evidence graph. |
 
-Only `observation` projects are available. Choose a directory for each manifest. File references are derived from the reviewer's names. There are no path fields, search paths, plugins or project-provided commands. Keep the two sets separate when they come from different people. Use ordinary files, not symlinks. The reviewer chooses and protects the parent directories. A capture reads each file once. Use an immutable checkout if simultaneous changes are possible.
+Only `observation` projects are available. Choose a directory for each manifest. File references are derived from the reviewer's names. There are no path fields, search paths, plugins or project-provided commands. Keep the two sets separate when they come from different people. Use regular files for sources, goals and manifests, as well as packets passed to `audit-project` or `--reuse`. The reader refuses a symlink at the final component. The reviewer chooses and protects the parent directories. A capture reads each file once. Use an immutable checkout if simultaneous changes are possible.
 
 - Use ASCII JSON with exactly the fields shown. Duplicate keys and unknown formats fail. Use one to sixteen modules, each named by an ASCII letter followed by letters, digits or underscores, at most 64 characters total. Names that differ only in case cannot designate distinct modules. List each root once. Match the header and the selected contract name exactly.
+- Renaming, splitting or reordering helper modules requires the reviewer to agree to a new file list. This changes the selection identifier even when every individual goal stays fixed. The list bounds what the reader can open. Files outside the list play no role.
 - Each module exports zero to eight distinct, explicitly named projection claims. It can export an earlier proof again under its own claim name. Every module must be reachable from a selected root. Each import must point backward. The rule prohibits cycles and forward references.
 - Each manifest and each source has a 16,384-byte limit. Each goal has a 65,536-byte limit. The existing [contract limits](LANGUAGE.md#contract-grammar) also apply per module. The packet limit is 8,388,608 bytes. Use a new file for `--bundle`.
 - `claim name using infer(branch);` asks for a feasible input and row combinations for **every** projection bit. A fixed pivot order chooses one representation. Contradictory equations or an undetermined row leave this inference open. Explicit certificates and impossibility proofs remain available.
-- `claim name using borrow(Module, export, branch);` requires a checked projection from that module for this branch. Use `bridge` and `compose` as usual. Only the project commands resolve these two claim forms. The single-file verifier and editor have no project context.
+- `claim name using borrow(Module, export, branch);` requires a checked projection from that module for this branch. Use `bridge` and `compose` as usual. Only a project can resolve an import. A standalone [contract](LANGUAGE.md#write-a-contract) can use `infer` on its own branches.
 
 ## Hand off a project
 
@@ -120,7 +137,7 @@ If two answers can survive different losses, sharing a stronger lemma can hide a
 
 ## Recheck an edit
 
-For repeated edits, start a session. Pass `reuse` when you want a comparison against earlier evidence. On the [seven-request sequence](../experiments/projects/README.md#what-paid-for-itself) a session beat separate CLI calls in all five pairs. Adding the earlier packet beat the same session in two of five. The auditor always starts from scratch.
+For repeated edits, start a session. On the [seven-request sequence](../experiments/projects/README.md#what-paid-for-itself) a session beat separate commands in all five pairs. Pass `reuse` when you want a comparison with earlier evidence. This extra input saved time in one of five pairs. The auditor always starts from scratch.
 
 `--reuse` is an optional proposal from a prior format-2 envelope. It can supply a feasible input and a row combination for each output, subject to [fresh checks](REUSE.md#recheck-a-project). Its claimed change summary is advisory. Audit the original separately if its provenance matters. An incompatible inventory is a miss. Malformed envelopes and ill-shaped candidate data can be refused. Omit the option to start without hints.
 

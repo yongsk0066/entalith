@@ -11,6 +11,39 @@ def _semantic(obj):
     return {k: v for k, v in obj.items() if k != "span"}
 
 
+def _bind_types(row: dict, types) -> None:
+    """Hash the kernel inputs separately from their labels and dependency names."""
+    if not isinstance(types, list) or len(types) != 2 or not isinstance(types[1], list):
+        raise ReviewError("missing project judgments")
+    goal, checked = types
+    steps = row["report"]["derivation"]
+    if not steps or len(steps) != len(checked):
+        raise ReviewError("incomplete project judgments")
+
+    def ground(expr):
+        if type(expr) is int:
+            return expr >= 0
+        if not isinstance(expr, list) or len(expr) != 2:
+            return False
+        head, arg = expr
+        if isinstance(head, str):
+            return bool(head) and type(arg) is int and arg >= 0
+        return isinstance(head, list) and ground(head) and ground(arg)
+
+    def key(expr):
+        if not isinstance(expr, list) or not ground(expr):
+            raise ReviewError("invalid ground proposition")
+        return digest(canonical(["entalith.ground/1", expr]))
+
+    row["type_sha256"] = key(goal)
+    for step, pair in zip(steps, checked, strict=True):
+        if not isinstance(pair, list) or len(pair) != 2 or pair[0] != step["label"]:
+            raise ReviewError("unexpected project judgment order")
+        step["type_sha256"] = key(pair[1])
+    if steps[-1]["type_sha256"] != row["type_sha256"]:
+        raise ReviewError("final judgment differs from the requested proposition")
+
+
 def _identify(row: dict, earlier: dict, scope: dict) -> None:
     """Identify typed objects separately from presentation, locations and the decision.
 
@@ -29,10 +62,12 @@ def _identify(row: dict, earlier: dict, scope: dict) -> None:
         proof = parent["export_sha256"][e["exported"]]
         incoming[e["label"]] = proof
         edges.append(dict(_semantic(e), proof=proof))
-    statement = dict(environment=scope, contract=report["contract"],
-                     target=model["target"], statement=report["statement"])
+    # A different compiler entry point can require new evidence without
+    # changing the meaning of the closed proposition.
+    statement = dict(interpretation=scope["interpretation_sha256"], contract=report["contract"],
+                     target=model["target"], type_sha256=row["type_sha256"], statement=report["statement"])
     row["statement_sha256"] = digest(canonical(statement))
-    proof = dict(statement=row["statement_sha256"], dependencies=report["dependencies"],
+    proof = dict(statement=row["statement_sha256"], environment=scope, dependencies=report["dependencies"],
                  axioms=report["axioms"], steps=steps, imports=edges, published=row["exports"],
                  recipes=recipes, certificates=[_semantic(c) for c in model["certificates"]])
     row["proof_sha256"] = digest(canonical(proof))
@@ -50,8 +85,10 @@ def _problem(row: dict, earlier: dict) -> dict:
     item = dict(module=name, line=line, reason=report["reason"])
     if "span" in report:
         item["span"] = report["span"]
+    if "blocked_import" not in report:
+        return item
     for edge in row["edges"]:
-        if edge["span"]["line"] != line:
+        if edge["label"] != report["blocked_import"] or edge["span"]["line"] != line:
             continue
         item["premise"] = edge["provider"] + "." + edge["exported"]
         parent = earlier.get(edge["provider"])
@@ -60,8 +97,8 @@ def _problem(row: dict, earlier: dict) -> dict:
         elif parent and edge["exported"] in parent.get("export_sha256", {}):
             origin = next(s for s in parent["report"]["derivation"] if s["label"] == edge["exported"])
             item["declaration"] = dict(module=parent["name"], span=origin["span"])
-        break
-    return item
+        return item
+    raise ReviewError("unreported blocked proof edge")
 
 
 def _validate_success(row: dict, expected: dict, earlier: dict) -> None:
@@ -99,8 +136,10 @@ def _validate_success(row: dict, expected: dict, earlier: dict) -> None:
         if not provider or edge["exported"] not in provider.get("export_sha256", {}):
             raise ReviewError("missing or unchecked proof dependency")
         source = next(f for f in provider["exports"] if f["label"] == edge["exported"])
+        source_step = next(s for s in provider["report"]["derivation"] if s["label"] == edge["exported"])
         label = edge["label"]
         if (source["theorem"] != by_label[label]["theorem"] or
+                source_step["type_sha256"] != by_label[label]["type_sha256"] or
                 label in published and canonical(dict(source, label=label)) != canonical(published[label])):
             raise ReviewError("changed imported projection")
 
@@ -126,11 +165,15 @@ def finish(review: Review, selected: Selection, project: Project, scope: dict,
         code = row["report"]["code"]
         if type(code) is not int or code not in range(4):
             raise ReviewError("invalid module verdict")
+        types = row.pop("types")
         if code:
+            if types is not None:
+                raise ReviewError("refused module supplied checked judgments")
             row["failure"] = _problem(row, earlier)
             if first is None:
                 first = row
         else:
+            _bind_types(row, types)
             _validate_success(row, expected, earlier)
             _identify(row, earlier, scope)
         earlier[name] = row

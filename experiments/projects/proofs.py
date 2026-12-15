@@ -25,15 +25,18 @@ def study(ws, name, *args):
 
 
 def replay(ws):
-    file = Path("experiments/projects/Fork.lean")
-    path = ws.work / file
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes((ROOT / file).read_bytes())
-    call([ws.lean, *FLAGS, "-o", path.with_suffix(".olean"), file], ws.work, ws.env)
+    for name in ("Fork", "Readback"):
+        file = Path(f"experiments/projects/{name}.lean")
+        path = ws.work / file
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes((ROOT / file).read_bytes())
+        call([ws.lean, *FLAGS, "-o", path.with_suffix(".olean"), file], ws.work, ws.env)
     names = ["board/Alarm", "board/Service", "board/Pulse", "repaired/Service"]
     result = json.loads(study(ws, "Replay", *(ROOT / f"goals/{n}.json" for n in names)))
     require(result["theorems"] == 13 and result["goals"] == 4 and result["refused"] == 12
             and result["axioms"] == ["propext", "Quot.sound"], result)
+    translation = result["translation"]
+    require(translation["theorems"] == 6 and translation["axioms"] == ["propext"], translation)
     return result
 
 

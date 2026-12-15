@@ -12,7 +12,7 @@ import sys
 import tempfile
 from urllib.parse import unquote, urlsplit
 
-from evidence import BUNDLE_LIMIT, Packet, Snapshot, Submission, SuppliedFiles
+from evidence import BUNDLE_LIMIT, Packet, Snapshot, Submission, SuppliedFiles, refusal
 from goals import GOAL_LIMIT, Goal, canonical
 from replay import POLICY, ROOT, Review, ReviewError, bounded_read, digest
 from server.lifetime import agrees
@@ -147,7 +147,7 @@ class Runner:
             goal = (Goal.select(self.review, s.expect) if inputs.goal is None
                     else Goal.from_file(inputs.goal))
         except ValueError as exc:
-            if report == dict(mode=s.command, code=3, status="INVALID", approved=False, reason=str(exc)):
+            if report == refusal(self.review, None, s.command, 3, str(exc), {}):
                 return
             raise ReviewError("unexpected reply for an invalid goal") from None
         if report.get("goal_sha256") != goal.identity:

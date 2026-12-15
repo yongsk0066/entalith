@@ -54,7 +54,7 @@ The [experiment](check.py) counts opposite answers by their checksum differences
 
 ## Recover two fields
 
-A second reader needs bit 4 of the same payload byte. Both matching bytes, `A5` and `C4`, have bit 7 set and bit 4 clear. [Fields](fields/proof/Fields.ent) proves `10` in that order. [High](fields/proof/High.ent) and [Bit4](fields/proof/Bit4.ent) import this one result and prove the two [independently specified answers](fields/goals/roots.json).
+A second reader needs bit 4 of the same payload byte. Both matching bytes, `A5` and `C4`, have bit 7 set and bit 4 clear. [Fields](fields/proof/Fields.ent) uses a [projection group](../../docs/PROJECTS.md#export-only-the-projections) with a single claim. It proves `10` in that order, with no display or extra contract to discharge. [High](fields/proof/High.ent) and [Bit4](fields/proof/Bit4.ent) import this one result and prove the two [independently specified answers](fields/goals/roots.json).
 
 ```sh
 work=$(mktemp -d)

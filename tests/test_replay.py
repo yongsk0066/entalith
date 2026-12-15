@@ -95,6 +95,16 @@ class ReviewTests(unittest.TestCase):
                         self.assertFalse((base / f"{name}.py").exists(), name)
                         self.assertFalse((base / name / "__init__.py").exists(), name)
 
+        # Keep the proof-graph inventory precise as the launcher evolves.
+        from project_packet import HOST
+        pending, seen = ["tools/projects.py"], set()
+        while pending:
+            path = pending.pop()
+            if path not in seen:
+                seen.add(path)
+                pending.extend(f"tools/{module}.py" for module in allowed[path])
+        self.assertEqual(HOST, seen)
+
     def test_review_layers(self):
         review = Review.load()
         # The Core cannot import a target. A review can use a library but

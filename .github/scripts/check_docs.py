@@ -72,6 +72,19 @@ def check_tables(name, lines):
         previous, last = len(cells), i
 
 
+def check_milestones(files):
+    """Match roadmap IDs to the current evidence table, including open work."""
+    plan, results = "docs/ROADMAP.md", "docs/VALIDATION.md"
+    expected = {item for _, line in prose(plan, files[plan])
+                for item in re.findall(r"\bS[0-9]{2}\b", line)}
+    found = []
+    for _, line in prose(results, files[results]):
+        if line.startswith("| S"):
+            found.extend(re.findall(r"\bS[0-9]{2}\b", line.split("|", 2)[1]))
+    require(expected and sorted(found) == sorted(expected),
+            f"{results} needs each roadmap ID exactly once. Expected {sorted(expected)}, found {sorted(found)}")
+
+
 def check_review(files):
     """Compare the staged inputs, lock and current record without running the launcher."""
     manifest = files["review/inputs.toml"]
@@ -189,6 +202,7 @@ def check(files):
             "Lake must list both license files")
     require(package.get("reservoir") is False, "Review package indexing before enabling Reservoir")
     check_review(files)
+    check_milestones(files)
     check_measurements(files)
     check_client(files, package)
     check_links(files)

@@ -40,6 +40,7 @@ private def templates (name : String) : Array Json :=
     Json.mkObj [("form", toJson form), ("rule", toJson rule), ("input", toJson arg)]
   match name with
   | "affine" => #[entry "claim" "factor" "certificate", entry "claim" "contradiction" "certificate",
+                   entry "claim" "infer" "branch",
                    entry "bridge" "observe" "raw claim", entry "compose" "agree" "branch proofs"]
   | "wasm" => #[entry "claim" "execute" "trace"]
   | "sampling" => #[entry "claim" "calibrate" "candidates", entry "claim" "dispatch" "schedule",

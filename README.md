@@ -30,7 +30,7 @@ bin/entalith explain contracts/parity.ent --expect goals/parity.json
 
 The commands use the default branch. To reproduce [0.7.0](CHANGELOG.md#070), run `git switch --detach v0.7.0` after cloning and before installing Lean. An older bundle needs [its original reviewed checkout](docs/AUDIT.md#upgrade-from-06).
 
-The first build can take tens of seconds. In a [15-request comparison](experiments/session/README.md#successive-reviews) on one Apple M2 Max, the median total fell from 167.73 seconds with separate commands to 32.25 seconds in a session, including preparation. Later replies in the session took a median of 1.62 seconds. The [editor](docs/EDITOR.md) keeps a separate analyzer for navigation. Each editor verification still starts with a clean build.
+The first build can take tens of seconds. In a [15-request comparison](experiments/session/README.md#successive-reviews) on one Apple M2 Max, the median total fell from 168.88 seconds with separate commands to 32.50 seconds in a session, including preparation. Later replies in the session took a median of 1.64 seconds. The [editor](docs/EDITOR.md) keeps a separate analyzer for navigation. Each editor verification still starts with a clean build.
 
 The [goal](goals/parity.json) fixes the alternatives, equations, interpretation and answer. The [source](contracts/parity.ent) must agree and provide a proof. `ACCEPTED` covers all satisfying binary assignments at epoch 6. The model cannot establish which physical readings are possible.
 
@@ -45,7 +45,9 @@ bin/entalith audit-project "$work/board.vproof" --expect goals/board/roots.json
 
 The author supplies [four source files](contracts/board/project.json). The reviewer chooses [three questions](goals/board/roots.json). The first two answers depend on the same projection. The heartbeat is independent. Expect `ACCEPTED` and then `AUDITED`. The auditor reconstructs the proof in a separate kernel for each file. Try [changing the board](docs/PROJECTS.md#break-the-binding) and [comparing the work after each edit](experiments/projects/README.md).
 
-For repeated changes, a [session](docs/PROJECTS.md#recheck-an-edit) can keep compiled imports. On [seven edits](experiments/projects/README.md#what-paid-for-itself) it took a median of 17.86 seconds, including six packets and a refusal. Adding an earlier packet helped diagnose the changes and made only two of five runs faster.
+[Infer the heartbeat locally](contracts/board/Pulse.ent) or [borrow its proof from a provider](docs/PROJECTS.md#export-only-the-projections). The question stays the same. The second version introduces a dependency on the provider. [Six translation theorems](experiments/projects/README.md#check-the-translation-itself) show exactly which data the verifier puts into the Lean propositions.
+
+For repeated changes, a [session](docs/PROJECTS.md#recheck-an-edit) can keep compiled imports. In [seven requests](experiments/projects/README.md#what-paid-for-itself), the median total on the same Mac was 17.66 seconds in one session and 66.23 seconds in separate processes. Both issued six packets and refused the stale proof. Supplying an earlier packet helped explain what changed and reduced total time in one of five pairs.
 
 See [two fields of a damaged record](experiments/checksum/README.md#recover-two-fields) for a case where one shared proof can fail while a separate answer is still recoverable.
 
@@ -58,7 +60,7 @@ bin/entalith session <<'END'
 END
 ```
 
-Both proofs establish the same public answer. The first request compiles 55 modules. The second restores those modules and checks a different derivation. [Issue a packet and audit it after shutdown](docs/SESSION.md#issue-and-independently-audit). For a larger example, [derive seven flags across five layouts](experiments/session/README.md#five-layouts-one-answer) using only a contract and a separate goal.
+Both proofs establish the same public answer. The first request compiles 56 modules. The second restores those modules and checks a different derivation. [Issue a packet and audit it after shutdown](docs/SESSION.md#issue-and-independently-audit). For a larger example, [derive seven flags across five layouts](experiments/session/README.md#five-layouts-one-answer) using only a contract and a separate goal.
 
 ## Stop with work pending
 

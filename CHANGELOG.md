@@ -5,6 +5,7 @@
 2026-12-16 · [Validation](docs/VALIDATION.md) · [Upgrade from 0.6](docs/AUDIT.md#upgrade-from-06)
 
 - [Export and reuse a checked observation](docs/PROJECTS.md) in a multi-file project. Hand the sources and proofs to an offline reviewer and locate the first changed premise.
+- [Infer a projection](docs/LANGUAGE.md#combine-branches) in a single file or [publish several](docs/PROJECTS.md#export-only-the-projections) from different epochs. The [translation proof](experiments/projects/Readback.lean) recovers every field of the input observation from its Lean proposition.
 - Select a [separate observation verifier](experiments/projects/README.md). Compare its raw goal decoder, loaded modules and output with the four-profile driver.
 - Recover [two fields from a damaged checksum](experiments/checksum/README.md#recover-two-fields). Prove when the joint claim follows from the individual answers and check counterexamples to the ambiguous answers.
 - Check [two pinned caller returns](experiments/callers/README.md) against directed cuts and recovered codewords. Test the limits of a partial search.

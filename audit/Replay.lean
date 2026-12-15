@@ -101,11 +101,38 @@ private def Pool.add (pool : Pool) (goal term : Expr) : IO Pool := do
   let kernel ← prove pool.kernel name goal (pool.reference term)
   return {pool with kernel, proofs := pool.proofs.insert term name}
 
+/-- A successful module can supply a proof step. A checked prefix, a type-only
+    result and a serialized report cannot supply one. -/
+structure CheckedStep where
+  private mk ::
+  private proof : Proof
+
+def CheckedStep.name (step : CheckedStep) : Name := step.proof.app.name
+
+/-- Import the original proof at the consumer's exact judgment. The consumer
+    still discovers the full dependency closure and rechecks the term. -/
+def CheckedStep.useAt? (step : CheckedStep) (required : Judgment) : Option Application := do
+  let p := step.proof
+  guard (p.app.conclusion.type == required.type)
+  return {name := p.app.name, conclusion := required, premises := [],
+          cost := p.size, build := fun _ => p.term}
+
+structure CheckedModule where
+  private mk ::
+  private steps : Array Proof
+
+def CheckedModule.find? (checked : CheckedModule) (label : String) : Option CheckedStep :=
+  (checked.steps.find? (·.step.label == label)).map CheckedStep.mk
+
+structure ReplayResult where
+  report : Json
+  accepted : Option CheckedModule := none
+
 private def verify (env : Environment) (goal : Judgment) (statement : Closure)
-    (assembly : Assembly) (typesOnly : Bool) (store : Option Store) : IO Json := do
+    (assembly : Assembly) (typesOnly : Bool) (store : Option Store) : IO ReplayResult := do
   let roots := proofRoots assembly goal
   match collect env roots with
-  | .error issue => return issueReport issue
+  | .error issue => return {report := issueReport issue}
   | .ok deps =>
     let axioms := axiomNames deps
     let forbidden := forbiddenAxioms deps
@@ -119,8 +146,8 @@ private def verify (env : Environment) (goal : Judgment) (statement : Closure)
       ("used", toJson (assembly.steps.map (·.app.name.toString)))]
     if let some first := forbidden[0]? then
       let path := (explainAxiom deps roots first).map Name.toString
-      return Json.mkObj (("code", toJson 1) :: ("path", toJson path) ::
-        ("reason", toJson s!"unapproved axioms: {forbidden}") :: details)
+      return {report := Json.mkObj (("code", toJson 1) :: ("path", toJson path) ::
+        ("reason", toJson s!"unapproved axioms: {forbidden}") :: details)}
     let mut pool ← match store with
       | some state => state.prepare deps
       | none => pure ({ kernel := ← replayClosure deps } : Pool)
@@ -134,8 +161,8 @@ private def verify (env : Environment) (goal : Judgment) (statement : Closure)
           let .ok valid := Kernel.isDefEq (Environment.ofKernelEnv pool.kernel) {} condition.test (mkConst `Bool.true) |
             throw (IO.userError "failed to check a Boolean obligation")
           unless valid do
-            return issueReport ⟨condition.failure, condition.line, condition.detail⟩
-              ((key, toJson done) :: details)
+            let issue : Issue := ⟨condition.failure, condition.line, condition.detail⟩
+            return {report := issueReport issue ((key, toJson done) :: details)}
         if pool.intern then
           pool ← pool.add step.app.conclusion.type step.term
         else
@@ -143,20 +170,21 @@ private def verify (env : Environment) (goal : Judgment) (statement : Closure)
       done := done.push step.app.conclusion.label
     let checked := (key, toJson done) :: details
     match assembly.root with
-    | .error issue => return issueReport issue checked
+    | .error issue => return {report := issueReport issue checked}
     | .ok term =>
-      if !typesOnly then
-        checkTerm pool.kernel goal.type (if pool.intern then pool.reference term else term)
-        if let some state := store then state.accepted.set pool
-      return Json.mkObj (("code", toJson 0) :: checked)
+      let report := Json.mkObj (("code", toJson 0) :: checked)
+      if typesOnly then return {report}
+      checkTerm pool.kernel goal.type (if pool.intern then pool.reference term else term)
+      if let some state := store then state.accepted.set pool
+      return {report, accepted := some ⟨assembly.steps⟩}
 
 /-- The default path has no prior state. -/
 def replay (env : Environment) (goal : Judgment) (statement : Closure)
     (assembly : Assembly) (typesOnly : Bool := false) : IO Json :=
-  verify env goal statement assembly typesOnly none
+  return (← verify env goal statement assembly typesOnly none).report
 
 structure GraphVerifier where
-  check : Judgment → Assembly → IO Json
+  check : Judgment → Assembly → IO ReplayResult
   work : IO Json
 
 /-- Issue a new verifier for one ordered graph. The closure captures the
@@ -168,9 +196,9 @@ def graphVerifier (env : Environment) (share : Bool) (intern : Bool := true) : I
       let accepted ← IO.mkRef ({ kernel := empty.toKernelEnv, intern } : Pool)
       pure (some (⟨accepted, ← IO.mkRef {}⟩ : Store))
     else pure none
-  let check := fun (goal : Judgment) (assembly : Assembly) => do
+  let check : Judgment → Assembly → IO ReplayResult := fun goal assembly => do
     match ← statementFor env goal none none with
-    | .error e => return issueReport e
+    | .error e => return {report := issueReport e}
     | .ok statement => verify env goal statement assembly false store
   let work : IO Json := do
     let some state := store | return .null

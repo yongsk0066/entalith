@@ -121,6 +121,10 @@ def verify(base, audit_all):
     require(len(replies) == 49 and all(not r["closed"] for r in replies), "session")
     reports = [r["report"] for r in replies]
     require(reports[0]["approved"] and reports[0]["roots"] == list(READERS), "initial check")
+    supplier = reports[0]["modules"][0]
+    require(supplier["name"] == "Fields" and supplier["report"]["checked"] == ["Raw record = 10 at 1"],
+            "the provider must prove just the shared projection")
+    require(replies[0]["work"]["kernel"]["references"] == 2, "both consumers must import it")
     counts = Counter()
     for i, fields in enumerate(wanted):
         j = 1 + i*3

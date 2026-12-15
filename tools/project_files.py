@@ -3,13 +3,14 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from dataclasses import dataclass
+import errno
+import json
 import os
 from pathlib import Path
 import re
-import stat
 
 from goals import GOAL_LIMIT, OBSERVATION, Goal, canonical, decode, fields
-from replay import PLAN_LIMIT, ReviewError, digest
+from replay import PLAN_LIMIT, ReviewError, digest, regular_bytes
 
 PROJECT = "entalith.project/1"
 ROOTS = "entalith.roots/1"
@@ -31,20 +32,33 @@ def sequence(values, limit=MAX_FILES, *, empty=False):
 
 
 @contextmanager
+def reading(name: str):
+    """Identify a bad input by its role or leaf name, even outside a source span."""
+    try:
+        yield
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"{name} requires ASCII, invalid byte at offset {exc.start}") from exc
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{name} has invalid JSON at line {exc.lineno}, column {exc.colno}") from exc
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise OSError(f"{name} must not be a symbolic link") from exc
+        raise type(exc)(f"cannot read {name} ({exc.strerror or exc})") from exc
+    except ReviewError as exc:
+        raise ReviewError(f"{name} {exc}") from exc
+    except ValueError as exc:
+        raise ValueError(f"{name} {exc}") from exc
+
+
+@contextmanager
 def directory(path: Path):
     # The parent is a reviewer choice. All siblings are fixed, single
     # components. Hold that directory throughout the capture.
     fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
     try:
         def read(name: str, limit: int):
-            flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
-            with os.fdopen(os.open(name, flags, dir_fd=fd), "rb") as stream:
-                if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
-                    raise ValueError(f"expected a regular file for {name}")
-                data = stream.read(limit + 1)
-                if len(data) > limit:
-                    raise ValueError(f"{name} exceeds {limit} bytes")
-                return data
+            with reading(ascii(name)):
+                return regular_bytes(name, limit, parent=fd, nofollow=True)
         yield read
     finally:
         os.close(fd)
@@ -66,8 +80,10 @@ class Selection:
     @classmethod
     def read(cls, path: Path) -> Selection:
         with directory(path) as read:
-            spec = decode(read(path.name, MANIFEST_LIMIT))
-            fields(spec, {"format", "profile", "modules", "roots"}, "independent selection")
+            data = read(path.name, MANIFEST_LIMIT)
+            with reading(ascii(path.name)):
+                spec = decode(data)
+                fields(spec, {"format", "profile", "modules", "roots"}, "independent selection")
             if spec["format"] != ROOTS:
                 raise ValueError(f"expected {ROOTS}")
             profile = spec["profile"]
@@ -82,9 +98,11 @@ class Selection:
                 name = identifier(item["module"])
                 if name not in order or any(r.module == name for r in roots):
                     raise ValueError(f"unknown or duplicate root {name}")
-                goal = Goal.from_file(read(name + ".json", GOAL_LIMIT))
-                if goal.description["format"] != OBSERVATION:
-                    raise ValueError(f"expected {OBSERVATION} for {name}")
+                data = read(name + ".json", GOAL_LIMIT)
+                with reading(name + ".json"):
+                    goal = Goal.from_file(data)
+                    if goal.description["format"] != OBSERVATION:
+                        raise ValueError(f"expected {OBSERVATION} for {name}")
                 roots.append(Root(name, identifier(item["contract"]), goal))
         return cls(profile, order, tuple(roots))
 
@@ -125,11 +143,7 @@ class Project:
 
     @classmethod
     def read(cls, path: Path, selected: Selection) -> Project:
-        with directory(path) as read:
-            manifest = read(path.name, MANIFEST_LIMIT)
-            exports = cls._manifest(manifest, selected)
-            sources = tuple(read(name + ".ent", PLAN_LIMIT).decode("ascii") for name in selected.order)
-        return cls(manifest, exports, sources)
+        return SourceCapture().read(path, selected)
 
     @classmethod
     def unpack(cls, value, selected: Selection) -> Project:
@@ -150,3 +164,31 @@ class Project:
     @property
     def identity(self) -> str:
         return digest(canonical(self.description()))
+
+
+@dataclass(slots=True)
+class SourceCapture:
+    """Retain exactly the bytes read, without reopening a file to explain a refusal."""
+
+    manifest: bytes | None = None
+    sources: tuple[bytes, ...] = ()
+
+    def read(self, path: Path, selected: Selection) -> Project:
+        with directory(path) as read:
+            self.manifest = read(path.name, MANIFEST_LIMIT)
+            with reading(ascii(path.name)):
+                exports = Project._manifest(self.manifest, selected)
+            self.sources = tuple(read(name + ".ent", PLAN_LIMIT) for name in selected.order)
+        text = []
+        for name, raw in zip(selected.order, self.sources, strict=True):
+            with reading(name + ".ent"):
+                text.append(raw.decode("ascii"))
+        return Project(self.manifest, exports, tuple(text))
+
+    def hashes(self) -> dict:
+        result = {}
+        if self.manifest is not None:
+            result["manifest_sha256"] = digest(self.manifest)
+        if self.sources:
+            result["sources_sha256"] = [digest(data) for data in self.sources]
+        return result

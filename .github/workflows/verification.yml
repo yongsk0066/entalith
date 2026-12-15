@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [local, upstream, editor, repair, sampling, precision, session, projects, callers]
+        suite: [local, upstream, editor, repair, sampling, precision, session, projects, callers, upgrade]
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
@@ -24,6 +24,15 @@ jobs:
           ./elan-init -y --default-toolchain "$pin"
           "$HOME/.elan/bin/elan" run --install "$pin" lean --version
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Reissue six public handoffs and refuse stale reviews in both directions
+        if: matrix.suite == 'upgrade'
+        run: |
+          previous="$RUNNER_TEMP/previous"
+          pin=8e36f9e17d3c2213c129428e884b2f532ddfce61
+          git init -q "$previous"
+          git -C "$previous" fetch --no-tags --depth=1 https://github.com/yongsk0066/entalith.git "$pin"
+          git -C "$previous" checkout -q --detach "$pin"
+          python3 -ISBu tests/upgrade.py "$previous"
       - name: Check the standalone library and local cases
         if: matrix.suite == 'local'
         run: sh tools/check.sh --individual

@@ -96,7 +96,9 @@ Change `mix 11;` to `mix 10;` in a copy. Only one equation remains selected, so 
 
 The [explicit form](../contracts/telemetry.ent) names each fact and its dependencies. The [family form](../contracts/family.ent) checks the same [two-board goal](../goals/telemetry.json) with one projection certificate and one observation certificate.
 
-**Project claims.** In a [project](PROJECTS.md#choose-the-files), `claim reading using infer(pair);` constructs a projection certificate for branch `pair`. Another file can use `claim flags using borrow(Board, reading, pair);` to consume that exported proof. The names identify an earlier module, an exported claim and a branch in the current file. A shared projection can serve different views. The [worked example](PROJECTS.md#follow-an-edge) shows the types that must agree.
+**Infer a projection.** With `claim reading using infer(pair);`, the [elaborator](../language/Infer.lean) solves the equations, setting free bits to zero, and expresses each projection row as a combination of equation rows. It constructs the same kind of witness as a `gives` certificate. The kernel checks the proof on `verify`. Try [Pulse](../contracts/board/Pulse.ent) against [its own question](../goals/board/Pulse.json). An inconsistent system or a projection with a free bit leaves `infer` open. You can still supply a contradiction proof or prove a narrower observation directly. Choose one source of evidence per branch.
+
+**Borrow a projection.** In a [project](PROJECTS.md#choose-the-files), `claim flags using borrow(Board, reading, pair);` selects an earlier module, an exported claim and a local branch. The [worked example](PROJECTS.md#follow-an-edge) shows two views of the same proof. A [projection group](PROJECTS.md#export-only-the-projections) is a project helper with an explicit epoch per branch. It can provide facts to several contracts without having to prove another public answer.
 
 ```text
 compose status using agree over branches;
@@ -222,7 +224,12 @@ A schedule can leave groups pending when all tickets are retired and the [bounds
 One record per nonblank, noncomment line. A brace ending a block occupies its own line. Spaces and tabs separate words, punctuation may touch words, names are case sensitive, and a comment starts with `--` after optional indentation and occupies the whole line.
 
 ```text
-file      = "module" name ";" ( affine | wasm | sampling | reviewed ) "conclude" name ";"
+file      = "module" name ";" ( contract | group )
+contract  = ( affine | wasm | sampling | reviewed ) "conclude" name ";"
+group     = "import" "affine" ";" "contract" name "=" "projections" ";"
+            subject+ inference+
+subject   = "branch" name "id" nat "inputs" nat "at" nat "{" equation+ projection+ "}"
+inference = "claim" name "using" "infer" "(" name ")" ";"
 affine    = "import" "affine" ";"
             "contract" name "=" "unique" "bits" bits "at" nat ";"
             branch+ cert* ( step+ | family )
@@ -265,7 +272,7 @@ bits      = bit+
 bit       = "0" | "1"
 ```
 
-`registeredGoal` is the literal dotted name from the selected registry entry. The grammar describes complete sources. The driver also diagnoses incomplete proofs. Contract, block and step names share one namespace. The module name labels the document. Arguments refer to earlier proof steps, except for the certificate of `factor` or `contradiction`, the trace of `execute`, the candidates of `calibrate`, the schedule of `dispatch` and the project arguments described above. The single-file affine forms are `claim` with `factor` or `contradiction`, `bridge` with `observe` on a raw claim, and `compose` with `agree`. Every step must contribute to the conclusion. A missing final premise can leave a proof open. A forward reference is invalid.
+`registeredGoal` is the literal dotted name from the selected registry entry. The grammar describes complete sources. The driver also diagnoses incomplete proofs. Contract, block and step names share one namespace. The module name labels the document. Arguments refer to earlier proof steps, except for the certificate of `factor` or `contradiction`, the trace of `execute`, the candidates of `calibrate`, the schedule of `dispatch`, the local branch of `infer` and the three names supplied to `borrow`. The single-file affine forms are `claim` with `factor`, `infer` or `contradiction`, `bridge` with `observe` on a raw claim, and `compose` with `agree`. Every step must contribute to the conclusion. A missing final premise can leave a proof open. A forward reference is invalid.
 
 | Input | Limit |
 | --- | --- |

@@ -14,6 +14,20 @@ private def reject (k : Kernel.Environment) (goal : Expr) (proof : Name) : IO Un
   | .error (.declTypeMismatch ..) => pure ()
   | _ => throw (IO.userError s!"expected type mismatch for {proof}")
 
+private def readback : IO Json := do
+  let env ← importModules #[{module := `experiments.projects.Readback}] {}
+  let roots := #[`Readback.contract_round, `Readback.raw_round, `Readback.projection_round,
+    `Readback.contract_injective, `Readback.raw_injective, `Readback.edge_iff]
+  let .ok deps := dependencies env roots | throw (IO.userError "missing translation proof")
+  if let some n := (forbiddenAxioms deps)[0]? then
+    throw (IO.userError s!"unexpected axiom {explainAxiom deps roots n}")
+  let k ← replayClosure deps
+  for n in roots do
+    let some (.thmInfo ci) := k.find? n | throw (IO.userError s!"missing theorem {n}")
+    checkTerm k ci.type (mkConst n)
+  return Json.mkObj [("theorems", toJson roots.size), ("dependencies", toJson deps.size),
+    ("axioms", toJson (axiomNames deps).toList)]
+
 def main (args : List String) : IO Unit := do
   let proofs := #[`Fork.alarmResult, `Fork.serviceResult, `Fork.pulseResult, `Fork.alternateService]
   unless args.length == proofs.size do throw (IO.userError "expected four reviewer goals")
@@ -35,6 +49,6 @@ def main (args : List String) : IO Unit := do
       else
         reject k goal n
         rejected := rejected + 1
-  IO.println (Json.mkObj [("theorems", toJson roots.size), ("goals", toJson args.length),
+  IO.println (Json.mkObj [("translation", ← readback), ("theorems", toJson roots.size), ("goals", toJson args.length),
     ("refused", toJson rejected), ("dependencies", toJson deps.size),
     ("axioms", toJson (axiomNames deps).toList)]).compress

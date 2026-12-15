@@ -110,4 +110,24 @@ def assemble (goal : Judgment) (elaborate : Step → Result Application)
     return ⟨proofs, .error ⟨.denied, plan.line, detail⟩, none⟩
   return ⟨proofs, .ok root.term, none⟩
 
+/-- A nonempty set of independent steps can have one transactional root.
+    The kernel sees the conjunction of their exact closed types and all
+    the original terms. The first proposition needs no wrapper. -/
+def together (label : String) (first second : String × Judgment)
+    (rest : List (String × Judgment)) : Application :=
+  let tail := second :: rest
+  let combine := fun left right => mkApp2 (mkConst ``And) left right
+  let target := tail.foldl (fun ty slot => combine ty slot.2.type) first.2.type
+  { name := ``And.intro
+    premises := first :: tail
+    conclusion := ⟨label, target⟩
+    cost := 4 * tail.length
+    build := fun args => Id.run do
+      let mut ty := first.2.type
+      let mut term := args[0]!
+      for ((_, next), proof) in tail.zip (args.toList.drop 1) do
+        term := mkApp4 (mkConst ``And.intro) ty next.type term proof
+        ty := combine ty next.type
+      return term }
+
 end Entalith.Audit

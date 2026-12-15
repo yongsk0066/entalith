@@ -1,7 +1,8 @@
 import language.Terms
+import language.Infer
 
 namespace Entalith.Language
-open Lean Audit
+open Lean Audit Infer
 
 def instruction (doc : Document) (step : Step) : Result Line := do
   let some l := doc.steps.find? (·.label == step.label) |
@@ -72,14 +73,94 @@ structure AffinePlan where
   source : Document
   assembly : Assembly
 
+structure Suggestion where
+  label : String
+  recipe : Recipe
+  deriving FromJson, ToJson
+
+structure ResolvedClaim where
+  label : String
+  certificate : Certificate
+  rule : Application
+
+structure Resolution where
+  provided : Array ResolvedClaim := #[]
+  recipes : Array Suggestion := #[]
+  reused : Array String := #[]
+
+/-- A source line alone cannot explain which import failed. Local errors
+    can occupy the same span as a valid borrow. -/
+structure LinkIssue where
+  issue : Diagnostic
+  blocked : Option String := none
+
+abbrev Linking := Except LinkIssue
+
+def localCheck {α : Type} (check : Checked α) : Linking α :=
+  check.mapError fun issue => {issue}
+
+def claimSubject (model : Model) (l : Line) (slot : Nat) (name : String) :
+    Checked Alternative := do
+  let some a := model.subjects.find? (·.name == name) |
+    invalid (l.source.argumentSpan slot) s!"unknown branch {name}"
+  return a
+
+def inferStep (l : Line) (name : String) (s : Observation.Source) (hints : Array Suggestion) :
+    Checked (Recipe × Bool) :=
+  let prior := (hints.find? (·.label == l.label)).map (·.recipe)
+  (propose s prior).mapError fun why =>
+    ⟨.pending, l.source.argumentSpan 0, s!"{l.label} cannot infer {name}, {why}"⟩
+
+private def inferred (model : Model) (l : Line) (hints : Array Suggestion)
+    (inputs : Resolution) : Checked Resolution := do
+  let [name] := l.args |
+    invalid l.source.span "expected claim name using infer(branch);"
+  let alt ← claimSubject model l 0 name
+  let (recipe, hit) ← inferStep l name alt.branch.source hints
+  let c : Certificate := ⟨l.label, ⟨l.source, #[]⟩, alt, recipe.evidence⟩
+  return {provided := inputs.provided.push ⟨l.label, c, Terms.claim model.target c⟩,
+          recipes := inputs.recipes.push ⟨l.label, recipe⟩,
+          reused := if hit then inputs.reused.push l.label else inputs.reused}
+
+private def resolveClaims (model : Model) (doc : Document) (borrow : Model → Line → Linking ResolvedClaim)
+    (hints : Array Suggestion) : Linking Resolution := do
+  let mut inputs : Resolution := {}
+  for l in doc.steps do
+    if l.suppliedClaim then
+      if l.rule == "borrow" then
+        inputs := {inputs with provided := inputs.provided.push (← borrow model l)}
+      else
+        inputs ← localCheck (inferred model l hints inputs)
+      let some b := inputs.provided.back? | localCheck (invalid l.source.span "missing input")
+      let branch := b.certificate.subject.name
+      if model.certificates.any (·.subject.name == branch) ||
+          inputs.provided.any (fun p => p.label != l.label && p.certificate.subject.name == branch) then
+        localCheck (invalid l.source.span s!"duplicate evidence for {branch}")
+  return inputs
+
+/-- One elaborator serves standalone contracts, editor previews and projects.
+    Only a project supplies a resolver for imported evidence. -/
+def resolveAffine (doc : Document) (expected : Option Expectation)
+    (borrow : Model → Line → Linking ResolvedClaim) (hints : Array Suggestion) :
+    Linking (AffinePlan × Resolution) := do
+  unless doc.profile == .affine do localCheck (denied doc.header.span "expected import affine")
+  let model ← localCheck (readModel doc)
+  if let some goal := expected then localCheck (checkModel doc model goal)
+  let expanded ← localCheck (expand model doc)
+  let inputs ← resolveClaims model expanded borrow hints
+  let extra := inputs.provided.toList.map fun p => (p.label, p.certificate)
+  let graph ← localCheck (proofPlan expanded)
+  let rule := fun (step : Step) => match inputs.provided.find? (·.label == step.label) with
+    | some supplied => .ok supplied.rule
+    | none => specialized model expanded extra step
+  let goal := Terms.goal (expected.getD model.target)
+  let effective := {model with certificates := model.certificates ++ inputs.provided.map (·.certificate)}
+  return (⟨effective, expanded, assemble goal rule graph⟩, inputs)
+
 def prepareAffine (doc : Document) (expected : Expectation) : Checked AffinePlan := do
-  unless doc.profile == .affine do denied doc.header.span "expected import affine"
-  let model ← readModel doc
-  checkModel doc model expected
-  if let some l := doc.steps.find? (·.projectClaim) then
-    invalid (l.source.pos 3) s!"{l.rule} needs the project context, use entalith project"
-  let expanded ← expand model doc
-  let plan ← proofPlan expanded
-  return ⟨model, expanded, assemble (Terms.goal expected) (specialized model expanded []) plan⟩
+  let unavailable := fun (_ : Model) (l : Line) =>
+    localCheck (invalid (l.source.pos 3) "borrow needs the project context, use entalith project")
+  let (p, _) ← (resolveAffine doc (some expected) unavailable #[]).mapError (·.issue)
+  return p
 
 end Entalith.Language

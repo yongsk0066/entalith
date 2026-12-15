@@ -13,8 +13,8 @@
         "requested": 6360
       },
       "observed": "",
-      "packet_bytes": 322547,
-      "packet_sha256": "fa0c7f10d2215ee520d692579465a15acca53337633ea671dde79f9f35bb8908",
+      "packet_bytes": 324459,
+      "packet_sha256": "60340c636b5ce3db09a5ef9b7d8179401dd8ba03e40c16e6b61dc39729e39a3f",
       "recipes": [
         "Board.reading",
         "Pulse.tick"
@@ -33,8 +33,8 @@
         "requested": 6360
       },
       "observed": "",
-      "packet_bytes": 322578,
-      "packet_sha256": "76f674afc11c199457143e537d492a314b5d0e446df6cd568d5b4bcc9f51f102",
+      "packet_bytes": 324490,
+      "packet_sha256": "20729762c0bcd740e3a6e3b2b9e24b0552885e6168ab693a27e5fbb8228ff107",
       "recipes": [
         "Board.reading",
         "Pulse.tick"
@@ -53,8 +53,8 @@
         "requested": 6360
       },
       "observed": "",
-      "packet_bytes": 322579,
-      "packet_sha256": "e0e8c9fe721c779115d37d717972352d6b9ecc7c8a27fba9fa07d2582a7599d7",
+      "packet_bytes": 324491,
+      "packet_sha256": "f190f09dcceb92a3a2200f5176477192a982ef7621679e9cb9fa08588a63edd1",
       "recipes": [
         "Board.reading",
         "Pulse.tick"
@@ -73,8 +73,8 @@
         "requested": 6360
       },
       "observed": "A",
-      "packet_bytes": 322547,
-      "packet_sha256": "4d4e3ff8aa39b61fc3d3b7dd07adc3fb24c7f809d818399e0a1afdf08d001fa9",
+      "packet_bytes": 324459,
+      "packet_sha256": "54193db1747151fe78a61bb0d81c14ae8ae29139d3cf28eec7185822fd288082",
       "recipes": [
         "Board.reading",
         "Pulse.tick"
@@ -120,8 +120,8 @@
         "requested": 6360
       },
       "observed": "P",
-      "packet_bytes": 322547,
-      "packet_sha256": "3e977aa1852dc781afa4f46a6bac5644360d92cb19d8da665c611975029ba67c",
+      "packet_bytes": 324459,
+      "packet_sha256": "fdf9732541080d59f3d2187f30655788bda140b2e44f073997229877ae858af8",
       "recipes": [
         "Board.reading"
       ],
@@ -139,8 +139,8 @@
         "requested": 6360
       },
       "observed": "B",
-      "packet_bytes": 322547,
-      "packet_sha256": "2235c4bace067d79249575093a712d6ec26e6240154e2ae176695090971e4fb5",
+      "packet_bytes": 324459,
+      "packet_sha256": "8c2c1064f014d245f6465af7477167e6456c53ee5e24204f6b0fcf3766cb4cf8",
       "recipes": [
         "Board.reading",
         "Pulse.tick"
@@ -159,8 +159,8 @@
         "requested": 6360
       },
       "observed": "BAS",
-      "packet_bytes": 322622,
-      "packet_sha256": "b154ff821ffa86b5dc9d0c31e4f54748882fa4a5e37cd1c3e2caf8ea89e01e53",
+      "packet_bytes": 324382,
+      "packet_sha256": "967217c58e0fa596cec43991b6109fb48f9d3d9c2d06d89df08c19d660e8980f",
       "recipes": [
         "Pulse.tick"
       ],
@@ -490,8 +490,8 @@
         "requested": 6360
       },
       "observed": "BAS",
-      "packet_bytes": 322547,
-      "packet_sha256": "6143facbfa4d357503e01821877b533f4514e3104d9addd3735490609604369e",
+      "packet_bytes": 324459,
+      "packet_sha256": "c6f3dc7c4337ee70bfcd2393160fa518872d80467c1524ccf863653172aa9c96",
       "recipes": [
         "Pulse.tick"
       ],
@@ -509,8 +509,8 @@
         "requested": 6360
       },
       "observed": "A",
-      "packet_bytes": 324109,
-      "packet_sha256": "cceece0eb7656c406ed6fc744a98c2f60d7521c30453daf92cc55872ff00a510",
+      "packet_bytes": 326334,
+      "packet_sha256": "4eb2f88286767573ae00297bd13dab569c7c32ec19553b8acf9aa7a7c156c23e",
       "recipes": [
         "Board.reading",
         "Pulse.tick"
@@ -633,7 +633,12 @@
       "first": {
         "line": 1,
         "module": "Alarm",
-        "reason": "expected module Alarm"
+        "reason": "expected module Alarm",
+        "span": {
+          "column": 8,
+          "end_column": 13,
+          "line": 1
+        }
       },
       "kernel": {
         "declarations": 1590,
@@ -679,17 +684,8 @@
       "edit": "unbound",
       "expected": "A",
       "first": {
-        "declaration": {
-          "module": "Board",
-          "span": {
-            "column": 1,
-            "end_column": 33,
-            "line": 14
-          }
-        },
         "line": 13,
         "module": "Alarm",
-        "premise": "Board.reading",
         "reason": "unknown branch unknown",
         "span": {
           "column": 42,
@@ -749,8 +745,8 @@
         "requested": 6360
       },
       "observed": "AS",
-      "packet_bytes": 322783,
-      "packet_sha256": "a5c1061f2b9d617abd3dad80cbfd298329f9c86adba986078ce08c4f90fe7a8c",
+      "packet_bytes": 324695,
+      "packet_sha256": "168de44986e68db4359d10a7f248d578673e648e3a0e3a7ecbef153536a1aa09",
       "recipes": [
         "Board.reading",
         "Pulse.tick"
@@ -823,7 +819,7 @@
       "service": "823bc7ad9cf60c6233f2fb3c2443806b4b9379c1c0621717725703c33a4bc478"
     }
   ],
-  "repaired_sha256": "a62491e90f9125d2d388ddbed761cfcb4b7651e5c0582f5f986a4064335b9cc2",
-  "review": "ad26ce5e65a74928b27f358ef719f4039ada8e50e2c097b4bc3bb38cd397eec6",
+  "repaired_sha256": "8176a3e2d9f13d26dc74a37e61f6e521af7de79781be8a613c13541e872d1769",
+  "review": "76d4b9ea9ade9154ed36d14ae4ea0305545da815b5cd2a75cf14d3781525c6fd",
   "unaffected_visits": 71
 }

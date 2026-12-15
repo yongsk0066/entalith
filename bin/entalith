@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from evidence import Packet, STATUSES, Submission, SuppliedFiles, pack, run
+from evidence import Packet, STATUSES, Submission, SuppliedFiles, pack, refusal, run
 from goals import Goal, decode
 from replay import CommandLine, Review, ReviewError, Workspace, digest, installation
 from review_session import ReviewSession
@@ -24,9 +24,11 @@ def arguments():
     p.add_argument("command", choices=("analyze", "check", "verify", "explain", "audit", "session",
                                        "project", "audit-project"),
                    help="session takes one reviewer command per line on stdin (see docs/SESSION.md)")
-    p.add_argument("inputs", type=Path, nargs="*", help=".ent files, a project manifest, or a .vproof for audit")
+    p.add_argument("inputs", type=Path, nargs="*",
+                   help=".ent files, a project manifest, or a .vproof for audit. "
+                        "Project inputs refuse final symlinks. Single-file audit follows them.")
     p.add_argument("--expect", help="independent goal, challenge name or project root selection")
-    p.add_argument("--reuse", type=Path, help="propose projection recipes from a previous project packet")
+    p.add_argument("--reuse", type=Path, help="propose recipes from a regular project packet (no symlink)")
     p.add_argument("--prepared", type=Path, help="trusted analysis installation for analyze only")
     p.add_argument("--artifact", type=Path, help="bind exact Wasm bytes (required for invocation and sampling outside audit)")
     p.add_argument("--source", type=Path, help="audit against an independently supplied source or project")
@@ -188,14 +190,9 @@ def render(r: dict, explain: bool) -> str:
 FAILURES = (ReviewError, OSError, ValueError, RuntimeError, KeyError, subprocess.TimeoutExpired)
 
 
-def refusal(exc, review, mode, goal, files):
+def failure_report(exc, review, mode, goal, files):
     code = 1 if isinstance(exc, ReviewError) else 3
-    if files is not None:
-        return files.refusal(review, goal, mode, code, str(exc))
-    report = dict(status=STATUSES[code], approved=False, code=code, mode=mode, reason=str(exc))
-    if goal is not None:
-        report.update(goal_sha256=goal.identity, target=goal.target)
-    return report
+    return refusal(review, goal, mode, code, str(exc), files.hashes() if files is not None else {})
 
 
 def session_command(line):
@@ -235,14 +232,16 @@ def serve(args, review):
                 command = session_command(line)
                 if command.command == "project":
                     import projects
+                    files = projects.Capture()
+                    files.read(command)
                     check_destination(command.bundle)
-                    report, work, build = projects.execute(command, review, session)
+                    report, work, build = projects.execute(command, review, files, session)
                 else:
                     goal = Goal.select(review, command.expect)
                     files = files_for(command)
                     (report,), build = execute(command, review, goal, files, session)
             except FAILURES as exc:
-                report = refusal(exc, review, command.command if command else "session", goal, files)
+                report = failure_report(exc, review, command.command if command else "session", goal, files)
             codes.add(report["code"])
             if args.json:
                 reply = dict(sequence=number, build=build, closed=session.closed, report=report)
@@ -274,8 +273,10 @@ def main():
             return serve(args, review)
         if args.command in ("project", "audit-project"):
             import projects
+            files = projects.Capture()
+            files.read(args)
             check_destination(args.bundle)
-            report, work, _ = projects.execute(args, review)
+            report, work, _ = projects.execute(args, review, files)
             print(json.dumps(dict(report, work=work), sort_keys=True) if args.json
                   else projects.render(report, work))
             return report["code"]
@@ -298,7 +299,7 @@ def main():
         codes = {report["code"] for report in reports}
         return next(code for code in (3, 1, 2, 0) if code in codes)
     except FAILURES as exc:
-        failure = refusal(exc, review, args.command, goal, files)
+        failure = failure_report(exc, review, args.command, goal, files)
         code = failure["code"]
         if args.json:
             print(json.dumps(failure))

@@ -11,6 +11,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import stat
 import subprocess
 import sys
 import tempfile
@@ -51,14 +52,29 @@ def inspect_source(label: str, data: bytes, expected: str) -> bytes:
     return data
 
 
-def bounded_read(path: Path, kind: str, limit: int) -> bytes:
-    if not path.is_file():
-        raise ValueError(f"expected a regular {kind} file")
-    with path.open("rb") as stream:
-        data = stream.read(limit + 1)
+def regular_bytes(path: Path | str, limit: int, *, parent: int | None = None,
+                  nofollow: bool = False, kind: str = "") -> bytes:
+    """Read and bound the same open file description that we checked."""
+    description = f"{kind} " if kind else ""
+    flags = os.O_RDONLY | os.O_NONBLOCK | (os.O_NOFOLLOW if nofollow else 0)
+    fd = os.open(path, flags, dir_fd=parent)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError(f"expected a regular {description}file")
+        with os.fdopen(fd, "rb", closefd=False) as stream:
+            data = stream.read(limit + 1)
+    finally:
+        os.close(fd)
     if len(data) > limit:
-        raise ValueError(f"{kind} exceeds {limit} bytes")
+        raise ValueError(f"{description}exceeds {limit} bytes")
     return data
+
+
+def bounded_read(path: Path, kind: str, limit: int) -> bytes:
+    try:
+        return regular_bytes(path, limit, kind=kind)
+    except (FileNotFoundError, NotADirectoryError) as exc:
+        raise ValueError(f"expected a regular {kind} file") from exc
 
 
 def imports(data: bytes) -> list[str]:

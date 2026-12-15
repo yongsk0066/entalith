@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from contextlib import contextmanager
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 
@@ -44,6 +45,17 @@ scope = "The number four fits in a nibble."
 small = "Spare.nibble"
 """,
     }
+    # Additional controls distinguish the statement, the proof constructor
+    # and a build-only change unrelated to the selected computation.
+    for label, file, note in (("editor", "tools/frontend.py", b"\n# editor-only change\n"),
+                              ("inference", "language/Infer.lean", b"\n-- inference-only change\n")):
+        yield label, {file: sources[file] + note}
+    # The readable goals, theorem names and dependency inventories are
+    # unchanged. Shift each branch in both the subject and its witness
+    # after decoding. This intentionally bad translation still type-checks.
+    file = "language/Terms.lean"
+    shifted = change(sources[file].decode(), "mkRawNatLit s.branch", "mkRawNatLit (s.branch + 1)")
+    yield "translated", {file: change(shifted, "mkRawNatLit w.branch", "mkRawNatLit (w.branch + 1)").encode()}
     # Equivalent project driver, new approved identity. Must invalidate
     # the automatic proposals even though every statement is the same.
     yield "selected", {
@@ -111,6 +123,21 @@ conclude fits;
         return dict(driver=codes, registered=[r["code"] for r in reports])
 
 
+def refuse_translation(ws):
+    """The shifted source and witness agree with each other. Require the
+    independent inverse proofs to catch the drift at all three interfaces."""
+    script = ws.work / "Readback.lean"
+    script.write_bytes((HERE / script.name).read_bytes())
+    run = subprocess.run([ws.lean, "-DautoImplicit=false", "-DwarningAsError=true", script.name],
+                         cwd=ws.work, env=ws.env, capture_output=True, timeout=180)
+    output = (run.stdout + run.stderr).decode()
+    require(run.returncode == 1 and output.count("error:") == 3 and
+            output.count("is not definitionally equal to target") == 3, output[:1500])
+    for key in ("Terms.goal", "Terms.raw", "Terms.projection"):
+        require(key in output, key)
+    return 3
+
+
 def compare(label, current, item, previous, initial):
     prior = Submission(item.selected, item.project, previous)
     refused(packet.for_audit, "different review", previous, current, item.selected, None)
@@ -128,7 +155,7 @@ def compare(label, current, item, previous, initial):
         fresh, _, independent = issue(ws, item, share=False)
         require(canonical(report) == canonical(fresh) and data == independent, label)
         require(report["review_sha256"] != initial["review_sha256"], label)
-        unaffected = label in ("unselected", "addition")
+        unaffected = label in ("unselected", "addition", "editor")
         require((report["environment"] == initial["environment"]) == unaffected, label)
         require(work["recipes"] == (["Board.reading", "Pulse.tick"] if unaffected else []), work)
         require(changed(work) == ("" if unaffected else "BASP"), work)
@@ -143,9 +170,22 @@ def compare(label, current, item, previous, initial):
         require(canonical(retry) == canonical(fresh) and reissued == independent, label)
         first = report["modules"][0]["report"]
         expected = initial["modules"][0]["report"]
+        failures = refuse_translation(ws) if label == "translated" else 0
         if label == "selected":
             require(report["environment"]["driver"] == "language.OtherMain", label)
-        if unaffected or label in ("reversed", "selected"):
+        if unaffected or label in ("reversed", "selected", "inference", "translated"):
+            statement = label in ("reversed", "translated")
+            reason = "same" if unaffected else ("statement" if statement else "derivation")
+            for before, after in zip(initial["modules"], report["modules"], strict=True):
+                require(before["target"] == after["target"], label)
+                require(before["report"]["goal"] == after["report"]["goal"], label)
+                require((before["type_sha256"] != after["type_sha256"]) == (label == "translated"), label)
+                require((before["statement_sha256"] != after["statement_sha256"]) == statement, label)
+                if label == "translated":
+                    a, b = (m["report"]["derivation"] for m in (before, after))
+                    require(all(x["type_sha256"] != y["type_sha256"] for x, y in zip(a, b, strict=True)),
+                            "missed changed proof type")
+            require(list(work["changes"].values()) == [reason] * 4, work)
             require(data and data != previous and codes(report) == "0000", label)
             require(first["dependencies"] == expected["dependencies"] and
                     first["statement"] == expected["statement"] and first["axioms"] == expected["axioms"], label)
@@ -161,10 +201,14 @@ def compare(label, current, item, previous, initial):
                 require(path[-1] == "Quot.sound", path)
         else:
             raise AssertionError(label)
-    return dict(codes=codes(report), changed=changed(work), recipes=work["recipes"],
+    return dict(codes=codes(report), changed=changed(work), classifications=work["changes"],
+                translation_proofs_refused=failures, recipes=work["recipes"],
                 reason=report.get("reason"), path=first.get("path"),
                 forced_proposals=forced["recipes"], forced_codes=codes(retry),
-                same_dependencies=first["dependencies"] == expected["dependencies"])
+                same_dependencies=first["dependencies"] == expected["dependencies"],
+                same_root_types=(all(old["type_sha256"] == new["type_sha256"]
+                                     for old, new in zip(initial["modules"], report["modules"], strict=True))
+                                 if data else None))
 
 
 def matrix():

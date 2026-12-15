@@ -20,6 +20,8 @@ The driver uses an installed Lean 4.36.0 with revision `611c117bfaf7b7ae1cfcf246
 
 After selecting the goal and reading all submitted files, a launcher refusal includes `source_sha256` for one supplied source, `sources_sha256` in argument order for a batch, `artifact_sha256` for a supplied image and `bundle_sha256` for an audit input. The digests identify the bytes received, even if a packet is malformed or the image fails comparison. Such a refusal has no `inputs_sha256`, `matched_image` or checked prefix. A file read failure can occur before this capture is complete.
 
+A launcher refusal reports the policy, Lean revision and `review_sha256` once it has a valid review. A [project](PROJECTS.md) adds `selection_sha256` after reading the independent roots. An external source capture adds `manifest_sha256` after reading the manifest and `sources_sha256` after reading all module bytes. `project_sha256` binds a decoded project to its exact manifest and sources. An incoming audit packet or proposal can add `bundle_sha256` or `reuse_sha256` as soon as its bytes are available. The launcher never reopens a file to reconstruct a digest. Treat the reason string as an explanation for people. Match the status, identifiers, command and approval field in automation.
+
 An audit reconstructs the same proof inputs as verification. The command, bundle identity and any additional local comparisons are separate. A digest is an identifier. Approval requires fresh replay. Version 1 bundles still require an exact review match. Use the original approved installation to audit older packets, or verify the source again under this review and issue a new bundle.
 
 For successive edits, [start a review session](SESSION.md). Each line selects its own source, mode, independent goal and optional image. A session can issue a packet, and a new process always performs `audit`. The build inventory and command sequence stay outside the canonical receipt.
@@ -28,7 +30,7 @@ For [projects](PROJECTS.md#hand-off-a-project), the independent input is an orde
 
 ### Upgrade from 0.6
 
-Keep the approved 0.6 installation for its packets. Version 0.7 has a [new review](VALIDATION.md#compare-with-06), a separate observation entry point and a new project format. It retains the meaning of the earlier single-file goals, policies and `entalith.proof/1` packets. Review each independent goal again, run `verify` with the intended source and any image, then `audit` the new packet. Prepare a new analyzer directory for the matching clients.
+Keep the approved 0.6 installation for its packets. Version 0.7 has a [new review](VALIDATION.md#compare-with-06), a separate observation entry point and a new project format. It retains the meaning of the earlier single-file goals, policies and `entalith.proof/1` packets. Review each independent goal again, run `verify` with the intended source and any image, then `audit` the new packet. Prepare a new analyzer directory for the matching clients. [Reproduce six migrations](VALIDATION.md#reproduce-six-migrations) to see which fields change.
 
 Choose a [root list](PROJECTS.md#choose-the-files) before combining files. Approve each question and the module order. Issue a new `entalith.proof/2` packet with `project` and check it with `audit-project`. A format-1 packet cannot stand in for an exported lemma. A previous project can suggest a calculation through `--reuse`. It cannot attest to the new decision.
 

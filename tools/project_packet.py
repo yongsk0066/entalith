@@ -9,18 +9,29 @@ FORMAT = "entalith.proof/2"
 LIMIT = 8_388_608
 
 
+# The reviewed, transitive Python imports of tools/projects.py. The layer
+# test derives these from source. Acquisition, editor and session lifetimes
+# are separate from comparing a derivation or proposing a calculation.
+HOST = frozenset(f"tools/{m}.py" for m in (
+    "projects", "project_files", "project_packet", "project_report", "evidence", "goals",
+    "profiles", "replay",
+))
+
+
 def dependencies(review: Review, selection: Selection) -> dict:
     """Conservative build slice for a recipe candidate. Never replaces the full lock."""
     profile = review.profiles.select(selection.profile, OBSERVATION)
     driver = profile.driver(project=True)
     files = {str(module_file(m)) for m in review.resolve(driver, profile.library)}
-    files.update(k for k in review.sources if k.endswith(".py") or k.startswith("bin/"))
+    files.update(HOST)
     # A project cannot select a registered challenge. The complete catalogue
     # still participates in Review.load and every decision and audit.
     files.add("lean-toolchain")
-    return dict(profile=profile.name, driver=driver, library=profile.library,
-                schema=profile.schema, goal=profile.goal,
-                policy=POLICY, lean=review.lock["lean_commit"],
+    library = {name: digest(data) for name, data in review.resolve(profile.library).items()}
+    interpretation = dict(profile=profile.name, library=profile.library, schema=profile.schema,
+                          goal=profile.goal, lean=review.lock["lean_commit"])
+    meaning = digest(canonical(dict(interpretation, definitions=library)))
+    return dict(interpretation, driver=driver, policy=POLICY, interpretation_sha256=meaning,
                 files={k: digest(review.sources[k]) for k in sorted(files)})
 
 

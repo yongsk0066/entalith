@@ -13,6 +13,19 @@ BUNDLE_LIMIT = 2_097_152
 STATUSES = ("ACCEPTED", "REJECTED", "OPEN", "INVALID")
 
 
+def refusal(review: Review | None, goal: Goal | None, mode: str, code: int, reason: str,
+            hashes: dict) -> dict:
+    """Identify captured inputs without claiming replay or a checked prefix."""
+    if code not in (1, 3) or type(reason) is not str:
+        raise ReviewError("invalid launcher refusal")
+    report = dict(hashes, status=STATUSES[code], code=code, approved=False, mode=mode, reason=reason)
+    if review is not None:
+        report.update(review_sha256=review.identity, lean=review.lock["lean_commit"], policy=POLICY)
+    if goal is not None:
+        report.update(target=goal.target, goal_sha256=goal.identity)
+    return report
+
+
 @dataclass(frozen=True, slots=True)
 class SuppliedFiles:
     """Exact caller-supplied bytes, before decoding or opening a packet."""
@@ -40,12 +53,7 @@ class SuppliedFiles:
         return result
 
     def refusal(self, review: Review, goal: Goal, mode: str, code: int, reason: str) -> dict:
-        """A launcher error has no proof prefix or comparison result."""
-        if code not in (1, 3) or type(reason) is not str:
-            raise ReviewError("invalid launcher refusal")
-        return dict(self.hashes(), status=STATUSES[code], code=code, approved=False,
-                    mode=mode, reason=reason, target=goal.target, goal_sha256=goal.identity,
-                    review_sha256=review.identity, lean=review.lock["lean_commit"], policy=POLICY)
+        return refusal(review, goal, mode, code, reason, self.hashes())
 
 
 @dataclass(frozen=True)

@@ -80,10 +80,18 @@ private def readMap (rows : Array Row) (context : Span) (kind : String)
 private def group (rows : Array Row) (kind : String) : Array Row × Array Row :=
   rows.toList.span (fun r => r.words.head? == some kind) |>.map List.toArray List.toArray
 
-private def readBranch (b : Block) (epoch width : Nat) : Checked Alternative := do
+/-- Use the contract's epoch for a family of observations. An independent
+    projection in a group has its own explicit epoch. -/
+def readBranchSource (b : Block) (common : Option Nat) :
+    Checked (String × Observation.Source × Array Row) := do
   let h := b.header
-  let ["branch", name, "id", label, "inputs", count, "{"] := h.words |
+  let "branch" :: name :: "id" :: label :: "inputs" :: count :: tail := h.words |
     invalid h.span "expected branch name id number inputs width {"
+  let epoch ← match common, tail with
+    | some n, ["{"] => pure n
+    | some _, _ => invalid h.span "expected branch name id number inputs width {"
+    | none, ["at", stamp, "{"] => natural (h.pos 7) stamp 4294967295
+    | none, _ => invalid h.span "expected branch name id number inputs width at epoch {"
   let key ← natural (h.pos 3) label 4294967295
   let inputs ← natural (h.pos 5) count 32
   if inputs == 0 then invalid (h.pos 5) "an input needs at least one bit"
@@ -91,10 +99,15 @@ private def readBranch (b : Block) (epoch width : Nat) : Checked Alternative := 
   let (project, view) := group rest "project"
   let a ← readMap eqs h.span "equation" inputs
   let f ← readMap project h.span "project" inputs
-  let g ← readMap view h.span "observe" f.rows.length
+  return (name, ⟨epoch, key, inputs, a.rows, a.offset, f⟩, view)
+
+private def readBranch (b : Block) (epoch width : Nat) : Checked Alternative := do
+  let h := b.header
+  let (name, source, view) ← readBranchSource b (some epoch)
+  let g ← readMap view h.span "observe" source.project.rows.length
   unless g.rows.length == width do
     invalid h.span s!"contract requires {width} observed bits, received {g.rows.length}"
-  return ⟨name, b, ⟨⟨epoch, key, inputs, a.rows, a.offset, f⟩, g⟩⟩
+  return ⟨name, b, ⟨source, g⟩⟩
 
 private def readCertificate (b : Block) (subjects : Array Alternative) (target : Nat) :
     Checked Certificate := do
@@ -138,8 +151,12 @@ private def readCertificate (b : Block) (subjects : Array Alternative) (target :
   let ev := if verb == "gives" then Evidence.projection answer w else .observation answer w
   return ⟨name, b, alt, ev⟩
 
+def Document.projectionGroup (doc : Document) : Bool :=
+  doc.contract.words matches ["contract", _, "=", "projections", ";"]
+
 def readModel (doc : Document) : Checked Model := do
   let c := doc.contract
+  if doc.projectionGroup then invalid (c.pos 3) "projection groups need the project context, use entalith project"
   let ["contract", _, "=", "unique", "bits", output, "at", stamp, ";"] := c.words |
     invalid c.span "expected contract name = unique bits value at epoch;"
   let epoch ← natural (c.pos 7) stamp 4294967295

@@ -1,9 +1,9 @@
 module Fields;
 import affine;
-contract flagsTogether = unique bits 10 at 1;
+contract flagsTogether = projections;
 
 -- Two payload bytes, low bits first. The last bit selects A (0) or B (1).
-branch record id 1 inputs 17 {
+branch record id 1 inputs 17 at 1 {
   equation 10001011001000001 = 0;
   equation 01000101100100000 = 1;
   equation 00100010110010000 = 0;
@@ -22,11 +22,6 @@ branch record id 1 inputs 17 {
   equation 00110001001100011 = 1;
   project 00000001000000000 xor 0;
   project 00001000000000000 xor 0;
-  observe 10 xor 0;
-  observe 01 xor 0;
 }
 
 claim flags using infer(record);
-bridge right using observe(flags);
-compose result using agree(right);
-conclude result;

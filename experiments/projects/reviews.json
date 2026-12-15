@@ -5,6 +5,12 @@
     },
     "addition": {
       "changed": "",
+      "classifications": {
+        "Alarm": "same",
+        "Board": "same",
+        "Pulse": "same",
+        "Service": "same"
+      },
       "codes": "0000",
       "controls": {
         "driver": [
@@ -27,10 +33,18 @@
         "Board.reading",
         "Pulse.tick"
       ],
-      "same_dependencies": true
+      "same_dependencies": true,
+      "same_root_types": true,
+      "translation_proofs_refused": 0
     },
     "axiom": {
       "changed": "BASP",
+      "classifications": {
+        "Alarm": "unproved",
+        "Board": "unproved",
+        "Pulse": "unproved",
+        "Service": "unproved"
+      },
       "codes": "1111",
       "forced_codes": "1111",
       "forced_proposals": [
@@ -44,10 +58,18 @@
       ],
       "reason": "unapproved axioms: #[Entalith.Observation.hidden]",
       "recipes": [],
-      "same_dependencies": false
+      "same_dependencies": false,
+      "same_root_types": null,
+      "translation_proofs_refused": 0
     },
     "changed": {
       "changed": "BASP",
+      "classifications": {
+        "Alarm": "unproved",
+        "Board": "unproved",
+        "Pulse": "unproved",
+        "Service": "unproved"
+      },
       "codes": "1111",
       "forced_codes": "1111",
       "forced_proposals": [
@@ -57,10 +79,63 @@
       "path": null,
       "reason": "certificate reading fails the witness, row combination or output check",
       "recipes": [],
-      "same_dependencies": true
+      "same_dependencies": true,
+      "same_root_types": null,
+      "translation_proofs_refused": 0
+    },
+    "editor": {
+      "changed": "",
+      "classifications": {
+        "Alarm": "same",
+        "Board": "same",
+        "Pulse": "same",
+        "Service": "same"
+      },
+      "codes": "0000",
+      "forced_codes": "0000",
+      "forced_proposals": [
+        "Board.reading",
+        "Pulse.tick"
+      ],
+      "path": null,
+      "reason": null,
+      "recipes": [
+        "Board.reading",
+        "Pulse.tick"
+      ],
+      "same_dependencies": true,
+      "same_root_types": true,
+      "translation_proofs_refused": 0
+    },
+    "inference": {
+      "changed": "BASP",
+      "classifications": {
+        "Alarm": "derivation",
+        "Board": "derivation",
+        "Pulse": "derivation",
+        "Service": "derivation"
+      },
+      "codes": "0000",
+      "forced_codes": "0000",
+      "forced_proposals": [
+        "Board.reading",
+        "Pulse.tick"
+      ],
+      "path": null,
+      "reason": null,
+      "recipes": [],
+      "same_dependencies": true,
+      "same_root_types": true,
+      "translation_proofs_refused": 0
     },
     "reversed": {
       "changed": "BASP",
+      "classifications": {
+        "Alarm": "statement",
+        "Board": "statement",
+        "Pulse": "statement",
+        "Service": "statement"
+      },
       "codes": "0000",
       "forced_codes": "0000",
       "forced_proposals": [
@@ -70,10 +145,18 @@
       "path": null,
       "reason": null,
       "recipes": [],
-      "same_dependencies": true
+      "same_dependencies": true,
+      "same_root_types": true,
+      "translation_proofs_refused": 0
     },
     "selected": {
       "changed": "BASP",
+      "classifications": {
+        "Alarm": "derivation",
+        "Board": "derivation",
+        "Pulse": "derivation",
+        "Service": "derivation"
+      },
       "codes": "0000",
       "forced_codes": "0000",
       "forced_proposals": [
@@ -83,13 +166,21 @@
       "path": null,
       "reason": null,
       "recipes": [],
-      "same_dependencies": true
+      "same_dependencies": true,
+      "same_root_types": true,
+      "translation_proofs_refused": 0
     },
     "skew": {
       "refused": "different compiler"
     },
     "strict": {
       "changed": "BASP",
+      "classifications": {
+        "Alarm": "unproved",
+        "Board": "unproved",
+        "Pulse": "unproved",
+        "Service": "unproved"
+      },
       "codes": "1111",
       "forced_codes": "1111",
       "forced_proposals": [
@@ -103,10 +194,39 @@
       ],
       "reason": "unapproved axioms: #[Quot.sound]",
       "recipes": [],
-      "same_dependencies": true
+      "same_dependencies": true,
+      "same_root_types": null,
+      "translation_proofs_refused": 0
+    },
+    "translated": {
+      "changed": "BASP",
+      "classifications": {
+        "Alarm": "statement",
+        "Board": "statement",
+        "Pulse": "statement",
+        "Service": "statement"
+      },
+      "codes": "0000",
+      "forced_codes": "0000",
+      "forced_proposals": [
+        "Board.reading",
+        "Pulse.tick"
+      ],
+      "path": null,
+      "reason": null,
+      "recipes": [],
+      "same_dependencies": true,
+      "same_root_types": false,
+      "translation_proofs_refused": 3
     },
     "unselected": {
       "changed": "",
+      "classifications": {
+        "Alarm": "same",
+        "Board": "same",
+        "Pulse": "same",
+        "Service": "same"
+      },
       "codes": "0000",
       "forced_codes": "0000",
       "forced_proposals": [
@@ -119,9 +239,11 @@
         "Board.reading",
         "Pulse.tick"
       ],
-      "same_dependencies": true
+      "same_dependencies": true,
+      "same_root_types": true,
+      "translation_proofs_refused": 0
     }
   },
-  "old_packets_refused": 9,
-  "review": "ad26ce5e65a74928b27f358ef719f4039ada8e50e2c097b4bc3bb38cd397eec6"
+  "old_packets_refused": 12,
+  "review": "76d4b9ea9ade9154ed36d14ae4ea0305545da815b5cd2a75cf14d3781525c6fd"
 }

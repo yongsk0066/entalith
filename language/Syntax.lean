@@ -24,7 +24,7 @@ def blockProfiles : List (String × String) :=
 def blockForm (word : String) : Bool :=
   (blockProfiles.lookup word).isSome
 
-private def projectInputs : String → List String
+private def claimInputs : String → List String
   | "infer" => ["branch"]
   | "borrow" => ["provider", "export", "branch"]
   | _ => []
@@ -32,7 +32,7 @@ private def projectInputs : String → List String
 /-- The proof reader and navigation index agree on non-premise arguments. -/
 def dataRole : String → String → Nat → Option String
   | "affine", "factor", _ | "affine", "contradiction", _ => some "certificate"
-  | "affine", rule, slot => (projectInputs rule)[slot]?
+  | "affine", rule, slot => (claimInputs rule)[slot]?
   | "wasm", "execute", _ => some "trace"
   | "sampling", "calibrate", _ => some "candidates"
   | "sampling", "dispatch", _ => some "schedule"
@@ -56,10 +56,11 @@ structure Line where
   args : List String
   origin : Origin
 
-def Line.projectClaim (l : Line) : Bool :=
-  l.form == "claim" && !(projectInputs l.rule).isEmpty
+def Line.suppliedClaim (l : Line) : Bool :=
+  l.form == "claim" && !(claimInputs l.rule).isEmpty
 
 structure Document where
+  moduleRow : Row
   name : String
   profile : Profile
   header : Row
@@ -69,6 +70,7 @@ structure Document where
   conclusion : Option Row
 
 def Document.row (d : Document) (line : Nat) : Row := Id.run do
+  if line == d.moduleRow.span.line then return d.moduleRow
   if line == d.header.span.line then return d.header
   for b in d.blocks do
     if b.header.span.line == line then return b.header
@@ -152,7 +154,7 @@ def parseRows (rows : Array Row) : Checked Document := do
         steps := steps.push l
     | _ => invalid r.span "unexpected record"
   if let some b := current then invalid b.header.span "unclosed declaration"
-  return ⟨name, profile, h, contract, blocks, steps, conclusion⟩
+  return ⟨m, name, profile, h, contract, blocks, steps, conclusion⟩
 
 def parseDocument (text : String) : Checked Document := tokenize text >>= parseRows
 

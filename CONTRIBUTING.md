@@ -74,7 +74,7 @@ python3 -B .github/scripts/test_check_docs.py
 python3 .github/scripts/check_docs.py
 ```
 
-The checker reads the Git index. Use Python 3.11 or later. It checks inline links, unique simple heading anchors, fenced blocks, pipe table widths and selected publication hazards. It also compares the staged review inputs with their digests and the lock summary in the current validation record. It cannot approve a mathematical argument, detect all sensitive content or test remote links. Use relative inline links to tracked files and simple headings for anchors. Review rendered tables and formulas in the target viewer.
+The checker reads the Git index. Use Python 3.11 or later. It checks inline links, unique simple heading anchors, fenced blocks, pipe table widths, roadmap IDs in the current evidence table and selected publication hazards. It also compares the staged review inputs with their digests and the lock summary in the current validation record. It cannot approve a mathematical argument, detect all sensitive content or test remote links. Use relative inline links to tracked files and simple headings for anchors. Review rendered tables and formulas in the target viewer.
 
 Report which checks you ran and list any skipped cases. Review changes to a verifier, a locked statement or its acceptance policy separately from a proposed proof.
 

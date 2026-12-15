@@ -44,11 +44,13 @@ def goal (g : Expectation) : Judgment :=
   ⟨name, mkApp (mkAppN (mkConst observationContract) (parameters g))
     (list ``Branch (g.branches.map branch))⟩
 
-def raw (c : Certificate) (value : Nat) : Judgment :=
-  let s := c.subject.branch.source
+private def projectionType (name : String) (s : Observation.Source) (value : Nat) : Judgment :=
   let word := output s.project.rows.length value
-  ⟨s!"Raw {c.subject.name} = {word} at {s.epoch}",
+  ⟨s!"Raw {name} = {word} at {s.epoch}",
    mkApp2 (mkConst ``Observation.Raw) (subject s) (mkRawNatLit value)⟩
+
+def raw (c : Certificate) (value : Nat) : Judgment :=
+  projectionType c.subject.name c.subject.branch.source value
 
 private def aligned (g : Expectation) (a : Alternative) : Judgment :=
   ⟨s!"Aligned {a.name} = {output g.width g.answer} at {g.epoch}",
@@ -61,28 +63,32 @@ private def vacant (g : Expectation) (a : Alternative) : Judgment :=
 
 /-- All primitive certificate forms instantiate a fixed theorem whose
     last argument is a checked equality to true. -/
-private def checked (c : Certificate) (rule test : Name) (params : Array Expr)
+private def checked (line : Nat) (rule test : Name) (params : Array Expr)
     (result : Judgment) (failure : String) : Application :=
   { name := rule
     premises := []
     conclusion := result
     cost := params.size + 2
-    conditions := #[⟨c.block.header.span.line, failure, mkAppN (mkConst test) params, .denied⟩]
+    conditions := #[⟨line, failure, mkAppN (mkConst test) params, .denied⟩]
     build := fun _ => mkApp (mkAppN (mkConst rule) params) reflTrue }
+
+def projection (line : Nat) (label name : String) (s : Observation.Source)
+    (value : Nat) (w : Witness) : Application :=
+  checked line ``Observation.certified ``Observation.accepts
+    #[subject s, mkRawNatLit value, evidence w] (projectionType name s value)
+    s!"certificate {label} fails the witness, row combination or output check"
 
 def claim (g : Expectation) (c : Certificate) : Application :=
   let b := c.subject.branch
   match c.evidence with
   | .projection value w =>
-    checked c ``Observation.certified ``Observation.accepts
-      #[subject b.source, mkRawNatLit value, evidence w] (raw c value)
-      s!"certificate {c.name} fails the witness, row combination or output check"
+    projection c.block.header.span.line c.name c.subject.name b.source value w
   | .observation _ w =>
-    checked c ``Observation.certifiedView ``Observation.acceptsView
+    checked c.block.header.span.line ``Observation.certifiedView ``Observation.acceptsView
       (parameters g ++ #[branch b, evidence w]) (aligned g c.subject)
       s!"certificate {c.name} fails the observation check"
   | .contradiction epoch rows =>
-    checked c ``Observation.refuted ``Observation.refutes
+    checked c.block.header.span.line ``Observation.refuted ``Observation.refutes
       #[mkRawNatLit g.epoch, mkRawNatLit g.width, branch b, mkRawNatLit epoch, mkRawNatLit rows]
       (vacant g c.subject) s!"certificate {c.name} fails the contradiction check"
 

@@ -213,10 +213,17 @@ class Protocol(unittest.TestCase):
         self.assertEqual(self.query("definition", 12, 43)["range"]["start"],
                          {"line": 4, "character": 7})
         self.assertEqual([x["label"] for x in self.query("completion", 12, 43)], ["pair"])
-        self.change(contract("board/Board"))
-        problem, = self.errors()
-        self.assertIn("infer needs the project context", problem["message"])
+        board = contract("board/Board")
+        self.change(board)
+        self.assertEqual(self.errors(), [])
         self.assertEqual(self.query("definition", 13, 28)["range"]["start"]["line"], 4)
+        hover = self.query("hover", 13, 8)["contents"]["value"]
+        self.assertIn("Raw pair = 11 at 42", hover)
+        self.assertIn("Analysis only", hover)
+        self.change(board.replace("project 1111", "project 1110"))
+        problem, = self.errors()
+        self.assertIn("projection row 0 is not determined", problem["message"])
+        self.assertEqual(problem["range"]["start"], {"line": 13, "character": 26})
 
     def test_recovery_and_roles(self):
         self.open(contract("repeat"))
@@ -552,8 +559,10 @@ class Lifetime(unittest.TestCase):
             report = asyncio.run(runner.run(invalid)).report
             self.assertEqual(report["code"], 3)
             self.assertNotIn("goal_sha256", report)
-            with self.assertRaises(ReviewError):
-                runner.compare(invalid, dict(report, reason="different"))
+            self.assertEqual(report["review_sha256"], review.identity)
+            for field in ("reason", "review_sha256", "lean", "policy", "goal_sha256"):
+                with self.subTest(field=field), self.assertRaises(ReviewError):
+                    runner.compare(invalid, dict(report, **{field: "different"}))
 
     def test_external_inputs_and_policy(self):
         review = Review.load()

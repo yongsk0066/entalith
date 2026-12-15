@@ -1,7 +1,8 @@
-import language.Project
+import language.ProjectionGroup
 import language.ObservationGoal
 
 open Lean Entalith.Audit Entalith.Language
+open Entalith.Language.Infer
 open Entalith.Language.Project
 
 private structure Root where
@@ -23,14 +24,36 @@ private structure Request where
   intern : Bool
   deriving FromJson, ToJson
 
+/-- Record the exact ground expressions consumed by this profile. A name and
+    an inventory of dependencies alone cannot detect a changed translation.
+    The host hashes this data for comparison. No proof is built from it. -/
+private def formula : Expr → Except String Json
+  | .lit (.natVal n) => pure (toJson n)
+  | .app f x => do return .arr #[← formula f, ← formula x]
+  | .const n levels => do
+    -- In a constant pair the first element is a string. A term is
+    -- always a number or an array, so application pairs are disjoint.
+    let name := n.toString
+    unless name.toName == n && levels.all (· == .zero) do
+      throw "unsupported observation constant or universe"
+    return .arr #[toJson name, toJson levels.length]
+  | _ => throw "expected an observation proposition built from ground applications"
+
+private def formulas (linked : Linked) : Except String Json := do
+  let steps ← linked.assembly.steps.mapM fun p => do
+    return Json.arr #[toJson p.step.label, ← formula p.app.conclusion.type]
+  return .arr #[← formula linked.goal.type, .arr steps]
+
 private structure Answer where
   report : Json
-  facts : Array Fact := #[]
+  accepted : Option CheckedModule := none
+  types : Json := .null
+  offers : Array Suggestion := #[]
   edges : Array Json := #[]
   recipes : Array Suggestion := #[]
   reused : Array String := #[]
 
-private def checkFile (verifier : GraphVerifier) (earlier : Array Entry)
+private def checkFile (verifier : GraphVerifier) (earlier : ModuleTable Recipe)
     (file : FileInput) (expected : Option Expectation) : IO Answer := do
   match parseDocument file.plan with
   | .error e => return {report := diagnostic e}
@@ -38,38 +61,46 @@ private def checkFile (verifier : GraphVerifier) (earlier : Array Entry)
     let edges := doc.steps.filterMap fun l => (edge? l).map fun e =>
       (toJson e).setObjVal! "span" (location l.source.span)
     if doc.name != file.moduleName then
-      return {edges, report := issueReport ⟨.denied, 1, s!"expected module {file.moduleName}"⟩}
+      return {edges, report := diagnostic ⟨.denied, doc.moduleRow.pos 1,
+        s!"expected module {file.moduleName}"⟩ (some doc)}
     if let some r := file.root then
       if doc.contract.words[1]? != some r.contractName then
         return {edges, report := diagnostic ⟨.denied, doc.contract.pos 1,
           s!"expected contract {r.contractName}"⟩ (some doc)}
-    match link doc expected earlier file.exports file.proposals with
-    | .error e => return {edges, report := diagnostic e (some doc)}
+    match linkFile doc expected earlier file.exports file.proposals with
+    | .error e =>
+      let report := diagnostic e.issue (some doc)
+      let report := match e.blocked with
+        | some label => report.setObjVal! "blocked_import" (toJson label)
+        | none => report
+      return {edges, report}
     | .ok linked =>
-      let p := linked.plan
-      let goal := Terms.goal (expected.getD p.model.target)
-      let checked ← verifier.check goal p.assembly
-      let report := ((p.annotate false checked).setObjVal! "goal"
-        (toJson goal.label)).setObjVal! "contract" (toJson doc.contract.words[1]?)
-      let ok := (report.getObjVal? "code").toOption == some (toJson 0)
-      return {edges, report, facts := if ok then linked.exports else #[],
-              recipes := linked.inputs.recipes, reused := linked.inputs.reused}
+      let verdict ← verifier.check linked.goal linked.assembly
+      let report := ((linked.annotate verdict.report).setObjVal! "goal"
+        (toJson linked.goal.label)).setObjVal! "contract" (toJson doc.contract.words[1]?)
+      let types ← if verdict.accepted.isSome then IO.ofExcept (formulas linked) else pure Json.null
+      return {edges, report, types, accepted := verdict.accepted, offers := linked.offers,
+              recipes := linked.recipes, reused := linked.reused}
 
 private def evaluate (env : Environment) (req : Request) : IO Json := do
   let verifier ← graphVerifier env req.share req.intern
-  let mut prior := #[]
+  let mut prior : ModuleTable Recipe := .empty
   let mut results := #[]
   let mut hits := #[]
   for file in req.files do
     let selected ← file.root.mapM fun root => IO.ofExcept (RawGoal.read root.raw.toUTF8)
     let target := selected.map Prod.snd
     let result ← checkFile verifier prior file target
-    prior := prior.push (⟨file.moduleName, result.facts⟩ : Entry)
+    -- Source diagnostics come before replay. A disagreement between the
+    -- approved reader, linker and checked labels invalidates this run.
+    let (next, facts) ← IO.ofExcept <| prior.add file.moduleName result.accepted
+      (result.offers.map fun o => (o.label, o.recipe))
+    prior := next
     results := results.push (Json.mkObj [
       ("name", toJson file.moduleName), ("canonical", toJson (selected.map Prod.fst)),
       ("target", toJson target), ("edges", Json.arr result.edges),
-      ("exports", Json.arr (result.facts.map Fact.record)), ("recipes", toJson result.recipes),
-      ("report", result.report)])
+      ("exports", Json.arr (facts.map record)), ("recipes", toJson result.recipes),
+      ("types", result.types), ("report", result.report)])
     hits := hits.push (toJson result.reused)
   return Json.mkObj [("profile", observationProfile), ("input", toJson req),
     ("modules", Json.arr results),

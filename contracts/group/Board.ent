@@ -1,0 +1,18 @@
+module Board;
+import affine;
+contract measurements = projections;
+
+branch pair id 3 inputs 4 at 42 {
+  equation 1100 = 1;
+  equation 0011 = 0;
+  project 1111 xor 0;
+  project 0011 xor 1;
+}
+
+branch clock id 20 inputs 2 at 6 {
+  equation 11 = 1;
+  project 11 xor 0;
+}
+
+claim reading using infer(pair);
+claim heartbeat using infer(clock);

@@ -65,6 +65,15 @@ class DocumentationTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaisesRegex(SystemExit, "VS Code"):
                 docs.check_client({**files, "editors/vscode/package.json": changed}, package)
 
+    def test_roadmap_includes_open_work(self):
+        plan = "S17–S18 in use, S24 open.\n~~~\nS25\n~~~"
+        rows = "| S17–S18 | a | b |\n| S24 · partial | c | d |\n"
+        docs.check_milestones({"docs/ROADMAP.md": plan, "docs/VALIDATION.md": rows})
+        for changed in (rows.replace("S24", "S23"), rows + "| S18 | c | d |\n",
+                        rows.replace("| S24 · partial", "| pending") + "See S24.\n"):
+            with self.subTest(rows=changed), self.assertRaisesRegex(SystemExit, "roadmap ID"):
+                docs.check_milestones({"docs/ROADMAP.md": plan, "docs/VALIDATION.md": changed})
+
     def test_each_recording_uses_the_current_review(self):
         lock = '[qristal]\ncommit = "selected"\n'
         sample = {"review": sha256(lock.encode()).hexdigest()}

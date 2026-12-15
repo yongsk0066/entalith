@@ -4,7 +4,7 @@ Open a [paused proof](../contracts/paused.ent). At the end of line 11, hover ove
 
 The [VS Code](#vs-code) and [Neovim](#neovim) clients are experimental and run from a trusted source checkout. No editor is required to [verify and audit](AUDIT.md) evidence.
 
-[Project manifests](PROJECTS.md) are a CLI feature. In one project file the editor can link a local branch and distinguish a provider name from a local proof. It does not open other files to resolve an export or select a root. Run `bin/entalith project` with an independent selection to check those claims.
+[Project manifests](PROJECTS.md) are a CLI feature. Open [Board](../contracts/board/Board.ent) and hover over `reading` to see the local projection calculated by `infer`. Changing `project 1111` to `project 1110` leaves its first row undetermined. The editor can locate the local branch in a `borrow` but does not open other files to resolve exports or select roots. Run `bin/entalith project` with an independent selection for imports and projection groups.
 
 ## Prepare the analyzer
 

@@ -1,14 +1,14 @@
 """Issue or independently audit one project under a fixed review."""
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 import tempfile
 
 import project_packet as packet
-from project_files import Project, Selection
+from project_files import Project, Selection, SourceCapture, reading
 from project_report import finish, render as render
-from replay import Review, ReviewError, Workspace, bounded_read, digest, installation
+from replay import Review, ReviewError, Workspace, digest, installation, regular_bytes
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,8 +36,11 @@ def _prepare(review: Review, items: list[Submission], share: bool, intern: bool)
     for item in items:
         if item.selected.profile != profile:
             raise ValueError("mixed project profiles")
-        previous = packet.envelope(item.previous)["report"] if item.previous is not None else None
-        hints = packet.suggestions(previous, item.selected, scope) if previous is not None else {}
+        previous, hints = None, {}
+        if item.previous is not None:
+            with reading("--reuse input"):
+                previous = packet.envelope(item.previous)["report"]
+                hints = packet.suggestions(previous, item.selected, scope)
         priors.append(previous)
         inputs.append(_request(item, hints, share, intern))
     return scope, inputs, priors
@@ -65,19 +68,54 @@ def run(ws: Workspace, items: list[Submission], *, share: bool = True,
     return _verify(ws, items, *_prepare(ws.review, items, share, intern))
 
 
-def execute(args, review: Review, session=None) -> tuple[dict, dict, dict | None]:
-    selected = Selection.read(Path(args.expect))
-    source = args.source if args.command == "audit-project" else args.inputs[0]
-    project = Project.read(source, selected) if source is not None else None
-    incoming = previous = None
-    if args.command == "audit-project":
-        incoming = bounded_read(args.inputs[0], "project packet", packet.LIMIT)
-        project = packet.for_audit(incoming, review, selected, project)
-    elif args.reuse:
-        previous = bounded_read(args.reuse, "previous project", packet.LIMIT)
+@dataclass(slots=True)
+class Capture:
+    """One attempt, including partial identifiers on the launcher error path."""
+
+    selected: Selection | None = None
+    supplied: SourceCapture = field(default_factory=SourceCapture)
+    project: Project | None = None
+    incoming: bytes | None = None
+    previous: bytes | None = None
+
+    def read(self, args) -> None:
+        self.selected = Selection.read(Path(args.expect))
+        audit = args.command == "audit-project"
+        source = args.source if audit else args.inputs[0]
+        if audit:
+            path = args.inputs[0]
+            with reading(f"project packet {ascii(path.name)}"):
+                self.incoming = regular_bytes(path, packet.LIMIT, nofollow=True)
+        if source is not None:
+            self.project = self.supplied.read(source, self.selected)
+        if args.reuse:
+            with reading(f"previous project packet {ascii(args.reuse.name)}"):
+                self.previous = regular_bytes(args.reuse, packet.LIMIT, nofollow=True)
+
+    def hashes(self) -> dict:
+        result = self.supplied.hashes()
+        if self.selected is not None:
+            result["selection_sha256"] = self.selected.identity
+        if self.project is not None:
+            result["project_sha256"] = self.project.identity
+        if self.incoming is not None:
+            result["bundle_sha256"] = digest(self.incoming)
+        if self.previous is not None:
+            result["reuse_sha256"] = digest(self.previous)
+        return result
+
+
+def execute(args, review: Review, capture: Capture, session=None) -> tuple[dict, dict, dict | None]:
+    selected, incoming = capture.selected, capture.incoming
+    if selected is None:
+        raise ValueError("independent project selection required")
+    if incoming is not None:
+        with reading(f"audit input {ascii(args.inputs[0].name)}"):
+            capture.project = packet.for_audit(incoming, review, selected, capture.project)
+    project = capture.project
     if project is None:
         raise ValueError("project required")
-    item = Submission(selected, project, previous)
+    item = Submission(selected, project, capture.previous)
     build = None
     if session is None:
         with tempfile.TemporaryDirectory(prefix="entalith-project-") as tmp:
