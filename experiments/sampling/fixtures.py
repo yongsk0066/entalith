@@ -30,3 +30,20 @@ def image() -> bytes:
 
 def source(name):
     return (CONTRACTS / f"{name}.ent").read_text(encoding="ascii")
+
+
+if __name__ == "__main__":
+    import argparse
+    from hashlib import sha256
+    import json
+
+    p = argparse.ArgumentParser(description="Extract the example bytes without running a compiler.")
+    p.add_argument("output", type=Path, help="new file for pair_mean.wasm")
+    args = p.parse_args()
+    program = image()
+    expected = json.loads((GOALS / "reader.json").read_bytes())["image_sha256"]
+    if sha256(program).hexdigest() != expected:
+        raise ValueError("example differs from the selected reader digest")
+    with args.output.open("xb") as f:
+        f.write(program)
+    print(expected)

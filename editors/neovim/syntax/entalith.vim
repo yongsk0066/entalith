@@ -5,8 +5,9 @@ syntax case match
 syntax match entName /[A-Za-z][A-Za-z0-9_.]*/
 syntax match entDeclaration /^\s*\zs\%(claim\|bridge\|compose\|derive\|module\|contract\|target\|branch\|certificate\|trace\|candidates\|schedule\)\>/
 syntax match entKeyword /^\s*\zs\%(world\|take\|cancel\|split\|prune\|narrow\|pause\|resume\|call\|trap\|grow\|pages\|write\|byte\|mix\|witness\|observe\|project\|equation\|conclude\|import\)\>/
-syntax keyword entUsing using nextgroup=entRule skipwhite
-syntax keyword entModifier reviewed affine wasm sampling symmetric directed sample band credits taps ideal owner head after keep returned conflict inconsistent id inputs for at gives observes impossible unique bits build abi invoke returns value equals over branches xor
+syntax keyword entUsing using nextgroup=entRule,entScreen skipwhite
+syntax keyword entScreen symmetric directed contained
+syntax keyword entModifier reviewed affine wasm sampling sample band credits taps ideal owner head after keep returned conflict inconsistent id inputs for at gives observes impossible unique bits build abi invoke returns value equals over branches xor
 syntax match entRule /[A-Za-z][A-Za-z0-9_]*/ contained
 syntax match entNumber /\<[0-9]\+\>/
 syntax match entOperator /[=(){};,]/
@@ -17,6 +18,7 @@ highlight default link entKeyword Keyword
 highlight default link entUsing Keyword
 highlight default link entModifier Type
 highlight default link entRule Function
+highlight default link entScreen Type
 highlight default link entNumber Number
 highlight default link entOperator Delimiter
 highlight default link entComment Comment
