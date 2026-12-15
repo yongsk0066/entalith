@@ -52,17 +52,42 @@ async def compare(test, analyzer):
                         test.assertEqual((slot["slot"], slot["argument"], slot["required"]),
                                          (old["slot"], old["argument"], old["type"]))
         print("analysis/strict pairs", sorted(matrix.items()), flush=True)
-        plans = sorted((ROOT / "examples").glob("*.ent"))
-        for p in plans:
-            if test.imports is None and p.stem in ("upstream", "graph", "net"):
-                continue
-            view = await analyzer.query(p.read_text())
-            test.assertEqual(view["grammar"], "plan")
-            test.assertEqual(view["state"], "blocked" if p.stem == "paused" else "assembled")
-            test.assertFalse(view["approved"])
+        await compare_plans(test, analyzer)
         await inspect_examples(test, analyzer)
     finally:
         await analyzer.close()
+
+
+async def compare_plans(test, analyzer):
+    sources = {}
+    for p in sorted((ROOT / "examples").glob("*.ent")):
+        if test.imports is None and p.stem in ("upstream", "graph", "net"):
+            continue
+        sources[p.stem] = p.read_bytes().decode("ascii")
+    targets = {k: text.split(";", 1)[0].split()[1] for k, text in sources.items()}
+    direct = sources["direct"]
+    sources.update(crlf=direct.replace("\n", "\r\n"), leading="\r" + direct,
+                   terminal=direct.rstrip("\n") + "\r", comment="-- x\r x\n" + direct,
+                   interior=direct.replace("seen using", "seen\rusing"))
+    requests = [test.review.request(targets.get(name, "reader17"), text)
+                for name, text in sources.items()]
+    for (name, text), strict in zip(sources.items(), test.ws.replay(requests), strict=True):
+        with test.subTest(plan=name):
+            view = await analyzer.query(text)
+            test.assertEqual(view["grammar"], "plan")
+            test.assertFalse(view["approved"])
+            expected = {"paused": 2, "interior": 3}.get(name, 0)
+            test.assertEqual(strict["code"], expected)
+            test.assertEqual(view["state"], {0: "assembled", 2: "blocked", 3: "incomplete"}[expected])
+            nodes = [n for n in view["applications"] if n["state"] == "assembled"]
+            test.assertEqual([n["result"] for n in nodes], strict.get("checked", []))
+            if expected:
+                issue, = view["issues"]
+                test.assertEqual((issue["code"], issue["reason"]), (expected, strict["reason"]))
+    view = await analyzer.query("\r" + contract("covered"))
+    test.assertEqual(view["grammar"], "contract")
+    test.assertEqual(view["state"], "incomplete")
+    test.assertEqual(view["issues"][0]["code"], 3)
 
 
 async def inspect_examples(test, analyzer):

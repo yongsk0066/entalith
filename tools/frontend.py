@@ -4,11 +4,12 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 import json
+import os
 from pathlib import Path
 import tempfile
 
 from evidence import Submission
-from goals import Goal, canonical
+from goals import Goal, canonical, decode, fields
 from replay import (ARTIFACT_LIMIT, PLAN_LIMIT, Review, ReviewError, Workspace, bounded_read,
                     call, digest, imports, installation)
 
@@ -61,28 +62,52 @@ class Prepared:
         return cls(ws, modules, native)
 
     @classmethod
-    def load(cls, review: Review, folder: Path, prefix: Path) -> Prepared:
+    def find(cls, review: Review, folder: Path, prefix: Path) -> Prepared | None:
+        """Missing or for another Lean installation is distinct from a damaged manifest."""
         folder = folder.resolve()
-        if not (folder / "manifest.json").is_file():
-            raise ValueError("analysis is not installed, run entalith-lsp prepare first")
-        manifest = json.loads((folder / "manifest.json").read_bytes())
+        path = folder / "manifest.json"
+        if not path.is_file():
+            return None
+        try:
+            manifest = decode(path.read_bytes())
+            fields(manifest, {"review", "products", "upstream", "native", "prefix"}, "manifest")
+        except ValueError as exc:
+            raise ReviewError("invalid analysis manifest, prepare a new installation") from exc
         if (manifest["review"] != review.identity or manifest["products"] != _products(folder)
                 or type(manifest["upstream"]) is not bool or type(manifest["native"]) is not bool
-                or manifest["prefix"] != str(prefix.resolve())):
+                or type(manifest["prefix"]) is not str):
             raise ReviewError("analysis installation differs from the prepared review")
+        if manifest["prefix"] != str(prefix.resolve()):
+            return None
         ws = Workspace(review, folder, installed=prefix)
         return cls(ws, catalogue(review, manifest["upstream"]), manifest["native"])
+
+    @classmethod
+    def load(cls, review: Review, folder: Path, prefix: Path) -> Prepared:
+        prepared = cls.find(review, folder, prefix)
+        if prepared is None:
+            raise ValueError("no analyzer for this Lean installation, run entalith-lsp prepare in a new directory")
+        return prepared
 
 
 def prepare(review: Review, folder: Path, prefix: Path, upstream: Path | None,
             *, native: bool = True) -> None:
     """Only this explicit command installs editor inputs. Never replace a directory."""
     folder = folder.absolute()
-    folder.mkdir(mode=0o700, parents=True, exist_ok=False)
-    Prepared.stage(review, folder, prefix, upstream, native)
-    manifest = {"review": review.identity, "upstream": upstream is not None, "native": native,
-                "prefix": str(prefix.resolve()), "products": _products(folder)}
-    (folder / "manifest.json").write_bytes(canonical(manifest) + b"\n")
+    if os.path.lexists(folder):
+        raise FileExistsError("installation already exists, use --prepared with a new directory")
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=folder.parent, prefix=".prepare-") as tmp:
+        stage = Path(tmp) / "installation"
+        stage.mkdir(mode=0o700)
+        Prepared.stage(review, stage, prefix, upstream, native)
+        manifest = {"review": review.identity, "upstream": upstream is not None, "native": native,
+                    "prefix": str(prefix.resolve()), "products": _products(stage)}
+        (stage / "manifest.json").write_bytes(canonical(manifest) + b"\n")
+        # Only the process that reserves the new name can publish. Rename
+        # the complete tree over its own empty directory on the same volume.
+        folder.mkdir(mode=0o700)
+        stage.replace(folder)
 
 
 class Analyzer:
@@ -142,9 +167,12 @@ async def analyze(args, review: Review, goal: Goal | None) -> list[dict]:
     prefix = installation(args.lean_prefix, review)
     folder = args.prepared or default_dir(review)
     with tempfile.TemporaryDirectory(prefix="entalith-analysis-") as tmp:
-        if args.prepared or (args.imports is None and folder.is_dir()):
+        prepared = None
+        if args.prepared:
             prepared = Prepared.load(review, folder, prefix)
-        else:
+        elif args.imports is None:
+            prepared = Prepared.find(review, folder, prefix)
+        if prepared is None:
             prepared = Prepared.stage(review, Path(tmp), prefix, args.imports)
         analyzer = Analyzer(prepared)
         reports = []

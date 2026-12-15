@@ -12,9 +12,9 @@ import sys
 import tempfile
 from urllib.parse import unquote, urlsplit
 
-from evidence import BUNDLE_LIMIT, Packet, Snapshot, Submission
+from evidence import BUNDLE_LIMIT, Packet, Snapshot, Submission, SuppliedFiles
 from goals import GOAL_LIMIT, Goal, canonical
-from replay import ARTIFACT_LIMIT, PLAN_LIMIT, POLICY, ROOT, Review, ReviewError, bounded_read, digest
+from replay import POLICY, ROOT, Review, ReviewError, bounded_read, digest
 from server.lifetime import agrees
 
 
@@ -75,21 +75,16 @@ class Inputs:
     selection: Selection
     files: tuple[Path, ...]
     versions: tuple
-    source: bytes
+    supplied: SuppliedFiles
     goal: bytes | None
-    image: bytes | None
-    packet: bytes | None
     imports: tuple[tuple[str, bytes], ...]
     review: str
 
     @property
     def identity(self) -> str:
-        def sha(b):
-            return None if b is None else digest(b)
-
         return digest(canonical([self.versions, self.review, self.selection.expect,
-                                 sha(self.source), sha(self.goal), sha(self.image), sha(self.packet),
-                                 [(name, sha(data)) for name, data in self.imports]]))
+                                 self.supplied.hashes(), None if self.goal is None else digest(self.goal),
+                                 [(name, digest(data)) for name, data in self.imports]]))
 
     def unchanged(self) -> bool:
         try:
@@ -127,18 +122,16 @@ class Runner:
         before = stamps(files)
         if Review.load(self.review.root).identity != self.review.identity:
             raise ReviewError("review changed, restart with a prepared installation")
-        source = bounded_read(s.source, "source", PLAN_LIMIT)
-        if text.encode("utf-8") != source:
+        supplied = SuppliedFiles.read((s.source,), s.artifact, packet)
+        if text.encode("utf-8") != supplied.sources[0]:
             raise ValueError("save the exact open text before verification")
         goal = bounded_read(goal_path, "goal", GOAL_LIMIT) if goal_path else None
-        image = bounded_read(s.artifact, "image", ARTIFACT_LIMIT) if s.artifact else None
-        data = bounded_read(packet, "bundle", BUNDLE_LIMIT) if packet else None
         installed = tuple((n, bounded_read(p, "import", 4_194_304)) for n, p in extra)
         if any(digest(b) != approved[n] for n, b in installed):
             raise ReviewError("approved import changed")
         if stamps(files) != before:
             raise ValueError("inputs changed during capture")
-        return Inputs(s, files, before, source, goal, image, data, installed, self.review.identity)
+        return Inputs(s, files, before, supplied, goal, installed, self.review.identity)
 
     def matches(self, data: Inputs, text: str) -> bool:
         try:
@@ -153,25 +146,29 @@ class Runner:
         try:
             goal = (Goal.select(self.review, s.expect) if inputs.goal is None
                     else Goal.from_file(inputs.goal))
-        except ValueError:
-            if report["code"] == 3 and "goal_sha256" not in report:
+        except ValueError as exc:
+            if report == dict(mode=s.command, code=3, status="INVALID", approved=False, reason=str(exc)):
                 return
             raise ReviewError("unexpected reply for an invalid goal") from None
         if report.get("goal_sha256") != goal.identity:
             raise ReviewError("different goal in verifier reply")
-        if "inputs_sha256" not in report and report["code"] in (1, 3):
-            # The CLI can refuse a mismatched digest or bundle before replay.
+        files = inputs.supplied
+        if "inputs_sha256" not in report:
+            # The launcher can refuse a mismatched digest or bundle before replay.
+            expected = files.refusal(self.review, goal, s.command, report["code"], report.get("reason"))
+            if report != expected:
+                raise ReviewError("different supplied files or unexpected fields in launcher refusal")
             return
-        text = inputs.source.decode("ascii")
+        text = files.sources[0].decode("ascii")
         if s.command == "audit":
-            packet = Packet.read(self.review, goal, inputs.packet, source=text, artifact=inputs.image)
+            packet = Packet.read(self.review, goal, files.packet, source=text, artifact=files.artifact)
             item = packet.item
-            if report["approved"] and report.get("bundle_sha256") != digest(inputs.packet):
+            if report.get("bundle_sha256") != digest(files.packet):
                 raise ReviewError("different bundle in auditor reply")
         else:
-            item = Submission(goal, text, inputs.image, s.command == "check")
+            item = Submission(goal, text, files.artifact, s.command == "check")
         expected = Snapshot.capture(self.review, item)
-        origin = "embedded" if item.artifact is not None and inputs.image is None else None
+        origin = "embedded" if item.artifact is not None and files.artifact is None else None
         if report.get("artifact_origin") != origin:
             raise ReviewError("different image origin in verifier reply")
         if item.artifact is not None and report["approved"]:
@@ -180,7 +177,7 @@ class Runner:
                 raise ReviewError("missing image comparison in verifier reply")
         if (report.get("inputs_sha256") != expected.identity or report.get("policy") != POLICY
                 or report.get("review_sha256") != inputs.review or report.get("lean") != expected.lean
-                or report.get("source_sha256") != digest(inputs.source)
+                or report.get("source_sha256") != digest(files.sources[0])
                 or report.get("artifact_sha256") != (digest(item.artifact) if item.artifact is not None else None)):
             raise ReviewError("different inputs in verifier reply")
 
@@ -194,19 +191,20 @@ class Runner:
                 dest.write_bytes(content)
                 return dest
 
-            source = copy("claim.ent", data.source)
+            files = data.supplied
+            source = copy("claim.ent", files.sources[0])
             expect = copy("goal.json", data.goal) if data.goal is not None else s.expect
             command = [sys.executable, "-ISB", ROOT / "bin/entalith", s.command,
                        "--json", "--expect", expect, "--lean-prefix", self.prefix]
-            if data.image is not None:
-                command.extend(["--artifact", copy("image.wasm", data.image)])
+            if files.artifact is not None:
+                command.extend(["--artifact", copy("image.wasm", files.artifact)])
             if data.imports:
                 for name, content in data.imports:
                     copy(name + ".lean", content)
                 command.extend(["--imports", root])
             output = root / "result.vproof"
             if s.command == "audit":
-                command.extend([copy("input.vproof", data.packet), "--source", source])
+                command.extend([copy("input.vproof", files.packet), "--source", source])
             else:
                 command.append(source)
                 if s.bundle is not None:

@@ -1,25 +1,25 @@
 {
-  "review": "56bdaaec09b3870d102f9e57c1c72508b32c1d39c3e3c2e94ece171b0e20c9bc",
-  "bundle": "49117bf9b9f9e07cb9d72f08a88a297e03395c87020e07cfbbcbb2eada079f4e",
+  "review": "21b817d49524d09942a597caed34e5f40d2043ef9cb2760251702a56485925ee",
+  "bundle": "3a8ab08c6d764540d1169a29ccc1c2a34cdbdeeb0c1c227c5da82f421d433c95",
   "bytes": 81346,
   "seconds": {
     "fresh": [
-      13.55,
-      14.886,
-      15.53,
-      14.257,
-      12.085
+      16.988,
+      15.459,
+      24.642,
+      24.392,
+      27.413
     ],
     "same_workspace": [
-      1.212,
-      1.637,
-      1.524,
-      1.477,
-      1.415
+      1.786,
+      1.43,
+      2.908,
+      3.002,
+      3.024
     ]
   },
   "medians": {
-    "fresh": 14.257,
-    "same_workspace": 1.477
+    "fresh": 24.392,
+    "same_workspace": 2.908
   }
 }

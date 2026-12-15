@@ -17,6 +17,11 @@ def require(condition, detail):
         raise AssertionError(detail)
 
 
+def canonical(value):
+    # JSON scalars are typed. False and zero must not compare equal.
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
 def source(name):
     return (ROOT / f"contracts/{name}.ent").read_text()
 
@@ -74,6 +79,8 @@ class Study:
         self.q("open", name="reader")
         self.diagnostic("paused", "join.branchB requires Reader.Right", "analysis", 11, 52, 53)
         self.elapsed("first_diagnostic", start)
+        if self.e.kind == "neovim":
+            require(self.q("stale_clear"), "older empty diagnostics cleared a current issue")
         self.unapproved(10, 51)
         rules = self.q("completion", line=4, col=17)
         require("right" in rules and "join" not in rules, rules)
@@ -172,6 +179,9 @@ class Study:
         self.elapsed("replacement_to_fresh_hover", start)
         stale = self.review("digest", "REJECTED", **inputs)
         require("goal SHA-256" in stale["reason"], stale["reason"])
+        require(stale["source_sha256"] == sha256((self.e.cases / "neighbor.ent").read_bytes()).hexdigest()
+                and stale["artifact_sha256"] == sha256(image.read_bytes()).hexdigest()
+                and "matched_image" not in stale and "inputs_sha256" not in stale, "input refusal")
         goal.write_text(altered(goal, image.read_bytes()))
         typed = self.review("check", "TYPED", mode="check", **inputs)
         require(len(typed["typed"]) == 1 and "typed only" in self.hover(15, 8), "typing only")
@@ -251,6 +261,9 @@ class Study:
 
     def syntax(self):
         repeat, trace = (self.q("syntax", name=n) for n in ("repeat", "neighbor"))
+        gate = dict(self.q("syntax", name="gate"))
+        require(gate["impossible"] == gate["observes"]
+                and gate["impossible"].endswith(("entModifier", "storage.modifier.entalith")), gate)
         require(not (self.home / "launched").exists(), "server started during offline highlighting")
         labels = [[v for token, v in tokens if token == "call"] for tokens in (repeat, trace)]
         require(all(len(row) == 3 for row in labels) and set(labels[0]).isdisjoint(labels[1]), labels)
@@ -269,8 +282,10 @@ class Study:
         full = json.loads(baseline.read_bytes())
         for key, report in self.records.items():
             prior = full["covered" if key == "recovered" else key]
-            require(report == prior, (key, [k for k in report.keys() | prior.keys()
-                                            if report.get(k) != prior.get(k)]))
+            if canonical(report) != canonical(prior):
+                changed = sorted(k for k in report.keys() | prior.keys()
+                                 if k not in report or k not in prior or canonical(report[k]) != canonical(prior[k]))
+                raise AssertionError((key, changed))
         require(self.records.keys() == full.keys() | {"recovered"}, "incomplete comparison")
         self.measure["identical_reports"] = len(self.records)
         self.measure["review"] = self.records["covered"]["review_sha256"]

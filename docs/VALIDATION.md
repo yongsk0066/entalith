@@ -18,7 +18,7 @@ sh tools/check.sh --individual --report "$work/local.json"
 sh tools/check.sh --qristal "$q" --individual --report "$work/full.json"
 ```
 
-The [review lock](../review/inputs.toml) has SHA-256 `56bdaaec09b3870d102f9e57c1c72508b32c1d39c3e3c2e94ece171b0e20c9bc`. It covers 90 local inputs, including 81 Lean modules. The [registry](../review/challenges.toml) contains 16 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
+The [review lock](../review/inputs.toml) has SHA-256 `21b817d49524d09942a597caed34e5f40d2043ef9cb2760251702a56485925ee`. It covers 90 local inputs, including 81 Lean modules. The [registry](../review/challenges.toml) contains 16 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
 
 [The runner](../tools/check.sh) builds the library, checks [Core controls](../tests/Core.lean), replays Core with `leanchecker --fresh` and runs the plan suite, contract suite, paired authoring experiments, [checksum study](../experiments/checksum/README.md) and [join and checkpoint controls](../experiments/execution/README.md). The two JSON reports for the full run are `full.json` and `full.json.contracts.json`. The launcher compiles the remaining reviewed modules on demand. The suite replays the relevant declarations in fresh kernels and checks the CLI in separate processes. The local plan suite checks 16 public plans and the full run checks 19. Both add five `--artifact` invocations using real files, including the text output for a match and a mismatch. We also extracted [Core alone](CORE.md#build-and-check) from the committed tree, built it and repeated its checks. The Core sources are identical to the 0.0.1 baseline. No adjacent application tree or extra Lake package is needed.
 
@@ -58,7 +58,7 @@ Run the [editor checks](../experiments/editor/README.md#repeat-the-checks) separ
 | Blocked | 0 | 13 | 9 | 3 | 0 | 25 |
 | Incomplete | 0 | 22 | 5 | 38 | 0 | 65 |
 
-The strict driver reaches the frontend in 140 of the 144 cases. For those cases the test compares the labels, rules, instantiated signatures, arguments, source spans, generated nodes and first frontend issue when present. Four reviewed image mismatches fail before parsing. Three of their sources assemble. The fourth also has a broken header and analysis reports it. Of the other 20 assembled rejections, each fails a proof condition. All 19 original plans are also analyzed, including the open reader. Tests with broken records retain independent later definitions without assembling a recovered file.
+The strict driver reaches the frontend in 140 of the 144 cases. For those cases the test compares the labels, rules, instantiated signatures, arguments, source spans, generated nodes and first frontend issue when present. Four reviewed image mismatches fail before parsing. Three of their sources assemble. The fourth also has a broken header and analysis reports it. Of the other 20 assembled rejections, each fails a proof condition. The test compares the verdict code and each assembled judgment with original plan replay for all 19 plans, including the open reader. Five additional [line ending controls](LANGUAGE.md#plan-grammar) exercise CRLF, leading and trailing carriage returns, a comment containing one and a carriage return between words. The last fails in both paths. Tests with broken records retain independent later definitions without assembling a recovered file.
 
 ## Editor controls
 
@@ -214,7 +214,8 @@ for extra, count, changed in [
     assert len(old) == count and old.keys() == new.keys()
     for case, a in old.items():
         b = new[case]
-        diff = {k for k in a.keys() | b.keys() if k not in a or k not in b or a[k] != b[k]}
+        diff = {k for k in a.keys() | b.keys() if k not in a or k not in b
+                or json.dumps(a[k], sort_keys=True) != json.dumps(b[k], sort_keys=True)}
         correction = {"goal_sha256"} if extra and case == "wasm-table" else set()
         assert diff == changed | correction, (case, diff)
     print(count, "prior cases compared")

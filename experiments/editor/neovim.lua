@@ -42,8 +42,10 @@ local function perform(input)
     vim.cmd('edit ' .. vim.fn.fnameescape(home .. '/cases/' .. input.name .. '.ent'))
     local out = {}
     for i, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
-      for col in line:gmatch('()call%f[%W]') do
-        table.insert(out, { 'call', vim.fn.synIDattr(vim.fn.synID(i, col, 1), 'name') })
+      for col, word in line:gmatch('()([%w_]+)') do
+        if word == 'call' or word == 'impossible' or word == 'observes' then
+          table.insert(out, { word, vim.fn.synIDattr(vim.fn.synID(i, col, 1), 'name') })
+        end
       end
     end
     return out
@@ -67,6 +69,12 @@ local function perform(input)
   elseif op == 'close' then
     vim.api.nvim_buf_delete(b, {force = true})
     return not vim.api.nvim_buf_is_loaded(b)
+  elseif op == 'stale_clear' then
+    local before = vim.diagnostic.get(b)
+    client.handlers['textDocument/publishDiagnostics'](nil, {
+      uri = params.textDocument.uri, version = vim.lsp.util.buf_versions[b]-1, diagnostics = {},
+    }, { client_id = client.id })
+    return #before > 0 and vim.deep_equal(before, vim.diagnostic.get(b))
   elseif op == 'diagnostics' then
     return vim.tbl_map(function(d)
       local range = d.user_data.lsp.range

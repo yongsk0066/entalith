@@ -16,6 +16,14 @@ function M.cancel(buf)
   end
 end
 
+local function source_digest(buf)
+  local opts = vim.bo[buf]
+  local sep = ({ dos = '\r\n', mac = '\r' })[opts.fileformat] or '\n'
+  local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, true)
+  if opts.endofline then table.insert(lines, '') end
+  return vim.fn.sha256(table.concat(lines, sep))
+end
+
 function M.review(buf, command, selection, done)
   local c = assert(client(buf), 'Entalith is not running')
   assert(not vim.bo[buf].modified, 'Save the contract first')
@@ -40,6 +48,11 @@ function M.review(buf, command, selection, done)
     if err then done(err) return end
     if result.uri ~= uri or result.command ~= command or result.version ~= version then
       done({ code = -32801, message = 'Different document or command' })
+      return
+    end
+    local r = result.report
+    if (r.approved or r.source_sha256) and r.source_sha256 ~= source_digest(buf) then
+      done({ code = -32801, message = 'Review returned different text' })
       return
     end
     done(nil, result)
@@ -100,9 +113,12 @@ function M.setup(opts)
       flags = { allow_incremental_sync = false, debounce_text_changes = 20 },
       handlers = {
         ['textDocument/publishDiagnostics'] = function(err, data, ctx)
-          if not err and data.version and #data.diagnostics > 0 then
-            local b = vim.uri_to_bufnr(data.uri)
-            if vim.lsp.util.buf_versions[b] ~= data.version then return end
+          if err or not data then return end
+          if data.version then
+            local b = vim.fn.bufnr(vim.uri_to_fname(data.uri))
+            local current = vim.lsp.util.buf_versions[b]
+            if current and current ~= data.version then return end
+            if not current and #data.diagnostics > 0 then return end
           end
           vim.lsp.diagnostic.on_publish_diagnostics(err, data, ctx)
         end,

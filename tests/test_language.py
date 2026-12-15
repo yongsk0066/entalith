@@ -712,7 +712,19 @@ class LanguageTests(unittest.TestCase):
             self.assertEqual(mismatch["goal_sha256"], self.reports["neighbor"]["goal_sha256"])
             self.assertFalse(mismatch["approved"])
             self.assertIn("goal SHA-256", mismatch["reason"])
-            cli(1, "audit", packet, "--expect", identity, "--artifact", image)
+            refused = decode(cli(1, "audit", packet, "--source", edge, "--expect", identity,
+                                 "--artifact", image, "--json").encode())
+            for answer in (mismatch, refused):
+                self.assertEqual(answer["source_sha256"], digest(edge.read_bytes()))
+                self.assertEqual(answer["artifact_sha256"], digest(image.read_bytes()))
+                self.assertEqual(answer["review_sha256"], self.review.identity)
+                self.assertNotIn("matched_image", answer)
+                self.assertNotIn("inputs_sha256", answer)
+                self.assertNotIn("checked", answer)
+            self.assertEqual(refused["bundle_sha256"], digest(packet.read_bytes()))
+            pair = decode(cli(1, "check", edge, edge, "--expect", identity, "--artifact", image,
+                              "--json").encode())
+            self.assertEqual(pair["sources_sha256"], [mismatch["source_sha256"]]*2)
             source = paths / "recovery.ent"
             expect = ROOT / "goals/recovery.json"
             bundle = outside / "audit.vproof"

@@ -26,7 +26,7 @@ This workflow trusts the host, Python and its import environment, the driver, th
 
 ## Editor installations
 
-Use a trusted local checkout, Python search path, Lean installation, editor, clients and dependencies. Keep these and any [prepared analyzer](docs/EDITOR.md#prepare-the-analyzer) separate from untrusted workspaces. Preparation builds reviewed Lean modules and by default links a native executable. The manifest detects changed products relative to the saved manifest. It cannot authenticate itself or protect a directory writable by a different party. Use owner-controlled directories. Never load a cache received with a submission.
+Use a trusted local checkout, Python search path, Lean installation, editor, clients and dependencies. Keep these and any [prepared analyzer](docs/EDITOR.md#prepare-the-analyzer) separate from untrusted workspaces. Preparation builds reviewed Lean modules and by default links a native executable. The manifest detects changed products relative to the saved manifest. It cannot authenticate itself or protect a directory writable by a different party. An analyzer can execute code with the privileges of your account. Use owner-controlled directories. Never load a cache received with a submission.
 
 The server starts the installed analyzer and reads synchronized text. Opening a file does not authorize a workspace build, local script, goal selection or proof run. An explicit command can read local files and create a new bundle at a user-selected path. Only connect a trusted client over local stdio. Protect the entire editor environment, including unrelated extensions. VS Code limits this extension to highlighting in untrusted windows. Neovim users control startup and plugin trust themselves.
 

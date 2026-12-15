@@ -20,7 +20,7 @@
     },
     { "name": "keyword.control.entalith", "match": "^\\s*(call|trap|grow|pages|write|byte|mix|witness|observe|project|equation|conclude|import)\\b" },
     { "name": "constant.numeric.entalith", "match": "\\b[0-9]+\\b" },
-    { "name": "storage.modifier.entalith", "match": "\\b(reviewed|affine|wasm|id|inputs|for|at|gives|observes|refutes|unique|bits|build|abi|invoke|returns|value|equals|over|branches|xor)\\b" },
+    { "name": "storage.modifier.entalith", "match": "\\b(reviewed|affine|wasm|id|inputs|for|at|gives|observes|impossible|unique|bits|build|abi|invoke|returns|value|equals|over|branches|xor)\\b" },
     { "name": "keyword.operator.entalith", "match": "=" },
     { "name": "punctuation.separator.entalith", "match": "[{}(),;]" },
     { "name": "variable.other.entalith", "match": "[A-Za-z][A-Za-z0-9_.]*" }

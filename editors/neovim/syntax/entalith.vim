@@ -6,7 +6,7 @@ syntax match entName /[A-Za-z][A-Za-z0-9_.]*/
 syntax match entDeclaration /^\s*\zs\%(claim\|bridge\|compose\|derive\|module\|contract\|target\|branch\|certificate\|trace\)\>/
 syntax match entKeyword /^\s*\zs\%(call\|trap\|grow\|pages\|write\|byte\|mix\|witness\|observe\|project\|equation\|conclude\|import\)\>/
 syntax keyword entUsing using nextgroup=entRule skipwhite
-syntax keyword entModifier reviewed affine wasm id inputs for at gives observes refutes unique bits build abi invoke returns value equals over branches xor
+syntax keyword entModifier reviewed affine wasm id inputs for at gives observes impossible unique bits build abi invoke returns value equals over branches xor
 syntax match entRule /[A-Za-z][A-Za-z0-9_]*/ contained
 syntax match entNumber /\<[0-9]\+\>/
 syntax match entOperator /[=(){};,]/

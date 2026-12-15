@@ -59,7 +59,7 @@ async function review(doc, command, selection, token) {
         client !== current || !current.isRunning() || doc.isClosed || doc.version !== version ||
         doc.isDirty || reply.uri !== uri || reply.version !== version || reply.command !== command)
       throw new vscode.CancellationError()
-    if (reply.report.approved &&
+    if ((reply.report.approved || reply.report.source_sha256 !== undefined) &&
         reply.report.source_sha256 !== createHash('sha256').update(doc.getText()).digest('hex'))
       throw new Error('Review returned different text.')
     return reply

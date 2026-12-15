@@ -2,13 +2,50 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 from goals import Goal, canonical, decode, fields
-from replay import ARTIFACT_LIMIT, PLAN_LIMIT, POLICY, Review, ReviewError, Workspace, digest
+from replay import (ARTIFACT_LIMIT, PLAN_LIMIT, POLICY, Review, ReviewError, Workspace,
+                    bounded_read, digest)
 
 BUNDLE_FORMAT = "entalith.proof/1"
 BUNDLE_LIMIT = 2_097_152
 STATUSES = ("ACCEPTED", "REJECTED", "OPEN", "INVALID")
+
+
+@dataclass(frozen=True, slots=True)
+class SuppliedFiles:
+    """Exact caller-supplied bytes, before decoding or opening a packet."""
+
+    sources: tuple[bytes, ...]
+    artifact: bytes | None
+    packet: bytes | None
+
+    @classmethod
+    def read(cls, sources: tuple[Path, ...], artifact: Path | None, packet: Path | None) -> SuppliedFiles:
+        image = bounded_read(artifact, "artifact", ARTIFACT_LIMIT) if artifact else None
+        data = bounded_read(packet, "bundle", BUNDLE_LIMIT) if packet else None
+        return cls(tuple(bounded_read(p, "plan", PLAN_LIMIT) for p in sources), image, data)
+
+    def hashes(self) -> dict:
+        result = {}
+        if len(self.sources) == 1:
+            result["source_sha256"] = digest(self.sources[0])
+        elif self.sources:
+            result["sources_sha256"] = [digest(b) for b in self.sources]
+        if self.artifact is not None:
+            result["artifact_sha256"] = digest(self.artifact)
+        if self.packet is not None:
+            result["bundle_sha256"] = digest(self.packet)
+        return result
+
+    def refusal(self, review: Review, goal: Goal, mode: str, code: int, reason: str) -> dict:
+        """A launcher error has no proof prefix or comparison result."""
+        if code not in (1, 3) or type(reason) is not str:
+            raise ReviewError("invalid launcher refusal")
+        return dict(self.hashes(), status=STATUSES[code], code=code, approved=False,
+                    mode=mode, reason=reason, target=goal.target, goal_sha256=goal.identity,
+                    review_sha256=review.identity, lean=review.lock["lean_commit"], policy=POLICY)
 
 
 @dataclass(frozen=True)
@@ -175,6 +212,7 @@ class Packet:
         if not fresh["approved"]:
             reason = fresh.get("reason", fresh["status"])
             return dict(fresh, status="REJECTED", mode="audit", code=1, replay_code=fresh["code"],
+                        bundle_sha256=digest(self.data),
                         reason=f"bundle replay failed with {fresh['status']}. {reason}")
         # Include every byte, including assumptions, typed arguments and dependencies.
         # Python's structural equality alone would accept false in place of zero.

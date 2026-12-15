@@ -11,10 +11,9 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from evidence import BUNDLE_LIMIT, Packet, STATUSES, Submission, pack, run
+from evidence import Packet, STATUSES, Submission, SuppliedFiles, pack, run
 from goals import Goal
-from replay import (ARTIFACT_LIMIT, CommandLine, Review, ReviewError, Workspace, bounded_read,
-                    digest, installation, read_plan)
+from replay import CommandLine, Review, ReviewError, Workspace, digest, installation
 
 
 def arguments():
@@ -47,7 +46,13 @@ def arguments():
     return args
 
 
-def execute(args, review: Review, goal: Goal) -> list[dict]:
+def files_for(args) -> SuppliedFiles:
+    if args.command == "audit":
+        return SuppliedFiles.read((args.source,) if args.source else (), args.artifact, args.inputs[0])
+    return SuppliedFiles.read(tuple(args.inputs), args.artifact, None)
+
+
+def execute(args, review: Review, goal: Goal, files: SuppliedFiles) -> list[dict]:
     if args.bundle:
         # Fail before compilation for a known bad destination. The exclusive
         # open after verification remains authoritative if the path changes.
@@ -55,16 +60,14 @@ def execute(args, review: Review, goal: Goal) -> list[dict]:
             raise ValueError("bundle output already exists, supply a new path")
         if not args.bundle.parent.is_dir():
             raise ValueError("bundle output directory does not exist")
-    image = bounded_read(args.artifact, "artifact", ARTIFACT_LIMIT) if args.artifact else None
     packet = None
     if args.command == "audit":
-        data = bounded_read(args.inputs[0], "bundle", BUNDLE_LIMIT)
-        source = read_plan(args.source) if args.source else None
-        packet = Packet.read(review, goal, data, source=source, artifact=image)
+        source = files.sources[0].decode("ascii") if files.sources else None
+        packet = Packet.read(review, goal, files.packet, source=source, artifact=files.artifact)
         submissions = [packet.item]
     else:
-        submissions = [Submission(goal, read_plan(path), image, args.command == "check")
-                       for path in args.inputs]
+        submissions = [Submission(goal, data.decode("ascii"), files.artifact, args.command == "check")
+                       for data in files.sources]
     prefix = installation(args.lean_prefix, review)
     with tempfile.TemporaryDirectory(prefix="entalith-") as tmp:
         ws = Workspace(review, Path(tmp), installed=prefix, approved_imports=args.imports)
@@ -128,7 +131,7 @@ def render(r: dict, explain: bool) -> str:
 
 def main():
     args = arguments()
-    goal = None
+    goal = files = None
     try:
         review = Review.load()
         if args.expect:
@@ -138,7 +141,8 @@ def main():
             from frontend import analyze
             reports = asyncio.run(analyze(args, review, goal))
         else:
-            reports = execute(args, review, goal)
+            files = files_for(args)
+            reports = execute(args, review, goal, files)
         if args.json:
             print(json.dumps(reports[0] if len(reports) == 1 else reports, sort_keys=True))
         else:
@@ -152,7 +156,9 @@ def main():
         code = 1 if isinstance(exc, ReviewError) else 3
         failure = {"status": STATUSES[code], "code": code, "approved": False,
                    "mode": args.command, "reason": str(exc)}
-        if goal is not None:
+        if files is not None:
+            failure = files.refusal(review, goal, args.command, code, str(exc))
+        elif goal is not None:
             failure.update(goal_sha256=goal.identity, target=goal.target)
         if args.json:
             print(json.dumps(failure))

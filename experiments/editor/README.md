@@ -43,7 +43,7 @@ python3 experiments/editor/measure.py "$work/series" --pairs 5 \
 
 The launcher in the test copy selects a [controlled runner](held.py) over the production session, analyzer and CLI runner. The test can stop a worker or hold a real completed verification until after invalidation. None of these controls is installed in [the public entry point](../../bin/entalith-lsp). A workspace Lake file would leave a marker if evaluated. The test requires that the marker stay absent. Only the disposable VS Code test profile turns workspace trust prompts off for these fixtures.
 
-[The scenarios](run.py) require exact CLI report equality. This includes status, goal and input identifiers, checked or typed steps, dependencies, assumptions, image comparisons and any packet digest, with the same omissions for early input errors. There are 15 distinct reference reports. The final positive control reuses the repaired reader reference, giving 16 comparisons per session. Two of the 16 are independent CLI audits after server shutdown.
+[The scenarios](run.py) require exact CLI report equality. Compare JSON types as well as values, including the goal and input identifiers, status, checked or typed steps, dependencies, assumptions, image comparisons and any packet digest. An early image rejection must identify the supplied files. There are 15 distinct reference reports. The final positive control reuses the repaired reader reference, giving 16 comparisons per session. Two of the 16 are independent CLI audits after server shutdown.
 
 | Fixture or action | Required observation |
 | --- | --- |
@@ -58,7 +58,7 @@ The launcher in the test copy selects a [controlled runner](held.py) over the pr
 | After the trap | Expect zero in both texts for the fourth event. Verification observes 3 at 9:3–23. The failed application has no checked events |
 | Late replies | Hold four successful replies until cancellation, loss of the analysis worker, document close and reopen, or edit and undo. Require no stale reply or new output file. Then accept a fresh request |
 
-Columns count from one with an exclusive end. The syntax tests run before server launch. They distinguish the declaration and uses of `call` from trace keywords. The tests also require a cancelled live verifier to stop, a separate failed verifier to return no approval, and navigation to remain available.
+Columns count from one with an exclusive end. The syntax tests run before server launch. They distinguish the declaration and uses of `call` from trace keywords and recognize `impossible` and `observes` on [two certificates](../../contracts/gate.ent). The Neovim test also sends an old, empty diagnostic list to the client handler while the reader still has an open obligation. The tests also require a cancelled live verifier to stop, a separate failed verifier to return no approval, and navigation to remain available.
 
 ## Why the witness matters
 
@@ -97,13 +97,13 @@ python3 -ISB experiments/editor/latency.py "$work/warm.json" --prepared "$work/f
 
 | Source bytes | Operation | Median (ms) | p95 (ms) | Maximum (ms) |
 | ---: | --- | ---: | ---: | ---: |
-| 324 | Edit paused reader and request symbols | 2.561 | 9.454 | 16.086 |
-| 816 | Edit recovery and request symbols | 3.269 | 10.743 | 43.541 |
-| 816 | Symbols only | 0.449 | 3.354 | 11.147 |
-| 816 | Hover | 0.330 | 2.852 | 12.018 |
-| 816 | Definition | 0.303 | 2.778 | 30.871 |
-| 816 | Completion | 0.285 | 2.742 | 16.219 |
-| 16,384 | Edit padded recovery and request symbols | 4.775 | 21.660 | 85.421 |
-| 16,385 | Reject oversized document and return no symbols | 0.914 | 5.280 | 46.952 |
+| 324 | Edit paused reader and request symbols | 2.888 | 17.583 | 79.452 |
+| 816 | Edit recovery and request symbols | 4.978 | 13.906 | 61.118 |
+| 816 | Symbols only | 0.591 | 3.460 | 70.641 |
+| 816 | Hover | 0.440 | 2.979 | 20.559 |
+| 816 | Definition | 0.366 | 2.715 | 16.494 |
+| 816 | Completion | 0.375 | 2.524 | 25.334 |
+| 16,384 | Edit padded recovery and request symbols | 7.152 | 19.266 | 118.608 |
+| 16,385 | Reject oversized document and return no symbols | 1.166 | 4.348 | 43.455 |
 
 The two large documents use whitespace padding to vary bytes without adding declarations. They cannot bound the cost of a dense document. These times omit preparation, startup, editor scheduling, rendering and kernel verification. They do not measure user effort.

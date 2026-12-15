@@ -17,7 +17,7 @@ bin/entalith analyze contracts/family.ent contracts/neighbor.ent contracts/repea
 bin/entalith analyze examples/direct.ent --expect reader17 --json
 ```
 
-`analyze` uses the [pinned installation](AUDIT.md#prepare-once). Without a prepared frontend it builds the approved analysis modules once in a temporary directory for the invocation. It accepts both [.ent grammars](LANGUAGE.md#plan-grammar). `target` selects the plan reader. A contract starts with `module`. The separate verification commands keep their respective grammars.
+`analyze` uses the [pinned installation](AUDIT.md#prepare-once). If the default directory lacks a manifest or was prepared for a different Lean prefix, the CLI stages the reviewed modules in a temporary directory for this invocation. An explicit `--prepared` requires a matching installation. A malformed manifest or changed product fails the check in either mode. It accepts both [.ent grammars](LANGUAGE.md#plan-grammar). `target` selects the plan reader. A contract starts with `module`. The separate verification commands keep their respective grammars.
 
 Every `entalith.analysis/1` object has `approved: false`. Exit 0 means assembly completed. A blocked or incomplete result uses the first reported issue's code. A successful analysis can precede a failed proof.
 

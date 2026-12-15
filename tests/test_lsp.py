@@ -13,12 +13,13 @@ import sys
 import tempfile
 import tomllib
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT), str(ROOT / "experiments/wasm"),
                 str(ROOT / "tests")]
 from contract_cases import cases, image_bytes
-from frontend import Analyzer, Prepared
+from frontend import Analyzer, Prepared, prepare
 from images import neighbor
 from lsp_client import Wire, launcher
 from replay import Review, ReviewError, digest, installation
@@ -307,6 +308,41 @@ class Lifetime(unittest.TestCase):
         self.assertEqual(progress(node, 0, dict(report, checked=["other"])), "assembled")
         self.assertEqual(progress(dict(node, state="blocked"), 0, report), "blocked")
 
+    def test_launcher_refusals_bind_the_supplied_files(self):
+        review = Review.load()
+        runner = Runner(review, installation(None, review), None)
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            source, goal = home / "edge.ent", home / "goal.json"
+            image, packet = home / "changed.wasm", home / "invalid.vproof"
+            source.write_text(contract("neighbor"))
+            goal.write_bytes((ROOT / "goals/neighbor.json").read_bytes())
+            image.write_bytes(neighbor()[:-1])
+            packet.write_bytes(b"{}")
+            for mode, code in (("verify", 1), ("audit", 3)):
+                s = Selection(mode, source, str(goal), image, packet if mode == "audit" else None)
+                data = runner.capture(s, source.read_text())
+                report = asyncio.run(runner.run(data)).report
+                self.assertEqual(report["code"], code)
+                self.assertEqual(report["artifact_sha256"], digest(image.read_bytes()))
+                self.assertEqual(report["source_sha256"], digest(source.read_bytes()))
+                self.assertNotIn("inputs_sha256", report)
+                if mode == "audit":
+                    self.assertEqual(report["bundle_sha256"], digest(packet.read_bytes()))
+                for field in (*data.supplied.hashes(), "goal_sha256", "review_sha256", "lean", "policy"):
+                    with self.subTest(mode=mode, field=field), self.assertRaises(ReviewError):
+                        runner.compare(data, dict(report, **{field: "different"}))
+                for field in ("matched_image", "checked", "artifact_origin"):
+                    with self.subTest(extra=field), self.assertRaises(ReviewError):
+                        runner.compare(data, dict(report, **{field: "unexpected"}))
+            goal.write_bytes(b"{}")
+            invalid = runner.capture(s, source.read_text())
+            report = asyncio.run(runner.run(invalid)).report
+            self.assertEqual(report["code"], 3)
+            self.assertNotIn("goal_sha256", report)
+            with self.assertRaises(ReviewError):
+                runner.compare(invalid, dict(report, reason="different"))
+
     def test_external_inputs_and_policy(self):
         review = Review.load()
         with tempfile.TemporaryDirectory() as tmp:
@@ -346,6 +382,46 @@ class Lifetime(unittest.TestCase):
             data = runner.capture(selection, text)
             image.unlink()
             self.assertFalse(runner.matches(data, text))
+
+    def test_interrupted_preparation_and_default_lookup(self):
+        review = Review.load()
+        prefix = installation(None, review)
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            dest = home / ".cache" / "entalith" / review.identity
+
+            def interrupted(_, stage, *args):
+                self.assertFalse(dest.exists())
+                (stage / "partial").write_bytes(b"incomplete")
+                raise KeyboardInterrupt
+
+            with patch.object(Prepared, "stage", side_effect=interrupted), self.assertRaises(KeyboardInterrupt):
+                prepare(review, dest, prefix, None)
+            self.assertEqual(list(dest.parent.iterdir()), [])
+            dest.mkdir()
+            sentinel = dest / "keep"
+            sentinel.write_bytes(b"unrelated")
+            with self.assertRaises(FileExistsError):
+                prepare(review, dest, prefix, None)
+            self.assertIsNone(Prepared.find(review, dest, prefix))
+            child = subprocess.run([ROOT / "bin/entalith", "analyze", ROOT / "contracts/paused.ent",
+                                    "--expect", "reader17", "--lean-prefix", prefix, "--json"],
+                                   cwd=home, env=dict(os.environ, HOME=str(home)), capture_output=True,
+                                   stdin=subprocess.DEVNULL, timeout=300)
+            self.assertEqual(child.returncode, 2, child.stderr.decode())
+            self.assertEqual(json.loads(child.stdout)["state"], "blocked")
+            self.assertEqual(sentinel.read_bytes(), b"unrelated")
+            path = dest / "manifest.json"
+            for broken in ("[]", "null", "{}", "{"):
+                path.write_text(broken)
+                with self.assertRaisesRegex(ReviewError, "invalid analysis manifest"):
+                    Prepared.find(review, dest, prefix)
+            self.assertIsNone(Prepared.find(review, PREPARED, home))
+            with self.assertRaises(ValueError):
+                Prepared.load(review, PREPARED, home)
+            shutil.copyfile(PREPARED / "manifest.json", path)
+            with self.assertRaisesRegex(ReviewError, "differs"):
+                Prepared.find(review, dest, home)
 
     def test_explicit_installation(self):
         with tempfile.TemporaryDirectory() as tmp:

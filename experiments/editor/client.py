@@ -33,7 +33,7 @@ class Editor:
         self.request = 0
         (home / "prepared").write_text(str(prepared))
         (home / "cases/reader.ent").write_bytes((ROOT / "contracts/paused.ent").read_bytes())
-        for name in ("family", "repeat", "neighbor", "covered"):
+        for name in ("family", "repeat", "neighbor", "covered", "gate"):
             shutil.copy(ROOT / f"contracts/{name}.ent", self.cases)
         shutil.copy(ROOT / "examples/direct.ent", self.cases)
         shutil.copy(ROOT / "goals/neighbor.json", self.cases)

@@ -265,7 +265,7 @@ end      = "conclude" name ";"
 name     = [A-Za-z][A-Za-z0-9_]{0,63}
 ```
 
-The [reader](../audit/Plan.lean) accepts ASCII, spaces, tabs, LF or CRLF, blank lines and whole-line comments beginning with `--` after indentation. Keywords and names are case sensitive. Use a unique step label for each derivation and refer only to earlier labels. Every step must reach the conclusion. Use the bare rule name for a leaf. Parentheses require at least one argument.
+The [reader](../audit/Plan.lean) accepts ASCII, spaces, tabs, LF or CRLF, blank lines and whole-line comments beginning with `--` after indentation. For compatibility it also tolerates carriage returns at record edges and inside comments. New contracts use the [stricter line endings](#contract-grammar). Keywords and names are case sensitive. Use a unique step label for each derivation and refer only to earlier labels. Every step must reach the conclusion. Use the bare rule name for a leaf. Parentheses require at least one argument.
 
 The reviewer selects the [challenge, rule aliases and optional bindings](../review/challenges.toml) outside the file. After [signature resolution](../audit/Resolve.lean), the [assembler](../audit/Assemble.lean) checks arguments in order against the resolved closed premise names, taken either directly from a closed theorem's type or from a [reviewed specialization](#reviewed-specializations). An equivalent alias requires a reviewed conversion. No imports, proof scripts, evaluation, substitutions, status records or user-supplied Lean expressions are accepted. A missing final argument or conclusion can leave a plan open. A reference to a nonexistent label is malformed.
 

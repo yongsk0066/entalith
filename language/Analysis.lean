@@ -104,8 +104,17 @@ private def plan (env : Environment) (catalogue : Catalogue) (h : Index.Header)
       | .error e => some (planIssue rows e)
     return assembled (data.setObjVal! "root" (toJson p.conclusion)) goal.label lines a issue
 
+/-- The original plan reader trims carriage returns at record edges and
+    permits them inside comments. Keep the same columns in the navigation
+    index. Only Audit.parse on the original text can admit a plan. -/
+private def scanForIndex (text : String) : Scan := Id.run do
+  let s := scan text
+  if s.issues.isEmpty || text.utf8ByteSize > 16384 || !text.contains '\r' then return s
+  let legacy := scan (text.replace "\r" " ")
+  return if (Index.identify legacy.rows).plan then legacy else s
+
 def analyze (env : Environment) (catalogue : Catalogue) (q : Query) : Json := Id.run do
-  let s := scan q.text
+  let s := scanForIndex q.text
   let h := Index.identify s.rows
   let data := base env catalogue h s q.selected.isSome
   if !s.issues.isEmpty then return problems data (s.issues.map (diagnostic ·))
