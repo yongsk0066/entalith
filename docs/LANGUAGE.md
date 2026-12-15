@@ -2,7 +2,7 @@
 
 An alarm is on whenever two input bits disagree. The wire order is uncertain. The words `10` and `01` disagree at both positions but identify the same alarm state. A reviewer wants a proof about the alarm across **all** compatible words.
 
-[Use the contract driver](AUDIT.md) for `contracts/`. To check the behavior of a compiled file, start with [an execution trace](#write-an-execution-trace). The earlier [plan grammar](#plan-grammar) in `examples/` has its own entry point. Both compile proof steps to the same [typed assembler](../audit/Assemble.lean).
+[Use the contract driver](AUDIT.md) for `contracts/`. To check the behavior of a compiled file, start with [an execution trace](#write-an-execution-trace) or [a decision about the returned value](SAMPLING.md). The earlier [plan grammar](#plan-grammar) in `examples/` has its own entry point. Both compile proof steps to the same [typed assembler](../audit/Assemble.lean).
 
 Use [proof repair](REPAIR.md) to compare changes to an existing contract. Use [analysis](ANALYSIS.md) or an [editor](EDITOR.md) to inspect a rule and its argument slots before checking the proof. For example, `call` at the start of a trace event is a keyword. In [the repeated-call contract](../contracts/repeat.ent#L14), both occurrences inside the composition name the same earlier proof. The middle argument must establish its frame condition.
 
@@ -191,12 +191,32 @@ Try two changes. Changing `equals 3` to `equals 0` in the source alone disagrees
 
 Try [assembling two programs](../experiments/execution/README.md#assemble-your-own-file) with a different order of reads and writes. The same trap now leaves different bytes. For compiled examples see [an accumulator session](../contracts/session.ent) and [a Rust program changed in one line](../experiments/status/README.md). A finite trace only proves the chosen events. To establish a rule for every permitted prestate and input use a [reviewed two-call contract](TARGET.md#two-calls).
 
+## Prove a decision from sampled data
+
+The [early reader](../contracts/sampling/early.ent) proves `unique 00`. Supply the [goal](../goals/sampling/reader.json) and a separate `--artifact`. Follow the [interrupted search](SAMPLING.md) to build, stop and audit a proof.
+
+The exact fields of `entalith.sampling/1` are `format`, `export`, `abi`, `image_sha256`, `epoch`, `observed`, `credits`, `worlds` and `decision`. Choose an ASCII export name other than `memory`, the ABI `i32_i32_to_i32` and the lowercase SHA-256 of the supplied bytes. `observed` gives inclusive lower and upper limits in half codes. Each ordered row supplies exactly `id`, `taps`, `ideal` and `byte`. Both pairs are in left-to-right order. The epoch applies to every row. `decision` is `{"unique":"00"}` with any one byte, `"conflict"` or `"inconsistent"`.
+
+Write the same alternatives and observation in the source. The author chooses the evidence. Start with `claim measured using calibrate(frame);`. Direct exclusion takes that result as its only argument. For scheduled evidence, use `claim path using dispatch(jobs);`, then `compose bounds using cover(measured, path);` and `compose decision using resolve(bounds);`. The checker compares the independent fields even when direct exclusion omits the schedule.
+
+| Operation | Required state and effect |
+| --- | --- |
+| `take` | Running with credit, no live ticket and the named head at the front. Reserve one group and spend one credit. Serials start at 1 and increase by 1 |
+| `cancel` | Match the live ticket. Retire it while preserving the queue and remaining balance |
+| `pause`, `resume` | Name the current epoch. Pause only when running without a lease. Resume only when paused |
+| `split` | Match the live ticket. Replace its group with a nonempty prefix and nonempty suffix in order |
+| `witness` | Match a singleton ticket and its exact return inside the band. Add that candidate to the seen list |
+| `prune` | Match the ticket and prove every member of its group misses the band |
+| `narrow` | Match the ticket. Keep all candidates passing the chosen interval test in order. Drop the group if none survive |
+
+A ticket names the serial, epoch, owner and first candidate ID. Finishing a job releases its ticket. A refused event stops this derivation. `keep;` means zero retained IDs. A schedule binds to the named candidates block. An unused schedule is invalid. [Analysis](ANALYSIS.md) shows which events feed `dispatch`.
+
 ## Contract grammar
 
 One record per nonblank, noncomment line. A brace ending a block occupies its own line. Spaces and tabs separate words, punctuation may touch words, names are case sensitive, and a comment starts with `--` after optional indentation and occupies the whole line.
 
 ```text
-file      = "module" name ";" ( affine | wasm | reviewed ) "conclude" name ";"
+file      = "module" name ";" ( affine | wasm | sampling | reviewed ) "conclude" name ";"
 affine    = "import" "affine" ";"
             "contract" name "=" "unique" "bits" bits "at" nat ";"
             branch+ cert* ( step+ | family )
@@ -207,6 +227,19 @@ wasm      = "import" "wasm" ";"
 event     = "call" nat nat "returns" nat ";" | "trap" nat nat ";"
           | "byte" nat "equals" nat ";" | "write" nat "value" nat ";"
           | "pages" nat ";" | "grow" nat ";"
+sampling  = "import" "sampling" ";"
+            "contract" name "=" decision "at" nat "sample" name "band" nat nat "credits" nat ";"
+            "candidates" name "{" world+ "}" [ schedule ] step+
+decision  = "unique" hexbyte | "conflict" | "inconsistent"
+world     = "world" nat "at" nat "taps" nat nat "ideal" nat nat "byte" hexbyte ";"
+schedule  = "schedule" name "for" name "using" ( "symmetric" | "directed" ) "{" job* "}"
+job       = ( "take" | "cancel" | "prune" ) ticket ";"
+          | ( "pause" | "resume" ) "at" nat ";"
+          | "split" ticket "after" nat ";"
+          | "witness" ticket "returned" nat ";"
+          | "narrow" ticket "keep" nat* ";"
+ticket    = nat "at" nat "owner" nat "head" nat
+hexbyte   = [0-9a-f][0-9a-f]
 reviewed  = "import" "reviewed" name ";"
             "contract" name "=" registeredGoal ";" step+
 branch    = "branch" name "id" nat "inputs" nat "{"
@@ -226,7 +259,7 @@ bits      = bit+
 bit       = "0" | "1"
 ```
 
-`registeredGoal` is the literal dotted name from the selected registry entry. The grammar describes complete sources. The driver also diagnoses incomplete proofs. Contract, branch, certificate, trace and step names share one namespace. The module name labels the document. Arguments refer to earlier proof steps, except for the certificate of `factor` or `contradiction` and the trace of `execute`. The affine forms are `claim` with `factor` or `contradiction`, `bridge` with `observe` on a raw claim, and `compose` with `agree`. Every step must contribute to the conclusion. A missing final premise can leave a proof open. A forward reference is invalid.
+`registeredGoal` is the literal dotted name from the selected registry entry. The grammar describes complete sources. The driver also diagnoses incomplete proofs. Contract, block and step names share one namespace. The module name labels the document. Arguments refer to earlier proof steps, except for the certificate of `factor` or `contradiction`, the trace of `execute`, the candidates of `calibrate` and the schedule of `dispatch`. The affine forms are `claim` with `factor` or `contradiction`, `bridge` with `observe` on a raw claim, and `compose` with `agree`. Every step must contribute to the conclusion. A missing final premise can leave a proof open. A forward reference is invalid.
 
 | Input | Limit |
 | --- | --- |
@@ -234,6 +267,8 @@ bit       = "0" | "1"
 | Proof | 64 written steps, 1,024 expansion units with repeated uses counted each time |
 | Invocation image | 1–1,024 bytes, at most 128 operations across setup, block and finish |
 | Trace | 1–16 ordered events with at least one `call` or `trap`. Both input and expected result are unsigned i32 bit patterns. Addresses use the same range, bytes use 0–255, page counts use 0–65,536 |
+| Sampling | 1–16 worlds, distinct IDs, 0–64 events, 1–1,024 image bytes and the [recognized code](../library/sampling/Program.lean). All decimal fields are unsigned 32-bit integers |
+| Sampling domain | Taps 0–255, ideals 0–1,020 in quarters within one quarter of each tap, ordered band 0–510 in half codes, two lowercase hexadecimal digits per byte |
 | Epoch and branch id | Decimal 0 through 4,294,967,295 without redundant leading zeroes |
 | Alternatives | 1–8 branches, distinct numeric identifiers, at most one certificate per branch |
 | Dimensions | 1–32 input bits, 1–16 rows each for equations, projection and observation |

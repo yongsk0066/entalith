@@ -71,6 +71,14 @@ Reopen the reader and change the new line to `claim branchB using later;` as in 
 
 For a [finite trace](LANGUAGE.md#write-an-execution-trace) supply the independent goal and the image to check or verify. Auditing with no image checks embedded bytes. Supplying a local file also compares its exact contents. For a reviewed challenge with a built-in image, see [how to bind a file](AUDIT.md#bind-executable-bytes). No image is executed by the language server. For an end-to-end exercise, [test a ready flag](../experiments/editor/flag/README.md) against two different programs while keeping the required observations fixed.
 
+## Inspect a schedule
+
+[Extract the sampler](SAMPLING.md#verify-and-hand-off). Open [early.ent](../contracts/sampling/early.ent) and hover over `cancel` at line 17. Ticket 3 is live before the event. The candidate group remains pending afterwards. At line 21, `narrow` keeps candidate 2 and excludes its rival. Follow `jobs` in the `dispatch` claim to the schedule, then `frame` there to the candidate table.
+
+Select [reader.json](../goals/sampling/reader.json) and the extracted `pair.wasm` when verifying. A new hover on the claim should show approval. For [stale.ent](../contracts/sampling/stale.ent), select [wide.json](../goals/sampling/wide.json) and the same program. The last witness uses the earlier epoch. The diagnostic points to 17 at line 25, columns 16–18 with an exclusive end. Only calibration passed. A hover preview can explain the refusal before checking a proof.
+
+The [client experiment](../experiments/sampling/README.md#editor-and-offline-checks) exercises both routes. Use [the separate draft command](SAMPLING.md#ask-for-a-draft) for a generated schedule. The repair commands offer no schedule edits.
+
 ## Reading a result
 
 [Analysis](ANALYSIS.md) uses the proposed interpretation. The analysis process cannot approve evidence. A broken declaration can leave later names navigable. Advisory errors after a gap do not increase the checked prefix. The retained [plan grammar](REPLAY.md) supports navigation and analysis. Use its own launcher to replay plans.

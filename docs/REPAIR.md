@@ -2,6 +2,8 @@
 
 The [reader](../contracts/paused.ent) establishes that one reading is feasible. Its last step uses a split into two regions. At line 11, column 52, evidence for region B is missing. The reviewer still wants `Reader.GlobalBytes` at exposure 17. You can finish the split or prove that no feasible reading has a different public byte.
 
+For [sampled decisions](SAMPLING.md), inspect the failing event or unresolved rival. The repair command does not offer edits to a candidate table, scheduled job or observed return. Use [the optional producer](SAMPLING.md#ask-for-a-draft) for a new source or resume an existing pause. A draft needs ordinary verification.
+
 ## See both routes
 
 Use a trusted checkout with [the pinned toolchain](AUDIT.md#prepare-once) and Python 3.11 or later. Start at the repository root. If you already [prepared the default analyzer](EDITOR.md#prepare-the-analyzer), omit the preparation command and the `--prepared` arguments below.

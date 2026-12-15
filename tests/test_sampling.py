@@ -12,6 +12,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sampling_cases import CASES, ROOT, goal, image, source, suite
+from analysis_cases import check_assembly, check_view
 import search_oracle
 from evidence import Packet, Snapshot, Submission, _finish, pack, run
 from frontend import Analyzer, Prepared
@@ -50,6 +51,8 @@ class Sampling(unittest.TestCase):
                 self.assertEqual(len(r.get("typed" if c.item.check else "checked", [])), c.depth)
                 self.assertIs(r["approved"], c.status == "ACCEPTED")
                 self.assertIn(c.reason, r.get("reason", ""))
+                checked = r.get("derivation", [])[:len(r.get("checked", []))]
+                self.assertEqual("sampling" in r, any(s["rule"] == "calibrate" for s in checked))
                 self.assertEqual(r["goal_sha256"], c.item.goal.identity)
                 self.assertEqual(r["artifact_sha256"], digest(c.item.artifact))
                 if not r["approved"]:
@@ -103,6 +106,17 @@ class Sampling(unittest.TestCase):
         self.assertIn("expected 18, received 17", stale["records"][-1]["refusal"])
         self.assertEqual(len(reports["limit"]["sampling"]["records"]), 64)
 
+    def test_validation(self):
+        text = (ROOT / "docs/VALIDATION.md").read_text()
+        page = text.split("## Sampling controls\n", 1)[1].split("\n## ", 1)[0]
+        expected = []
+        for name in ("complete", "early", "direct"):
+            r = self.reports[name]
+            expected.append(f"| [{name.capitalize()}](../contracts/sampling/{name}.ent) "
+                            f"| {len(r['checked'])} | {len(r['statement']):,} | {len(r['dependencies']):,} "
+                            f"| {', '.join(r['axioms'])} |")
+        self.assertEqual([line for line in page.splitlines() if line.startswith("| [")], expected)
+
     def test_wire(self):
         for update in ({"epoch": True}, {"credits": -1}, {"epoch": 2**32}, {"unknown": []},
                        {"decision": {"unique": "0A"}}, {"decision": "unknown"},
@@ -134,7 +148,10 @@ class Sampling(unittest.TestCase):
     def test_packet(self):
         item = self.cases["early"].item
         data = pack(item, self.reports["early"])
-        read = lambda raw: Packet.read(self.review, item.goal, raw)
+
+        def read(raw):
+            return Packet.read(self.review, item.goal, raw)
+
         packet = read(data)
         fresh, = run(self.ws, [packet.item])
         self.assertEqual(packet.compare(fresh)["status"], "AUDITED")
@@ -161,25 +178,33 @@ class Sampling(unittest.TestCase):
         async def compare():
             worker = Analyzer(Prepared(self.ws, []))
             try:
-                for name, _, _, _ in CASES:
-                    item = self.cases[name].item
+                matrix = Counter()
+                examples = {name for name, *_ in CASES}
+                for name, case in self.cases.items():
+                    item = case.item
                     result = await worker.query(item.source, item.request(self.review))
-                    self.assertEqual(result["state"], "assembled", name)
-                    self.assertFalse(result["approved"])
-                    self.assertFalse(result["issues"])
                     r = self.reports[name]
-                    self.assertEqual(canonical(result["sampling"]), canonical(r["sampling"]))
-                    self.assertEqual([a["result"] for a in result["applications"]],
-                                     [a["result"] for a in r["derivation"]])
-                    events = result["events"]
-                    rows = r["sampling"]["records"]
-                    self.assertEqual(len(events), len(rows))
-                    for i, (event, row) in enumerate(zip(events, rows, strict=True)):
-                        self.assertEqual(event["index"], i)
-                        self.assertEqual(event["span"], row["span"])
-                        self.assertEqual(event["event"], row["event"])
-                        self.assertEqual(event["applications"], ["path"])
-                        self.assertIn("answer", event["affected"])
+                    matrix[result["state"], r["status"]] += 1
+                    with self.subTest(name=name):
+                        check_view(self, result)
+                        check_assembly(self, result, r)
+                        # A replay only reports the frontier after calibration.
+                        if "sampling" in r:
+                            self.assertEqual(canonical(result["sampling"]), canonical(r["sampling"]))
+                        if name not in examples:
+                            continue
+                        self.assertEqual(result["state"], "assembled")
+                        self.assertFalse(result["issues"])
+                        events = result["events"]
+                        rows = r["sampling"]["records"]
+                        self.assertEqual(len(events), len(rows))
+                        for i, (event, row) in enumerate(zip(events, rows, strict=True)):
+                            self.assertEqual(event["index"], i)
+                            self.assertEqual(event["span"], row["span"])
+                            self.assertEqual(event["event"], row["event"])
+                            self.assertEqual(event["applications"], ["path"])
+                            self.assertIn("answer", event["affected"])
+                print("sampling analysis/strict pairs", sorted(matrix.items()), flush=True)
             finally:
                 await worker.close()
         asyncio.run(compare())

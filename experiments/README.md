@@ -2,6 +2,10 @@
 
 Run from the Entalith root. The [measurement record](../docs/MEASUREMENTS.md) gives tool versions, expected counts and exclusions. These commands reproduce research fixtures. For contract and Core checks, start with [audit](../docs/AUDIT.md) and [validation](../docs/VALIDATION.md). The [authoring study](authoring/README.md) includes the first paired comparison, a separate candidate generator and a repeatable timing harness.
 
+## Decide a byte with work pending
+
+[Rebuild the sampler and measure lost confirmations](sampling/README.md) on 225 fixed inputs. Recheck the executable scheduling transition, run a second export for a sensor and compare actual editor results with fresh replay.
+
 ## Compare repairs
 
 [Run nine matched tasks](repair/README.md). Check an advisory repair against the saved proof, compare optional generation with a finite oracle, then test two examples where changing the claim would hide the problem. [Recover three low bits](repair/README.md#a-missing-byte-in-two-formats) from a missing byte and test how losing a parity bit changes the answer.

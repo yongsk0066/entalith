@@ -1,6 +1,6 @@
 # Verification architecture
 
-The [contract driver](AUDIT.md) reconstructs proof applications from an observation model, an execution trace or a reviewed import. The [earlier plan driver](REPLAY.md) shares the assembler and fresh-kernel replay. Each target owns its interpretation. The common checker applies a proof at a specified proposition without knowing the target's domain.
+The [contract driver](AUDIT.md) reconstructs proof applications from an observation model, an execution trace, a sampling decision or a reviewed import. The [earlier plan driver](REPLAY.md) shares the assembler and fresh-kernel replay. Each target owns its interpretation. The common checker applies a proof at a specified proposition without knowing the target's domain.
 
 ## Implemented boundary
 
@@ -27,6 +27,9 @@ reviewer selects goal + source lock + policy
 | [Core](CORE.md) | Claims and their implications, bridges and reconstruction. Only Lean's implicit Init and local Core modules enter the library |
 | [Encoding](../encoding/Octets.lean) | One checked byte representation for the auditor, decoder and table reads. Depends only on Init |
 | [Projection](../library/Projection.lean) and [intervals](../library/Intervals.lean) | Domain laws independent of the application and its checkout |
+| [Quantitative composition](../library/Quantitative.lean) and [sampling](../library/sampling/Program.lean) | Transport directional bounds on a common domain. Prove what the selected program returns and which observations it permits |
+| [Reservation model](../library/search/Scheduler.lean), [frontier](../library/search/Frontier.lean) and [machine](../library/search/Machine.lean) | Simulate a concrete scheduler. Preserve lower and upper evidence independently of the choice of sampler |
+| [Decision](../library/search/Decision.lean) and [application contract](../library/sampling/Contract.lean) | Derive the same external proposition from a schedule or direct exclusion |
 | [Qristal flow](../adapters/qristal/Flow.lean) | A separate integration layer relates a mathematical net flow to the upstream balance predicate |
 | [Binary](../library/binary/Certificates.lean), [flow](../adapters/qristal/FlowCertificate.lean) and [invariants](../library/Protocol.lean) | Sound checks over separate models. The first two instantiate [one certificate rule](../library/Certificate.lean). The third discharges safety by induction |
 | [Binary grammar](../encoding/Grammar.lean), [typing](../library/wasm/Typing.lean) and [machine](../library/wasm/Machine.lean) | Two readings of the grammar, a checked stack discipline and concrete operations over memory |
@@ -39,7 +42,7 @@ reviewer selects goal + source lock + policy
 | [Elaborator](../language/Elaborate.lean) and [term construction](../language/Terms.lean) | Lower facts and branch families to applications of a fixed set of constructors and theorems. Candidate text cannot name host commands |
 | [Plan reader](../audit/Plan.lean) and [assembler](../audit/Assemble.lean) | Read a bounded acyclic plan. [Resolve](../audit/Resolve.lean) typed data arguments and instantiated laws, then apply theorems at named propositions. A failed step retains its well-typed prefix |
 | [Analysis](../language/Analysis.lean) | Use the strict frontend and its [typed obligations](../language/Obligations.lean) for queries. The [index](../language/Index.lean) can recover names after an error. No replay or approval path consumes this view |
-| [Kernel interface](../audit/Kernel.lean) | Follow dependencies, inspect axioms, replay into an empty kernel and check a term at a supplied proposition. Compare a file to a reachable image declaration for registered goals. A trace instead places the marked bytes directly in the proposition |
+| [Kernel interface](../audit/Kernel.lean) | Follow dependencies, inspect axioms, replay into an empty kernel and check a term at a supplied proposition. Compare a file to a reachable image declaration for registered goals. Trace and sampling goals place the marked bytes directly in the proposition |
 | [Replay](../audit/Replay.lean) | Check the independent root, enforce policy, check the prefix and any complete proof in fresh kernels |
 | [Contract coordinator](../language/Main.lean) and [plan coordinator](../audit/Main.lean) | Import only driver-selected modules and return result data. [Contract reports](../language/Report.lean) include spans, normalized inputs, typed premises and affected conclusions |
 | [Bundle driver](../tools/evidence.py) | Reconstruct from bounded data under the selected expectation and compare the complete canonical packet. A saved report alone has no authority |
@@ -51,7 +54,7 @@ Build dependencies and proof dependencies differ. The launcher checks the whole 
 ```text
 Entalith/Core/  Claims, bridges and rules built on Lean Init
 encoding/       Target-independent byte operations and uniqueness proofs
-library/        Projection laws, binary certificates, protocols, Wasm and arithmetic
+library/        Projection, certificates, protocols, Wasm, quantitative laws, search and sampling
 adapters/       Qristal-specific net flow, balance and witness checking
 review/         Reviewer-owned models, goals, source digests (inputs.toml) and rule tables
 proofs/         Theorems for the models in review/, independent of the plan parser
@@ -60,6 +63,8 @@ language/       Contract grammar, typed applications, analysis, expansion and di
 bin/entalith    Public command line for contracts and analysis
 bin/entalith-lsp  Explicit analysis preparation and local stdio server
 bin/entalith-repair  Advisory CLI for previews and new source copies
+bin/entalith-search  Optional source generator for sampling decisions
+producer/       Drafting algorithms outside the approval path
 repair/         Proof edits, optional row reduction and independent checks of candidate digits
 server/         Document sessions, navigation, saved selections and result delivery
 editors/        VS Code and Neovim adapters and standalone syntax rules
@@ -164,6 +169,18 @@ A producer may propose only a rule identifier, checked parameters and premise re
 
 Keep native Lean propositions for general mathematics. Reify small executable fragments when interpretation is needed. The [exact join](../library/Join.lean) transfers a continuation over every reachable state to the expanded path obligations. The [Wasm specialization](../library/wasm/Branch.lean) retains both successful memories and failures. A missing observation invalidates a branch. The [integer comparison](../experiments/execution/README.md#branch-joins) includes memory and epoch, measures the cost of carrying the general theorem and exposes a loss of precision for a weaker summary. The separate [compiled block proof](../proofs/Product.lean) joins both early exits and fallthrough before the caller-specific continuation.
 
+### A decision across three boundaries
+
+Each request contains one [typed subject](../language/Elaborate.lean). A reviewed challenge can carry a file comparison. An affine subject carries a model. A trace or sampling subject pairs its own target with the actual image. The launcher compares the entire returned subject with its immutable snapshot even on failure. Adding an interpretation requires an explicit case in the frontend. The shared assembler still sees only applications, terms and conditions.
+
+1. [`Program`](../library/sampling/Program.lean) relates a selected image and its returns to a pure result. The general [composition law](../library/Quantitative.lean) also gives a conservative interval. These serve different purposes. A witnessed result requires an actual hit. A disjoint interval can eliminate work.
+2. [`Space`](../library/search/Frontier.lean) supplies a list, IDs, result function, acceptance predicate, one-sided screen and public projection. It has no Wasm dependency. The [controller](../library/search/Scheduler.lean) knows only tickets and control events. [`step`](../library/search/Machine.lean) commits a reservation change and a frontier update together. Its simulation and preservation theorems require a proof that every hit passes the screen.
+3. The [integration](../library/sampling/Contract.lean) proves both screen soundness and a two-way equivalence between exact hits and feasible program observations. The [terms](../language/SamplingTerms.lean) connect `Ready` and `Recorded` to `Evidence` at the same scene and schedule. Only `resolve` drops the schedule when deriving the external `Contract`. The competing `exclude` rule derives it directly from `Ready` and an exact test.
+
+The [executable producer](../producer/Search.lean) and [explanations](../language/SamplingReport.lean) use the same transition as proof replay. Neither the producer's branch decisions nor the display strings are a premise of a theorem. The verifier reconstructs the event list, checks it from the initial state and checks the connected proof. The [independent proof and target mutations](../tests/SamplingReplay.lean) guard the translation. The [small transition oracle](../tests/search_oracle.py) supplies an independent test of the shared executable behavior.
+
+Changing a sampler requires a new execution equivalence and screening theorem. A new scheduling policy needs its own simulation and coverage proof. A different exploration order or an additional user-supplied population can reuse the existing rules if it fits the current domain. [The sensor example](../experiments/sampling/README.md#transfer-to-a-sensor) exercises the last case.
+
 ### Composing state changes
 
 **Implemented for a single ABI.** [An interface](../library/wasm/Contract.lean) fixes an export, initial layout, ready predicate and postcondition over input and output states. `verify` lifts a local condition through the evaluation theorem. `compose` uses the first actual result and state, requires stability across the host change, and applies the second call rule at the resulting state. `link` establishes the byte and initialization contract. Together these rules handle [both field wrappers](TARGET.md#two-calls) without changing Core.
@@ -196,6 +213,8 @@ Keep three kinds of records. Use versioned encodings and store full objects for 
 | Replace a proof tactic | Same proposition and unrelated proofs | Replay the replacement and audit transitive axioms |
 | Change an imported helper or error handler | Independent arithmetic | Re-elaborate dependents, compare meaning and reapprove affected roots |
 | Change binary, ABI or memory premise | Generic field lemma | Rebuild affected execution links and call evidence |
+| Replace a sampling screen | Program semantics and review goal | Replay every retained list and decision under the newly selected bound |
+| Change the reservation budget | External proposition and valid program proof | New review input identity. Recheck the credit ledger on the scheduled route |
 | New exposure, same payload | Parser theorem | Re-establish observation identity and feasible cover |
 | Tighten axiom policy | Candidate proofs | Re-evaluate dependency closures and decisions |
 | Unknown schema, missing environment or toolchain change | Reviewed intent and source material | Fail closed and perform a supported migration or clean replay |
@@ -222,10 +241,10 @@ Only the first profile is implemented. Its name denotes an allowlist. It does no
 | M3 | Prove soundness for each witness checker | [Three GF(2) theorems](SEMANTICS.md#binary-certificates) at arbitrary dimensions and [net flow](../adapters/qristal/FlowCertificate.lean) with a complete vertex enumeration |
 | M4 | Restrict scope and discharge assumptions explicitly | [Restriction and discharge](CORE.md#checked-interfaces) proved. [Closed specialization](LANGUAGE.md#reviewed-specializations) and [authored observations](SEMANTICS.md#public-observations) implemented. Arbitrary user substitutions remain open |
 | M5 | Derive an execution contract from generated conditions | [Evaluator correspondence](TARGET.md#evaluation-and-traps), finite trace reconstruction and discharge of universal call conditions for the fragment |
-| M6 | Compose quantitative bounds on a common domain | Proposed |
-| M7 | Preserve feasible-world coverage through search | [Static decision rules and limits](SEMANTICS.md#what-the-bounds-determine) proved. Operational preservation open |
-| M8 | Simulate concrete transitions and preserve safety | [Two-job safety](SEMANTICS.md#publication-safety) by induction. Simulation of actual scheduling code remains open |
-| M9 | Connect exact bytes and permitted prestates to invocation behavior | [Two compiled images](TARGET.md#two-calls) and independently selected finite traces under the specified ABI. Compiler and production caller open |
+| M6 | Compose quantitative bounds on a common domain | [Directional composition](SEMANTICS.md#a-bound-in-eighths-of-a-code) for a calibrated fixed-point sampler, including sharp limits. IEEE arithmetic open |
+| M7 | Preserve feasible-world coverage through search | [Coverage](SEMANTICS.md#coverage-at-a-pause) through split, witness, exact prune, narrowing, cancellation, pause and resume on the finite queue |
+| M8 | Simulate concrete transitions and preserve safety | [Controller simulation](SEMANTICS.md#the-reservation-invariant) for the executable single-lease scheduler and [two-job safety](SEMANTICS.md#publication-safety) in the earlier model. Host concurrency open |
+| M9 | Connect exact bytes and permitted prestates to invocation behavior | [Two compiled images](TARGET.md#two-calls), [sampled observations](SEMANTICS.md#from-bytes-to-possible-worlds) and independently selected finite traces under the specified ABI. Compiler and production caller open |
 
 ## First artifact contract
 

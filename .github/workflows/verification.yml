@@ -7,9 +7,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [local, upstream, editor, repair]
+        suite: [local, upstream, editor, repair, sampling, precision]
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -27,8 +27,23 @@ jobs:
       - name: Check the standalone library and local cases
         if: matrix.suite == 'local'
         run: sh tools/check.sh --individual
+      - name: Build the sampler, changed rounding and sensor export in isolation
+        if: matrix.suite == 'sampling' || matrix.suite == 'precision'
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
+          node experiments/sampling/engine.mjs "$RUNNER_TEMP/engine"
+      - name: Compare 225 independent goals with the engine on four proof routes
+        if: matrix.suite == 'precision'
+        run: |
+          python3 -ISB experiments/sampling/precision.py "$RUNNER_TEMP/engine" "$RUNNER_TEMP/data.json" --check
+          python3 -ISB experiments/sampling/report.py --check
+      - name: Check the sampler, transition model, producer and offline transfer
+        if: matrix.suite == 'sampling'
+        run: |
+          python3 -ISB tests/test_sampling.py --engine "$RUNNER_TEMP/engine"
+          python3 -ISB experiments/sampling/transfer.py "$RUNNER_TEMP/engine" "$RUNNER_TEMP/transfer"
       - name: Build and link the native analyzer with the installed Lean runtime
-        if: matrix.suite == 'editor' || matrix.suite == 'repair'
+        if: matrix.suite == 'editor' || matrix.suite == 'repair' || matrix.suite == 'sampling'
         run: |
           bin/entalith-lsp prepare --prepared "$RUNNER_TEMP/frontend"
           test -x "$RUNNER_TEMP/frontend/analyzer"
@@ -50,7 +65,7 @@ jobs:
           python3 -ISB tests/test_repair.py --prepared "$RUNNER_TEMP/frontend"
           python3 -ISB experiments/repair/stripe.py "$RUNNER_TEMP/stripe" --prepared "$RUNNER_TEMP/frontend"
       - name: Install pinned Neovim
-        if: matrix.suite == 'editor' || matrix.suite == 'repair'
+        if: matrix.suite == 'editor' || matrix.suite == 'repair' || matrix.suite == 'sampling'
         run: |
           curl -fsSL --retry 2 https://github.com/neovim/neovim/releases/download/v0.13.0/nvim-linux-x86_64.tar.gz -o "$RUNNER_TEMP/nvim.tar.gz"
           echo "c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0  $RUNNER_TEMP/nvim.tar.gz" | sha256sum -c -
@@ -68,6 +83,12 @@ jobs:
           python3 experiments/repair/guards.py neovim "$RUNNER_TEMP/guards" --prepared "$RUNNER_TEMP/frontend"
           python3 experiments/repair/run.py neovim "$RUNNER_TEMP/repair" --prepared "$RUNNER_TEMP/frontend"
           python3 -ISB experiments/repair/report.py --check --compare "$RUNNER_TEMP/repair/results.json"
+      - name: Trace interrupted, decisive and stale schedules through Neovim and fresh CLI reviews
+        if: matrix.suite == 'sampling'
+        run: |
+          python3 -ISB experiments/sampling/clients.py reference "$RUNNER_TEMP/sampling.json"
+          python3 -ISB experiments/sampling/clients.py neovim "$RUNNER_TEMP/reader" \
+            --prepared "$RUNNER_TEMP/frontend" --reference "$RUNNER_TEMP/sampling.json"
       - name: Fetch reviewed upstream objects
         if: matrix.suite == 'upstream'
         run: |

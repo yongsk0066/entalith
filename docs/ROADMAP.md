@@ -1,10 +1,10 @@
 # Roadmap to 1.0
 
-The first five steps in [a reader proof](../contracts/paused.ent) pass, but `join` still needs evidence for branch B. Where should the author supply it? Now change a [Wasm program](LANGUAGE.md#write-an-execution-trace) without touching its contract. Which observation fails first?
+The [paused sampler](../contracts/sampling/paused.ent) has a confirmed witness and a competing byte in the queue. Can a reviewer approve a unique answer while some of that work is still pending?
 
-**Available in [0.4.0](../CHANGELOG.md#040).** Compare [two repairs](REPAIR.md) of the same reader goal. Inspect missing evidence, preview changes and verify the saved document. [The editor walkthrough](EDITOR.md) and [current checks](VALIDATION.md) cover both questions. See [earlier milestones](#evidence-through-02) for the language and execution results.
+**Available in [0.5.0](../CHANGELOG.md#050).** Prove that a return from a [specific Wasm program](SAMPLING.md) is in range. Explain which candidates remain possible after each scheduled event. Hand off a proof based on a complete search, a conservative summary or direct exclusion. The [previous milestone](#04--repair-a-proof-without-changing-the-claim) covers proof repairs.
 
-**Next in [0.5](#05--cross-the-application-boundary).** Carry evidence through a program transition, a scheduler step and an interrupted search. Milestones from 0.5 onward are planned work.
+**Next in [0.6](#06-to-09--test-changes-across-projects).** Measure which parts of a previous review can be reused after a change. The current reference reconstructs a paused search by replaying its events from the beginning. The 0.6–1.0 milestones are planned work.
 
 ## The release promise
 
@@ -26,7 +26,7 @@ Three requirements apply throughout the plan.
 | [0.6–0.9](#06-to-09--test-changes-across-projects) | Test reuse, explain changed guarantees and reproduce a repair in another project | Recorded dependencies, reference replay and application cases |
 | [1.0](#10--demonstrate-reuse-and-maintenance) | Reproduce three application results and assess maintenance cost | Independent authors, controlled edits and a tested compatibility policy |
 
-Work IDs stay fixed when the schedule changes. S25–S29 cover analysis and repair. S17–S24 retain their application and release criteria. The [M numbers](ARCHITECTURE.md#proof-obligations) name mathematical obligations. Work on M6–M8 can proceed alongside language tooling.
+Work IDs stay fixed when the schedule changes. S25–S29 cover analysis and repair. S17–S24 retain their application and release criteria. The [M numbers](ARCHITECTURE.md#proof-obligations) name mathematical obligations. [The 0.5 checks](VALIDATION.md#sampling-controls) exercise M6–M8 together.
 
 ## 0.3 — Share language analysis
 
@@ -34,7 +34,7 @@ The CLI and the experimental [Language Server Protocol (LSP) service](EDITOR.md#
 
 **S25 complete for the current driver.** Capture one [immutable submission](AUDIT.md#identify-a-submission). Compare the entire decoded Lean request before reporting a result, including a rejection. The [execution test generator](../tests/contract_cases.py) isolates the event lists. In both orders and from separate files, `wasm-table` expects 28 and rejects the observed 29 at line 14. `wasm-actual` passes with revised observations and a different identifier. See the [0.2 report comparison](VALIDATION-030.md#compare-with-02) and [14 checkpoint controls](../experiments/execution/README.md#editing-a-trace).
 
-**S26 complete for the three profiles.** The [frontend](ANALYSIS.md) exposes typed applications, evidence and open slots for `reviewed`, `affine` and `wasm`. The [plan reader](REPLAY.md) and [contract grammar](LANGUAGE.md#contract-grammar) keep separate entry points. The [differential test](VALIDATION.md#analysis-and-replay) compares complete inputs with strict elaboration. File access and editor settings stay outside Core and the proof rules.
+**S26 complete for the three initial profiles.** The [frontend](ANALYSIS.md) exposes typed applications, evidence and open slots for `reviewed`, `affine` and `wasm`. The [plan reader](REPLAY.md) and [contract grammar](LANGUAGE.md#contract-grammar) keep separate entry points. The [differential test](VALIDATION.md#analysis-and-replay) compares complete inputs with strict elaboration. File access and editor settings stay outside Core and the proof rules.
 
 | Public control | Required explanation |
 | --- | --- |
@@ -67,13 +67,13 @@ The [repair boundary](ARCHITECTURE.md#repair-boundary) keeps the independent goa
 
 ## 0.5 — Cross the application boundary
 
-Make each rule name its input state, ownership, result identity and failure mode. Expose those premises through the same analysis service. Keep execution and observation separate until a concrete refinement relates the caller's returned data to the feasible set. A proof of field multiplication alone cannot establish recovery.
+**S17–S18 passed on the calibrated pair sampler.** The [M6 proof](SEMANTICS.md#a-bound-in-eighths-of-a-code) composes input error and rounding in explicit units, including sharp and out-of-domain controls. A [separate equivalence](SEMANTICS.md#from-bytes-to-possible-worlds) connects feasibility to the return of the selected program. Floating-point execution and the physical sensor remain open.
 
-- **S17–S18.** Prove M6 with explicit domains, units and rounding for a bounded sampler or projection. Test a boundary input and a failed domain premise. Identify any remaining gap to floating-point code.
-- **S19.** Establish M8 for one actual scheduling transition, including identity, ownership, cancellation and accounting. For each concrete step in scope, exhibit a matching model transition that preserves the safety invariant. A finite trace or an editor cancellation test alone cannot establish this result.
-- **S20.** Establish M7 across splitting, pruning, pausing and resuming a finite search. Combine feasible witnesses and summaries with the real transition. Require evidence for every discarded region. Replay the competing direct exclusion derivation on the same model.
+**S19 passed for the single-lease controller.** [M8](SEMANTICS.md#the-reservation-invariant) relates each attempted transition in the executable search to a step or stutter of an inductive ledger, preserving safety. The implementation checks epoch, serial, owner and region. A cancelled ticket cannot submit later in the history. This covers serialized work. Host concurrency and fairness remain open.
 
-**Exit test.** Carry the reader through five outcomes. Start with a witness for `00` under A and an unresolved B. Complete the search, then justify the same answer early with work pending. At a new exposure, make `11` feasible under B and [prove a conflict](../contracts/conflict.ent). Exercise inconsistency and a genuinely unresolved case separately. Refuse a stale epoch. Trace each decision to the responsible premise in the CLI and editor. Report how many valid confirmations approximation loses. Do not infer camera coverage or elapsed-time guarantees.
+**S20 passed for finite ordered populations.** [M7](SEMANTICS.md#coverage-at-a-pause) preserves the feasible cover through split, witness, prune, narrowing, cancellation, pause and resume. Every discarded region needs evidence. [Direct exclusion](../contracts/sampling/direct.ent) and both scheduled routes establish the same type. The [CLI and client comparison](../experiments/sampling/README.md#editor-and-offline-checks) traces each decision to its evidence.
+
+**Exit test.** In the [reader](SAMPLING.md#change-the-evidence-or-the-question), A gives `00` while B remains unresolved. Full exploration establishes `00`. Early stopping also establishes it with one pending candidate. At exposure 18 an actual `11` witness establishes conflict. A different band gives inconsistency. A coarse interval leaves a valid claim open. An old epoch fails at the offending ticket. [The measured comparison](../experiments/sampling/README.md#how-many-confirmations-are-lost) counts 42 lost confirmations with symmetric error and seven with a directional bound out of 144 true unique goals. These are observations on a fixed grid.
 
 ## 0.6 to 0.9 — Test changes across projects
 
@@ -81,7 +81,7 @@ Use these milestones to collect evidence for S21–S24. Keep a clean, independen
 
 | Target | Experiment | Acceptance check |
 | --- | --- | --- |
-| 0.6 | Measure incremental analysis, reuse of prepared modules and [verified trace prefixes](../experiments/execution/README.md#editing-a-trace) separately | Compare unchanged, changed and stale prefixes. Include checkpoint construction, validation and kernel replay in elapsed time. Disable any path that disagrees with clean replay. Retain full replay when reuse saves no time |
+| 0.6 | Measure incremental analysis, reuse of prepared modules and [verified trace prefixes](../experiments/execution/README.md#editing-a-trace) separately | Use the sampling pause as a second control. Change the epoch, bound, candidate order and one event independently. Compare unchanged, changed and stale prefixes. Include checkpoint construction, validation and kernel replay in elapsed time. Disable any path that disagrees with clean replay. Retain full replay when reuse saves no time |
 | 0.7 | Explain the impact of changing a definition, witness, observation, binary or policy across files | Predict affected claims before each [controlled change](ARCHITECTURE.md#what-can-change-independently). Compare predicted and actual dependencies, missed invalidations and avoidable rechecks. An old derivation may suggest a repair but carries no current approval |
 | 0.8 | Have an independent author install the tools and maintain a contract in a non-QR project | Start with the [status-byte example](../experiments/status/README.md), then use a separately selected crate and a new guarantee. Record setup, assistance, failures, resource use and edits without changing Core |
 | 0.9 | Rehearse offline distribution, upgrades and editor compatibility | Reproduce results on a second installation. Test earlier bundles, unavailable client features, server restarts and migration failures. Publish which combinations work and which fail explicitly |
@@ -97,7 +97,7 @@ Use these milestones to collect evidence for S21–S24. Keep a clean, independen
 
 ## Scope limits
 
-The CLI and offline audit remain the reference workflow. Editor support remains experimental in 0.4. At 1.0, list a client feature as stable only where the two-client tests, stale-result controls, compatibility checks and independent repair study support that claim. Keep unqualified features experimental. Editor adoption cannot satisfy a missing application proof or waive S21–S24.
+The CLI and offline audit remain the reference workflow. Editor support remains experimental in 0.5. At 1.0, list a client feature as stable only where the two-client tests, stale-result controls, compatibility checks and independent repair study support that claim. Keep unqualified features experimental. Editor adoption cannot satisfy a missing application proof or waive S21–S24.
 
 Native instructions, unrestricted Rust or LLVM refinement, general IEEE arithmetic, whole-camera correctness and distributed liveness remain outside the first stable scope. A missing release condition stays open until satisfied or explicitly revised in a [reviewed decision](DECISIONS.md).
 

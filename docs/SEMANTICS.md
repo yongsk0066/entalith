@@ -1,6 +1,6 @@
 # What a claim means
 
-The [Lean Core](CORE.md) implements claims, explicit assumptions, scope, transfer and reconstruction. The [projection library](../library/Projection.lean) specializes them to decisions about feasible worlds. The binary and publication sections below give applications with explicit limits. Quantitative composition and concrete scheduling remain open.
+The [Lean Core](CORE.md) implements claims, explicit assumptions, scope, transfer and reconstruction. The [projection library](../library/Projection.lean) specializes them to decisions about feasible worlds. The binary and publication sections below give applications with explicit limits. The [sampling example](#numerical-and-temporal-extensions) composes a numerical bound, scheduling invariant and proof about actual returns.
 
 ## An example with two branches
 
@@ -155,7 +155,7 @@ The [controls](../tests/Protocol.lean) reject premature publication with empty s
 
 The [general rule](../library/Protocol.lean) takes proven covers of the state and event types. It checks containment of every initial state, closure under every event from every invariant state, and permission at every invariant state. Induction over reachability supplies the invariant to the safety rule through `Holds.discharge`. This places no bound on the number of steps. The goal does not mention a proposed enumeration or invariant.
 
-The [fixture](../proofs/Protocol.lean) covers 150 states and 13 events. Each slot has five possibilities including absence. The invariant admits 17 states. All 17 have constructive paths, including one issued state. The remaining 133 are unreachable. A [separate enumeration](../tests/protocol_oracle.py) checks all 1,950 transitions and recomputes reachability from the initial state. An indefinitely idle execution refutes unconditional progress. Reusing the guard while adding a third job permits issuance with that job pending. The stronger claims are refuted in Lean and rejected as alternate replay goals. Concrete scheduling, host ordering, repeated epochs and fairness remain outside the proof.
+The [fixture](../proofs/Protocol.lean) covers 150 states and 13 events. Each slot has five possibilities including absence. The invariant admits 17 states. All 17 have constructive paths, including one issued state. The remaining 133 are unreachable. A [separate enumeration](../tests/protocol_oracle.py) checks all 1,950 transitions and recomputes reachability from the initial state. An indefinitely idle execution refutes unconditional progress. Reusing the guard while adding a third job permits issuance with that job pending. The stronger claims are refuted in Lean and rejected as alternate replay goals. This two-job model leaves scheduling code, host ordering, repeated epochs and fairness outside the proof. A [separate executable controller](#the-reservation-invariant) now covers one scheduling discipline.
 
 ## Execution claims
 
@@ -167,6 +167,46 @@ A [trace](../library/wasm/Trace.lean) instead fixes a new instance and a sequenc
 
 ## Numerical and temporal extensions
 
-For approximations with errors $\epsilon$ and $\delta$, a downstream function with Lipschitz constant K gives a combined bound $\delta + K\epsilon$ only on a domain containing the exact and approximated intermediate values. State the norm, units, rounding and exceptional behavior. The first numerical target is a bounded rational or fixed-point sampler. IEEE arithmetic needs its own refinement.
+**Proved for the pair sampler and the single-lease search in Lean 4.36.0.** The [replay tests](../tests/test_sampling.py) check dependencies under the strict policy allowing `propext` and `Quot.sound`. The [walkthrough](SAMPLING.md) traces one decision. The definitions below explain which parts generalize.
 
-For finite state safety, check initial states, closure under every permitted successor and the invariant on the closed set. To reuse this with a concrete scheduler, relate each concrete step to a model step or allowed stutter and transfer the property. Logical work budgets do not bound elapsed device time. An adaptive error ledger also needs valid conditional risk bounds given earlier choices before adding them has a probabilistic interpretation.
+### A bound in eighths of a code
+
+A [candidate](../library/sampling/Mean.lean) supplies whole-code inputs x and y between 0 and 255. Its ideal readings u and v use quarter codes from 0 through 1,020. Each ideal must be within one quarter of the corresponding actual input. Thus both (u, v) and (4x, 4y) lie in the domain and are at most one unit apart in the maximum norm on quarter codes.
+
+The ideal mean in **eighths** is u + v. Its Lipschitz constant in these units is 2. The sampler rounds the actual mean to a whole code with ties upwards and returns twice that integer in **half codes**. For r = 2 floor((x + y + 1) / 2), the rounding stage adds either 0 or 4 eighths to 4x + 4y.
+
+[`Quantitative.compose`](../library/Quantitative.lean) requires both domain memberships, a bound on the first approximation and stability on that domain. If the second stage can err down by d and up by h, composition adds K times the first error to **both** limits. Here the result is
+
+$$
+u+v-2 \leq 4r \leq u+v+6.
+$$
+
+The Lean definition uses addition on both sides to avoid truncated subtraction. The symmetric choice weakens the lower bound to u + v − 6. Either choice retains a candidate if its interval intersects the closed observed band, rescaled by 4. Disjointness rules it out. Overlap cannot witness an actual return. [Sharp examples](../tests/Sampling.lean) attain both directional limits. With (1, 2) and ideals (3, 7), r is 4 and 4r exceeds the ideal by 6. A five-eighth limit can lose a real witness.
+
+### From bytes to possible worlds
+
+The [program theorem](../library/sampling/Program.lean) starts from the exported code and initialized memory of an independently supplied image. A successful match connects the marked bytes to the binary grammar and identifies one specific body. For any memory and calibrated pair, the unbudgeted execution returns normally, preserves memory and gives r with the bound above. The domain ensures the additions do not wrap. An out-of-domain input may have the same masked result as a valid one. The checker therefore requires calibration of every row before using the proof.
+
+[`Feasible`](../library/sampling/Contract.lean) requires membership in the declared table at the chosen epoch and a normal execution returning inside the observed band. Existence gives one direction of the equivalence with the exact arithmetic test. Uniqueness of execution gives the other. This equivalence justifies both adding a witness and excluding a rival. The one-way interval enclosure alone would justify only exclusions.
+
+The external `Contract` includes admissibility, a linked program and an answer over these feasible worlds. A schedule, a bound selection and the number of remaining credits appear only in evidence. Direct exclusion checks exact feasibility, including existence for a unique answer. No program provenance, compiler correctness, floating-point rounding, sensor calibration in the physical world or completeness of the supplied table follows.
+
+### The reservation invariant
+
+The [controller](../library/search/Scheduler.lean) starts with the reviewer's credit balance and one empty slot. Its separate inductive model counts issued tickets upwards. Abstract a controller by subtracting the balance from the budget, preserving the slot, pause bit and settlement counts. A reachable state satisfies
+
+$$
+\mathrm{issued} = \mathrm{finished} + \mathrm{cancelled} + \mathrm{live} \leq \mathrm{budget},
+$$
+
+where live is 0 or 1. A live ticket has the current epoch and serial, and is attached to the first candidate of the front region. Only that ticket, including its owner, can cancel or submit. Reissuing the same region consumes a new serial. Cancellation never refunds a credit.
+
+[`Search.simulation`](../library/search/Machine.lean) relates each attempted event on an invariant state with a sound screen to an inductive step between the two abstractions. The new concrete state preserves the balance, attachment and coverage conditions. A bad submission changes neither the queue nor the lease. The interactive function stutters on refusal. Strict replay stops at the refusal. `preserved` extends to every successful finite list. `cancelled` proves that no later submission using the cancelled ticket can succeed after any finite sequence of further attempts in this run.
+
+### Coverage at a pause
+
+The [frontier](../library/search/Frontier.lean) starts with the entire list pending. The seen list supplies L. Its union with all pending groups supplies U. A split constructs both pieces, a successful witness moves a feasible singleton into L, an exact prune requires no hit in the group and a summary keeps exactly the IDs passing its sound screening test. The controller retains a reserved group in U. Pause, resume and cancellation leave both sets intact.
+
+[`Frontier.sound` and `complete`](../library/search/Decision.lean) characterize the results forced by [the two endpoints](#what-the-bounds-determine). If `infer` returns nothing, no answer is forced using those bounds alone. A separate publication condition can keep a result open while a ticket is live, even if the bounds suffice. Work may remain pending after a decision. A conflict needs two witnessed outputs. A proof of inconsistency requires emptiness.
+
+This simulation covers the executable Lean transition used by the [producer](../producer/Search.lean) and verifier. It assumes a single serialized history at a fixed epoch. It does not order independent processes, authenticate owners or prove progress, fairness, host cancellation, restart uniqueness across new histories or a bound on elapsed time. Probabilistic error accounting would also need conditional bounds given the earlier choices.

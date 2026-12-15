@@ -65,6 +65,7 @@ class DocumentationTests(unittest.TestCase):
             "experiments/editor/results.json": {"per_session": sample},
             "experiments/editor/warm.json": sample,
             "experiments/repair/results.json": sample,
+            "experiments/sampling/results.json": sample,
         }
         files = {name: json.dumps(data) for name, data in records.items()}
         files["review/inputs.toml"] = lock

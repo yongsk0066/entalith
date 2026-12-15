@@ -22,11 +22,17 @@ After selecting the goal and reading all submitted files, a launcher refusal inc
 
 An audit reconstructs the same proof inputs as verification. The command, bundle identity and any additional local comparisons are separate. A digest is an identifier. Approval requires fresh replay. Version 1 bundles still require an exact review match. Use the original approved installation to audit older packets, or verify the source again under this review and issue a new bundle.
 
+### Upgrade from 0.4
+
+The existing plan and contract sources still use their original entry points. [Sampling](SAMPLING.md) adds a new profile and an independent goal format. Internal submissions now carry one typed subject. The public packet format remains `entalith.proof/1`. The [review lock](VALIDATION.md#repeat-the-checks) and installation identity changed. Prepare a fresh analyzer and use the matching client code.
+
+Audit a 0.4.0 packet with its original trusted checkout. For a new approval, supply the same source, independently selected goal and any required executable to `verify` under 0.5.0. Write a new packet and use `audit` on it. [Compare five migrations](VALIDATION.md#compare-with-04), including the one changed proof dependency. Changing a digest in the old packet cannot perform this migration.
+
 ### Upgrade from 0.3
 
-The contract and goal formats, policy and proof rules are unchanged. Version 0.4 adds advisory analysis and changes the [review lock](VALIDATION.md#repeat-the-checks). Prepare a fresh analyzer if using [editor commands](EDITOR.md) or the [repair CLI](REPAIR.md). Verification and audit do not need it.
+The contract and goal formats, policy and proof rules are unchanged. Version 0.4 adds advisory repair and changes the [review lock](VALIDATION-040.md#repeat-the-checks). Prepare a fresh analyzer if using [editor commands](EDITOR.md) or the [repair CLI](REPAIR.md). Verification and audit do not need it.
 
-Keep a trusted 0.3.0 checkout to audit earlier packets under their original review. To migrate, inspect the source and independently supply the same goal and any required image. Run `verify` with 0.4 and a new output path. Check the new packet with `audit`. We compared [five old and reissued packets](VALIDATION.md#compare-with-03). Never edit an old packet to change its review identifier.
+Keep a trusted 0.3.0 checkout to audit earlier packets under their original review. To migrate, inspect the source and independently supply the same goal and any required image. Run `verify` with 0.4 and a new output path. Check the new packet with `audit`. We compared [five old and reissued packets](VALIDATION-040.md#compare-with-03). Never edit an old packet to change its review identifier.
 
 ### Upgrade from 0.2
 
@@ -105,6 +111,8 @@ The [driver](../tools/goals.py) requires 1–1,024 bytes and checks the digest. 
 
 The goal scopes the claim to this [finite execution](TARGET.md#evaluation-and-traps) from a new instance. A label change requires a new goal and proof. The label cannot authenticate a compiler, deployment or runtime. The [checkpoint experiment](../experiments/execution/README.md#editing-a-trace) checks prefix reuse separately. Every public audit still checks the full trace.
 
+For `import sampling` the [reviewer input](LANGUAGE.md#prove-a-decision-from-sampled-data) fixes the executable, exposure, observations, candidate table, reservation limit and requested answer. Apply the same digest and file checks. The [sampling term builder](../language/SamplingTerms.lean) includes the image, scene and answer in the external type. The limit also identifies the submitted goal and enters the scheduled evidence. Direct exclusion has no reservation ledger. The reporting conditions distinguish unresolved evidence (`OPEN`) from an invalid ticket or contradicted answer (`REJECTED`). Both prevent packaging.
+
 ## Optional reviewed imports
 
 For a goal relying on Qristal, install only the [pinned sources](../review/inputs.toml) from an independently obtained Git repository. The [research setup](../experiments/README.md#optional-qristal-studies) sets `q`. Extract the files before going offline.
@@ -123,7 +131,7 @@ Only required files with the approved hashes can be staged. The contract driver 
 
 ## What a reviewer can inspect
 
-The [evidence driver](../tools/evidence.py) emits `entalith.proof/1`. Its canonical representation is compact, sorted ASCII JSON followed by a single LF. The maximum size is 2,097,152 bytes. The [goal format](LANGUAGE.md#write-a-contract) is `entalith.observation/1` for a new binary model. For a user-selected image the goal uses `entalith.wasm/1`. For a named import the bundle records `entalith.reviewed/1` and the challenge name.
+The [evidence driver](../tools/evidence.py) emits `entalith.proof/1`. Its canonical representation is compact, sorted ASCII JSON followed by a single LF. The maximum size is 2,097,152 bytes. The [goal format](LANGUAGE.md#write-a-contract) is `entalith.observation/1` for a new binary model. For a user-selected image the goal uses `entalith.wasm/1` for a trace or `entalith.sampling/1` for a decision. For a named import the bundle records `entalith.reviewed/1` and the challenge name.
 
 | Bundle field | Verification |
 | --- | --- |
@@ -132,7 +140,7 @@ The [evidence driver](../tools/evidence.py) emits `entalith.proof/1`. Its canoni
 | `assumptions` | Bind the review digest, Lean revision, policy, scope and actual axiom list |
 | `report` | Reconstruct the judgments, arguments, ordered references, hashes, statement dependencies and proof dependencies, then compare the whole bundle byte for byte |
 
-`derivation` describes assembled steps. Only `checked` records proof terms that passed the kernel. `typed` is the corresponding list for a type-only run. `model` shows resolved masks, branch ids, widths and witness data for an authored observation. For a trace it shows the normalized events and the exact marked image in hexadecimal. `imports` lists specialized reviewed arguments. `span` gives a one-based line and half-open column interval. `affected` lists dependent labels and the requested contract. `hint` names a potential repair. In an open branch family, `advisories` can flag problems after the first gap. These messages are diagnostic only. No hint can discharge an obligation.
+`derivation` describes assembled steps. Only `checked` records proof terms that passed the kernel. `typed` is the corresponding list for a type-only run. `model` shows resolved masks, branch ids, widths and witness data for an authored observation. For a trace it shows the normalized events and the exact marked image in hexadecimal. For sampling it includes the selected scene and marked bytes. The `sampling` field adds a [job preview](ANALYSIS.md#how-to-read-an-analysis). Read the checked prefix before interpreting it. `imports` lists specialized reviewed arguments. `span` gives a one-based line and half-open column interval. `affected` lists dependent labels and the requested contract. `hint` names a potential repair. In an open branch family, `advisories` can flag problems after the first gap. These messages are diagnostic only. No hint can discharge an obligation.
 
 `statement` lists declarations reachable from the requested type. `dependencies` also includes the actual rule terms and side conditions of assembled steps. Two goals with different data can have identical declaration lists. A label such as `Unique 00 at 17 across 2 branches` omits the equations. Compare the full expected model and the checked root. The `goal_sha256` field identifies the canonical goal description, including all branches and offsets. The independently trusted lock and replay provide the decision.
 

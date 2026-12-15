@@ -13,6 +13,7 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 
 | Document | Purpose |
 | --- | --- |
+| [Stop a search early](SAMPLING.md) | Prove a byte from actual returns, resume a paused schedule and compare direct exclusion |
 | [Verify and audit](AUDIT.md) | Install the pinned toolchain, check a contract, inspect assumptions and replay a data-only bundle |
 | [Recover a flag](../experiments/checksum/README.md) | Verify a record with two possible originals and see what changes when one checksum bit is lost |
 | [Earlier plan reader](REPLAY.md) | Inspect a registered proof and compare two repairs using the retained `target` grammar |
@@ -22,6 +23,7 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 | [Editor setup](EDITOR.md) | Use VS Code or Neovim to find a missing premise, verify a repair and hand it off |
 | [Analysis](ANALYSIS.md) | Inspect required types, argument positions, source locations and blocked roots |
 | [Current validation](VALIDATION.md) | Repeat the checks and compare statements and dependencies |
+| [Validation for 0.4.0](VALIDATION-040.md) | Matched proof repair, generation, stale controls and packet migration |
 | [Validation for 0.3.0](VALIDATION-030.md) | Shared analysis, editor clients and delivery checks |
 | [Validation for 0.2.0](VALIDATION-020.md) | Execution traces, repeated calls and checkpoint comparisons |
 | [Validation for 0.1.0](VALIDATION-010.md) | First authored contracts, independent goals and offline review |
@@ -41,7 +43,7 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 
 | Document | Purpose |
 | --- | --- |
-| [Writing contracts](LANGUAGE.md) | Authored observations and traces, certificate rules, reviewed imports, limits and the earlier plan grammar |
+| [Writing contracts](LANGUAGE.md) | Authored observations, traces and sampling decisions, certificate rules, reviewed imports, limits and the earlier plan grammar |
 | [What a claim means](SEMANTICS.md) | Mathematical meaning of `Claim`, `Holds`, `Realized`, `Bridge`, incomplete-search bounds, binary certificates and finite safety |
 
 ## Architecture, trust and roadmap
@@ -57,6 +59,7 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 
 | Document | Purpose |
 | --- | --- |
+| [Sampling comparison](../experiments/sampling/README.md) | Repeat a 225-goal precision comparison, application transfer and two-client checks |
 | [Editor checks](../experiments/editor/README.md) | Repeat the repair, program change, delayed response and independent replay tests |
 | [Paired edits and a candidate producer](../experiments/authoring/README.md) | Reproduce 20 paired edits, compare generated steps and time local audits |
 | [Evidence from the first experiments](MEASUREMENTS.md) | Lean graph bridge, Rust MIR vs. Wasm lookup inventories, memory-mutation control and finite branch counts |

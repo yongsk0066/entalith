@@ -16,6 +16,34 @@ def exercise(test):
     asyncio.run(compare(test, Analyzer(Prepared(ws, modules))))
 
 
+def check_view(test, view):
+    """The analyzer must never attest to a proof, even on a complete file."""
+    test.assertEqual(view["grammar"], "contract")
+    test.assertEqual(view["binding"], "independent")
+    test.assertIs(view["approved"], False)
+    for key in ("checked", "typed", "dependencies", "axioms"):
+        test.assertNotIn(key, view)
+
+
+def check_assembly(test, view, report):
+    """Compare only frontend results. A later proof test can fail or remain open."""
+    if view["issues"]:
+        issue, = view["issues"]
+        for key in ("code", "span", "reason", "required", "affected", "advisories"):
+            test.assertEqual(issue.get(key), report.get(key), key)
+    elif report["code"]:
+        test.assertIn(report["status"], ("REJECTED", "OPEN"))
+        test.assertLess(len(report["checked"]), len(report["derivation"]))
+    nodes = [n for n in view["applications"] if n["state"] == "assembled"]
+    for node, step in zip(nodes, report.get("derivation", []), strict=True):
+        for key in ("rule", "label", "theorem", "arguments", "result", "generated", "span"):
+            test.assertEqual(node[key], step[key], key)
+        for slot, old in zip(node["premises"], step["premises"], strict=True):
+            test.assertEqual(slot["state"], "matched")
+            test.assertEqual((slot["slot"], slot["argument"], slot["required"]),
+                             (old["slot"], old["argument"], old["type"]))
+
+
 async def compare(test, analyzer):
     matrix = Counter()
     try:
@@ -25,11 +53,7 @@ async def compare(test, analyzer):
             report = test.reports[name]
             matrix[view["state"], report["status"]] += 1
             with test.subTest(case=name):
-                test.assertEqual(view["grammar"], "contract")
-                test.assertEqual(view["binding"], "independent")
-                test.assertIs(view["approved"], False)
-                for key in ("checked", "typed", "dependencies", "axioms"):
-                    test.assertNotIn(key, view)
+                check_view(test, view)
                 # A reviewed image comparison runs before parsing in replay.
                 # The analysis process performs no kernel work, even here.
                 if report.get("line") == 0:
@@ -44,21 +68,9 @@ async def compare(test, analyzer):
                 if view.get("focus"):
                     test.assertEqual(view["profile"], "reviewed")
                     test.assertEqual(view["focus"]["label"], view["applications"][-1]["label"])
-                if view["issues"]:
-                    issue, = view["issues"]
-                    for key in ("code", "span", "reason", "required", "affected", "advisories"):
-                        test.assertEqual(issue.get(key), report.get(key), key)
-                elif report["code"]:
+                check_assembly(test, view, report)
+                if report["code"] and not view["issues"]:
                     test.assertEqual(report["status"], "REJECTED")
-                    test.assertLess(len(report["checked"]), len(report["derivation"]))
-                nodes = [n for n in view["applications"] if n["state"] == "assembled"]
-                for node, step in zip(nodes, report.get("derivation", []), strict=True):
-                    for key in ("rule", "label", "theorem", "arguments", "result", "generated", "span"):
-                        test.assertEqual(node[key], step[key], key)
-                    for slot, old in zip(node["premises"], step["premises"], strict=True):
-                        test.assertEqual(slot["state"], "matched")
-                        test.assertEqual((slot["slot"], slot["argument"], slot["required"]),
-                                         (old["slot"], old["argument"], old["type"]))
         print("analysis/strict pairs", sorted(matrix.items()), flush=True)
         await compare_plans(test, analyzer)
         await inspect_examples(test, analyzer)

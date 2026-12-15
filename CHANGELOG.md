@@ -1,8 +1,17 @@
 # Changes
 
+## 0.5.0
+
+2026-12-15 · [Validation](docs/VALIDATION.md) · [Upgrade from 0.4](docs/AUDIT.md#upgrade-from-04)
+
+- [Prove a sampled decision](docs/SAMPLING.md) about the return of a selected Wasm function. Supply an independent `entalith.sampling/1` goal. Compare direct exclusion, complete exploration and early success. Conflict and inconsistency are separate claims.
+- Added [directional error bounds](docs/SEMANTICS.md#a-bound-in-eighths-of-a-code), a simulation of the executable reservation controller and proof of coverage through cancellation, pause, resume and pruning. The supported sampler uses whole codes with ties rounded up. Actual device scheduling and physical coverage remain open.
+- Draft ordinary contracts with [`bin/entalith-search`](docs/SAMPLING.md#ask-for-a-draft). Inspect a candidate or job in the CLI, VS Code or Neovim. [Repeat the experiment](experiments/sampling/README.md) with another export and compare lost confirmations over 225 goals.
+- The plan grammar, existing goal formats and proof packet format are unchanged. Verification uses a new review and a single typed subject for each request. Prepare a matching analyzer. Audit previous packets under their original review or reissue them from the original inputs.
+
 ## 0.4.0
 
-2026-12-15 · [Validation](docs/VALIDATION.md) · [Upgrade from 0.3](docs/AUDIT.md#upgrade-from-03)
+2026-12-15 · [Validation](docs/VALIDATION-040.md) · [Upgrade from 0.3](docs/AUDIT.md#upgrade-from-03)
 
 - [Preview a proof repair](docs/REPAIR.md) in VS Code, Neovim or `bin/entalith-repair`. Compare coverage and direct exclusion under the same reader goal. Inspect the declaration, its use and any retired steps.
 - Request [affine certificate candidates](docs/REPAIR.md#fix-a-certificate) explicitly. Retain valid digits, extend a correct proof prefix and inspect conflicting inputs when [a missing bit changes the answer](experiments/repair/README.md#a-missing-byte-in-two-formats). Confirmed changes update a buffer or a new source copy. Verification and packet creation stay separate.

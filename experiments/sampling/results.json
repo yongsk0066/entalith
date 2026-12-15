@@ -1,0 +1,195 @@
+{
+  "review": "e9311f5dff492e6858711ce70804742f37dcecd7f285e0bda47d4cab5aa36250",
+  "tests": 225,
+  "engine": {
+    "pairs": 65536,
+    "differences": 32768,
+    "calibrated": 586756,
+    "sharp": 32512
+  },
+  "batch": 15,
+  "truth": 144,
+  "exact_upper": 144,
+  "routes": {
+    "complete": {
+      "correct": 144,
+      "false": 0,
+      "missed": 0,
+      "open": 0,
+      "rejected": 81,
+      "unsupported": 0,
+      "source_bytes": [
+        951,
+        967
+      ],
+      "credits": 6,
+      "median_packet": 161028.0,
+      "records_sha256": "d24ba79a6a2a12c1026d656eda0cbe081befa73a748b73b02ede0fe1177c4488"
+    },
+    "direct": {
+      "correct": 144,
+      "false": 0,
+      "missed": 0,
+      "open": 0,
+      "rejected": 81,
+      "unsupported": 0,
+      "source_bytes": [
+        375,
+        377
+      ],
+      "credits": null,
+      "median_packet": 137568.5,
+      "records_sha256": "12af67dacf1dba9beb70cd15425f3c0d8124c852665a7af9b9a129d705f657de"
+    },
+    "symmetric": {
+      "correct": 102,
+      "false": 0,
+      "missed": 42,
+      "open": 123,
+      "rejected": 0,
+      "unsupported": 0,
+      "source_bytes": [
+        808,
+        812
+      ],
+      "credits": 4,
+      "median_packet": 158088.5,
+      "records_sha256": "3caaff39d24449ccc9eb1a526e06e113d2b70c9621a8efd866e24de5c8a459ba"
+    },
+    "directed": {
+      "correct": 137,
+      "false": 0,
+      "missed": 7,
+      "open": 88,
+      "rejected": 0,
+      "unsupported": 0,
+      "source_bytes": [
+        807,
+        811
+      ],
+      "credits": 4,
+      "median_packet": 158086,
+      "records_sha256": "cea7e84ee177f33734148056b539980eb523d779e75aa4ae045f79b37af7ac69"
+    }
+  },
+  "measurement": {
+    "host": "Darwin",
+    "arch": "arm64",
+    "python": "3.15.3",
+    "setup_seconds": 16.7887,
+    "seconds": {
+      "complete": [
+        20.7167,
+        20.6374,
+        23.4953,
+        24.5521,
+        22.8497,
+        25.2344,
+        28.0679,
+        23.7918,
+        23.3314,
+        20.6309,
+        24.6863,
+        17.0356,
+        20.9169,
+        17.7391,
+        16.724
+      ],
+      "direct": [
+        19.892,
+        19.877,
+        17.6446,
+        19.6855,
+        19.1611,
+        17.2209,
+        24.2977,
+        20.3402,
+        21.4718,
+        18.3737,
+        18.2111,
+        15.2053,
+        17.1343,
+        15.0704,
+        16.7319
+      ],
+      "symmetric": [
+        25.089,
+        21.629,
+        22.2682,
+        23.524,
+        22.6971,
+        27.9361,
+        24.9832,
+        25.0385,
+        21.2651,
+        21.1218,
+        20.3677,
+        17.1472,
+        18.4442,
+        18.5972,
+        16.7251
+      ],
+      "directed": [
+        24.5612,
+        21.7421,
+        22.083,
+        21.9128,
+        21.3162,
+        28.8708,
+        25.5256,
+        27.9901,
+        22.6629,
+        20.348,
+        20.1396,
+        16.9715,
+        16.2103,
+        20.01,
+        21.1533
+      ]
+    },
+    "fresh": {
+      "complete": [
+        14.4461,
+        17.7738,
+        16.2316,
+        12.8977
+      ],
+      "direct": [
+        15.5527,
+        16.6176,
+        14.3046,
+        12.5447
+      ],
+      "symmetric": [
+        16.4588,
+        16.2601,
+        15.9729,
+        12.965
+      ],
+      "directed": [
+        17.7286,
+        18.0552,
+        17.1805,
+        13.0252
+      ]
+    }
+  },
+  "packets": {
+    "complete": {
+      "bytes": 161033,
+      "sha256": "3a8f92ab6ddbf2391ec6457c8848583543c41efe75abdad065f9fa5b5ddd29a0"
+    },
+    "direct": {
+      "bytes": 137570,
+      "sha256": "256e3ebd34cfbe3c1979b52d94fba468d954519e5f6bcc7879b2ab51f57ebb13"
+    },
+    "symmetric": {
+      "bytes": 158090,
+      "sha256": "0f4da02b6718ae3dcb8774e2344ecac40a0b908821acabd7a962ac4875639c4c"
+    },
+    "directed": {
+      "bytes": 158086,
+      "sha256": "331da0e9d28d5e9c003b5bb5927d4003cf54fa3885ef98a2e9747e7bbfa52e70"
+    }
+  }
+}

@@ -15,7 +15,7 @@ bin/entalith-lsp prepare --prepared "$work/frontend"
 python3 -ISB tests/test_lsp.py --prepared "$work/frontend"
 ```
 
-The [stdio tests](../../tests/test_lsp.py) start the public server from an unrelated directory with the prepared installation. They check initialization, framing, full replacements, unsaved edits, external input changes, cancellation, replay and shutdown. They also exercise the navigation adapter at every indexed token in the contract matrix and the earlier plans. With the default native installation, the tests compare the linked analyzer with `lean --run` on the same installed [service](../../language/Service.lean). An installation prepared with `--interpreted` skips that comparison.
+The [stdio tests](../../tests/test_lsp.py) start the public server from an unrelated directory with the prepared installation. They check initialization, framing, full replacements, unsaved edits, external input changes, cancellation, replay and shutdown. They also exercise the navigation adapter at every indexed token in the contract and [sampling](../sampling/README.md) cases and the earlier plans. With the default native installation, the tests compare the linked analyzer with `lean --run` on the same installed [service](../../language/Service.lean). An installation prepared with `--interpreted` skips that comparison.
 
 With Node.js available, a separate test uses the unregistered record programs through the production server. This test is skipped without Node.js. To include approved Qristal sources, use a new prepared directory and pass [the same `--imports`](../../docs/AUDIT.md#optional-reviewed-imports) to both preparation and the test.
 
@@ -85,7 +85,7 @@ The [reference generator](reference.py) checks the two readings with Python's `z
 
 [The check](check.py) rebuilds the model with Lean 4.36.0, replays it with `leanchecker --fresh` and checks [the axiom lists](Compare.lean). The first two theorems use `propext` and `Quot.sound`. The other three use `propext`. A separate finite comparison runs the [Python ledger](../../server/lifetime.py) and the Lean transition function on 12 actions to depth four. It compares serial, active context class and displayed outcome at 22,620 nonempty prefixes of 20,736 complete histories.
 
-The model assumes faithful observations and invalidation events. It cannot establish the correctness of file sampling, the CLI, OS process delivery or editor event handling. The finite comparison checks selected contexts and outcomes. [The scheduling refinement in M8](../../docs/ROADMAP.md#05--cross-the-application-boundary) remains open.
+The model assumes faithful observations and invalidation events. It cannot establish the correctness of file sampling, the CLI, OS process delivery or editor event handling. The finite comparison checks selected contexts and outcomes. [The M8 refinement](../../docs/ROADMAP.md#05--cross-the-application-boundary) covers the separate sampling controller. It says nothing about the scheduling of editor processes.
 
 ## Client measurements
 
@@ -97,19 +97,19 @@ Each duration includes the controller polling interval. The times labeled `late_
 
 | Interval | Neovim 0.13.0 (ms) | VS Code 1.150.0 (ms) |
 | --- | ---: | ---: |
-| First reader diagnostic | 266.5 (257.2–308.3) | 682.4 (447.7–1,554.5) |
-| Repair to clear diagnostics and fresh hover | 62.2 (61.5–65.2) | 62.5 (61.4–63.2) |
-| Symbols and hover during verification | 41.5 (40.8–46.4) | 42.5 (41.0–67.7) |
-| Image change to fresh hover | 20.7 (20.4–20.8) | 20.8 (20.6–21.4) |
-| Verify repaired reader | 7,281.2 (6,322.3–8,743.6) | 7,777.4 (6,421.0–10,371.4) |
-| Verify repaired checksum witness | 7,743.1 (6,545.9–10,705.8) | 7,418.3 (6,573.4–8,782.9) |
-| Reject changed return | 8,109.5 (6,469.6–10,909.9) | 7,772.2 (6,890.7–10,135.1) |
-| Audit trace against a local image | 7,693.6 (6,731.9–9,972.7) | 7,926.9 (7,065.6–9,714.7) |
-| Cancel and finish worker cleanup | 41.7 (41.0–42.1) | 41.6 (41.4–43.4) |
+| First reader diagnostic | 397.2 (281.6–456.5) | 597.4 (527.3–974.9) |
+| Repair to clear diagnostics and fresh hover | 65.2 (62.4–140.3) | 87.3 (62.7–93.0) |
+| Symbols and hover during verification | 43.1 (41.2–64.3) | 43.3 (41.5–94.7) |
+| Image change to fresh hover | 21.4 (20.7–45.3) | 21.7 (20.7–42.8) |
+| Verify repaired reader | 12,445.5 (9,251.9–16,312.0) | 10,322.6 (9,513.6–17,670.0) |
+| Verify repaired checksum witness | 12,517.5 (9,093.3–15,993.4) | 12,480.6 (9,760.2–14,464.1) |
+| Reject changed return | 12,579.0 (11,866.0–15,524.0) | 13,265.0 (10,073.0–16,108.9) |
+| Audit trace against a local image | 13,379.5 (9,239.8–16,946.8) | 12,464.3 (8,751.3–17,092.2) |
+| Cancel and finish worker cleanup | 65.9 (41.4–88.1) | 41.9 (41.8–43.5) |
 
 All 160 reports matched their CLI references, including 20 audits after server shutdown. Independently collected references from macOS and Ubuntu agreed on all 15 reports, including the packet digests. All ten fresh verifications after the delayed responses succeeded. None of the 40 delayed approvals produced a current result or an output packet.
 
-The [0.3 measurements](https://github.com/yongsk0066/entalith/tree/9768506ca48ba6287040d76a28ddafeba5004e95/experiments/editor) used a different review and workload on the host. Several intervals took longer in this series. Other builds and checks ran concurrently, so the difference cannot be attributed to a single change.
+The [0.4 measurements](https://github.com/yongsk0066/entalith/tree/93a11733c7e3cc8943f34690e636b7dbf611373c/experiments/editor) used a different review and workload on the host. Several intervals took longer in this series. Other builds and checks ran concurrently, so the difference cannot be attributed to a single change.
 
 Both clients returned symbols and a hover before the ongoing verification finished in every trial. The image change interval ends when a new hover request rechecks the file and returns. Background polling can take longer. The observations come from one machine under variable load. They cannot establish relative editor speed, user effort or a latency guarantee.
 
@@ -125,13 +125,13 @@ python3 -ISB experiments/editor/latency.py "$work/warm.json" --prepared "$work/f
 
 | Source bytes | Operation | Median (ms) | p95 (ms) | Maximum (ms) |
 | ---: | --- | ---: | ---: | ---: |
-| 324 | Edit paused reader and request symbols | 2.373 | 6.433 | 13.102 |
-| 816 | Edit recovery and request symbols | 3.162 | 7.762 | 18.453 |
-| 816 | Symbols only | 0.412 | 1.754 | 8.434 |
-| 816 | Hover | 0.297 | 1.681 | 5.989 |
-| 816 | Definition | 0.249 | 1.287 | 5.989 |
-| 816 | Completion | 0.246 | 1.625 | 12.101 |
-| 16,384 | Edit padded recovery and request symbols | 5.118 | 18.196 | 33.762 |
-| 16,385 | Reject oversized document and return no symbols | 0.798 | 10.857 | 19.549 |
+| 324 | Edit paused reader and request symbols | 1.787 | 5.753 | 14.758 |
+| 816 | Edit recovery and request symbols | 2.530 | 5.290 | 15.090 |
+| 816 | Symbols only | 0.343 | 0.792 | 7.592 |
+| 816 | Hover | 0.248 | 0.654 | 5.954 |
+| 816 | Definition | 0.203 | 0.594 | 5.141 |
+| 816 | Completion | 0.209 | 0.514 | 3.029 |
+| 16,384 | Edit padded recovery and request symbols | 4.596 | 9.541 | 15.822 |
+| 16,385 | Reject oversized document and return no symbols | 0.986 | 4.091 | 9.635 |
 
 The two large documents use whitespace padding to vary bytes without adding declarations. They cannot bound the cost of a dense document. These times omit preparation, startup, editor scheduling, rendering and kernel verification. They do not measure user effort.

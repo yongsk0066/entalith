@@ -14,7 +14,8 @@ import time
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path[:0] = [str(ROOT / "tools"), str(HERE.parent / "editor")]
+from reference import cli
 from evidence import Submission, pack, run
 from goals import Goal, canonical
 from replay import Review, Workspace, digest, installation
@@ -83,7 +84,46 @@ def cases(engine: Path):
             fixed[mode] = (Submission(goal, src, image), expected)
         cases.append((truth, exact, fixed))
     require(len({r["direct"][0].goal.identity for _, _, r in cases}) == 225, "distinct cases")
+    # Explain the remaining misses on this grid. Check the two endpoint
+    # classes separately from checking each report against its prediction.
+    edges = Counter()
+    for truth, _, rows in cases:
+        item, predicted = rows["directed"]
+        if truth and predicted == "OPEN":
+            rival = item.goal.description["worlds"][2]
+            edges[sum(rival["taps"]), sum(rival["ideal"])] += 1
+    require(edges == {(18, 74): 3, (21, 82): 4}, "directional endpoint controls")
     return reference["counts"], cases
+
+
+def fresh(engine: Path):
+    """Rotate the four routes through each position in independent CLI invocations."""
+    program = engine.resolve() / "pair_mean.wasm"
+    seconds = {name: [] for name in ROUTES}
+    packets = {}
+    expected = Goal.from_file(GOAL.read_bytes())
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp).resolve()
+        for i in range(len(ROUTES)):
+            for mode in (*ROUTES[i:], *ROUTES[:i]):
+                src = folder / f"{mode}.ent"
+                packet = folder / f"{i}-{mode}.vproof"
+                text = (SOURCES / ((mode if mode in ("complete", "direct") else "early") + ".ent")).read_text()
+                if mode == "directed":
+                    text = change(text, "using symmetric {", "using directed {")
+                src.write_text(text, encoding="ascii")
+                start = time.perf_counter()
+                report = cli("verify", src, GOAL, artifact=program, bundle=packet)
+                seconds[mode].append(round(time.perf_counter()-start, 4))
+                data = packet.read_bytes()
+                sha = digest(data)
+                require(report["approved"] is True and report["status"] == "ACCEPTED"
+                        and report["goal_sha256"] == expected.identity
+                        and report["bundle_sha256"] == sha, "CLI control")
+                entry = {"bytes": len(data), "sha256": sha}
+                require(packets.setdefault(mode, entry) == entry, "CLI packet changed")
+            print(f"CLI rotation {i+1}/{len(ROUTES)}", flush=True)
+    return packets, seconds
 
 
 def measure(engine: Path, folder: Path):
@@ -155,10 +195,11 @@ def measure(engine: Path, folder: Path):
         data[mode].update(source_bytes=[min(lengths),max(lengths)], credits=spent[0],
                           median_packet=statistics.median(x for x in packets if x is not None),
                           records_sha256=digest(canonical(records[mode])))
-    return dict(review=review.identity, tests=len(matrix), engine=counts, batch=BATCH,
+    packets, cold = fresh(engine)
+    return dict(review=review.identity, tests=len(matrix), engine=counts, batch=BATCH, packets=packets,
                 truth=sum(t for t, _, _ in matrix), exact_upper=sum(e for _, e, _ in matrix),
                 routes=data, measurement=dict(host=platform.system(), arch=platform.machine(),
-                python=platform.python_version(), setup_seconds=round(setup,4), seconds=times))
+                python=platform.python_version(), setup_seconds=round(setup,4), seconds=times, fresh=cold))
 
 
 def main():

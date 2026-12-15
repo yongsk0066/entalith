@@ -8,6 +8,7 @@ Choose a claim before collecting evidence.
 | --- | --- | --- |
 | Does a particular sequence of observations hold on these bytes? | A [trace goal](../goals/session.json) including the digest, ABI, build label and events | [One execution](../contracts/session.ent) from instantiation, including growth and host writes. The file is required |
 | What holds for **all inputs** to the two compiled wrappers? | `repeat` or `accumulate` | [Two calls](#two-calls) for every permitted prestate and intervening change. Each goal contains its own exact image |
+| Does one public byte follow from all candidates yielding an observed return? | [A sampling goal](../goals/sampling/reader.json) with an export, candidate readings, band and required answer | A [sampler implementation proof](SEMANTICS.md#from-bytes-to-possible-worlds) plus either direct exclusion or coverage under an interrupted schedule. Supply the file |
 | Does the original read-only contract still hold? | `product` | The original [seven steps](../contracts/product.ent), also available through the plan launcher |
 
 ## Replay

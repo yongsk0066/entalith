@@ -34,6 +34,8 @@ The [checksum exercise](../experiments/checksum/README.md) applies the same rule
 
 **0.4.0.** The [matched repair study](../experiments/repair/README.md) holds the claim fixed across scripted edits. Two clients each offered 23 proposals including retries. Every distinct alternative verified on the matching source. Two changes required abstention in all three arms. The study measures prescribed proof lines and recovery operations. A separate [storage example](../experiments/repair/README.md#a-missing-byte-in-two-formats) uses a new model and three-bit observation outside the registered challenges. [Independent user trials](#authoring-and-repair) remain open. Retain the [application caller](ROADMAP.md#05--cross-the-application-boundary) as a separate test of the implementation link.
 
+**0.5.0.** A [paused search](SAMPLING.md) can establish a byte before ruling on every world. The [matched experiment](../experiments/sampling/README.md) separates loss from an imprecise summary from loss due to missing lower evidence. The exact control keeps the same witness and recovers all 144 true unique cases. Preserving the direction of rounding recovers 35 of the 42 confirmations lost by the symmetric screen. This is a secondary comparison on the original grid. Early proofs use fewer reservations than the complete history. Direct exclusion needs less source and a smaller packet here. No speed advantage or reduction in human effort follows from a lower credit count.
+
 ## Prior work and what to reuse
 
 | Question | Reference | Consequence for this study |

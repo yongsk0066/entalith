@@ -7,11 +7,13 @@ Entalith is an experimental verification language for composing evidence about e
 
 **Two different words can justify one answer.** Suppose the possible readings are `01` and `10`. Neither bit is fixed, yet their XOR is always `1`. [This contract](contracts/parity.ent) proves the public answer and supplies a feasible input. A [separate Lean proof](proofs/Observation.lean) shows why claiming a unique word would fail.
 
-**0.4.0.** [Compare two proof repairs](docs/REPAIR.md) under one fixed goal in the CLI, VS Code or Neovim. Inspect every change before choosing a route. For binary observations you can also request a candidate witness or row combination. Save and verify the actual edit. A reviewer can audit it with the editor and generator removed.
+**0.5.0.** [Stop a search with work pending](docs/SAMPLING.md). A compiled sampler returns 20. Two different explanations fit that observation, and both give the byte `00`. Prove the answer after one witness by ruling out a rival. Widen the observed band at a new exposure and prove a conflict instead.
+
+**Repair a proof.** [Compare two proof repairs](docs/REPAIR.md) under one fixed goal in the CLI, VS Code or Neovim. Inspect every change before choosing a route. For binary observations you can also request a candidate witness or row combination. Save and verify the actual edit. A reviewer can audit it with the editor and generator removed.
 
 **Try a program change.** Two [73-byte Wasm files](experiments/editor/flag/README.md) write a ready flag and a payload. If the payload write traps, will the flag already be set? One order of stores violates the required observation. Entalith points to the fourth event. A separate proof can certify the failure itself.
 
-[Language](docs/LANGUAGE.md) · [Proof repair](docs/REPAIR.md) · [Editor setup](docs/EDITOR.md) · [Offline audit](docs/AUDIT.md) · [Validation](docs/VALIDATION.md) · [Roadmap](docs/ROADMAP.md) · [All documentation](docs/README.md)
+[Language](docs/LANGUAGE.md) · [Sampling](docs/SAMPLING.md) · [Proof repair](docs/REPAIR.md) · [Editor setup](docs/EDITOR.md) · [Offline audit](docs/AUDIT.md) · [Validation](docs/VALIDATION.md) · [Roadmap](docs/ROADMAP.md) · [All documentation](docs/README.md)
 
 ## Verify a contract
 
@@ -24,11 +26,24 @@ elan run --install "$(cat lean-toolchain)" lean --version
 bin/entalith explain contracts/parity.ent --expect goals/parity.json
 ```
 
-The commands use the default branch. To reproduce [0.4.0](CHANGELOG.md#040), run `git switch --detach v0.4.0` after cloning and before installing Lean. An older bundle needs [its original reviewed checkout](docs/AUDIT.md#upgrade-from-03).
+The commands use the default branch. To reproduce [0.5.0](CHANGELOG.md#050), run `git switch --detach v0.5.0` after cloning and before installing Lean. An older bundle needs [its original reviewed checkout](docs/AUDIT.md#upgrade-from-04).
 
 Each proof review compiles the reviewed modules in a fresh directory. On our test machine this can take tens of seconds before the first result appears. See [audit timings](experiments/authoring/README.md#audit-cost-and-limits).
 
 The [goal](goals/parity.json) fixes the alternatives, equations, interpretation and answer. The [source](contracts/parity.ent) must agree and provide a proof. `ACCEPTED` covers all satisfying binary assignments at epoch 6. The model cannot establish which physical readings are possible.
+
+## Stop with work pending
+
+The [independent goal](goals/sampling/reader.json) fixes the program digest, readings, candidate bytes and observation. Compare a [summary](contracts/sampling/early.ent), [complete search](contracts/sampling/complete.ent) and [direct exclusion](contracts/sampling/direct.ent). The following example uses the [reference bytes](experiments/sampling/Reference.lean). [Rebuild them from Rust](experiments/sampling/README.md#rebuild-the-programs) to check their origin separately.
+
+```sh
+work=$(mktemp -d)
+python3 -ISB experiments/sampling/fixtures.py "$work/pair.wasm"
+bin/entalith verify contracts/sampling/early.ent contracts/sampling/complete.ent \
+  contracts/sampling/direct.ent --expect goals/sampling/reader.json --artifact "$work/pair.wasm"
+```
+
+All three prove the same unique byte. The early proof leaves candidate 2 pending. [Pause one job earlier](docs/SAMPLING.md#read-a-schedule) and the result stays open. [Compare the bounds](experiments/sampling/README.md#how-many-confirmations-are-lost) to see how a safe approximation can still lose valid answers. The proof covers the alternatives supplied by the reviewer. It cannot establish physical coverage or predict elapsed time.
 
 ## Try a repair
 

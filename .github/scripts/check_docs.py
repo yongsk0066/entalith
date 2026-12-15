@@ -81,6 +81,7 @@ def check_measurements(files):
         ("experiments/editor/results.json", "per_session"),
         ("experiments/editor/warm.json", None),
         ("experiments/repair/results.json", None),
+        ("experiments/sampling/results.json", None),
     ):
         require(name in files, f"Missing {name}")
         data = json.loads(files[name])
@@ -116,6 +117,11 @@ def check(files):
         "docs/ANALYSIS.md",
         "docs/EDITOR.md",
         "docs/REPAIR.md",
+        "docs/SAMPLING.md",
+        "experiments/sampling/PROTOCOL.md",
+        "experiments/sampling/FOLLOWUP.md",
+        "experiments/sampling/README.md",
+        "bin/entalith-search",
         "experiments/repair/PROTOCOL.md",
         "experiments/repair/README.md",
         "bin/entalith-repair",

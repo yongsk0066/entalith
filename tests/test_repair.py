@@ -17,6 +17,7 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT), str(ROOT / "tests")]
 from contract_cases import contract, image_bytes
 from evidence import Submission, run
 from experiments.repair.check import compare_proposals
+from experiments.sampling import fixtures as samples
 from frontend import Analyzer, Prepared
 from goals import Goal
 from observation_oracle import heterogeneous, outcomes, pairs, tiny
@@ -325,6 +326,11 @@ class Repairs(unittest.TestCase):
                     result = await offer(bad, "recovery", generate=True)
                     self.assertFalse(result.proposals, candidate)
                     self.assertIn("No complete certificate", " ".join(result.notes))
+            for name, key in [("paused", "reader"), ("stale", "wide"), ("direct", "reader")]:
+                result = await offer(samples.source(name), "sampling/" + key, image=samples.image(),
+                                     generate=True)
+                self.assertFalse(result.proposals)
+                self.assertIn("schedule", " ".join(result.notes))
             pause = contract("paused")
             for text, goal in ((pause, "reader18"), (pause.replace("answer;", "other;"), "reader17"),
                                (pause.replace("GlobalBytes", "Left"), "reader17"),

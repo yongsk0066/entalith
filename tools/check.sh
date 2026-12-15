@@ -6,6 +6,7 @@ lake env lean -DautoImplicit=false -DwarningAsError=true tests/Core.lean
 lake env leanchecker --fresh --verbose Entalith
 python3 tests/test_replay.py "$@"
 python3 tests/test_language.py --companion "$@"
+python3 -ISB tests/test_sampling.py
 python3 experiments/authoring/run.py
 python3 -I experiments/checksum/check.py
 python3 -I experiments/execution/join.py --check

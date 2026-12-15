@@ -23,12 +23,20 @@ from frontend import Analyzer, Prepared, prepare
 from goals import canonical
 from images import neighbor
 from lsp_client import Wire, launcher
+from sampling_cases import suite as sampling_cases
 from replay import Review, ReviewError, digest, installation
 from server.lifetime import Context, Ledger, agrees
 from server.navigation import View, progress
 from server.submission import Runner, Selection
 
 PREPARED = IMPORTS = None
+
+
+def analysis_inputs(review):
+    for row in cases(review, IMPORTS is not None, image_bytes(review), neighbor()):
+        yield row.name, row.submission
+    for row in sampling_cases():
+        yield "sampling/" + row.name, row.item
 
 
 def contract(name):
@@ -353,10 +361,9 @@ class Navigation(unittest.TestCase):
         native = Analyzer(prepared)
         interpreted = Analyzer(replace(prepared, native=False))
         requests = []
-        for case in cases(review, IMPORTS is not None, image_bytes(review), neighbor()):
-            item = case.submission
-            requests.append((case.name, item.source, None))
-            requests.append((case.name, item.source, item.request(review)))
+        for name, item in analysis_inputs(review):
+            requests.append((name, item.source, None))
+            requests.append((name, item.source, item.request(review)))
         for path in sorted((ROOT / "examples").glob("*.ent")):
             requests.append((path.name, path.read_text(), None))
 
@@ -376,8 +383,7 @@ class Navigation(unittest.TestCase):
 
     def test_preview_at_every_indexed_token(self):
         review = Review.load()
-        matrix = cases(review, IMPORTS is not None, image_bytes(review), neighbor())
-        sources = [(c.name, c.submission.source) for c in matrix]
+        sources = [(name, item.source) for name, item in analysis_inputs(review)]
         sources += [(p.name, p.read_text()) for p in sorted((ROOT / "examples").glob("*.ent"))]
         worker = Analyzer(Prepared.load(review, PREPARED, installation(None, review)))
 
