@@ -1,0 +1,204 @@
+{
+  "commit": "32a1f7aeb52f8fdc4203a1220038c009104d770a",
+  "queries": {
+    "total": 11466,
+    "at_five": 1274,
+    "fixed": 494,
+    "asymmetric": 612,
+    "missed_zero_quota": 18,
+    "at_five_or_six": 194
+  },
+  "chart": [
+    {
+      "raster": "436e36239310550e57eeff9371367526b6e768ac8d4b2bebdc28db4dcc2ea7f5",
+      "cells": 841,
+      "signs": "b682b6c13ed077b4db95f68b6423935484d7d42a8718cea4ecd54c30189f48f9",
+      "payload": "456e74616c697468206a6f696e2041",
+      "codewords": "40f456e74616c697468206a6f696e20410ec11ec11ec11ec11ec11ec11ec11ec11ec11ec11ec11ec11ec11ec",
+      "shifts": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "outcome": "feasible",
+      "complete": false,
+      "clipped": false,
+      "budget_stop": false,
+      "ledger_stop": false,
+      "combinations": 25,
+      "checked": 1,
+      "verified": 1,
+      "dropped": 0,
+      "unverified": 0
+    },
+    {
+      "raster": "c2fabe81cb024ddbd3e344c091b8568f4debc12cb2b7b265a0008801c2b807b8",
+      "cells": 841,
+      "signs": "1361af3ccc6456eebf5be457a82029997d500c8ce5c02238590caa50c9e4069a",
+      "payload": "456e74616c697468206a6f696e2042",
+      "codewords": "40f456e74616c697468206a6f696e20420ec11ec11ec11ec11ec11ec11ec11ec11ec11ec11ec11ec11ec11ec",
+      "shifts": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "outcome": "feasible",
+      "complete": false,
+      "clipped": false,
+      "budget_stop": false,
+      "ledger_stop": false,
+      "combinations": 25,
+      "checked": 1,
+      "verified": 1,
+      "dropped": 0,
+      "unverified": 0
+    }
+  ],
+  "caps": [
+    {
+      "screen": false,
+      "collide": false,
+      "retain": 64,
+      "verify": 12,
+      "clipped": true,
+      "complete": false,
+      "budget_stop": false,
+      "ledger_stop": false,
+      "outcome": "feasible",
+      "choices": [],
+      "payload": null,
+      "strict": 81,
+      "collisions": 0,
+      "syntax_checked": 0,
+      "syntax_rejected": 0,
+      "exact": 81,
+      "verified": 12,
+      "dropped": 17,
+      "unverified": 52
+    },
+    {
+      "screen": false,
+      "collide": false,
+      "retain": 64,
+      "verify": 81,
+      "clipped": true,
+      "complete": false,
+      "budget_stop": false,
+      "ledger_stop": false,
+      "outcome": "feasible",
+      "choices": [],
+      "payload": null,
+      "strict": 81,
+      "collisions": 0,
+      "syntax_checked": 0,
+      "syntax_rejected": 0,
+      "exact": 81,
+      "verified": 64,
+      "dropped": 17,
+      "unverified": 0
+    },
+    {
+      "screen": false,
+      "collide": false,
+      "retain": 81,
+      "verify": 12,
+      "clipped": true,
+      "complete": false,
+      "budget_stop": false,
+      "ledger_stop": false,
+      "outcome": "feasible",
+      "choices": [],
+      "payload": null,
+      "strict": 81,
+      "collisions": 0,
+      "syntax_checked": 0,
+      "syntax_rejected": 0,
+      "exact": 81,
+      "verified": 12,
+      "dropped": 0,
+      "unverified": 69
+    },
+    {
+      "screen": false,
+      "collide": false,
+      "retain": 81,
+      "verify": 81,
+      "clipped": false,
+      "complete": false,
+      "budget_stop": false,
+      "ledger_stop": false,
+      "outcome": "feasible",
+      "choices": [
+        8,
+        8
+      ],
+      "payload": "58414141414141415941414141414141",
+      "strict": 81,
+      "collisions": 0,
+      "syntax_checked": 0,
+      "syntax_rejected": 0,
+      "exact": 81,
+      "verified": 81,
+      "dropped": 0,
+      "unverified": 0
+    },
+    {
+      "screen": true,
+      "collide": false,
+      "retain": 64,
+      "verify": 12,
+      "clipped": false,
+      "complete": false,
+      "budget_stop": false,
+      "ledger_stop": false,
+      "outcome": "feasible",
+      "choices": [
+        8,
+        8
+      ],
+      "payload": "58414141414141415941414141414141",
+      "strict": 81,
+      "collisions": 0,
+      "syntax_checked": 81,
+      "syntax_rejected": 80,
+      "exact": 81,
+      "verified": 1,
+      "dropped": 0,
+      "unverified": 0
+    },
+    {
+      "screen": true,
+      "collide": true,
+      "retain": 64,
+      "verify": 12,
+      "clipped": false,
+      "complete": false,
+      "budget_stop": false,
+      "ledger_stop": false,
+      "outcome": "feasible",
+      "choices": [
+        8,
+        8
+      ],
+      "payload": "58414141414141415941414141414141",
+      "strict": 81,
+      "collisions": 80,
+      "syntax_checked": 1,
+      "syntax_rejected": 0,
+      "exact": 1,
+      "verified": 1,
+      "dropped": 0,
+      "unverified": 0
+    }
+  ]
+}

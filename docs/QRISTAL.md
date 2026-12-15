@@ -32,13 +32,17 @@ The table records what a caller can reuse from the pinned revision. Each row has
 
 ## Production path
 
+**Targets fixed for 0.6.** The first claim protects a relative address under a specified objective. The second binds one decoding result to one invocation and preserves uncertainty about other answers. [The new tests](../experiments/callers/README.md) record evidence toward both. Neither contract is available as a caller-level Entalith proof yet.
+
 ### Relative addresses
 
 [AxisFace::checked](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/crates/qristal-vision/src/lattice_transport/optimal_face.rs#L61) accepts an explicit flow. The direct calls we found in the upstream crates are tests. The [chart path](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/crates/qristal-vision/src/chart_atlas.rs#L2560) obtains a root and calls `CutSolution::pinned`. For each axis, [axis](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/crates/qristal-vision/src/lattice_transport/optimal_face.rs#L445) reconstructs flow from sign and slack, computes a residual and invokes the same `from_rows` check. The two persistence masks are intersected. The result informs an erasure proposal.
 
-The simplest useful production claim runs in one direction. If the reported bit is true, a correction with excess at most five preserves that vertex's address relative to the root in both axes under the fixed objectives. The threshold for each separating integral cut is six. A false bit can mean that a quota or budget stopped the test. It does not establish mobility.
+**Target A.** Fix the two row sequences, integer objectives, chosen root, returned assignment and `CutSolution::pinned` masks of one successful invocation at excess five. For every vertex with its combined bit set, every alternative assignment within five of the minimum on each axis has the same two coordinate differences from the root. Both directed cuts separating the vertex and root must cost at least six. A clear bit can reflect a quota or interruption. It does not certify a move.
 
 To prove that claim, establish stable row identity across both passes, sign reconstruction, valid indexing, safe arithmetic and an exact incidence tally. Then prove the strong-component reduction and both directed cut bounds. Keep allocation failures and cancellation separate from negative answers. The [mathematical transfer](#theorem-reuse-in-001) leaves these representation and caller obligations open.
+
+[Two parallel rows](../experiments/callers/README.md#which-address-stays-fixed) admit an exact threshold proof. On a finite grid the explicit-flow entry point agreed in all 11,466 full-quota queries. At excess five, checking one direction alone can be wrong. With quota zero the test missed 18 fixed cases at that bound.
 
 ### Interrupted join
 
@@ -46,7 +50,9 @@ The [chart caller](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc42
 
 [Controlled examples](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/crates/qristal-codec/src/quotient_join/caps.rs#L162-L201) expose both directions of the mistake. One returns the payload at choices `[8,8]` while the search is incomplete. Another retains 64 of 81 matches, verifies 12 and reports feasible with no payload. Allowing all 81 in the second example recovers the late payload. The examples exercise the search in isolation.
 
-**Proposed caller claim.** For one pinned invocation, trace the returned bytes through the selected choices, grid, parser and acceptance checks to the actual chart result. Account for every unchecked alternative when claiming uniqueness or impossibility. Preserve uncertainty when a cap leaves an unexcluded rival. Test a substituted return, changed input and clipped miss. A successful parse alone supplies no uniqueness proof.
+**Target B.** Fix the raster, chart at the join proposal, options, build, parser, budget and trace of one invocation. For a `Joined` return, exhibit choices that reconstruct the returned grid, coordinates, codewords and payload through the selected views and acceptance checks. Require independent exclusions for all other possible payloads before asserting uniqueness. A clipped miss with unchecked candidates leaves absence open.
+
+[Two new calls](../experiments/callers/README.md#a-hit-with-an-incomplete-search) exercise `advance_chart` with prescribed geometry. Each has a different raster and return. A separate reconstruction of the selected views matched all 841 likelihoods per call, and decoding again matched the actual codewords and bytes. Both hits were incomplete. [Six cap controls](../experiments/callers/README.md#a-miss-under-a-cap) include the late hit and clipped misses. These tests use the upstream decoder and synthetic inputs.
 
 For both callers, record the entry point, revision, build assumptions, concrete input, relevant intermediate values and actual return. Validate the link between those values and the mathematical statement. Keep trusted instrumentation and any unproved source-to-binary steps explicit. A model fixture or an upstream test alone leaves [S22](ROADMAP.md#10--demonstrate-reuse-and-maintenance) open.
 
