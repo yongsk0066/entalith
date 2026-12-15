@@ -1,0 +1,685 @@
+{
+  "clients": {
+    "neovim": {
+      "architecture": "arm64",
+      "python": "3.15.3",
+      "system": "Darwin",
+      "version": "0.13.0"
+    },
+    "vscode": {
+      "architecture": "aarch64",
+      "python": "3.12.3",
+      "system": "Linux",
+      "version": "1.150.0"
+    }
+  },
+  "extra": {
+    "exposure-also-exclude": {
+      "arm": "generate",
+      "assisted_lines": 5,
+      "attempts": [
+        {
+          "exclude": "7a80318836ee3af3c394df401cf44de20a7578509fa4dd599c0dd9eb3299f123",
+          "join": "dfdfd52d3ab505e48e3d88b196e9e44ef715a5e88b90b6443c97bba23dbbde54"
+        }
+      ],
+      "audit": "AUDITED",
+      "bundle": "395a933743f32ee0d3d1d9f7c1136dc7aedd8b745e21eb67f1968ac8223e7b54",
+      "changes": [
+        [
+          6,
+          11,
+          "compose seen1 using lift(seen, real);\nclaim absent using noRival;\ncompose answer using exclude(seen1, absent);\n"
+        ]
+      ],
+      "discarded_lines": 0,
+      "expected": "c52a5c2c21e8ce4e4ad96661c73ea13cd11f3bd269f803fefc55d936ef8846dc",
+      "manual_lines": 0,
+      "selected": "exclude",
+      "source": "7a80318836ee3af3c394df401cf44de20a7578509fa4dd599c0dd9eb3299f123",
+      "stale_refusals": 0,
+      "steps": 5,
+      "task": "exposure",
+      "verdict": "ACCEPTED"
+    }
+  },
+  "new_claim": {
+    "audit": "AUDITED",
+    "goal": "4265358bc569fbc92ef979a76a3e6bf242e2560d3e02f7b529cf8812abe77303",
+    "original_goal": "REJECTED",
+    "source": "79aebf47313092929fe7ec58f569b57bb0f349d5e5021ca8fca39408a67c04a2",
+    "status": "ACCEPTED"
+  },
+  "review": "ae2841a3ad143d0044b8356eda9c2b65e53eedbd0c57c85cbe0f18d3477e0167",
+  "starts": {
+    "behavior": {
+      "goal": "6ad6495b4bd2bcacf765281e4d3200e25e86d94e585837ac0df5a4d8bb6479cc",
+      "reason": "expected return 42, observed 43",
+      "source": "d1b6053ae81fff8db6d0cdff0ac01d3ded8b4905f7ac116a0e5d55f8a9339ee6",
+      "status": "REJECTED"
+    },
+    "checksum": {
+      "goal": "d5107574ad6624551ee26ada11d1896c7bef1bbf92ba11d7ee68d5927563f53b",
+      "reason": "second witness does not satisfy the equations of headerB",
+      "source": "f46bcfdc2eeb7e80b0a080b69e2191d9cff24d71b494044bd8e70bb050455174",
+      "status": "REJECTED"
+    },
+    "cover": {
+      "goal": "c52a5c2c21e8ce4e4ad96661c73ea13cd11f3bd269f803fefc55d936ef8846dc",
+      "reason": "join.branchB requires Reader.Right",
+      "source": "d18364560f03086b2b272d0e9be6d2ae30a0abca19112d2c17135e07ee473e70",
+      "status": "OPEN"
+    },
+    "exclude": {
+      "goal": "c52a5c2c21e8ce4e4ad96661c73ea13cd11f3bd269f803fefc55d936ef8846dc",
+      "reason": "join.branchB requires Reader.Right",
+      "source": "d18364560f03086b2b272d0e9be6d2ae30a0abca19112d2c17135e07ee473e70",
+      "status": "OPEN"
+    },
+    "exposure": {
+      "goal": "c52a5c2c21e8ce4e4ad96661c73ea13cd11f3bd269f803fefc55d936ef8846dc",
+      "reason": "join.branchB requires Reader.Right, b proves Reader.RightLater",
+      "source": "8e77ae06d6297be86339677a2e085dfb0f8bb98f31d9084267cf4c05bd319e1c",
+      "status": "REJECTED"
+    },
+    "factor": {
+      "goal": "32b2c64aab3b7a98f5c7b3f572cc87208ed7072248b1607f8e2e5ae833b32e93",
+      "reason": "l mix does not reconstruct projection row 0 of west",
+      "source": "67fea6f92ed7308cee21179a278e426ec971c1709b348ed343efefaf8330f7e5",
+      "status": "REJECTED"
+    },
+    "family": {
+      "goal": "c30c907a0d9a6e3f3334d7d14e6909d93f8482dae56e96aaa2fc1db975ac71f1",
+      "reason": "agree.boardB requires Aligned boardB = 1 at 42",
+      "source": "48b694584c07677008b45b5f8c367a7cceb7fd207989bddd03049c308c0c348e",
+      "status": "OPEN"
+    },
+    "impossible": {
+      "goal": "85450897250e3bbc16f3cbf120a65619f0fe2910496e818423232fe949a44ca1",
+      "reason": "single observes different bits from the contract",
+      "source": "b63549a3750bda126d8103af39b5076ed0d47bcd493909276779ea7076528b89",
+      "status": "REJECTED"
+    },
+    "undo": {
+      "goal": "c52a5c2c21e8ce4e4ad96661c73ea13cd11f3bd269f803fefc55d936ef8846dc",
+      "reason": "join.branchB requires Reader.Right",
+      "source": "d18364560f03086b2b272d0e9be6d2ae30a0abca19112d2c17135e07ee473e70",
+      "status": "OPEN"
+    }
+  },
+  "trials": {
+    "behavior-editor": {
+      "arm": "editor",
+      "assisted_lines": 0,
+      "attempts": [
+        {}
+      ],
+      "discarded_lines": 0,
+      "expected": "6ad6495b4bd2bcacf765281e4d3200e25e86d94e585837ac0df5a4d8bb6479cc",
+      "manual_lines": 0,
+      "reason": "Run verify to check the trace. A different return requires a separate claim.",
+      "selected": null,
+      "source": "d1b6053ae81fff8db6d0cdff0ac01d3ded8b4905f7ac116a0e5d55f8a9339ee6",
+      "stale_refusals": 0,
+      "task": "behavior",
+      "verdict": "REJECTED"
+    },
+    "behavior-generate": {
+      "arm": "generate",
+      "assisted_lines": 0,
+      "attempts": [
+        {}
+      ],
+      "discarded_lines": 0,
+      "expected": "6ad6495b4bd2bcacf765281e4d3200e25e86d94e585837ac0df5a4d8bb6479cc",
+      "manual_lines": 0,
+      "reason": "Run verify to check the trace. A different return requires a separate claim.",
+      "selected": null,
+      "source": "d1b6053ae81fff8db6d0cdff0ac01d3ded8b4905f7ac116a0e5d55f8a9339ee6",
+      "stale_refusals": 0,
+      "task": "behavior",
+      "verdict": "REJECTED"
+    },
+    "behavior-manual": {
+      "arm": "manual",
+      "assisted_lines": 0,
+      "attempts": [],
+      "discarded_lines": 0,
+      "manual_lines": 0,
+      "selected": null,
+      "source": "d1b6053ae81fff8db6d0cdff0ac01d3ded8b4905f7ac116a0e5d55f8a9339ee6",
+      "stale_refusals": 0,
+      "task": "behavior",
+      "verdict": "REJECTED"
+    },
+    "checksum-editor": {
+      "arm": "editor",
+      "assisted_lines": 0,
+      "attempts": [
+        {}
+      ],
+      "audit": "AUDITED",
+      "bundle": "fd6ff871a8fe2ca6bb88eb546aa50e4ffcda58a5b9d98d04487143770c099b9c",
+      "discarded_lines": 0,
+      "expected": "d5107574ad6624551ee26ada11d1896c7bef1bbf92ba11d7ee68d5927563f53b",
+      "manual_lines": 1,
+      "reason": "headerB needs a valid witness at line 51",
+      "selected": null,
+      "source": "7c7f0873443827f19c132937f476e699025e5c0c1838bdc7eea7c3cce1c18b42",
+      "stale_refusals": 0,
+      "steps": 3,
+      "task": "checksum",
+      "verdict": "ACCEPTED"
+    },
+    "checksum-generate": {
+      "arm": "generate",
+      "assisted_lines": 1,
+      "attempts": [
+        {
+          "certificate": "b91c38fbfb8362d51288948582eafc0bc2393018885f270c899615dc6f021e1b"
+        }
+      ],
+      "audit": "AUDITED",
+      "bundle": "dcfb261e9c3a1b4ad62add5c24ba4207dd700d42eda7d89d1446ef8028cd6cca",
+      "changes": [
+        [
+          50,
+          51,
+          "  witness 1001001100000000;\n"
+        ]
+      ],
+      "discarded_lines": 0,
+      "expected": "d5107574ad6624551ee26ada11d1896c7bef1bbf92ba11d7ee68d5927563f53b",
+      "manual_lines": 0,
+      "selected": "certificate",
+      "source": "b91c38fbfb8362d51288948582eafc0bc2393018885f270c899615dc6f021e1b",
+      "stale_refusals": 0,
+      "steps": 3,
+      "task": "checksum",
+      "verdict": "ACCEPTED"
+    },
+    "checksum-manual": {
+      "arm": "manual",
+      "assisted_lines": 0,
+      "attempts": [],
+      "audit": "AUDITED",
+      "bundle": "fd6ff871a8fe2ca6bb88eb546aa50e4ffcda58a5b9d98d04487143770c099b9c",
+      "discarded_lines": 0,
+      "manual_lines": 1,
+      "selected": null,
+      "source": "7c7f0873443827f19c132937f476e699025e5c0c1838bdc7eea7c3cce1c18b42",
+      "stale_refusals": 0,
+      "steps": 3,
+      "task": "checksum",
+      "verdict": "ACCEPTED"
+    },
+    "cover-editor": {
+      "arm": "editor",
+      "assisted_lines": 2,
+      "attempts": [
+        {
+          "exclude": "63a2ad0d2a49bea1bfcfc956530a4ced5ad0302063aa8c62e82ecdae69aec614",
+          "join": "83db69ae4e4becf5c71d30250ffdf7c37fe40f4a8ff58c27f47efd8ea6a2edd8"
+        }
+      ],
+      "audit": "AUDITED",
+      "bundle": "1ec3634bdc0431e1067f483ba1c04d95e93dc8201c5d4dd50fa7211a3a328b16",
+      "changes": [
+        [
+          10,
+          11,
+          "claim branchB using right;\ncompose answer using join(seen, real, all, parts, a, branchB);\n"
+        ]
+      ],
+      "discarded_lines": 0,
+      "expected": "c52a5c2c21e8ce4e4ad96661c73ea13cd11f3bd269f803fefc55d936ef8846dc",
+      "manual_lines": 0,
+      "selected": "join",
+      "source": "83db69ae4e4becf5c71d30250ffdf7c37fe40f4a8ff58c27f47efd8ea6a2edd8",
+      "stale_refusals": 0,
+      "steps": 7,
+      "task": "cover",
+      "verdict": "ACCEPTED"
+    },
+    "cover-generate": {
+      "arm": "generate",
+      "assisted_lines": 2,
+      "attempts": [
+        {
+          "exclude": "63a2ad0d2a49bea1bfcfc956530a4ced5ad0302063aa8c62e82ecdae69aec614",
+          "join": "83db69ae4e4becf5c71d30250ffdf7c37fe40f4a8ff58c27f47efd8ea6a2edd8"
+        }
+      ],
+      "audit": "AUDITED",
+      "bundle": "1ec3634bdc0431e1067f483ba1c04d95e93dc8201c5d4dd50fa7211a3a328b16",
+      "changes": [
+        [
+          10,
+          11,
+          "claim branchB using right;\ncompose answer using join(seen, real, all, parts, a, branchB);\n"
+        ]
+      ],
+      "discarded_lines": 0,
+      "expected": "c52a5c2c21e8ce4e4ad96661c73ea13cd11f3bd269f803fefc55d936ef8846dc",
+      "manual_lines": 0,
+      "selected": "join",
+      "source": "83db69ae4e4becf5c71d30250ffdf7c37fe40f4a8ff58c27f47efd8ea6a2edd8",
+      "stale_refusals": 0,
+      "steps": 7,
+      "task": "cover",
+      "verdict": "ACCEPTED"
+    },
+    "cover-manual": {
+      "arm": "manual",
+      "assisted_lines": 0,
+      "attempts": [],
+      "audit": "AUDITED",
+      "bundle": "66111c80144f2ae8a7446f6dddd9266862861213dd8851a62655fa6e81025640",
+      "discarded_lines": 0,
+      "manual_lines": 2,
+      "selected": null,
+      "source": "49a7b06e127eeeb76be261ff836137d7153e0563f46527cf415b261ebf72b38d",
+      "stale_refusals": 0,
+      "steps": 7,
+      "task": "cover",
+      "verdict": "ACCEPTED"
+    },
+    "exclude-editor": {
+      "arm": "editor",
+      "assisted_lines": 6,
+      "attempts": [
+        {
+          "exclude": "63a2ad0d2a49bea1bfcfc956530a4ced5ad0302063aa8c62e82ecdae69aec614",
+          "join": "83db69ae4e4becf5c71d30250ffdf7c37fe40f4a8ff58c27f47efd8ea6a2edd8"
+        }
+      ],
+      "audit": "AUDITED",
+      "bundle": "52772d61a667ffa237aefd6feca93f91da6d4012cb5140c9d4fcd078f7197e0c",
+      "changes": [
+        [
+          6,
+          9,
+          ""
+        ],
+        [
+          10,
+          11,
+          "compose seen1 using lift(seen, real);\nclaim absent using noRival;\ncompose answer using exclude(seen1, absent);\n"
+        ]
+      ],
+      "discarded_lines": 0,
+      "expected": "c52a5c2c21e8ce4e4ad96661c73ea13cd11f3bd269f803fefc55d936ef8846dc",
+      "manual_lines": 0,
+      "selected": "exclude",
+      "source": "63a2ad0d2a49bea1bfcfc956530a4ced5ad0302063aa8c62e82ecdae69aec614",
+      "stale_refusals": 0,
+      "steps": 5,
+      "task": "exclude",
+      "verdict": "ACCEPTED"
+    },
+    "exclude-generate": {
+      "arm": "generate",
+      "assisted_lines": 6,
+      "attempts": [
+        {
+          "exclude": "63a2ad0d2a49bea1bfcfc956530a4ced5ad0302063aa8c62e82ecdae69aec614",
+          "join": "83db69ae4e4becf5c71d30250ffdf7c37fe40f4a8ff58c27f47efd8ea6a2edd8"
+        }
+      ],
+      "audit": "AUDITED",
+      "bundle": "52772d61a667ffa237aefd6feca93f91da6d4012cb5140c9d4fcd078f7197e0c",
+      "changes": [
+        [
+          6,
+          9,
+          ""
+        ],
+        [
+          10,
+          11,
+          "compose seen1 using lift(seen, real);\nclaim absent using noRival;\ncompose answer using exclude(seen1, absent);\n"
+        ]
+      ],
+      "discarded_lines": 0,
+      "expected": "c52a5c2c21e8ce4e4ad96661c73ea13cd11f3bd269f803fefc55d936ef8846dc",
+      "manual_lines": 0,
+      "selected": "exclude",
+      "source": "63a2ad0d2a49bea1bfcfc956530a4ced5ad0302063aa8c62e82ecdae69aec614",
+      "stale_refusals": 0,
+      "steps": 5,
+      "task": "exclude",
+      "verdict": "ACCEPTED"
+    },
+    "exclude-manual": {
+      "arm": "manual",
+      "assisted_lines": 0,
+      "attempts": [],
+      "audit": "AUDITED",
+      "bundle": "cab3a23f226ed9dbbea66a004f075e336de4e943fe140accf13ecad4369d7a31",
+      "discarded_lines": 0,
+      "manual_lines": 6,
+      "selected": null,
+      "source": "d21d5a92b4a09ae936e2b711c3fa94ef0bf526aebf201f91b78f75e17ee0d7a3",
+      "stale_refusals": 0,
+      "steps": 5,
+      "task": "exclude",
+      "verdict": "ACCEPTED"
+    },
+    "exposure-editor": {
+      "arm": "editor",
+      "assisted_lines": 1,
+      "attempts": [
+        {
+          "exclude": "7a80318836ee3af3c394df401cf44de20a7578509fa4dd599c0dd9eb3299f123",
+          "join": "dfdfd52d3ab505e48e3d88b196e9e44ef715a5e88b90b6443c97bba23dbbde54"
+        }
+      ],
+      "audit": "AUDITED",
+      "bundle": "73df65fe965c4c0b329f136b799a703e258960d14b1bc44bbbd56fe3d598c62b",
+      "changes": [
+        [
+          9,
+          10,
+          "claim b using right;\n"
+        ]
+      ],
+      "discarded_lines": 0,
+      "expected": "c52a5c2c21e8ce4e4ad96661c73ea13cd11f3bd269f803fefc55d936ef8846dc",
+      "manual_lines": 0,
+      "selected": "join",
+      "source": "dfdfd52d3ab505e48e3d88b196e9e44ef715a5e88b90b6443c97bba23dbbde54",
+      "stale_refusals": 0,
+      "steps": 7,
+      "task": "exposure",
+      "verdict": "ACCEPTED"
+    },
+    "exposure-generate": {
+      "arm": "generate",
+      "assisted_lines": 1,
+      "attempts": [
+        {
+          "exclude": "7a80318836ee3af3c394df401cf44de20a7578509fa4dd599c0dd9eb3299f123",
+          "join": "dfdfd52d3ab505e48e3d88b196e9e44ef715a5e88b90b6443c97bba23dbbde54"
+        }
+      ],
+      "audit": "AUDITED",
+      "bundle": "73df65fe965c4c0b329f136b799a703e258960d14b1bc44bbbd56fe3d598c62b",
+      "changes": [
+        [
+          9,
+          10,
+          "claim b using right;\n"
+        ]
+      ],
+      "discarded_lines": 0,
+      "expected": "c52a5c2c21e8ce4e4ad96661c73ea13cd11f3bd269f803fefc55d936ef8846dc",
+      "manual_lines": 0,
+      "selected": "join",
+      "source": "dfdfd52d3ab505e48e3d88b196e9e44ef715a5e88b90b6443c97bba23dbbde54",
+      "stale_refusals": 0,
+      "steps": 7,
+      "task": "exposure",
+      "verdict": "ACCEPTED"
+    },
+    "exposure-manual": {
+      "arm": "manual",
+      "assisted_lines": 0,
+      "attempts": [],
+      "audit": "AUDITED",
+      "bundle": "73df65fe965c4c0b329f136b799a703e258960d14b1bc44bbbd56fe3d598c62b",
+      "discarded_lines": 0,
+      "manual_lines": 1,
+      "selected": null,
+      "source": "dfdfd52d3ab505e48e3d88b196e9e44ef715a5e88b90b6443c97bba23dbbde54",
+      "stale_refusals": 0,
+      "steps": 7,
+      "task": "exposure",
+      "verdict": "ACCEPTED"
+    },
+    "factor-editor": {
+      "arm": "editor",
+      "assisted_lines": 0,
+      "attempts": [
+        {}
+      ],
+      "audit": "AUDITED",
+      "bundle": "ed2cd3685ab001522d53c1241727241a5acd8439003ab42f3ae5eb3731e6cd2a",
+      "discarded_lines": 0,
+      "expected": "32b2c64aab3b7a98f5c7b3f572cc87208ed7072248b1607f8e2e5ae833b32e93",
+      "manual_lines": 1,
+      "reason": "west needs a valid mix at line 26",
+      "selected": null,
+      "source": "931aedbe62552db84c8ac5b54a707c29938df3a9494ae61d92aee1851147a57a",
+      "stale_refusals": 0,
+      "steps": 5,
+      "task": "factor",
+      "verdict": "ACCEPTED"
+    },
+    "factor-generate": {
+      "arm": "generate",
+      "assisted_lines": 1,
+      "attempts": [
+        {
+          "certificate": "931aedbe62552db84c8ac5b54a707c29938df3a9494ae61d92aee1851147a57a"
+        }
+      ],
+      "audit": "AUDITED",
+      "bundle": "ed2cd3685ab001522d53c1241727241a5acd8439003ab42f3ae5eb3731e6cd2a",
+      "changes": [
+        [
+          25,
+          26,
+          "  mix 11;\n"
+        ]
+      ],
+      "discarded_lines": 0,
+      "expected": "32b2c64aab3b7a98f5c7b3f572cc87208ed7072248b1607f8e2e5ae833b32e93",
+      "manual_lines": 0,
+      "selected": "certificate",
+      "source": "931aedbe62552db84c8ac5b54a707c29938df3a9494ae61d92aee1851147a57a",
+      "stale_refusals": 0,
+      "steps": 5,
+      "task": "factor",
+      "verdict": "ACCEPTED"
+    },
+    "factor-manual": {
+      "arm": "manual",
+      "assisted_lines": 0,
+      "attempts": [],
+      "audit": "AUDITED",
+      "bundle": "ed2cd3685ab001522d53c1241727241a5acd8439003ab42f3ae5eb3731e6cd2a",
+      "discarded_lines": 0,
+      "manual_lines": 1,
+      "selected": null,
+      "source": "931aedbe62552db84c8ac5b54a707c29938df3a9494ae61d92aee1851147a57a",
+      "stale_refusals": 0,
+      "steps": 5,
+      "task": "factor",
+      "verdict": "ACCEPTED"
+    },
+    "family-editor": {
+      "arm": "editor",
+      "assisted_lines": 0,
+      "attempts": [
+        {}
+      ],
+      "audit": "AUDITED",
+      "bundle": "557cc8e202e3605177407d609492798ed0f4da80c7acd453f8fc3040894215bb",
+      "discarded_lines": 0,
+      "expected": "c30c907a0d9a6e3f3334d7d14e6909d93f8482dae56e96aaa2fc1db975ac71f1",
+      "manual_lines": 4,
+      "reason": "agree.boardB requires Aligned boardB = 1 at 42",
+      "selected": null,
+      "source": "dcecfb5cc3ce673593faa013d576d3892c0b65ee67277d1a073134119d3e6ef9",
+      "stale_refusals": 0,
+      "steps": 4,
+      "task": "family",
+      "verdict": "ACCEPTED"
+    },
+    "family-generate": {
+      "arm": "generate",
+      "assisted_lines": 4,
+      "attempts": [
+        {
+          "certificate": "ad3cc5e9a68a8da0b4b101e40588afe14e276aa65eb02af469f9da6814595d11"
+        }
+      ],
+      "audit": "AUDITED",
+      "bundle": "fb60025ddff324c4e352b31c49f770a8d666755f1713aa679a7ed5e1f97870b5",
+      "changes": [
+        [
+          24,
+          24,
+          "certificate evidence for boardB at 42 observes 1 {\n  witness 000;\n  mix 1;\n}\n"
+        ]
+      ],
+      "discarded_lines": 0,
+      "expected": "c30c907a0d9a6e3f3334d7d14e6909d93f8482dae56e96aaa2fc1db975ac71f1",
+      "manual_lines": 0,
+      "selected": "certificate",
+      "source": "ad3cc5e9a68a8da0b4b101e40588afe14e276aa65eb02af469f9da6814595d11",
+      "stale_refusals": 0,
+      "steps": 4,
+      "task": "family",
+      "verdict": "ACCEPTED"
+    },
+    "family-manual": {
+      "arm": "manual",
+      "assisted_lines": 0,
+      "attempts": [],
+      "audit": "AUDITED",
+      "bundle": "557cc8e202e3605177407d609492798ed0f4da80c7acd453f8fc3040894215bb",
+      "discarded_lines": 0,
+      "manual_lines": 4,
+      "selected": null,
+      "source": "dcecfb5cc3ce673593faa013d576d3892c0b65ee67277d1a073134119d3e6ef9",
+      "stale_refusals": 0,
+      "steps": 4,
+      "task": "family",
+      "verdict": "ACCEPTED"
+    },
+    "impossible-editor": {
+      "arm": "editor",
+      "assisted_lines": 0,
+      "attempts": [
+        {}
+      ],
+      "discarded_lines": 0,
+      "expected": "85450897250e3bbc16f3cbf120a65619f0fe2910496e818423232fe949a44ca1",
+      "manual_lines": 0,
+      "reason": "single observes different bits from the contract",
+      "selected": null,
+      "source": "b63549a3750bda126d8103af39b5076ed0d47bcd493909276779ea7076528b89",
+      "stale_refusals": 0,
+      "task": "impossible",
+      "verdict": "REJECTED"
+    },
+    "impossible-generate": {
+      "arm": "generate",
+      "assisted_lines": 0,
+      "attempts": [
+        {}
+      ],
+      "discarded_lines": 0,
+      "expected": "85450897250e3bbc16f3cbf120a65619f0fe2910496e818423232fe949a44ca1",
+      "manual_lines": 0,
+      "reason": "single observes different bits from the contract",
+      "selected": null,
+      "source": "b63549a3750bda126d8103af39b5076ed0d47bcd493909276779ea7076528b89",
+      "stale_refusals": 0,
+      "task": "impossible",
+      "verdict": "REJECTED"
+    },
+    "impossible-manual": {
+      "arm": "manual",
+      "assisted_lines": 0,
+      "attempts": [],
+      "discarded_lines": 0,
+      "manual_lines": 0,
+      "selected": null,
+      "source": "b63549a3750bda126d8103af39b5076ed0d47bcd493909276779ea7076528b89",
+      "stale_refusals": 0,
+      "task": "impossible",
+      "verdict": "REJECTED"
+    },
+    "undo-editor": {
+      "arm": "editor",
+      "assisted_lines": 2,
+      "attempts": [
+        {
+          "exclude": "63a2ad0d2a49bea1bfcfc956530a4ced5ad0302063aa8c62e82ecdae69aec614",
+          "join": "83db69ae4e4becf5c71d30250ffdf7c37fe40f4a8ff58c27f47efd8ea6a2edd8"
+        },
+        {
+          "exclude": "63a2ad0d2a49bea1bfcfc956530a4ced5ad0302063aa8c62e82ecdae69aec614",
+          "join": "83db69ae4e4becf5c71d30250ffdf7c37fe40f4a8ff58c27f47efd8ea6a2edd8"
+        }
+      ],
+      "audit": "AUDITED",
+      "bundle": "1ec3634bdc0431e1067f483ba1c04d95e93dc8201c5d4dd50fa7211a3a328b16",
+      "changes": [
+        [
+          10,
+          11,
+          "claim branchB using right;\ncompose answer using join(seen, real, all, parts, a, branchB);\n"
+        ]
+      ],
+      "discarded_lines": 0,
+      "expected": "c52a5c2c21e8ce4e4ad96661c73ea13cd11f3bd269f803fefc55d936ef8846dc",
+      "manual_lines": 0,
+      "selected": "join",
+      "source": "83db69ae4e4becf5c71d30250ffdf7c37fe40f4a8ff58c27f47efd8ea6a2edd8",
+      "stale_refusals": 1,
+      "steps": 7,
+      "task": "undo",
+      "verdict": "ACCEPTED"
+    },
+    "undo-generate": {
+      "arm": "generate",
+      "assisted_lines": 2,
+      "attempts": [
+        {
+          "exclude": "63a2ad0d2a49bea1bfcfc956530a4ced5ad0302063aa8c62e82ecdae69aec614",
+          "join": "83db69ae4e4becf5c71d30250ffdf7c37fe40f4a8ff58c27f47efd8ea6a2edd8"
+        },
+        {
+          "exclude": "63a2ad0d2a49bea1bfcfc956530a4ced5ad0302063aa8c62e82ecdae69aec614",
+          "join": "83db69ae4e4becf5c71d30250ffdf7c37fe40f4a8ff58c27f47efd8ea6a2edd8"
+        }
+      ],
+      "audit": "AUDITED",
+      "bundle": "1ec3634bdc0431e1067f483ba1c04d95e93dc8201c5d4dd50fa7211a3a328b16",
+      "changes": [
+        [
+          10,
+          11,
+          "claim branchB using right;\ncompose answer using join(seen, real, all, parts, a, branchB);\n"
+        ]
+      ],
+      "discarded_lines": 0,
+      "expected": "c52a5c2c21e8ce4e4ad96661c73ea13cd11f3bd269f803fefc55d936ef8846dc",
+      "manual_lines": 0,
+      "selected": "join",
+      "source": "83db69ae4e4becf5c71d30250ffdf7c37fe40f4a8ff58c27f47efd8ea6a2edd8",
+      "stale_refusals": 1,
+      "steps": 7,
+      "task": "undo",
+      "verdict": "ACCEPTED"
+    },
+    "undo-manual": {
+      "arm": "manual",
+      "assisted_lines": 0,
+      "attempts": [],
+      "audit": "AUDITED",
+      "bundle": "66111c80144f2ae8a7446f6dddd9266862861213dd8851a62655fa6e81025640",
+      "discarded_lines": 2,
+      "manual_lines": 2,
+      "selected": null,
+      "source": "49a7b06e127eeeb76be261ff836137d7153e0563f46527cf415b261ebf72b38d",
+      "stale_refusals": 0,
+      "steps": 7,
+      "task": "undo",
+      "verdict": "ACCEPTED"
+    }
+  }
+}

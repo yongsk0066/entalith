@@ -32,7 +32,7 @@ The [checksum exercise](../experiments/checksum/README.md) applies the same rule
 
 **0.3.0.** The [editor study](../experiments/editor/README.md) distinguishes navigation, assembly, type checking, a kernel-checked prefix and full approval. The same checksum reading supports another witness. The same required observations distinguish [two unregistered implementations](../experiments/editor/flag/README.md). A reviewer can reconstruct the evidence after both editors have exited. Repeated automated runs test behavior and latency under these edits. They cannot establish how quickly a person can identify or repair an unfamiliar defect.
 
-The demonstrated benefit is a bounded data interface with independently reviewable goals, source locations and repeatable reconstruction. The next [repair study](ROADMAP.md#04--repair-a-proof-without-changing-the-claim) must hold the claim fixed, count incorrect proposals and include an independent user. Retain the [application caller](ROADMAP.md#05--cross-the-application-boundary) as a separate test of the implementation link.
+**0.4.0.** The [matched repair study](../experiments/repair/README.md) holds the claim fixed across scripted edits. Two clients each offered 23 proposals including retries. Every distinct alternative verified on the matching source. Two changes required abstention in all three arms. The study measures prescribed proof lines and recovery operations. [Independent user trials](#authoring-and-repair) remain open. Retain the [application caller](ROADMAP.md#05--cross-the-application-boundary) as a separate test of the implementation link.
 
 ## Prior work and what to reuse
 

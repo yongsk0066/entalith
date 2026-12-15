@@ -99,6 +99,11 @@ class Editor:
             raise RuntimeError(f"{self.kind} {op}. {value['error']}")
         return value.get("value")
 
+    def request_edit(self, op, **options):
+        self.request += 1
+        self.call(op, id=self.request, **options)
+        return self.request
+
     def begin(self, mode="verify", **selection):
         self.request += 1
         self.call("begin", mode=mode, selection=selection, id=self.request)

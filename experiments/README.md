@@ -2,6 +2,10 @@
 
 Run from the Entalith root. The [measurement record](../docs/MEASUREMENTS.md) gives tool versions, expected counts and exclusions. These commands reproduce research fixtures. For contract and Core checks, start with [audit](../docs/AUDIT.md) and [validation](../docs/VALIDATION.md). The [authoring study](authoring/README.md) includes the first paired comparison, a separate candidate generator and a repeatable timing harness.
 
+## Compare repairs
+
+[Run nine matched tasks](repair/README.md). Check an advisory repair against the saved proof, compare optional generation with a finite oracle, then test two examples where changing the claim would hide the problem.
+
 ## Try the editor workflow
 
 [Check the delivery model and run two clients](editor/README.md). Exercise a missing premise, a checksum witness and a changed Wasm image. Compare the results with fresh command-line processes and audit the repaired proofs after stopping the server. Try a [two-byte record](editor/flag/README.md) to see how the same required behavior can distinguish two implementations.

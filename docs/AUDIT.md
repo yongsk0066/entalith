@@ -22,9 +22,15 @@ After selecting the goal and reading all submitted files, a launcher refusal inc
 
 An audit reconstructs the same proof inputs as verification. The command, bundle identity and any additional local comparisons are separate. A digest is an identifier. Approval requires fresh replay. Version 1 bundles still require an exact review match. Use the original approved installation to audit older packets, or verify the source again under this review and issue a new bundle.
 
+### Upgrade from 0.3
+
+The contract and goal formats, policy and proof rules are unchanged. Version 0.4 adds advisory analysis and changes the [review lock](VALIDATION.md#repeat-the-checks). Prepare a fresh analyzer if using [editor commands](EDITOR.md) or the [repair CLI](REPAIR.md). Verification and audit do not need it.
+
+Keep a trusted 0.3.0 checkout to audit earlier packets under their original review. To migrate, inspect the source and independently supply the same goal and any required image. Run `verify` with 0.4 and a new output path. Check the new packet with `audit`. We compared [five old and reissued packets](VALIDATION.md#compare-with-03). Never edit an old packet to change its review identifier.
+
 ### Upgrade from 0.2
 
-Use the same source grammars and goal files. [0.3](VALIDATION.md#compare-with-02) corrects one generated case identifier and records the complete replay identity. The review lock changed. We tried three 0.2 packets for recovery, product and session under the new review. All three were rejected for the review mismatch before proof replay. Keep an approved copy of the original release to check earlier results. To migrate, independently select the goal and any required image, verify the source with 0.3 and write a new packet. Do not rewrite a saved digest.
+Use the same source grammars and goal files. [0.3](VALIDATION-030.md#compare-with-02) corrects one generated case identifier and records the complete replay identity. The review lock changed. We tried three 0.2 packets for recovery, product and session under 0.3. All three were rejected for the review mismatch before proof replay. Keep an approved copy of the original release to check earlier results. To migrate, independently select the goal and any required image, verify the source with 0.3 and write a new packet. Do not rewrite a saved digest.
 
 [Editor setup](EDITOR.md) is optional. `check`, `verify`, `explain` and `audit` never use the prepared analysis installation. An editor audit always compares the saved source as well as the packet.
 

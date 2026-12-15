@@ -17,9 +17,12 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 | [Recover a flag](../experiments/checksum/README.md) | Verify a record with two possible originals and see what changes when one checksum bit is lost |
 | [Earlier plan reader](REPLAY.md) | Inspect a registered proof and compare two repairs using the retained `target` grammar |
 | [Standalone Core](CORE.md) | Build the standalone Lean 4 library, run `leanchecker --fresh` and test an isolated archive |
+| [Compare proof edits](REPAIR.md) | Fill a slot, switch routes or correct an affine certificate while holding the goal fixed |
+| [Repair experiment](../experiments/repair/README.md) | Compare manual edits, suggestions and generated evidence on nine matched tasks |
 | [Editor setup](EDITOR.md) | Use VS Code or Neovim to find a missing premise, verify a repair and hand it off |
 | [Analysis](ANALYSIS.md) | Inspect required types, argument positions, source locations and blocked roots |
 | [Current validation](VALIDATION.md) | Repeat the checks and compare statements and dependencies |
+| [Validation for 0.3.0](VALIDATION-030.md) | Shared analysis, editor clients and delivery checks |
 | [Validation for 0.2.0](VALIDATION-020.md) | Execution traces, repeated calls and checkpoint comparisons |
 | [Validation for 0.1.0](VALIDATION-010.md) | First authored contracts, independent goals and offline review |
 | [Validation for 0.0.5](VALIDATION-005.md) | First tagged source release and replay controls |

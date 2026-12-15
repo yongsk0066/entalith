@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from bisect import bisect_left
 
+from repair.surface import providers
+
 
 def units(text: str) -> int:
     return len(text.encode("utf-16-le")) // 2
@@ -168,6 +170,9 @@ class View:
                                 f"{p['argument']} unresolved" if p["argument"] else "missing")
                     info.append(f"Slot {p['index']} · {a['rule']}.{p['slot']} requires {p['required']}"
                                 f" · {supplied}")
+                    info.append("Earlier evidence · " + (", ".join(p["candidates"]) or "none"))
+                    if options := providers(self.data, a, p["index"]):
+                        info.append("Matching rules · " + ", ".join(options))
         for event in self.data["events"]:
             if event["span"]["line"] == line:
                 uses = ", ".join(event["applications"])
@@ -179,6 +184,8 @@ class View:
             for s in self.index["symbols"]:
                 if s["span"] == token["span"]:
                     info.append(f"{s['kind']} {s['name']}")
+        if (info or row["tokens"][0]["text"] == "contract") and self.data.get("goal"):
+            info.insert(0, "Source goal · " + self.data["goal"])
         if report:
             info.append(summary(report))
         elif info:

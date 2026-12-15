@@ -1,12 +1,13 @@
 local M = {}
 local root = vim.fn.fnamemodify(debug.getinfo(1, 'S').source:sub(2), ':p:h:h:h:h')
-local active = {}
+local active, offers = {}, {}
 
 local function client(buf)
   return vim.lsp.get_clients({ name = 'entalith', bufnr = buf })[1]
 end
 
 function M.cancel(buf)
+  offers[buf] = nil
   local job = active[buf]
   if job then
     active[buf] = nil
@@ -65,12 +66,127 @@ function M.review(buf, command, selection, done)
   return id
 end
 
+local function stamps(paths)
+  local result = {}
+  for _, path in ipairs(paths) do
+    local s = vim.uv.fs_stat(path)
+    if not s then return nil end
+    table.insert(result, {s.dev, s.ino, s.size, s.mtime, s.ctime})
+  end
+  return result
+end
+
+function M.preview(buf, selection, done)
+  local inputs = vim.deepcopy(selection)
+  local paths = { vim.api.nvim_buf_get_name(buf) }
+  if inputs.expect:sub(1, 1) == '/' then table.insert(paths, inputs.expect) end
+  if inputs.artifact then table.insert(paths, inputs.artifact) end
+  local before = assert(stamps(paths), 'Select saved inputs')
+  return M.review(buf, 'repair', inputs, function(err, result)
+    if err then done(err) return end
+    local installed = stamps(result.watched)
+    if not installed or vim.api.nvim_get_current_buf() ~= buf or not vim.deep_equal(before, stamps(paths))
+        or result.report.approved ~= false or result.report.format ~= 'entalith.repair/1' then
+      done({code = -32801, message = 'Repair preview expired'})
+      return
+    end
+    offers[buf] = {reply = result, tick = vim.api.nvim_buf_get_changedtick(buf),
+                   before = installed}
+    done(nil, result)
+  end)
+end
+
+function M.apply_repair(buf, offer, id, done)
+  local saved = offers[buf]
+  if not saved or saved.reply.offer ~= offer or vim.api.nvim_get_current_buf() ~= buf
+      or vim.api.nvim_buf_get_changedtick(buf) ~= saved.tick then
+    done({code = -32801, message = 'Repair expired. Request a fresh preview.'})
+    return
+  end
+  local chosen
+  for _, p in ipairs(saved.reply.report.proposals) do
+    if p.id == id then chosen = p end
+  end
+  assert(chosen, 'Select a proposal from this preview')
+  offers[buf] = nil
+  return M.review(buf, 'resolveRepair', {offer = offer, proposal = id}, function(err, result)
+    if err then done(err) return end
+    local r = result.report
+    if not vim.deep_equal(stamps(saved.reply.watched), saved.before) or result.version ~= saved.reply.version
+        or vim.api.nvim_get_current_buf() ~= buf or result.opened ~= saved.reply.opened
+        or result.inputs ~= saved.reply.inputs or r.goal_sha256 ~= saved.reply.report.goal_sha256
+        or r.approved ~= false or r.proposal ~= id or r.proposed_sha256 ~= chosen.proposed_sha256
+        or vim.fn.sha256(r.text) ~= chosen.proposed_sha256 then
+      done({code = -32801, message = 'Repair inputs or proposed bytes changed'})
+      return
+    end
+    local text = r.text:gsub('\r\n', '\n'):gsub('\n$', '')
+    local ok = pcall(vim.api.nvim_buf_set_lines, buf, 0, -1, true, vim.split(text, '\n', {plain = true}))
+    if not ok or source_digest(buf) ~= chosen.proposed_sha256 then
+      done({code = -32801, message = 'Inspect the buffer. Repair did not apply exactly.'})
+      return
+    end
+    -- Preserve a missing final newline on the next explicit write.
+    if not vim.bo[buf].endofline and vim.bo[buf].fixendofline then
+      vim.bo[buf].fixendofline = false
+      vim.api.nvim_create_autocmd('BufWritePost', {buffer = buf, once = true, callback = function()
+        vim.bo[buf].fixendofline = true
+      end})
+    end
+    done(nil, r.proposed_sha256)
+  end)
+end
+
+local function compare(buf, result)
+  local r = result.report
+  local lines = {'Advisory only. Press q to close or a route number to review and apply.',
+                 tostring(r.goal ~= vim.NIL and r.goal or 'Incomplete goal'), r.goal_sha256}
+  vim.list_extend(lines, r.notes)
+  for i, p in ipairs(r.proposals) do
+    table.insert(lines, '')
+    table.insert(lines, ('[%d] %s'):format(i, p.route))
+    vim.list_extend(lines, vim.split(p.detail .. '\n' .. p.diff, '\n', {plain = true}))
+  end
+  local scratch = vim.api.nvim_create_buf(false, true)
+  vim.bo[scratch].bufhidden = 'wipe'
+  vim.bo[scratch].modeline = false
+  vim.api.nvim_buf_set_lines(scratch, 0, -1, true, lines)
+  vim.bo[scratch].modifiable = false
+  vim.bo[scratch].filetype = 'diff'
+  local win = vim.api.nvim_open_win(scratch, true, {relative = 'editor', border = 'single',
+    row = 1, col = 1, width = math.max(1, vim.o.columns - 4), height = math.max(1, vim.o.lines - 5)})
+  local function close() vim.api.nvim_win_close(win, true) end
+  vim.keymap.set('n', 'q', close, {buffer = scratch})
+  for i, p in ipairs(r.proposals) do
+    vim.keymap.set('n', tostring(i), function()
+      if vim.fn.confirm('Apply ' .. p.route .. ' to the current buffer?', '&Apply\n&Cancel', 2) ~= 1 then
+        return
+      end
+      close()
+      M.apply_repair(buf, result.offer, p.id, function(err)
+        if err then vim.notify(err.message, vim.log.levels.WARN) return end
+        vim.notify('Review and save the edits, then verify with the same independent goal.')
+      end)
+    end, {buffer = scratch})
+  end
+end
+
 local function prompt(buf, command)
   local expect = vim.fn.input('Independent challenge or absolute goal path: ')
   if expect == '' then return end
   local args = { expect = expect }
   local image = vim.fn.input('Local Wasm path (optional): ', '', 'file')
   if image ~= '' then args.artifact = image end
+  if command == 'repair' then
+    local mode = vim.fn.confirm('Preview proof repairs', '&Reviewed rules only\n&Include affine generation\n&Cancel', 1)
+    if mode ~= 1 and mode ~= 2 then return end
+    args.generate = mode == 2
+    M.preview(buf, args, function(err, result)
+      if err then vim.notify(err.message, vim.log.levels.WARN) return end
+      compare(buf, result)
+    end)
+    return
+  end
   if command ~= 'check' then
     local auditing = command == 'audit'
     local q = auditing and 'Input bundle: ' or 'New output bundle (optional): '
@@ -124,7 +240,7 @@ function M.setup(opts)
         end,
       },
     }, { bufnr = buf })
-    for _, name in ipairs({ 'Check', 'Verify', 'Audit' }) do
+    for _, name in ipairs({ 'Check', 'Verify', 'Audit', 'Repair' }) do
       vim.api.nvim_buf_create_user_command(buf, 'Entalith' .. name, function()
         prompt(buf, name:lower())
       end, {})

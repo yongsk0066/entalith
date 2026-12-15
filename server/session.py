@@ -2,16 +2,18 @@
 from __future__ import annotations
 
 import asyncio
+import secrets
 import sys
 import tomllib
 
-from replay import ReviewError
+from repair.service import preview
+from replay import ReviewError, digest
 from server.documents import Documents
 from server.lifetime import Context
 from server.protocol import RpcError, failure
 from server.submission import Selection
 
-COMMANDS = {f"entalith.{name}": name for name in ("check", "verify", "audit")}
+COMMANDS = {f"entalith.{name}": name for name in ("check", "verify", "audit", "repair", "resolveRepair")}
 SYNC = {"textDocument/" + name for name in ("didOpen", "didChange", "didSave", "didClose")}
 QUERIES = {"textDocument/" + name for name in ("hover", "definition", "documentSymbol", "completion")}
 CAPABILITIES = {
@@ -41,10 +43,10 @@ class Session:
 
     def invalidate(self, doc):
         ticket = doc.ledger.ticket
-        if ticket and doc.ledger.report is None:
+        if ticket and doc.ledger.report is None and doc.offer is None:
             self.dismiss(ticket.context.request, -32801, "verification superseded")
         doc.ledger.invalidate()
-        doc.inputs = None
+        doc.inputs = doc.offer = None
 
     def fresh(self, doc, *, full=False):
         data = doc.inputs
@@ -80,6 +82,22 @@ class Session:
                 self.invalidate(doc)
                 doc.publish(self.send)
 
+    def resolve(self, doc, arg):
+        """Consume an opaque offer synchronously. Never accept text, paths or a new goal."""
+        if set(arg) != {"uri", "version", "offer", "proposal"}:
+            raise RpcError(-32602, "choose a proposal from a saved preview")
+        if (not self.docs.health() or not self.fresh(doc, full=True)
+                or not doc.offer or doc.offer[0] != arg["offer"]):
+            raise RpcError(-32801, "repair expired, request a fresh preview")
+        _, result = doc.offer
+        proposal = result.resolve(arg["proposal"], doc.inputs.identity)
+        identity = doc.inputs.identity
+        self.invalidate(doc)
+        return dict(uri=doc.uri, version=doc.version, opened=doc.opened, command="resolveRepair",
+                    inputs=identity, report=dict(approved=False, proposal=proposal.key,
+                    source_sha256=digest(doc.text.encode()), proposed_sha256=digest(proposal.text.encode()),
+                    goal_sha256=result.goal.identity, text=proposal.text))
+
     async def execute(self, request, params):
         args = params.get("arguments")
         name = COMMANDS.get(params["command"])
@@ -90,8 +108,12 @@ class Session:
         version = arg["version"]
         if type(version) is not int or version != doc.version:
             raise RpcError(-32801, "requested version is no longer open")
+        if name == "resolveRepair":
+            return self.resolve(doc, arg)
         self.invalidate(doc)
         doc.publish(self.send)
+        arg = arg.copy()
+        generate = arg.pop("generate", False) if name == "repair" else False
         selection = Selection.parse(self.runner.review, name, arg)
         # Undo can restore the saved bytes without a didSave notification.
         # Runner.capture always compares the exact text with the disk file.
@@ -99,7 +121,7 @@ class Session:
             raise RpcError(-32602, "save the document before verification")
         reservation = doc.ledger.serial
         await self.docs.ready(doc, version)
-        if doc.ledger.serial != reservation or not self.docs.health():
+        if not self.docs.health() or doc.ledger.serial != reservation:
             raise RpcError(-32801, "request superseded during analysis")
         data = self.runner.capture(selection, doc.text)
         doc.inputs = data
@@ -112,13 +134,24 @@ class Session:
             async with self.slot:
                 if not self.fresh(doc):
                     raise RpcError(-32801, "inputs changed before replay")
-                result = await self.runner.run(data)
+                if name == "repair":
+                    offer = await preview(self.docs.analyzer, self.runner, data, generate=generate)
+                else:
+                    result = await self.runner.run(data)
             # No await from the last read through commit and response.
             if (not self.docs.current(doc, version) or not self.docs.health()
                     or self.pending.get(request) is not asyncio.current_task()
                     or not self.fresh(doc, full=True)
-                    or not doc.ledger.deliver(ticket, observed(), result.report)):
-                raise RpcError(-32801, "inputs or request changed during replay")
+                    or not doc.ledger.current(ticket, observed())):
+                raise RpcError(-32801, "inputs or request changed during review")
+            if name == "repair":
+                key = secrets.token_hex(24)
+                doc.offer = key, offer
+                return dict(uri=doc.uri, version=version, opened=doc.opened, command=name,
+                            inputs=data.identity, offer=key, watched=[str(f) for f in data.files],
+                            report=offer.describe())
+            if not doc.ledger.deliver(ticket, observed(), result.report):
+                raise RpcError(-32801, "unexpected verification result")
             result.write(selection)
             doc.publish(self.send)
             return {"uri": doc.uri, "version": version, "opened": doc.opened, "serial": ticket.serial,
@@ -126,7 +159,7 @@ class Session:
         except BaseException:
             if doc.ledger.ticket == ticket:
                 doc.ledger.invalidate()
-                doc.inputs = None
+                doc.inputs = doc.offer = None
                 doc.publish(self.send)
             raise
 

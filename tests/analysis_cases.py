@@ -36,6 +36,14 @@ async def compare(test, analyzer):
                     test.assertIn("artifact differs from reviewed", report["reason"])
                     test.assertEqual(view["state"], "incomplete" if name == "forged-header" else "assembled")
                     continue
+                if "model" in view:
+                    test.assertEqual(view["profile"], "affine")
+                    test.assertEqual(view["model"]["target"], item.goal.expected)
+                    if "model" in report:
+                        test.assertEqual(view["model"], report["model"])
+                if view.get("focus"):
+                    test.assertEqual(view["profile"], "reviewed")
+                    test.assertEqual(view["focus"]["label"], view["applications"][-1]["label"])
                 if view["issues"]:
                     issue, = view["issues"]
                     for key in ("code", "span", "reason", "required", "affected", "advisories"):
@@ -99,6 +107,12 @@ async def inspect_examples(test, analyzer):
                      ("branchB", "Reader.Right", None, "missing"))
     test.assertEqual(gap["span"], {"line": 11, "column": 52, "end_column": 53})
     test.assertEqual(paused["issues"][0]["affected"], ["answer", "payload"])
+    choices = {c["rule"]: c for c in paused["focus"]["choices"]}
+    test.assertEqual(paused["focus"]["label"], "answer")
+    test.assertEqual([name for name, c in choices.items() if c["sameResult"]], ["join", "exclude", "byHand"])
+    test.assertEqual(choices["join"]["premises"][-1]["providers"], ["right"])
+    test.assertEqual(choices["exclude"]["premises"][0]["providers"], ["lift", "feasible"])
+    test.assertEqual([p["candidates"] for p in choices["lift"]["premises"]], [["seen"], ["real"]])
     stale = await analyzer.query(contract("stale"))
     bad = stale["applications"][-1]["premises"][-1]
     test.assertEqual((bad["argument"], bad["supplied"], bad["state"]),

@@ -83,6 +83,14 @@ async function perform(input) {
     case 'completion':
       return (await command('vscode.executeCompletionItemProvider', doc.uri, position)).items
         .map(c => typeof c.label === 'string' ? c.label : c.label.label)
+    case 'preview':
+    case 'apply': {
+      const action = op === 'preview' ? api.preview(editor, selection) :
+        api.applyRepair(editor, input.offer, input.proposal)
+      action.then(result => jobs.set(id, { result }),
+        error => jobs.set(id, { error: error.message, code: error.code }))
+      return true
+    }
     case 'begin':
       jobs.delete(id)
       api.review(doc, mode, selection).then(

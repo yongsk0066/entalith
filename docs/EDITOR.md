@@ -51,20 +51,23 @@ Analysis follows unsaved text. Save before running a review. The clients ask for
 
 | VS Code | Neovim | Meaning of a successful result |
 | --- | --- | --- |
+| Entalith: Preview Proof Repairs | `:EntalithRepair` | Compare advisory diffs under one goal. A confirmed choice changes only the buffer |
 | Entalith: Check Types | `:EntalithCheck` | `TYPED` checks the shape. A witness can still be false |
 | Entalith: Verify Contract | `:EntalithVerify` | `ACCEPTED` verifies the selected claim and can create a new `.vproof` |
 | Entalith: Audit Proof Bundle | `:EntalithAudit` | `AUDITED` replays an existing packet and compares the saved source |
 | Entalith: Cancel Review | `:EntalithCancel` | Withdraw the pending request for this document |
 
 1. Verify the copy with `reader17`. Leave the image and output fields empty. The command reports `OPEN`. The diagnostic locates the missing argument at line 11, column 52. Hovering now distinguishes five kernel-checked steps from the blocked join.
-2. Replace the comment with `claim b using right;` and insert `, b` after `parts, a` in the join. Compare [the repaired source](../contracts/covered.ent). The error clears. The new steps are assembled and still need proof checking.
+2. Run the repair command with the same `reader17`. Leave the program field empty. Choose **Reviewed rules only**. Compare [coverage and exclusion](REPAIR.md#see-both-routes). VS Code shows both changes in **Entalith Repairs** and asks you to select and confirm a diff. In Neovim scroll the preview, press the route number to confirm, or press `q` to close. Select `join`. The new claim and its use arrive together. They still need proof checking.
 3. Save and verify under `reader17`. Use the new bundle path printed during setup. Check for `ACCEPTED`. Close the editor and run the command below in the original shell. An independent reviewer can do this with a separate installation and their own choice of source and goal.
 
 ```sh
 bin/entalith audit "$work/reader.vproof" --expect reader17 --source "$work/reader.ent"
 ```
 
-Reopen the source and change the new line to `claim b using later;` as in the [wrong exposure example](../contracts/stale.ent). The supplied type `Reader.RightLater` cannot close the slot. No previous approval carries over.
+You can undo the entire change in one operation. Request a new preview after any revision. To try a [bad checksum witness](REPAIR.md#fix-a-certificate), select the absolute goal path and enable affine generation explicitly. A refusal leaves the evidence for the author to supply.
+
+Reopen the reader and change the new line to `claim branchB using later;` as in the [wrong exposure example](../contracts/stale.ent). The supplied type `Reader.RightLater` cannot close the slot. No previous approval carries over.
 
 For a [finite trace](LANGUAGE.md#write-an-execution-trace) supply the independent goal and the image to check or verify. Auditing with no image checks embedded bytes. Supplying a local file also compares its exact contents. For a reviewed challenge with a built-in image, see [how to bind a file](AUDIT.md#bind-executable-bytes). No image is executed by the language server. For an end-to-end exercise, [test a ready flag](../experiments/editor/flag/README.md) against two different programs while keeping the required observations fixed.
 
@@ -82,4 +85,6 @@ Use `bin/entalith-lsp serve` over standard input and output from the trusted che
 
 For explicit review use `workspace/executeCommand` with `entalith.check`, `entalith.verify` or `entalith.audit`. Send one object in `arguments` with the open local file `uri`, current integer `version` and `expect`. Optional fields are `artifact` and `bundle`. Check takes no bundle, verify can write a new packet and audit requires an existing one. The response contains the exact CLI `report` plus the request, command and document identity. Its `inputs` field identifies the local capture including file metadata. The portable [proof identity](AUDIT.md#identify-a-submission) is in the report. Keep these separate. Use `$/cancelRequest` to cancel.
 
-The service allows 32 open documents, 64 concurrent requests and one active verifier per server. Frames are limited to 4 MiB. The [source limits](LANGUAGE.md#contract-grammar) are smaller. Incremental synchronization, semantic tokens, automatic edits, remote workspaces and a package marketplace are outside this release. See the [two-client checks](../experiments/editor/README.md) for tested versions and limitations.
+For a [repair](REPAIR.md) use `entalith.repair` with `uri`, `version`, `expect` and optional `artifact` and Boolean `generate`. The response carries a local `offer`, watched paths and an `entalith.repair/1` report. Show the proposal details and diff before asking for confirmation. Send `entalith.resolveRepair` with only `uri`, `version`, `offer` and the selected `proposal` ID. A successful resolution consumes the offer and returns the proposed text. Both responses carry `approved: false`. Compare lifetime, revision, selection, file states and both text digests before changing the active buffer. Never forward an arbitrary replacement, bundle path or changed goal as part of resolution. Treat the local capture and watched paths as private.
+
+The service allows 32 open documents, 64 concurrent requests and one active verifier per server. Frames are limited to 4 MiB. The [source limits](LANGUAGE.md#contract-grammar) are smaller. Incremental synchronization, semantic tokens, unattended edits, remote workspaces and a package marketplace are outside this release. See the [two-client checks](../experiments/editor/README.md) for tested versions and limitations.

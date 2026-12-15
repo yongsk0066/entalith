@@ -5,6 +5,7 @@ import asyncio
 from dataclasses import dataclass, field
 
 from frontend import Analyzer
+from repair.service import Preview
 from replay import PLAN_LIMIT
 from server.lifetime import Ledger
 from server.navigation import View
@@ -22,6 +23,7 @@ class Document:
     analysis: asyncio.Task | None = None
     ledger: Ledger = field(default_factory=Ledger)
     inputs: Inputs | None = None
+    offer: tuple[str, Preview] | None = None
 
     def publish(self, send):
         errors = self.view.diagnostics(self.ledger.report) if self.view else []

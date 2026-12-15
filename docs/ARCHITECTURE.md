@@ -59,6 +59,8 @@ audit/          Legacy plan grammar, reviewed specialization, assembly and kerne
 language/       Contract grammar, typed applications, analysis, expansion and diagnostics
 bin/entalith    Public command line for contracts and analysis
 bin/entalith-lsp  Explicit analysis preparation and local stdio server
+bin/entalith-repair  Advisory CLI for previews and new source copies
+repair/         Proof edits, optional row reduction and independent checks of candidate digits
 server/         Document sessions, navigation, saved selections and result delivery
 editors/        VS Code and Neovim adapters and standalone syntax rules
 tools/          Staging, reviewer input decoder, bundle handling, plan launcher and test runner
@@ -96,6 +98,14 @@ On explicit request the [runner](../server/submission.py) captures the saved sou
 The [session](../server/session.py) tracks the URI, open lifetime, revision, analysis worker generation, request ID, command and capture identity. A new request or invalidation retires the old [ticket](../server/lifetime.py). A background task samples input file identities, sizes and modification and status-change times every 200 ms. Delivery and a new hover repeat the content checks. The server checks the live worker, current request and ticket before publishing a result or creating a new output file. Success notifications describe a historical snapshot. Already rendered text and packets are outside the server's control.
 
 The [delivery model](../experiments/editor/Delivery.lean) assumes that invalidations and observations reach the ledger. It cannot prove detection of every transient filesystem change, event ordering in an editor or isolation from hostile local writers. The [client study](../experiments/editor/README.md) tests specific schedules. Neither the server nor either client is imported by Core, required to interpret a packet or included in the proof input lock. Use a trusted installation for the interface and replay independently for the assurance decision.
+
+### Repair boundary
+
+[Typed choices](../language/Obligations.lean) come from the reviewed Lean environment. At the first blocked application or the final assembled root the analyzer compares result expressions, earlier proofs and each possible provider. [The planner](../repair/reviewed.py) reuses matching labels, introduces missing evidence and traces dependencies backwards from `conclude`. It can drop exactly those steps no longer reachable after a route change. A replaced leaf can keep its name only when a single use depends on it. Branch identity, order and the projection stage of an affine certificate come from strict elaboration and the [independent model](../tools/goals.py).
+
+[The edit service](../repair/service.py) requires a captured selection. It copies untouched spans, checks old bytes and reassembles each proposed source against the same independent request. A separate [digit check](../repair/affine.py) runs on generated affine evidence. A registered program candidate additionally needs the ordinary image comparison. Neither editor nor producer can extend the rule table. Core, proof replay and packet reconstruction have no dependency on the repair service.
+
+The local [CLI](../bin/entalith-repair) recomputes a preview for a chosen ID and writes only an exclusive source copy. The [server](../server/session.py) returns diffs and a one-use offer scoped to its document and ticket. It accepts only a proposal ID and the offer for that revision. Before resolving it rechecks the captured inputs and worker. Clients also observe the watched file identities at preview and delivery and check both text digests. A confirmed buffer change still requires a separate save and ordinary verification. [The preservation model](../experiments/repair/README.md#what-is-proved) assumes correct classification and observed invalidations. File sampling cannot rule out all races.
 
 ## Three connections
 

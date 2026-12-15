@@ -4,7 +4,7 @@ An alarm is on whenever two input bits disagree. The wire order is uncertain. Th
 
 [Use the contract driver](AUDIT.md) for `contracts/`. To check the behavior of a compiled file, start with [an execution trace](#write-an-execution-trace). The earlier [plan grammar](#plan-grammar) in `examples/` has its own entry point. Both compile proof steps to the same [typed assembler](../audit/Assemble.lean).
 
-Use [analysis](ANALYSIS.md) or an [editor](EDITOR.md) to inspect a rule and its argument slots before checking the proof. For example, `call` at the start of a trace event is a keyword. In [the repeated-call contract](../contracts/repeat.ent#L14), both occurrences inside the composition name the same earlier proof. The middle argument must establish its frame condition.
+Use [proof repair](REPAIR.md) to compare changes to an existing contract. Use [analysis](ANALYSIS.md) or an [editor](EDITOR.md) to inspect a rule and its argument slots before checking the proof. For example, `call` at the start of a trace event is a keyword. In [the repeated-call contract](../contracts/repeat.ent#L14), both occurrences inside the composition name the same earlier proof. The middle argument must establish its frame condition.
 
 ## Write a contract
 

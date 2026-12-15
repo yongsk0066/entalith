@@ -83,6 +83,107 @@ class Protocol(unittest.TestCase):
         self.assertEqual(msg["version"], self.doc["version"])
         return msg["diagnostics"]
 
+    def offer(self, expect="reader17", **options):
+        response = self.s.receive(self.command("repair", expect=expect, **options))
+        self.assertIn("result", response)
+        result = response["result"]
+        report = result["report"]
+        self.assertIs(report["approved"], False)
+        self.assertEqual(report["source_sha256"], digest(self.path.read_bytes()))
+        self.assertEqual(report["inputs"], result["inputs"])
+        return result
+
+    def choose(self, result, index=0, **extra):
+        key = result["report"]["proposals"][index]["id"]
+        return self.s.receive(self.command("resolveRepair", offer=result["offer"], proposal=key, **extra))
+
+    def test_review_preview(self):
+        text = contract("paused").replace("\n", "\r\n").rstrip()
+        self.path.write_bytes(text.encode())
+        self.open(text)
+        hover = self.query("hover", 10, 51)["contents"]["value"]
+        for part in ("Source goal · Reader.GlobalBytes", "Earlier evidence · none",
+                     "Matching rules · right", "join.branchB"):
+            self.assertIn(part, hover)
+        for index, rule in enumerate(("join", "exclude")):
+            offer = self.offer()
+            report = offer["report"]
+            self.assertEqual([p["route"] for p in report["proposals"]], ["join", "exclude"])
+            change = report["proposals"][index]
+            self.assertIn("using " + rule, change["diff"])
+            self.assertIn("claim", change["diff"])
+            self.assertNotIn("text", change)
+            chosen = self.choose(offer, index)["result"]["report"]
+            self.assertIs(chosen["approved"], False)
+            self.assertEqual(chosen["goal_sha256"], report["goal_sha256"])
+            self.assertEqual(digest(chosen["text"].encode()), change["proposed_sha256"])
+            self.assertIn("-- B was suspended", chosen["text"])
+            self.assertFalse(chosen["text"].endswith("\n"))
+            self.assertNotIn("\n", chosen["text"].replace("\r\n", ""))
+            self.assertEqual(self.choose(offer)["error"]["code"], -32801)
+        self.assertEqual(self.path.read_bytes(), text.encode())
+        self.assertEqual(list(self.cwd.iterdir()), [self.path])
+        self.assertIn("Analysis only", self.query("hover", 10, 51)["contents"]["value"])
+
+    def test_expired_edits(self):
+        text = contract("paused")
+        self.path.write_text(text)
+        self.open(text)
+        offer = self.offer()
+        self.change(text + "-- transient\n")
+        self.change(text)
+        self.assertEqual(self.choose(offer)["error"]["code"], -32801)
+        offer = self.offer()
+        self.s.notify("textDocument/didClose", {"textDocument": self.doc})
+        self.open(text)
+        self.assertEqual(self.choose(offer)["error"]["code"], -32801)
+        for method in ("workspace/didChangeWatchedFiles", "workspace/didChangeConfiguration"):
+            offer = self.offer()
+            self.s.notify(method, {})
+            self.assertEqual(self.choose(offer)["error"]["code"], -32801)
+        offer = self.offer()
+        self.s.notify("$/cancelRequest", {"id": self.s.seq})
+        self.assertEqual(self.choose(offer)["error"]["code"], -32801)
+        old, offer = self.offer(), self.offer()
+        self.assertNotEqual(offer["offer"], old["offer"])
+        self.assertEqual(self.choose(old)["error"]["code"], -32801)
+        self.assertEqual(self.choose(offer, text="fake")["error"]["code"], -32602)
+        self.assertEqual(self.choose(offer, expect="reader18")["error"]["code"], -32602)
+        self.path.write_text(text + "-- outside\n")
+        self.assertEqual(self.choose(offer)["error"]["code"], -32801)
+        self.path.write_text(text)
+        for args in (dict(generate=1), dict(bundle=str(self.cwd / "unauthorized.vproof")), dict(policy="other")):
+            err = self.s.receive(self.command("repair", expect="reader17", **args))
+            self.assertEqual(err["error"]["code"], -32602)
+        self.assertIn("result", self.choose(self.offer()))
+        self.assertEqual(self.path.read_text(), text)
+        self.assertFalse(list(self.cwd.glob("*.vproof")))
+
+    def test_goal_edit_and_restore(self):
+        text = contract("recovery").replace("witness 100;", "witness 000;")
+        goal = self.cwd / "independent.json"
+        raw = (ROOT / "goals/recovery.json").read_bytes()
+        self.path.write_text(text)
+        self.open(text)
+        goal.write_bytes(raw)
+        manual = self.offer(str(goal))["report"]
+        self.assertFalse(manual["proposals"])
+        self.assertIn("valid witness", " ".join(manual["notes"]))
+        for restore in (False, True):
+            offer = self.offer(str(goal), generate=True)
+            replacement = self.cwd / "changed"
+            replacement.write_bytes(raw + b" ")
+            replacement.replace(goal)
+            if restore:
+                goal.write_bytes(raw)
+            self.assertEqual(self.choose(offer)["error"]["code"], -32801)
+            goal.write_bytes(raw)
+        offer = self.offer(str(goal), generate=True)
+        fixed = self.choose(offer)["result"]["report"]
+        self.assertEqual(fixed["text"], contract("recovery"))
+        self.assertEqual(self.path.read_text(), text)
+        self.assertEqual(goal.read_bytes(), raw)
+
     def test_recovery_and_roles(self):
         self.open(contract("repeat"))
         for col, slot in ((27, 0), (41, 2)):

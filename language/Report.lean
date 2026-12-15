@@ -22,7 +22,7 @@ private def evidenceView (c : Certificate) : Json :=
     Json.mkObj (fields ++ [("stage", toJson "contradiction"), ("mix", toJson [rows]),
                            ("epoch", toJson epoch)])
 
-private def modelView (m : Model) : Json :=
+def modelView (m : Model) : Json :=
   Json.mkObj [("target", toJson m.target), ("branches", toJson (m.subjects.map (·.name))),
               ("certificates", Json.arr (m.certificates.map evidenceView))]
 

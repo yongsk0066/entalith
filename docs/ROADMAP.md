@@ -2,9 +2,9 @@
 
 The first five steps in [a reader proof](../contracts/paused.ent) pass, but `join` still needs evidence for branch B. Where should the author supply it? Now change a [Wasm program](LANGUAGE.md#write-an-execution-trace) without touching its contract. Which observation fails first?
 
-**Available in [0.3.0](../CHANGELOG.md#030).** The [shared analysis service](ANALYSIS.md) answers the first question before verification. The saved program and independent goal are needed to answer the second. Follow the [editor walkthrough](EDITOR.md), [current checks](VALIDATION.md) or [earlier milestones](#evidence-through-02).
+**Available in [0.4.0](../CHANGELOG.md#040).** Compare [two repairs](REPAIR.md) of the same reader goal. Inspect missing evidence, preview changes and verify the saved document. [The editor walkthrough](EDITOR.md) and [current checks](VALIDATION.md) cover both questions. See [earlier milestones](#evidence-through-02) for the language and execution results.
 
-**Next in [0.4](#04--repair-a-proof-without-changing-the-claim).** Help an author compare repairs while keeping the independent goal fixed. All milestones from 0.4 onward are planned work.
+**Next in [0.5](#05--cross-the-application-boundary).** Carry evidence through a program transition, a scheduler step and an interrupted search. Milestones from 0.5 onward are planned work.
 
 ## The release promise
 
@@ -32,7 +32,7 @@ Work IDs stay fixed when the schedule changes. S25–S29 cover analysis and repa
 
 The CLI and the experimental [Language Server Protocol (LSP) service](EDITOR.md#connect-another-client) share Lean analysis. The CLI remains the independent route for proof checking and audit.
 
-**S25 complete for the current driver.** Capture one [immutable submission](AUDIT.md#identify-a-submission). Compare the entire decoded Lean request before reporting a result, including a rejection. The [execution test generator](../tests/contract_cases.py) isolates the event lists. In both orders and from separate files, `wasm-table` expects 28 and rejects the observed 29 at line 14. `wasm-actual` passes with revised observations and a different identifier. See the [0.2 report comparison](VALIDATION.md#compare-with-02) and [14 checkpoint controls](../experiments/execution/README.md#editing-a-trace).
+**S25 complete for the current driver.** Capture one [immutable submission](AUDIT.md#identify-a-submission). Compare the entire decoded Lean request before reporting a result, including a rejection. The [execution test generator](../tests/contract_cases.py) isolates the event lists. In both orders and from separate files, `wasm-table` expects 28 and rejects the observed 29 at line 14. `wasm-actual` passes with revised observations and a different identifier. See the [0.2 report comparison](VALIDATION-030.md#compare-with-02) and [14 checkpoint controls](../experiments/execution/README.md#editing-a-trace).
 
 **S26 complete for the three profiles.** The [frontend](ANALYSIS.md) exposes typed applications, evidence and open slots for `reviewed`, `affine` and `wasm`. The [plan reader](REPLAY.md) and [contract grammar](LANGUAGE.md#contract-grammar) keep separate entry points. The [differential test](VALIDATION.md#analysis-and-replay) compares complete inputs with strict elaboration. File access and editor settings stay outside Core and the proof rules.
 
@@ -55,15 +55,15 @@ The CLI and the experimental [Language Server Protocol (LSP) service](EDITOR.md#
 2. Verify [the boundary trace](../contracts/neighbor.ent). Replacing the image at the same path, changing 42 to 43, withdraws approval. The old digest fails. With the updated digest and unchanged expected return, `check` reports `TYPED` and verification refuses the first call at line 6.
 3. Delay genuine approvals past cancellation, worker failure, close and reopen, and edit and undo. No stale approval or output packet appeared in those tests. A fresh positive control succeeded. Compare the entire reports against [clean CLI invocations](../experiments/editor/reference.py), including goals, steps, dependencies and policy.
 
-**Open for 0.3.x.** Test semantic highlighting and richer event navigation. Consider protocol extensions only where standard features cannot express a required operation. [Human effort](RESEARCH.md#authoring-and-repair) and application-level scheduling guarantees remain separate questions.
+**Open beyond the first clients.** Test semantic highlighting and richer event navigation. Consider protocol extensions only where standard features cannot express a required operation. [Human effort](RESEARCH.md#authoring-and-repair) and application-level scheduling guarantees remain separate questions.
 
 ## 0.4 — Repair a proof without changing the claim
 
-**S29. Offer reviewable repairs.** Use S26 to show the goal at the cursor and the available evidence for each open slot. Let the author compare [coverage](../contracts/covered.ent) with [direct exclusion](../contracts/exclude.ent) for the same reader goal. Preview the declaration and its use together. For affine contracts, test the [certificate producer](../experiments/authoring/README.md#suggest-a-certificate) as an optional source of untrusted candidates.
+**S29 exercised in both clients and the CLI.** S26 identifies the goal, earlier evidence and matching rules for each open premise. [Compare coverage with direct exclusion](REPAIR.md#see-both-routes) and inspect declarations, uses and retired steps together. [Generate affine certificate candidates](REPAIR.md#fix-a-certificate) on request.
 
-Reject a suggestion if its source or review inputs have changed. Preserve unrelated text. Never edit the independent goal, change the policy or issue a bundle as part of a repair. Verify the actual edited document. A new expected result after a program change starts a separate claim.
+The [repair boundary](ARCHITECTURE.md#repair-boundary) keeps the independent goal, policy, model and program outside the edit. Apply a confirmed change only to the matching inputs. [Verify the saved result](REPAIR.md#select-and-verify-the-edited-file) before issuing a packet. Changing a required return after a program edit starts another claim.
 
-**Exit test.** Compare manual repair, editor assistance and assistance with candidate generation on matched tasks. Include a bad witness, a missing branch, a stale edit and an intentional change in requirements. Record incorrect suggestions, rejected edits, unresolved cases and the work to recover the original guarantee. If a proposed edit cannot preserve the claim, explain the missing evidence and leave the change to the author.
+**Exit test passed on the [matched tasks](../experiments/repair/README.md#matched-tasks).** Compare manual repair, editor assistance and assistance with generation on a bad witness, a missing branch, a stale edit and a deliberate requirements change. Per client, 23 offers including retries yielded no incorrect suggestions. Both stale selections were rejected. Seven of nine tasks per arm recovered the original guarantee with any needed manual edits. Two required a stop. The scripted edits required 17, 6 and 0 directly supplied proof lines respectively. Keep the [independent human and cross-project study](RESEARCH.md#authoring-and-repair) open.
 
 ## 0.5 — Cross the application boundary
 
@@ -97,7 +97,7 @@ Use these milestones to collect evidence for S21–S24. Keep a clean, independen
 
 ## Scope limits
 
-The CLI and offline audit remain the reference workflow. Editor support is experimental in 0.3. At 1.0, list a client feature as stable only where the two-client tests, stale-result controls, compatibility checks and independent repair study support that claim. Keep unqualified features experimental. Editor adoption cannot satisfy a missing application proof or waive S21–S24.
+The CLI and offline audit remain the reference workflow. Editor support remains experimental in 0.4. At 1.0, list a client feature as stable only where the two-client tests, stale-result controls, compatibility checks and independent repair study support that claim. Keep unqualified features experimental. Editor adoption cannot satisfy a missing application proof or waive S21–S24.
 
 Native instructions, unrestricted Rust or LLVM refinement, general IEEE arithmetic, whole-camera correctness and distributed liveness remain outside the first stable scope. A missing release condition stays open until satisfied or explicitly revised in a [reviewed decision](DECISIONS.md).
 

@@ -1,6 +1,6 @@
 # Security and trust
 
-Entalith is experimental. Version 0.3.0 carries no stability or operational guarantee. Treat a false acceptance, a mismatch between a statement and its target, or an omitted assumption as a correctness issue even if every tool exits successfully.
+Entalith is experimental. Version 0.4.0 carries no stability or operational guarantee. Treat a false acceptance, a mismatch between a statement and its target, or an omitted assumption as a correctness issue even if every tool exits successfully.
 
 Keep sensitive reports out of public issues. Use [Report a vulnerability](https://github.com/yongsk0066/entalith/security/advisories/new) to send a private report to the maintainers on GitHub. Share the smallest synthetic example, expected and observed decisions, target identity and tool versions. Omit credentials, original imagery and decoded messages.
 
@@ -31,6 +31,10 @@ Use a trusted local checkout, Python search path, Lean installation, editor, cli
 The server starts the installed analyzer and reads synchronized text. Opening a file does not authorize a workspace build, local script, goal selection or proof run. An explicit command can read local files and create a new bundle at a user-selected path. Only connect a trusted client over local stdio. Protect the entire editor environment, including unrelated extensions. VS Code limits this extension to highlighting in untrusted windows. Neovim users control startup and plugin trust themselves.
 
 [Delivery checks](docs/ARCHITECTURE.md#editor-and-verifier) reject observed stale results. Concurrent changes can occur between observations, after the final read or while a message is in transit. Keep inputs stable and restart after any installation change. Never rely on an old notification, a screenshot, a status string or a cache as portable evidence. Check sensitive outputs for source text, witnesses, image bytes and identifying information before sharing. For approval use [independent replay](docs/AUDIT.md#hand-off-a-proof) on a trusted copy.
+
+[Repair previews](docs/REPAIR.md) and generated digits are untrusted suggestions. Inspect the full change, including deleted steps. Only a saved, independently verified edit can support a proof claim. The CLI writes a new source copy on explicit selection. A client can edit the active buffer after confirmation. Editor settings, formatters and other extensions may save or transform the result. Check the actual saved bytes.
+
+The local protocol exposes selected paths and paths of installed review inputs to the client for freshness checks. Keep requests, previews and logs private. File metadata, content checks and cancellation limit accidental reuse. They cannot provide an atomic transaction across other processes, prevent malicious local writes or authenticate the installed tools. Proposal IDs carry no authority outside the observed inputs.
 
 ## Approval of program behavior
 

@@ -9,6 +9,7 @@ Write public documentation in English. Use a short example before introducing no
 | Reader's question | Source of truth |
 | --- | --- |
 | What can I use today? | [README](README.md), [documentation guide](docs/README.md) and [changes](CHANGELOG.md) |
+| How do I change repair or generation? | [Proof edits](docs/REPAIR.md), [preservation and selection](docs/ARCHITECTURE.md#repair-boundary) and [matched tasks](experiments/repair/README.md) |
 | How do I change the editor integration? | [Setup and protocol](docs/EDITOR.md), [component boundaries](docs/ARCHITECTURE.md#editor-and-verifier) and [editor controls](experiments/editor/README.md) |
 | How do I run, repair and audit a contract? | [Contract workflow](docs/AUDIT.md), [plan replay](docs/REPLAY.md), [Core](docs/CORE.md) and [validation](docs/VALIDATION.md) |
 | What does an assertion mean? | [Semantics](docs/SEMANTICS.md) and [language](docs/LANGUAGE.md) |
@@ -53,7 +54,7 @@ Keep [current validation](docs/VALIDATION.md) at the stable path. When replacing
 
 Keep the [paired client and stdio recordings](experiments/editor/README.md#repeat-the-checks) under the same review when publishing new measurements. Recompute both tables with `python3 -ISB experiments/editor/report.py --check`.
 
-For a frontend change, compare analysis with strict elaboration on the [same inputs](docs/VALIDATION.md#analysis-and-replay). For a server or client change, repeat the [delivery model and editor checks](experiments/editor/README.md). Keep both syntax definitions usable offline. Recheck any timing or comparison that changed its inputs. Use disposable directories for transcripts and never commit editor profiles, caches or dependency directories.
+For a frontend change, compare analysis with strict elaboration on the [same inputs](docs/VALIDATION.md#analysis-and-replay). For a server or client change, repeat the [delivery model and editor checks](experiments/editor/README.md). Keep both syntax definitions usable offline. For a repair change, repeat the [edit model, finite oracle and two clients](experiments/repair/README.md#repeat-the-checks). Check the actual saved text, the independent goal, every distinct proposal and the two required stops. Keep generated suggestions out of the acceptance path. Recheck any timing or comparison that changed its inputs. Use disposable directories for transcripts and never commit editor profiles, caches or dependency directories.
 
 ## Review the public tree
 

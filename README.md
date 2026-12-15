@@ -7,11 +7,11 @@ Entalith is an experimental verification language for composing evidence about e
 
 **Two different words can justify one answer.** Suppose the possible readings are `01` and `10`. Neither bit is fixed, yet their XOR is always `1`. [This contract](contracts/parity.ent) proves the public answer and supplies a feasible input. A [separate Lean proof](proofs/Observation.lean) shows why claiming a unique word would fail.
 
-**0.3.0.** Find a missing premise in the [CLI](docs/ANALYSIS.md), [VS Code or Neovim](docs/EDITOR.md). Edit the proof, verify the saved version and close the editor. Someone else can audit the result with the CLI alone. The editor integrations, language and proof format are experimental.
+**0.4.0.** [Compare two proof repairs](docs/REPAIR.md) under one fixed goal in the CLI, VS Code or Neovim. Inspect every change before choosing a route. For binary observations you can also request a candidate witness or row combination. Save and verify the actual edit. A reviewer can audit it with the editor and generator removed.
 
 **Try a program change.** Two [73-byte Wasm files](experiments/editor/flag/README.md) write a ready flag and a payload. If the payload write traps, will the flag already be set? One order of stores violates the required observation. Entalith points to the fourth event. A separate proof can certify the failure itself.
 
-[Language](docs/LANGUAGE.md) · [Editor setup](docs/EDITOR.md) · [Offline audit](docs/AUDIT.md) · [Validation](docs/VALIDATION.md) · [Roadmap](docs/ROADMAP.md) · [All documentation](docs/README.md)
+[Language](docs/LANGUAGE.md) · [Proof repair](docs/REPAIR.md) · [Editor setup](docs/EDITOR.md) · [Offline audit](docs/AUDIT.md) · [Validation](docs/VALIDATION.md) · [Roadmap](docs/ROADMAP.md) · [All documentation](docs/README.md)
 
 ## Verify a contract
 
@@ -24,7 +24,7 @@ elan run --install "$(cat lean-toolchain)" lean --version
 bin/entalith explain contracts/parity.ent --expect goals/parity.json
 ```
 
-The commands use the default branch. To reproduce [0.3.0](CHANGELOG.md#030), run `git switch --detach v0.3.0` after cloning and before installing Lean. An older bundle needs [its original reviewed checkout](docs/AUDIT.md#upgrade-from-02).
+The commands use the default branch. To reproduce [0.4.0](CHANGELOG.md#040), run `git switch --detach v0.4.0` after cloning and before installing Lean. An older bundle needs [its original reviewed checkout](docs/AUDIT.md#upgrade-from-03).
 
 Each proof review compiles the reviewed modules in a fresh directory. On our test machine this can take tens of seconds before the first result appears. See [audit timings](experiments/authoring/README.md#audit-cost-and-limits).
 
@@ -60,7 +60,7 @@ Insert `claim b using right;` before the join and pass `b` as its last argument.
 bin/entalith verify contracts/covered.ent contracts/exclude.ent --expect reader17
 ```
 
-Both proofs establish the same goal. You can [repeat the repair in an editor](docs/EDITOR.md#repair-and-hand-off), then audit the packet after the server has stopped. The [older plan reader](docs/REPLAY.md) remains available for `examples/`.
+Both proofs establish the same goal. To see the exact edits for your copy, [prepare the analyzer](docs/EDITOR.md#prepare-the-analyzer) once and run `bin/entalith-repair contracts/paused.ent --expect reader17`. The coverage route adds a declaration and its use. The exclusion route lists which steps can be removed. [Choose an edit in the CLI](docs/REPAIR.md#select-and-verify-the-edited-file) or [repeat it in an editor](docs/EDITOR.md#repair-and-hand-off). [Nine matched tasks](experiments/repair/README.md) include two cases that must remain unresolved. The [older plan reader](docs/REPLAY.md) remains available for `examples/`.
 
 ## Hand off evidence
 

@@ -103,6 +103,7 @@ def fresh(used: set[str], stem: str) -> str:
     used.add(name)
     return name
 
+
 def providers(view: dict, node: dict, index: int) -> list[str]:
     """Read the registered type matches for the focused application only."""
     focus = view.get("focus") or {}

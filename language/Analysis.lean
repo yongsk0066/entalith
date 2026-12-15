@@ -74,8 +74,13 @@ private def contract (env : Environment) (catalogue : Catalogue) (data : Json)
   | .error e => return problems out #[diagnostic e (some doc)]
   | .ok (req, d) =>
     let mut view := assembled out req.goal.label d.source.steps d.assembly (Obligations.problem env req d)
-    if doc.profile == Profile.wasm || doc.profile == Profile.affine then
+    match d.interpretation with
+    | .reviewed =>
+      view := view.setObjVal! "focus" (toJson (Obligations.focus env req.review d))
+    | .wasm _ | .affine _ =>
       view := view.setObjVal! "rules" (Json.arr (Obligations.signatures d))
+      if let .affine model := d.interpretation then
+        view := view.setObjVal! "model" (modelView model)
     return view.setObjVal! "events" (Json.arr (Obligations.events d))
 
 private def atRow (rows : Array Row) (n : Nat) : Row :=

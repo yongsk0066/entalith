@@ -1,0 +1,120 @@
+"""Produce advisory previews and resolve a choice against the same captured inputs."""
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+
+from evidence import Submission
+from goals import Goal, canonical
+from replay import POLICY, ReviewError, digest
+from repair import affine, reviewed
+from repair.surface import Draft, Source, apply, difference, providers
+
+
+@dataclass(frozen=True)
+class Proposal:
+    key: str
+    draft: Draft
+    text: str
+
+    def describe(self, saved: str) -> dict:
+        return dict(id=self.key, route=self.draft.route, detail=self.draft.detail,
+                    diff=difference(saved, self.text), proposed_sha256=digest(self.text.encode()))
+
+
+@dataclass(frozen=True)
+class Preview:
+    source: Source
+    goal: Goal
+    inputs: str
+    review: str
+    generate: bool
+    proposals: tuple[Proposal, ...]
+    notes: tuple[str, ...]
+
+    def describe(self) -> dict:
+        data = self.source.data
+        open_slots = [dict(label=node["label"], rule=node["rule"],
+                           providers=providers(data, node, slot["index"]), **slot)
+                      for node in data["applications"] for slot in node["premises"]
+                      if slot["state"] != "matched"]
+        return dict(format="entalith.repair/1", approved=False, goal=data.get("goal"),
+                    goal_sha256=self.goal.identity, source_sha256=digest(self.source.text.encode()),
+                    review_sha256=self.review, policy=POLICY, inputs=self.inputs,
+                    generate=self.generate, slots=open_slots, notes=list(self.notes),
+                    proposals=[p.describe(self.source.text) for p in self.proposals])
+
+    def resolve(self, key: str, identity: str) -> Proposal:
+        if self.inputs == identity:
+            for p in self.proposals:
+                if p.key == key and apply(self.source.text, p.draft.edits) == p.text:
+                    return p
+        raise ValueError("stale or unknown repair, request a fresh preview")
+
+
+async def preview(analyzer, runner, data, *, generate: bool) -> Preview:
+    selection, files = data.selection, data.supplied
+    if (type(generate) is not bool or selection.command != "repair" or selection.bundle is not None
+            or files.packet is not None):
+        raise ValueError("expected a repair selection without a bundle")
+    review = runner.review
+    goal = Goal.select(review, selection.expect) if data.goal is None else Goal.from_file(data.goal)
+    text = files.sources[0].decode("ascii")
+    identity = data.identity
+
+    async def inspect(source):
+        request = Submission(goal, source, files.artifact, True).request(review)
+        return Source(source, await analyzer.query(source, request))
+
+    src = await inspect(text)
+    view = src.data
+    notes = [issue["reason"] for issue in view["issues"]]
+    drafts, offered = [], []
+    image = review.challenges.get(goal.target, {}).get("image")
+    if view["grammar"] != "contract":
+        notes.append("Repair is available for module contracts. Use plan replay for target plans.")
+    elif goal.wasm:
+        notes.append("Run verify to check the trace. A different return requires a separate claim.")
+    elif view["state"] == "incomplete":
+        notes.append("Complete the declaration and match the independent goal before requesting edits.")
+    elif image and files.artifact is None:
+        notes.append("Supply the reviewed program image to compare a proof edit.")
+    elif goal.expected is None:
+        drafts = reviewed.alternatives(src)
+    else:
+        try:
+            drafts, needs = affine.suggest(src, goal.description, generate)
+            notes.extend(needs)
+            if needs and not generate:
+                notes.append("Supply evidence by hand or request certificate generation.")
+        except ValueError as exc:
+            notes.append(f"No complete certificate. {exc}")
+    for draft in drafts:
+        try:
+            changed = apply(text, draft.edits)
+            after = await inspect(changed)
+            if (after.data["state"] != "assembled" or after.data["grammar"] != "contract"
+                    or after.data["profile"] != view["profile"] or src.fixed() != after.fixed()):
+                why = [i["reason"] for i in after.data["issues"]]
+                raise ValueError(why[0] if why else "unrelated records would change")
+            if goal.expected is not None and not affine.complete(after, goal.description):
+                raise ValueError("missing or invalid certificate evidence")
+            if image:
+                # Only the ordinary checker can compare a registered image with its Lean constant.
+                check = replace(data, selection=replace(selection, command="check"),
+                                supplied=replace(files, sources=(changed.encode(),)))
+                result = await runner.run(check)
+                if result.report["status"] != "TYPED":
+                    raise ValueError(result.report["reason"])
+            key = digest(canonical(["entalith.repair/1", identity, goal.identity, POLICY,
+                                    generate, draft.route, changed]))
+            offered.append(Proposal(key, draft, changed))
+        except ValueError as exc:
+            notes.append(f"Withheld {draft.route}. {exc}")
+    if not offered:
+        if not notes:
+            notes.append("No repair identified. Verify to check the actual proof.")
+        elif view["state"] == "blocked":
+            notes.append("No complete edit can be offered for this gap. Supply the missing evidence.")
+    if not runner.matches(data, text):
+        raise ReviewError("saved inputs changed during preview")
+    return Preview(src, goal, identity, data.review, generate, tuple(offered), tuple(notes))

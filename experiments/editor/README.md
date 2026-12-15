@@ -93,23 +93,23 @@ Use [the paired procedure](#repeat-the-checks) with a prepared native analyzer. 
 
 Each duration includes the controller polling interval. The times labeled `late_*` also include deliberate delays and are useful only for checking that the scenarios completed. The [audit baseline](../authoring/README.md#audit-cost-and-limits) covers a different workload. Keep the application windows, host scheduling, analysis process and command-line replay costs separate when comparing results.
 
-**Measured** on Ubuntu 24.04 arm64 with Python 3.12.15 and Lean 4.36.0 under the [current review](../../docs/VALIDATION.md#repeat-the-checks). Both clients shared a network-isolated container on an Apple M2 Max host. VS Code ran on a dedicated Xvfb display with GPU acceleration disabled. The [recording](results.json) covers five successive pairs, ten editor sessions in all. Each pair ran concurrently with other work on the machine. The table reports the median and observed range for five sessions of each client.
+**Measured** on Ubuntu 24.04 arm64 with Python 3.12.3 and Lean 4.36.0 under the [current review](../../docs/VALIDATION.md#repeat-the-checks). Both clients shared a network-isolated container on an Apple M2 Max host. VS Code ran on a dedicated Xvfb display with GPU acceleration disabled. The [recording](results.json) covers five successive pairs, ten editor sessions in all. Each pair ran concurrently with other work on the machine. The table reports the median and observed range for five sessions of each client.
 
 | Interval | Neovim 0.13.0 (ms) | VS Code 1.150.0 (ms) |
 | --- | ---: | ---: |
-| First reader diagnostic | 450.8 (428.6–543.7) | 628.9 (526.5–715.1) |
-| Repair to clear diagnostics and fresh hover | 62.2 (61.3–64.1) | 61.6 (61.1–63.2) |
-| Symbols and hover during verification | 41.3 (40.9–41.4) | 41.1 (40.8–141.5) |
-| Image change to fresh hover | 20.6 (20.4–21.7) | 20.5 (20.4–22.1) |
-| Verify repaired reader | 7,040.6 (6,569.0–11,883.6) | 7,028.8 (6,466.9–12,942.4) |
-| Verify repaired checksum witness | 7,067.1 (6,614.1–11,566.4) | 7,362.7 (6,655.8–11,489.5) |
-| Reject changed return | 7,066.1 (6,956.4–10,117.3) | 6,903.5 (6,716.5–10,727.9) |
-| Audit trace against a local image | 6,886.8 (6,635.1–8,312.4) | 7,316.9 (6,821.9–8,896.1) |
-| Cancel and finish worker cleanup | 41.6 (40.8–44.0) | 41.0 (40.8–41.9) |
+| First reader diagnostic | 266.5 (257.2–308.3) | 682.4 (447.7–1,554.5) |
+| Repair to clear diagnostics and fresh hover | 62.2 (61.5–65.2) | 62.5 (61.4–63.2) |
+| Symbols and hover during verification | 41.5 (40.8–46.4) | 42.5 (41.0–67.7) |
+| Image change to fresh hover | 20.7 (20.4–20.8) | 20.8 (20.6–21.4) |
+| Verify repaired reader | 7,281.2 (6,322.3–8,743.6) | 7,777.4 (6,421.0–10,371.4) |
+| Verify repaired checksum witness | 7,743.1 (6,545.9–10,705.8) | 7,418.3 (6,573.4–8,782.9) |
+| Reject changed return | 8,109.5 (6,469.6–10,909.9) | 7,772.2 (6,890.7–10,135.1) |
+| Audit trace against a local image | 7,693.6 (6,731.9–9,972.7) | 7,926.9 (7,065.6–9,714.7) |
+| Cancel and finish worker cleanup | 41.7 (41.0–42.1) | 41.6 (41.4–43.4) |
 
 All 160 reports matched their CLI references, including 20 audits after server shutdown. Independently collected references from macOS and Ubuntu agreed on all 15 reports, including the packet digests. All ten fresh verifications after the delayed responses succeeded. None of the 40 delayed approvals produced a current result or an output packet.
 
-A preliminary run on macOS stopped when the background VS Code window failed to restore the edited document. We added the Undo event check and restarted the entire series on the dedicated display. The table contains only the five consecutive pairs from that run.
+The [0.3 measurements](https://github.com/yongsk0066/entalith/tree/9768506ca48ba6287040d76a28ddafeba5004e95/experiments/editor) used a different review and workload on the host. Several intervals took longer in this series. Other builds and checks ran concurrently, so the difference cannot be attributed to a single change.
 
 Both clients returned symbols and a hover before the ongoing verification finished in every trial. The image change interval ends when a new hover request rechecks the file and returns. Background polling can take longer. The observations come from one machine under variable load. They cannot establish relative editor speed, user effort or a latency guarantee.
 
@@ -125,13 +125,13 @@ python3 -ISB experiments/editor/latency.py "$work/warm.json" --prepared "$work/f
 
 | Source bytes | Operation | Median (ms) | p95 (ms) | Maximum (ms) |
 | ---: | --- | ---: | ---: | ---: |
-| 324 | Edit paused reader and request symbols | 1.123 | 1.538 | 3.295 |
-| 816 | Edit recovery and request symbols | 1.852 | 2.383 | 4.692 |
-| 816 | Symbols only | 0.161 | 0.276 | 0.574 |
-| 816 | Hover | 0.109 | 0.214 | 0.459 |
-| 816 | Definition | 0.095 | 0.180 | 0.438 |
-| 816 | Completion | 0.096 | 0.169 | 0.738 |
-| 16,384 | Edit padded recovery and request symbols | 3.770 | 5.599 | 9.244 |
-| 16,385 | Reject oversized document and return no symbols | 0.530 | 1.168 | 2.388 |
+| 324 | Edit paused reader and request symbols | 2.373 | 6.433 | 13.102 |
+| 816 | Edit recovery and request symbols | 3.162 | 7.762 | 18.453 |
+| 816 | Symbols only | 0.412 | 1.754 | 8.434 |
+| 816 | Hover | 0.297 | 1.681 | 5.989 |
+| 816 | Definition | 0.249 | 1.287 | 5.989 |
+| 816 | Completion | 0.246 | 1.625 | 12.101 |
+| 16,384 | Edit padded recovery and request symbols | 5.118 | 18.196 | 33.762 |
+| 16,385 | Reject oversized document and return no symbols | 0.798 | 10.857 | 19.549 |
 
 The two large documents use whitespace padding to vary bytes without adding declarations. They cannot bound the cost of a dense document. These times omit preparation, startup, editor scheduling, rendering and kernel verification. They do not measure user effort.

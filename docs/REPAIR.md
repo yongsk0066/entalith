@@ -1,0 +1,79 @@
+# Repair a proof under one goal
+
+The [reader](../contracts/paused.ent) establishes that one reading is feasible. Its last step uses a split into two regions. At line 11, column 52, evidence for region B is missing. The reviewer still wants `Reader.GlobalBytes` at exposure 17. You can finish the split or prove that no feasible reading has a different public byte.
+
+## See both routes
+
+Use a trusted checkout with [the pinned toolchain](AUDIT.md#prepare-once) and Python 3.11 or later. Start at the repository root. If you already [prepared the default analyzer](EDITOR.md#prepare-the-analyzer), omit the preparation command and the `--prepared` arguments below.
+
+```sh
+work=$(mktemp -d)
+bin/entalith-lsp prepare --prepared "$work/frontend"
+cp contracts/paused.ent "$work/reader.ent"
+bin/entalith-repair "$work/reader.ent" --expect reader17 --prepared "$work/frontend"
+```
+
+**Coverage.** Keep the existing witness, realization, cover, split and left summary. The [rule table](../review/challenges.toml) supplies `right`. An earlier summary from [another exposure](../contracts/stale.ent) would have the wrong type.
+
+```text
+claim branchB using right;
+compose answer using join(seen, real, all, parts, a, branchB);
+```
+
+**Direct exclusion.** Keep the witness and realization. Derive feasibility and exclude a rival. The new route no longer uses `all`, `parts` or `a`. Review their removal in the diff. [The grammar](LANGUAGE.md#contract-grammar) requires one connected derivation. Both changes retain the comment about the interruption.
+
+```text
+compose seen1 using lift(seen, real);
+claim absent using noRival;
+compose answer using exclude(seen1, absent);
+```
+
+To compare these changes in an editor, use [Preview Proof Repairs or EntalithRepair](EDITOR.md#repair-and-hand-off). The IDE shows the source goal on hover. Selecting an independent goal binds the repair request. Confirm one diff, inspect the resulting buffer, save and verify.
+
+## Select and verify the edited file
+
+Here is a reproducible CLI selection of the coverage route. Inspect the saved preview. To choose direct exclusion, replace `"join"` with `"exclude"` in the selection expression. Keep the same input paths and options. Use a new file for each output.
+
+```sh
+bin/entalith-repair "$work/reader.ent" --expect reader17 --prepared "$work/frontend" \
+  --json > "$work/preview.json"
+python3 -m json.tool "$work/preview.json"
+choice=$(python3 -c '
+import json, sys
+options = json.load(open(sys.argv[1]))["proposals"]
+print(next(p["id"] for p in options if p["route"] == "join"))
+' "$work/preview.json")
+bin/entalith-repair "$work/reader.ent" --expect reader17 --prepared "$work/frontend" \
+  --choose "$choice" --out "$work/fixed.ent"
+bin/entalith verify "$work/fixed.ent" --expect reader17 --bundle "$work/fixed.vproof"
+bin/entalith audit "$work/fixed.vproof" --expect reader17 --source "$work/fixed.ent"
+```
+
+Check for `ACCEPTED` and `AUDITED`. Coverage checks seven steps. Exclusion checks five. Both have the same `goal_sha256`. Their sources, derivations and packet digests differ. A reviewer can discard the analyzer, editor and producer and [repeat the audit offline](AUDIT.md#hand-off-a-proof).
+
+The repair CLI always reports `approved: false`. Exit 0 means it found a preview or wrote the chosen copy. Exit 2 means no complete edit was offered. Exit 3 indicates an invalid request, stale selection or setup error. No repair command creates a proof packet or overwrites an existing file.
+
+## Fix a certificate
+
+This [seven-bit checksum](../experiments/checksum/README.md#which-seven-bits-suffice) constrains a flag even though many payloads are possible. The following edit gives the second branch an invalid witness of the right length. Use the directory and prepared analyzer from above.
+
+```sh
+sed 's/witness 1001001100000000;/witness 0001001100000000;/' \
+  experiments/checksum/seven.ent > "$work/bad.ent"
+goal=experiments/checksum/seven.json
+bin/entalith-repair "$work/bad.ent" --expect "$goal" --prepared "$work/frontend" --generate
+```
+
+The producer finds `1001001100000000`. The mask and required reading stay fixed. The [manual reference](../experiments/editor/README.md#why-the-witness-matters) uses another valid payload. Omit `--generate` to see what evidence is missing without requesting candidates. To apply the generated edit, repeat the selection procedure with `--generate` on both requests, route `certificate` and the same checksum goal. Verify the copy against that goal.
+
+[Binary row reduction](../repair/producer.py) supplies candidate digits. A [separate calculation](../repair/affine.py) checks widths, equations, observation, row combinations and contradictions. It keeps valid witnesses and factors. For `gives` it respects the stated projection as well as the required observation. For `agree over branches` it can add a missing certificate to the existing family. Changing an answer, branch, equation, epoch or interpretation is outside this operation. [Kernel replay](SEMANTICS.md#public-observations) remains necessary.
+
+## When to stop
+
+- A missing declaration can prevent strict elaboration. Repair the reported syntax or model mismatch first. A wrong declaration is never permission to edit the goal.
+- Reviewed contracts use the first blocked application or the completed root. A suggestion can reuse earlier proofs and introduce evidence from a rule whose premises already have earlier proofs. It does not search arbitrarily deep chains or replace the entire proof with a closed theorem. An unexplained gap, an overlong edit or an unconnected result is withheld. The [older plan grammar](REPLAY.md) remains inspectable.
+- For a registered program rule with an image, supply `--artifact`. The ordinary type checker must compare the candidate's image with the reviewed constant. Unregistered execution traces receive no automatic edits. If a changed image returns 43 where the [claim](../contracts/neighbor.ent) expects 42, changing only the digest still fails. Correct the program or agree on a separate requirement. [The controlled experiment](../experiments/repair/README.md) tests both claims.
+- A proposal ID covers the local input capture, selected goal, policy, generation option, route and exact proposed text. The CLI recomputes the preview before writing an exclusive copy. A selection can be repeated for another new copy while those inputs match. Editor offers additionally expire on use, supersession, invalidation or a document revision, including Undo. Reopen or request another preview when refused.
+- Keep local files stable. A client or formatter can change line endings or save automatically. Inspect the saved bytes before handing off a proof. [File checks](../SECURITY.md#editor-installations) cannot exclude every concurrent change. Proposal IDs are local editing aids. Portable assurance comes from the proof under independently supplied inputs.
+
+See the [matched tasks and boundaries](../experiments/repair/README.md) for what has been tested.

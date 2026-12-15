@@ -1,6 +1,6 @@
 # Validation for 0.2.0
 
-Historical record for [the 0.2.0 release](https://github.com/yongsk0066/entalith/blob/9290361a3ec3e20e1154f655beba4728e131522a/docs/VALIDATION.md). Use that revision to repeat the measurements. Relative links follow the current tree. See [current validation](VALIDATION.md#compare-with-02) for the correction to one generated goal identifier.
+Historical record for [the 0.2.0 release](https://github.com/yongsk0066/entalith/blob/9290361a3ec3e20e1154f655beba4728e131522a/docs/VALIDATION.md). Use that revision to repeat the measurements. Relative links follow the current tree. See [the 0.3 comparison](VALIDATION-030.md#compare-with-02) for the correction to one generated goal identifier.
 
 2026-12-15 · Source release · Apple Silicon · Lean 4.36.0
 

@@ -1,13 +1,21 @@
 # Changes
 
+## 0.4.0
+
+2026-12-15 · [Validation](docs/VALIDATION.md) · [Upgrade from 0.3](docs/AUDIT.md#upgrade-from-03)
+
+- [Preview a proof repair](docs/REPAIR.md) in VS Code, Neovim or `bin/entalith-repair`. Compare coverage and direct exclusion under the same reader goal. Inspect the declaration, its use and any retired steps.
+- Request [affine certificate candidates](docs/REPAIR.md#fix-a-certificate) explicitly. Keep valid digits and withhold invalid or incomplete edits. Confirmed changes update a buffer or a new source copy. Verification and packet creation stay separate.
+- Added [matched repairs and stale delivery checks](experiments/repair/README.md), a replayable edit model and a finite comparison with independent enumeration. The source grammars, goal formats, policy and proof rules are unchanged. Prepare a new analyzer and issue fresh bundles for this review.
+
 ## 0.3.0
 
-2026-12-15 · [Validation](docs/VALIDATION.md) · [Upgrade from 0.2](docs/AUDIT.md#upgrade-from-02)
+2026-12-15 · [Validation](docs/VALIDATION-030.md) · [Upgrade from 0.2](docs/AUDIT.md#upgrade-from-02)
 
 - Added [experimental VS Code and Neovim clients](docs/EDITOR.md). Inspect a proof while editing and request fresh checking, verification or audit on a saved contract. A separate [delivery model and client experiment](experiments/editor/README.md) cover stale responses and independent replay.
 - Added a [two-byte record](experiments/editor/flag/README.md) whose ready flag depends on store order, plus an editor exercise that replaces a bad checksum witness under a fixed goal.
 - Added [shared analysis](docs/ANALYSIS.md) for contracts and registered plans. Inspect unresolved slots, generated steps and trace events before requesting verification.
-- Fixed a shared event list in the execution controls. [One rejected case](docs/VALIDATION.md#compare-with-02) reported the identifier of a later goal. Replies after replay now identify the request decoded by Lean. Launcher refusals after input capture identify the supplied files by digest. The [new review](docs/AUDIT.md#identify-a-submission) requires fresh bundles.
+- Fixed a shared event list in the execution controls. [One rejected case](docs/VALIDATION-030.md#compare-with-02) reported the identifier of a later goal. Replies after replay now identify the request decoded by Lean. Launcher refusals after input capture identify the supplied files by digest. The [new review](docs/AUDIT.md#identify-a-submission) requires fresh bundles.
 
 ## 0.2.0
 

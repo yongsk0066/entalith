@@ -55,7 +55,7 @@ Two isolated review copies change an unrelated theorem or rewrite a used proof t
 
 ## Suggest a certificate
 
-The optional [producer](propose.py) uses binary row reduction to find a feasible input and express each composed output row as a combination of equations. When a row reduces to $0=1$, it retains the combination for a contradiction certificate. It requires a feasible branch before printing a candidate file. It has no authority to approve it. In particular, failure to find a certificate is a producer result. The auditor never invokes this script.
+The optional [whole-file producer](propose.py) shares [binary row reduction](../../repair/producer.py) with the [proof editor](../../docs/REPAIR.md). It uses elimination to find a feasible input and express each composed output row as a combination of equations. When a row reduces to $0=1$, it retains the combination for a contradiction certificate. It requires a feasible branch before printing a candidate file. It has no authority to approve it. In particular, failure to find a certificate is a producer result. The auditor never invokes this script.
 
 ```sh
 work=$(mktemp -d)

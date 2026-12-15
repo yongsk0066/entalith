@@ -51,7 +51,7 @@ class Selection:
             path(expect)
         artifact = path(arg["artifact"]) if "artifact" in arg else None
         bundle = path(arg["bundle"]) if "bundle" in arg else None
-        if bundle is not None and (bundle.suffix != ".vproof" or command == "check"):
+        if bundle is not None and (bundle.suffix != ".vproof" or command in ("check", "repair")):
             raise ValueError("select a .vproof for verification or audit")
         if command == "audit" and bundle is None:
             raise ValueError("audit requires an existing bundle")
@@ -124,7 +124,7 @@ class Runner:
             raise ReviewError("review changed, restart with a prepared installation")
         supplied = SuppliedFiles.read((s.source,), s.artifact, packet)
         if text.encode("utf-8") != supplied.sources[0]:
-            raise ValueError("save the exact open text before verification")
+            raise ValueError("save the exact open text before verification or repair")
         goal = bounded_read(goal_path, "goal", GOAL_LIMIT) if goal_path else None
         installed = tuple((n, bounded_read(p, "import", 4_194_304)) for n, p in extra)
         if any(digest(b) != approved[n] for n, b in installed):

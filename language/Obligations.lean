@@ -19,13 +19,42 @@ def registry (env : Environment) (c : Challenge) : Array Json :=
     let form := if app.premises.isEmpty then "claim" else "compose"
     return signature alias form app
 
+private def matching (earlier : Array Proof) (required : Judgment) : Array String :=
+  earlier.filterMap fun p =>
+    if p.app.conclusion.type == required.type then some p.step.label else none
+
+/-- A finite search space for one application. A route can replace that
+    application only at the same result type. The consumer can also use
+    the other rules to supply premises. No display name decides a match. -/
+def focus (env : Environment) (c : Challenge) (d : Derivation) : Option Json := do
+  let (label, wanted, earlier) ←
+    if let some app := d.assembly.obstacle.bind (·.application) then do
+      let line ← d.source.steps[d.assembly.steps.size]?
+      pure (line.label, app.conclusion, d.assembly.steps)
+    else do
+      let _ ← d.assembly.root.toOption
+      let proof ← d.assembly.steps.back?
+      pure (proof.step.label, proof.app.conclusion, d.assembly.steps.pop)
+  let rules : Array (String × Application) ← c.rules.toArray.mapM fun (alias, _) => do
+    let app ← (registered env c ⟨0, "", alias, []⟩).toOption
+    pure (alias, app)
+  let choices := rules.map fun (entry : String × Application) =>
+    let (alias, app) := entry
+    let inputs := app.premises.map fun (slot, required) =>
+      let providers := rules.filterMap fun (p : String × Application) =>
+        if p.2.conclusion.type == required.type then some p.1 else none
+      Json.mkObj [("slot", toJson slot), ("required", toJson required.label),
+        ("candidates", toJson (matching earlier required)), ("providers", toJson providers)]
+    Json.mkObj [("rule", toJson alias), ("premises", toJson inputs),
+                ("sameResult", toJson (app.conclusion.type == wanted.type))]
+  return Json.mkObj [("label", toJson label), ("choices", Json.arr choices)]
+
 private def slot (line : Line) (earlier : Array Proof) (n : Nat)
     (required : String × Judgment) : Json := Id.run do
   let supplied := line.args[n]?
   let proof := supplied.bind fun arg => earlier.find? (·.step.label == arg)
   let actual := proof.map (·.app.conclusion)
-  let candidates := earlier.filterMap fun p =>
-    if p.app.conclusion.type == required.2.type then some p.step.label else none
+  let candidates := matching earlier required.2
   let state := if supplied.isNone then "missing"
     else if actual.any (·.type == required.2.type) then "matched" else "mismatch"
   let span := match line.origin with

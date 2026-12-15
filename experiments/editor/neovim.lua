@@ -62,7 +62,8 @@ local function perform(input)
     vim.cmd('silent undo')
     return vim.api.nvim_buf_get_changedtick(b)
   elseif op == 'text' then
-    return table.concat(vim.api.nvim_buf_get_lines(b, 0, -1, false), '\n') .. '\n'
+    local sep = vim.bo[b].fileformat == 'dos' and '\r\n' or '\n'
+    return table.concat(vim.api.nvim_buf_get_lines(b, 0, -1, false), sep) .. (vim.bo[b].endofline and sep or '')
   elseif op == 'save' then
     vim.cmd('silent write')
     return true
@@ -91,6 +92,18 @@ local function perform(input)
     return vim.tbl_map(function(s) return s.name end, request('documentSymbol', params))
   elseif op == 'completion' then
     return vim.tbl_map(function(x) return x.label end, request('completion', params))
+  elseif op == 'preview' or op == 'apply' then
+    local done = function(err, result)
+      jobs[input.id] = err and {error=err.message, code=err.code} or {result=result}
+    end
+    local ok, msg
+    if op == 'preview' then
+      ok, msg = pcall(api.preview, b, input.selection, done)
+    else
+      ok, msg = pcall(api.apply_repair, b, input.offer, input.proposal, done)
+    end
+    if not ok then jobs[input.id] = {error = tostring(msg)} end
+    return true
   elseif op == 'begin' then
     jobs[input.id] = nil
     local ok, msg = pcall(api.review, b, input.mode, input.selection, function(err, result)

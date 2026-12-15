@@ -27,6 +27,8 @@ Every `entalith.analysis/1` object has `approved: false`. Exit 0 means assembly 
 | `index` | Which names were declared? Where does a reference point? Which tokens and completion positions survived recovery? |
 | `rules` | What are the resolved signatures? Reviewed rules use the installed table. Data-specialized signatures follow the concrete applications. `templates` give grammar roles when specialization is incomplete |
 | `applications` | Which steps assembled? Which one blocked? Each premise has a zero-based index, required type, supplied argument and type, state, location and earlier candidates of the exact type |
+| `focus` | For a reviewed contract, which application blocked or finished the proof? `sameResult` compares each rule with this application. Each premise lists matching earlier labels and registered `providers` using equality of Lean expressions |
+| `model` | For an elaborated affine contract, which branches and certificate spans correspond to the decoded target? An independent binding requires the model comparison first |
 | `events` | Which source events belong to each trace application? A single `execute` can depend on many observations |
 | `issues` | What went wrong, where, and which declarations depend on that line? Later `advisories` are outside the assembled prefix |
 
@@ -37,5 +39,7 @@ Positions count from one. The end column is exclusive. See the [source limits](L
 - At [line 19](../contracts/family.ent#L19), `pair` contributes a raw `factor` and a separate `observe` bridge. Both nodes point to the certificate. Their labels and results differ.
 - At [line 14](../contracts/repeat.ent#L14), the first and third arguments resolve to the same proof `call` on line 12. Slots 0 and 2 require `Product.OneCall`. Slot 1 requires the frame `Product.Stable`. Type agreement here uses Lean expressions. The displayed names alone cannot establish it.
 - In the [boundary trace](../contracts/neighbor.ent), nine events feed one `execute`. Changing the fourth event in both source and goal to expect zero still assembles. [Verification](AUDIT.md#bind-executable-bytes) observes 3 on line 9 because the preceding trap preserves the store. The whole application fails. There are no separately approved event steps.
+
+[Proof repair](REPAIR.md) uses an independent binding and a separate reassembly of each proposed document. A provider may need more premises or lead to an invalid proof. Display names and recovered tokens alone cannot establish a type match.
 
 The [differential test](../tests/analysis_cases.py) compares assembly with the [strict reports](VALIDATION.md#analysis-and-replay). Editor data never supplies a proof term to the verifier.

@@ -46,14 +46,38 @@ class Held(Runner):
             (HOME / "running").unlink(missing_ok=True)
 
 
+class DelayedSession(Session):
+    """Exercise the last client check even after the server has resolved a real choice."""
+
+    async def execute(self, request, params):
+        resolving = params.get("command") == "entalith.resolveRepair"
+        stop = HOME / "lose-worker"
+        if resolving and stop.exists():
+            stop.unlink()
+            worker = self.docs.analyzer.worker
+            worker.kill()
+            await worker.wait()
+        result = await super().execute(request, params)
+        gate = HOME / "hold-edit"
+        if resolving and gate.exists():
+            (HOME / "resolved").write_text(result["report"]["proposed_sha256"])
+            end = time.monotonic() + 90
+            while gate.exists():
+                if time.monotonic() > end:
+                    raise RuntimeError("unreleased edit control")
+                await asyncio.sleep(.02)
+        return result
+
+
 async def start():
-    review = Review.load()
+    installation_copy = HOME / "review-copy"
+    review = Review.load(installation_copy) if installation_copy.exists() else Review.load()
     prefix = installation(None, review)
     analyzer = Analyzer(Prepared.load(review, Path((HOME / "prepared").read_text()), prefix))
     runner = Held(review, prefix, None)
     runner.analyzer = analyzer
     await analyzer.start()
-    session = Session(analyzer, runner, send)
+    session = DelayedSession(analyzer, runner, send)
     session.docs.health()
     (HOME / "started").write_text(str(os.getpid()))
     try:
