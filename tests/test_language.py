@@ -576,6 +576,54 @@ class LanguageTests(unittest.TestCase):
             print(f"observed={observed}  {counts[True, True]}/44 confirmed, 84/84 false rejected",
                   flush=True)
 
+    def test_changed_population(self):
+        """Identical name lists can hide a different interpretation of the same goal."""
+        item = self.rows["covered"].submission
+        old = self.reports["covered"]
+        data = pack(item, old)
+        # Build a second, explicitly different review in isolation. Switch one
+        # feasible word and update the separate hand proof that mentions it.
+        edits = {
+            "review/Reader.lean": ("w.word = .left ∨ w.word = .right".encode(),
+                                   "w.word = .left ∨ w.word = .twin".encode(), 1),
+            "proofs/Baseline.lean": (b".right", b".twin", 3),
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            lock = (ROOT / "review/inputs.toml").read_bytes()
+            for name, original in self.review.sources.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                revised = original
+                if name in edits:
+                    before, after, count = edits[name]
+                    self.assertEqual(original.count(before), count)
+                    revised = original.replace(before, after)
+                    self.assertEqual(lock.count(digest(original).encode()), 1)
+                    lock = lock.replace(digest(original).encode(), digest(revised).encode())
+                path.write_bytes(revised)
+            (root / "review/inputs.toml").write_bytes(lock)
+            review = Review.load(root)
+            with self.assertRaisesRegex(ReviewError, "different review"):
+                Packet.read(review, item.goal, data, source=item.source)
+            build = root / "build"
+            build.mkdir()
+            ws = Workspace(review, build, installed=self.prefix)
+            fresh, = run(ws, [item])
+            for env, included, excluded in [(self.ws, "right", "twin"), (ws, "twin", "right")]:
+                probe = env.work / "Population.lean"
+                probe.write_text("import review.Reader\nopen Reader\n"
+                                 f"example : accepted 17 ⟨17, .{included}⟩ := ⟨rfl, .inr rfl⟩\n"
+                                 f"example : ¬ accepted 17 ⟨17, .{excluded}⟩ := by\n"
+                                 "  rintro ⟨_,h | h⟩ <;> cases h\n", encoding="utf-8")
+                call([env.lean, "-DautoImplicit=false", "-DwarningAsError=true", probe], env.work, env.env)
+        self.assertTrue(fresh["approved"])
+        for field in ("status", "goal_sha256", "source_sha256", "statement", "dependencies", "derivation"):
+            self.assertEqual(fresh[field], old[field], field)
+        for field in ("review_sha256", "inputs_sha256"):
+            self.assertNotEqual(fresh[field], old[field], field)
+        self.assertNotEqual(pack(item, fresh), data)
+
     def test_packet(self):
         for name in ("covered", "recovery", "telemetry", "parity", "gate", "image",
                      "repeat", "accumulate", "session", "neighbor"):

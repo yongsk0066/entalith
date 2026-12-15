@@ -21,6 +21,8 @@ bin/entalith analyze examples/direct.ent --expect reader17 --json
 
 Every `entalith.analysis/1` object has `approved: false`. Exit 0 means assembly completed. A blocked or incomplete result uses the first reported issue's code. A successful analysis can precede a failed proof.
 
+**Recovery in 0.5.** The language requires ASCII source. With valid UTF-8 containing a non-ASCII character, `analyze` can still return surviving symbols and a location. Adding `--expect` invokes the stricter [submission check](../tools/evidence.py) first and can return a launcher error without the index. Malformed UTF-8 fails before analysis in either case. For an incomplete block, enter its name before relying on keyword completion.
+
 | Field | Question it answers |
 | --- | --- |
 | `binding` | `preview` infers the proposed interpretation from the source. `independent` uses `--expect` and the selected model. A selected Wasm or sampling goal requires `--artifact`. The analyzer performs no kernel check of registered images or proof conditions |

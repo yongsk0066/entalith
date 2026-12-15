@@ -4,7 +4,7 @@ The [paused sampler](../contracts/sampling/paused.ent) has a confirmed witness a
 
 **Available in [0.5.0](../CHANGELOG.md#050).** Prove that a return from a [specific Wasm program](SAMPLING.md) is in range. Explain which candidates remain possible after each scheduled event. Hand off a proof based on a complete search, a conservative summary or direct exclusion. The [previous milestone](#04--repair-a-proof-without-changing-the-claim) covers proof repairs.
 
-**Next in [0.6](#06-to-09--test-changes-across-projects).** Measure which parts of a previous review can be reused after a change. The current reference reconstructs a paused search by replaying its events from the beginning. The 0.6–1.0 milestones are planned work.
+**Next in [0.6](#06-to-09--test-changes-across-projects).** Make a second review cheaper and keep editing responsive during verification. A [separate study](REUSE.md#a-proof-that-can-travel) shows what can be carried across a pause or a change of observation. Product work for 0.6–1.0 is planned.
 
 ## The release promise
 
@@ -23,7 +23,10 @@ Three requirements apply throughout the plan.
 | [0.3](#03--share-language-analysis) | Locate a missing premise and a changed execution result in two editors, then verify independently | [0.1 source locations](#01--deliver-the-independent-language) and [0.2 execution contracts](#02--prove-the-supported-execution-fragment) |
 | [0.4](#04--repair-a-proof-without-changing-the-claim) | Compare repairs under a fixed goal and reject a stale suggestion | The same obligations and input identities in the CLI and both clients |
 | [0.5](#05--cross-the-application-boundary) | Trace a quantitative bound and an interrupted decision to actual program state | Execution semantics, explicit assumptions and independently replayable evidence |
-| [0.6–0.9](#06-to-09--test-changes-across-projects) | Test reuse, explain changed guarantees and reproduce a repair in another project | Recorded dependencies, reference replay and application cases |
+| [0.6](#06--make-a-second-review-cheaper) | Review an edit while another document remains usable | Independent replay, measured build cost and a strict prefix proof |
+| [0.7](#07--explain-and-reuse-a-proof-across-files) | Trace an invalidated premise across files and reuse an unaffected proof | Typed evidence edges and the change matrix |
+| [0.8](#08--let-an-independent-author-test-the-language) | Hand off a maintained application in another domain | Two caller-linked cases and an outside author |
+| [0.9](#09--rehearse-independent-distribution-and-upgrades) | Install, upgrade and audit offline on a second platform | Tested packages, clients and migration controls |
 | [1.0](#10--demonstrate-reuse-and-maintenance) | Reproduce three application results and assess maintenance cost | Independent authors, controlled edits and a tested compatibility policy |
 
 Work IDs stay fixed when the schedule changes. S25–S29 cover analysis and repair. S17–S24 retain their application and release criteria. The [M numbers](ARCHITECTURE.md#proof-obligations) name mathematical obligations. [The 0.5 checks](VALIDATION.md#sampling-controls) exercise M6–M8 together.
@@ -77,23 +80,56 @@ The [repair boundary](ARCHITECTURE.md#repair-boundary) keeps the independent goa
 
 ## 0.6 to 0.9 — Test changes across projects
 
-Use these milestones to collect evidence for S21–S24. Keep a clean, independent replay available at every stage.
+The [reuse design](REUSE.md) specifies the boundaries to test. These milestones describe intended results. Keep the source-only verifier and offline auditor runnable at every step.
 
-| Target | Experiment | Acceptance check |
-| --- | --- | --- |
-| 0.6 | Measure incremental analysis, reuse of prepared modules and [verified trace prefixes](../experiments/execution/README.md#editing-a-trace) separately | Measure [a reader that predates sampling](VALIDATION.md#fresh-verification-cost-for-the-same-contract) and the sampling pause alongside the trace. Change the epoch, bound, candidate order and one event independently. Include [distinct goals with equivalent bands](../experiments/sampling/README.md#what-if-only-the-endpoints-change). A reusable fact about their common set of returns must preserve both goal identities. Compare unchanged, changed and stale prefixes. Include checkpoint construction, validation and kernel replay in elapsed time. Disable any path that disagrees with clean replay. Retain full replay when reuse saves no time |
-| 0.7 | Explain the impact of changing a definition, witness, observation, binary or policy across files | Predict affected claims before each [controlled change](ARCHITECTURE.md#what-can-change-independently). Compare predicted and actual dependencies, missed invalidations and avoidable rechecks. An old derivation may suggest a repair but carries no current approval |
-| 0.8 | Have an independent author install the tools and maintain a contract in a non-QR project | Start with the [status-byte example](../experiments/status/README.md), then use a separately selected crate and a new guarantee. Record which program changes reuse a proved rule and which require new semantics. Test a [schedule repair](SAMPLING.md#ask-for-a-draft) without altering the goal or silently switching proof routes. Record setup, assistance, failures, resource use and edits without changing Core |
-| 0.9 | Rehearse offline distribution, upgrades and editor compatibility | Reproduce results on a second installation. Test earlier bundles, unavailable client features, server restarts and migration failures. Publish which combinations work and which fail explicitly |
+### 0.6 — Make a second review cheaper
+
+**Deliver one repeatable edit and review loop.** Verify the [reader](VALIDATION.md#fresh-verification-cost-for-the-same-contract), interrupt and finish the [sampler](../contracts/sampling/paused.ent), then change one [Wasm event](../experiments/execution/README.md#editing-a-trace). A reviewer can tell what was rebuilt, replayed, reused or refused. An independent clean audit must reproduce the result after the session ends.
+
+- **Critical path.** Build an opt-in [verifier session](REUSE.md#build-once-within-a-review-session). Compare staged modules and a compiled Lean driver with clean builds, existing batches and a single clean build for a known workload. Keep independent requests in fresh processes and replay each proof closure in a fresh kernel. Isolate preview from verification and handle cancellation without losing unrelated work. Retain fail-closed handling of worker loss and mismatched saves.
+- **Reuse experiment.** Compare [checked continuations](REUSE.md#a-proof-that-can-travel) with full replay. Vary the epoch, candidate order, budget, screen, band, image and one event independently. Compare a prefix proved successful by strict replay with a controller snapshot. Include the refused second resume, unchanged returns and a newly feasible rival. Report which work was avoided, including the cost of validating the prefix. Leave stored checkpoints disabled unless they pay for themselves.
+- **In parallel.** Test compact views and fair scheduling under [interactive load](REUSE.md#editor-responsiveness-and-host-selection). Pilot one independent goal decoder on raw bytes in Lean and compare with the current launcher. Freeze the two [caller guarantees](QRISTAL.md#production-path) and collect the first join trace. These probes inform 0.7. Record unfinished probes and their next test at the 0.6 review. They do not block 0.6 unless they expose a failure in the shipping path.
+
+**Exit.** Publish the [three workload comparisons](REUSE.md#how-to-decide) and exact differential results on plan, contract and sampling controls, plus stale, damaged and reordered inputs. Require clean agreement and isolation. Enable only the paths with measured savings after preparation. If none qualify, retain clean replay and publish the blocking cost. Build savings alone leave S21 open.
+
+### 0.7 — Explain and reuse a proof across files
+
+**Deliver a small project that changes.** An author exports one proved judgment to two consumers. A third root is independent. A reviewer traces a failure through a [checked evidence edge](REUSE.md#recheck-a-project) to the changed declaration. Run the project with no editor and no executable workspace configuration.
+
+- Predeclare expected impact for the [change matrix](ARCHITECTURE.md#what-can-change-independently). Include shadowing, deleted premises, a changed definition with identical dependency names, a new transitive axiom and a valid replacement proof. Compare every prediction with fresh reconstruction and count excess work.
+- Demonstrate actual proof reuse and a rejected stale derivation under a new review. Preserve the old packet's rejection. Bind the project graph in a versioned handoff. Move one profile through a closed registry only after the independent decoder comparison. Retain the current host unless a [measured obstacle](REUSE.md#editor-responsiveness-and-host-selection) justifies replacing it.
+- Bind the [interrupted join](QRISTAL.md#interrupted-join) to a real return and test an incomplete miss. Start the [relative-address proof](QRISTAL.md#relative-addresses) with the two directed cut obligations. Freeze the external project selection procedure, assistance rules and primary effort metric before authoring begins.
+
+**Exit.** A fresh reviewer reconstructs both consumers without cached state. Publish the skipped work, all missed invalidations and the first broken premise. A project that merely runs several unrelated files leaves this milestone open.
+
+### 0.8 — Let an independent author test the language
+
+**Deliver a third application.** Begin with the [status-byte exercise](../experiments/status/README.md) for training. An independent author then installs the tools and chooses a separately buildable non-QR crate under the recorded procedure. The author writes a new guarantee, repairs an implementation change and hands the result to another reviewer. Publish failed attempts and unsupported inputs too.
+
+- Score the primary user task under an existing interpretation, using ordinary source and challenge data with no Lean edits. As a separate extension study, add a reviewed library proof and profile with explicit negative cases where a guarantee requires a new judgment. Charge that work separately. Record every change outside that profile. Keep Core unchanged. Extend the execution fragment only for a demonstrated caller need and prove the new semantics.
+- Finish the relative-address case, including stable row identities, graph reduction and the two-axis caller. Replay both callers under altered inputs. Compare direct Lean and Entalith in both domains. Include a [schedule repair](SAMPLING.md#ask-for-a-draft) under an unchanged goal and proof route. Count setup, assistance, application integration, repair and failed work separately.
+
+**Exit.** Publish three inspectable application handoffs and a first independent effort comparison. If the new project needs a private adapter, a change to Core or an unproved execution assumption to obtain the promised result, narrow the claim openly and keep S22 under review.
+
+### 0.9 — Rehearse independent distribution and upgrades
+
+**Deliver a release candidate and compatibility table.** Install on macOS arm64 and Linux x86-64 from documented inputs. Repeat offline with the approved toolchain and dependencies preinstalled, a fresh account and no author cache. Reproduce all three handoffs, including a repair, and exchange packets in both directions.
+
+- Exercise old bundles, changed policies, interrupted installs, tampered products and a previous release. Require explicit rejection or a tested migration with a new review. Publish provenance and exact platform dependencies. Compare canonical evidence across hosts and validate native products against their own build inventories.
+- Run real VS Code and Neovim clients in repeatable checks. Cover capability fallback, version skew, worker loss and restart. Repeat the prespecified maintenance study on held-out changes and report the result of each S21–S24 test.
+
+**Exit.** A separate installer can reproduce a result, explain a rejection and recover without private state. Block stable claims wherever the compatibility table lacks evidence.
 
 ## 1.0 — Demonstrate reuse and maintenance
 
-- **S21. Reuse.** Apply the full [change matrix](ARCHITECTURE.md#what-can-change-independently). Require agreement with independent clean replay on conclusions, assumptions and policy. Show at least one unaffected proof reused and one affected proof rejected. Measure the net cost including reconstruction. Disable unsound reuse.
-- **S22. Applications.** Deliver two distinct Qristal cases tied to real callers. Candidates are a one-way persistence guarantee and an interrupted recovery decision. Document the entry point, actual return, scope and negative case for each. Deliver an independently buildable non-QR crate with different data and a user-authored contract, without QR imports or Core edits. For example, several sensor faults might produce the same public status. The existing telemetry and status-byte examples are preliminary studies.
-- **S23. Effort.** Run the [matched-effort study](RESEARCH.md#matched-effort) and [authoring and repair study](RESEARCH.md#authoring-and-repair). Hold the guarantee and assumptions fixed. Compare direct Lean with Entalith. Then compare the same Entalith tasks with the CLI alone, with LSP assistance and with optional candidate generation. Publish setup and recurring costs, failures, unsupported inputs, assistance and exact trusted dependencies. Obtain independent installation and replay. Require a repeatable reduction in integration or repair work on both domains. Shorter source alone leaves the interface experimental.
-- **S24. Compatibility.** Freeze the supported grammar, interpretation defaults, inference rules, diagnostics, policy profiles, bundle schema and compatibility matrix. Supply a migration or explicit rejection test for an earlier bundle. Recheck licensing and the reporting channel, then verify installation and release provenance before distribution.
+All four conditions are required. Record the tested scope and link the underlying evidence for each.
 
-**Release test.** A reviewer with the public repository, documented input revisions, approved toolchain and independent challenge can reproduce all three application results without an editor or private files. The reviewer changes one dependency, locates the precise broken obligation and checks the repaired result. Require zero false approvals in the published negative suite and successful positive controls. Passing a finite suite does not establish general soundness.
+- **S21. Reuse.** Apply the full [change matrix](ARCHITECTURE.md#what-can-change-independently). Require agreement with clean replay on conclusions, assumptions, evidence and policy. Show at least one unaffected proof reused, one affected proof rejected and net savings on a declared workload after charging reconstruction. Report misses and excess rechecks.
+- **S22. Applications.** Deliver [two distinct Qristal cases](QRISTAL.md#production-path) tied to real callers and an independently buildable non-QR crate with a user-authored contract, no QR imports and no Core edits. For each, bind the actual input and return to the claim, state the remaining trust assumptions and include a counterexample to a stronger interpretation.
+- **S23. Effort.** Run the [matched-effort](RESEARCH.md#matched-effort) and [authoring and repair](RESEARCH.md#authoring-and-repair) studies. Hold guarantees and assumptions fixed. Compare direct Lean with Entalith, then CLI alone, LSP and optional generation. Require a repeatable reduction in the prespecified recurring metric in both domains. Publish the setup cost, break-even point if any, failures, unsupported cases, assistance and trusted dependencies. Shorter source alone leaves the interface experimental.
+- **S24. Compatibility.** Freeze the supported grammar, interpretation defaults, rules, diagnostics, policy profiles, packet schema and compatibility matrix. Preserve an earlier-bundle test. Verify independent installation, release provenance, licensing and the reporting channel before distribution.
+
+**Release test.** A reviewer with the public repository, documented revisions, approved toolchain and independent challenge reproduces all three results without an editor or private files. The reviewer changes one dependency, locates the broken obligation and checks a repair. Require zero false approvals in the published negative suite and successful positive controls. Passing a finite suite does not establish general soundness.
 
 ## Scope limits
 

@@ -195,7 +195,7 @@ def measure(engine: Path, folder: Path):
                                       report["checked"], digest(canonical(report))])
         print(f"{ix+len(group)}/{len(matrix)} inputs × {len(ROUTES)} routes", flush=True)
     for mode in ROUTES:
-        lengths, spent, packets = zip(*costs[mode])
+        lengths, spent, packets = zip(*costs[mode], strict=True)
         require(len(set(spent)) == 1 and data[mode]["false"] == 0, "unsafe or inconsistent work")
         data[mode].update(source_bytes=[min(lengths),max(lengths)], credits=spent[0],
                           median_packet=statistics.median(x for x in packets if x is not None),

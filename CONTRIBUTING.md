@@ -15,7 +15,7 @@ Write public documentation in English. Use a short example before introducing no
 | How do I run, repair and audit a contract? | [Contract workflow](docs/AUDIT.md), [plan replay](docs/REPLAY.md), [Core](docs/CORE.md) and [validation](docs/VALIDATION.md) |
 | What does an assertion mean? | [Semantics](docs/SEMANTICS.md) and [language](docs/LANGUAGE.md) |
 | What did a run establish? | [Current validation](docs/VALIDATION.md), [measurements](docs/MEASUREMENTS.md) and [authoring comparison](experiments/authoring/README.md) |
-| Which evidence crosses a component boundary? | [Architecture](docs/ARCHITECTURE.md) and its change matrix |
+| Which evidence crosses a component boundary? | [Architecture](docs/ARCHITECTURE.md), its change matrix and the [proposed reuse boundaries](docs/REUSE.md) |
 | What did the upstream comparison establish? | [Comparative studies](docs/COMPARISON.md), [source translations](docs/SOURCE.md) and [open experiments](docs/RESEARCH.md) |
 | Why did a design choice change? | A [numbered decision](docs/DECISIONS.md), including alternatives and a condition for reopening it |
 | What remains to be done? | The [roadmap](docs/ROADMAP.md), ordered by evidence dependencies |

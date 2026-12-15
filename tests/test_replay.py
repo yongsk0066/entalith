@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 from collections import Counter
 from dataclasses import replace
 from hashlib import sha256
@@ -57,6 +58,35 @@ def validation_rows(batch, named, roots, reachable):
 
 
 class ReviewTests(unittest.TestCase):
+    def test_driver_imports(self):
+        """Check ordinary imports, including those inside individual CLI commands."""
+        review = Review.load()
+        allowed = {
+            "tools/replay.py": set(),
+            "tools/goals.py": {"replay"},
+            "tools/evidence.py": {"replay", "goals"},
+            "tools/frontend.py": {"replay", "goals", "evidence"},
+            "bin/entalith": {"replay", "goals", "evidence", "frontend"},
+        }
+        self.assertEqual(set(allowed), {p for p in review.sources
+                                        if p.endswith(".py") or p.startswith("bin/")})
+        for file, local in allowed.items():
+            with self.subTest(driver=file):
+                modules = set()
+                for node in ast.walk(ast.parse(review.sources[file], filename=file)):
+                    if isinstance(node, ast.Import):
+                        modules.update(alias.name for alias in node.names)
+                    elif isinstance(node, ast.ImportFrom):
+                        self.assertEqual(node.level, 0, "expected absolute driver imports")
+                        modules.add(node.module)
+                for module in modules - local:
+                    name = module.split(".")[0]
+                    self.assertIn(name, sys.stdlib_module_names, f"unexpected import {module}")
+                    # The CLI prepends tools/. The language server also prepends ROOT.
+                    for base in (ROOT / "tools", ROOT):
+                        self.assertFalse((base / f"{name}.py").exists(), name)
+                        self.assertFalse((base / name / "__init__.py").exists(), name)
+
     def test_review_layers(self):
         review = Review.load()
         # The Core cannot import a target. A review can use a library but
@@ -73,9 +103,6 @@ class ReviewTests(unittest.TestCase):
             "audit": {"audit", "encoding", "Init", "Std", "Lean"},
             "language": {"language", "audit", "library", "Init", "Std", "Lean"},
         }
-        drivers = {"bin/entalith", "tools/replay.py", "tools/evidence.py", "tools/goals.py",
-                   "tools/frontend.py"}
-        self.assertTrue(drivers <= review.sources.keys())
         files = sorted(f for f in review.sources if f.endswith(".lean"))
         tree = {str(p.relative_to(ROOT)) for layer in allowed
                 for p in (ROOT / layer).rglob("*.lean")}

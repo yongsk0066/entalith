@@ -32,11 +32,23 @@ The table records what a caller can reuse from the pinned revision. Each row has
 
 ## Production path
 
+### Relative addresses
+
 [AxisFace::checked](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/crates/qristal-vision/src/lattice_transport/optimal_face.rs#L61) accepts an explicit flow. The direct calls we found in the upstream crates are tests. The [chart path](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/crates/qristal-vision/src/chart_atlas.rs#L2560) obtains a root and calls `CutSolution::pinned`. For each axis, [axis](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/crates/qristal-vision/src/lattice_transport/optimal_face.rs#L445) reconstructs flow from sign and slack, computes a residual and invokes the same `from_rows` check. The two persistence masks are intersected. The result informs an erasure proposal.
 
 The simplest useful production claim runs in one direction. If the reported bit is true, a correction with excess at most five preserves that vertex's address relative to the root in both axes under the fixed objectives. The threshold for each separating integral cut is six. A false bit can mean that a quota or budget stopped the test. It does not establish mobility.
 
 To prove that claim, establish stable row identity across both passes, sign reconstruction, valid indexing, safe arithmetic and an exact incidence tally. Then prove the strong-component reduction and both directed cut bounds. Keep allocation failures and cancellation separate from negative answers. The [mathematical transfer](#theorem-reuse-in-001) leaves these representation and caller obligations open.
+
+### Interrupted join
+
+The [chart caller](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/crates/qristal-vision/src/chart_atlas.rs#L2842-L2902) records the join status, presence of a payload, completeness, clipping and two stop flags separately. A hit reaches a decoded result marked `Joined`. The [search](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/crates/qristal-codec/src/quotient_join.rs#L638-L687) can return a hit before [finalizing the report](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/crates/qristal-codec/src/quotient_join/fault.rs#L78-L84).
+
+[Controlled examples](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc4203a1220038c009104d770a/crates/qristal-codec/src/quotient_join/caps.rs#L162-L201) expose both directions of the mistake. One returns the payload at choices `[8,8]` while the search is incomplete. Another retains 64 of 81 matches, verifies 12 and reports feasible with no payload. Allowing all 81 in the second example recovers the late payload. The examples exercise the search in isolation.
+
+**Proposed caller claim.** For one pinned invocation, trace the returned bytes through the selected choices, grid, parser and acceptance checks to the actual chart result. Account for every unchecked alternative when claiming uniqueness or impossibility. Preserve uncertainty when a cap leaves an unexcluded rival. Test a substituted return, changed input and clipped miss. A successful parse alone supplies no uniqueness proof.
+
+For both callers, record the entry point, revision, build assumptions, concrete input, relevant intermediate values and actual return. Validate the link between those values and the mathematical statement. Keep trusted instrumentation and any unproved source-to-binary steps explicit. A model fixture or an upstream test alone leaves [S22](ROADMAP.md#10--demonstrate-reuse-and-maintenance) open.
 
 ## A counterexample to pruning
 

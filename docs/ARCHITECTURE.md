@@ -2,6 +2,8 @@
 
 The [contract driver](AUDIT.md) reconstructs proof applications from an observation model, an execution trace, a sampling decision or a reviewed import. The [earlier plan driver](REPLAY.md) shares the assembler and fresh-kernel replay. Each target owns its interpretation. The common checker applies a proof at a specified proposition without knowing the target's domain.
 
+For the proposed project and verifier architecture, see [what survives a change](REUSE.md). The [change matrix](#what-can-change-independently) defines the edits to exercise. The [roadmap](ROADMAP.md#06-to-09--test-changes-across-projects) gives the delivery order.
+
 ## Implemented boundary
 
 ```text
@@ -220,6 +222,8 @@ Keep three kinds of records. Use versioned encodings and store full objects for 
 | Unknown schema, missing environment or toolchain change | Reviewed intent and source material | Fail closed and perform a supported migration or clean replay |
 
 Track attempted and detached proofs for repair. A similar goal may suggest a script. Compare incremental results against a fresh audit with caches removed after every controlled edit. A release bundle needs a schema version, root, definitions, target manifest, rules, proof data, dependencies, environment lock and an assumption report. Trusted policy and challenge inputs come from outside the bundle.
+
+The [continuation study](REUSE.md#a-proof-that-can-travel) checks how a theorem about a prefix or an earlier observation can support a new proof. The [proposed records](REUSE.md#six-records-with-different-lifetimes) distinguish these three logical identities from build products, source maps and one-use delivery tickets.
 
 ## Policies
 

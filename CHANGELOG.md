@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- Added a [continuation and observation study](docs/REUSE.md#a-proof-that-can-travel) with checked positive and negative goals. A [population change](docs/REUSE.md#six-records-with-different-lifetimes) tests why unchanged declaration names can mask a changed interpretation.
+- Added controls for the verifier's Python imports and revised the [0.6–1.0 roadmap](docs/ROADMAP.md#06-to-09--test-changes-across-projects). The released language, review lock and packet format are unchanged.
+
 ## 0.5.0
 
 2026-12-15 · [Validation](docs/VALIDATION.md) · [Upgrade from 0.4](docs/AUDIT.md#upgrade-from-04)

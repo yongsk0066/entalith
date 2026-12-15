@@ -21,6 +21,7 @@ from goals import Goal, canonical, decode
 from replay import Review, ReviewError, Workspace, call, digest, installation
 
 ENGINE = None
+BAND_EDITS = ((19, 21), (20, 22), (20, 24), (19, 19))
 
 
 def large_cases(ws):
@@ -42,7 +43,23 @@ class Sampling(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(prefix="entalith-sampling-")
         cls.addClassCleanup(tmp.cleanup)
         cls.ws = Workspace(review, Path(tmp.name), installed=installation(None, review))
-        cls.cases, cls.reports = large_cases(cls.ws)
+        cls.ws.stage("language.Main", main=True)
+        cls._batch = None
+
+    @classmethod
+    def batch(cls):
+        # A focused theorem replay needs no other contracts.
+        if cls._batch is None:
+            cls._batch = large_cases(cls.ws)
+        return cls._batch
+
+    @property
+    def cases(self):
+        return self.batch()[0]
+
+    @property
+    def reports(self):
+        return self.batch()[1]
 
     def test_results(self):
         for name, c in self.cases.items():
@@ -77,8 +94,8 @@ class Sampling(unittest.TestCase):
                 self.assertIn("Entalith.Sampling.Contract", r["statement"])
                 self.assertIn("Entalith.Sampling.link", r["dependencies"])
                 self.assertNotIn("Entalith.Search.simulation", r["statement"])
-                self.assertFalse(any(x.startswith(("PairReference.", "Producer.", "SampleTests."))
-                                     for x in r["dependencies"]))
+                outside = ("PairReference.", "Producer.", "SampleTests.", "ContinuationStudy.")
+                self.assertFalse(any(x.startswith(outside) for x in r["dependencies"]))
                 self.assertEqual(r["model"]["target"], c.item.goal.expected)
                 self.assertIsNotNone(Packet.read(self.review, c.item.goal, pack(c.item, r)))
 
@@ -254,16 +271,21 @@ class Sampling(unittest.TestCase):
 
     def test_target(self):
         ws = self.ws
-        for file in map(Path, ["experiments/sampling/Reference.lean", "tests/Sampling.lean"]):
+        for file in map(Path, ["experiments/sampling/Reference.lean",
+                               "experiments/sampling/Continuation.lean", "tests/Sampling.lean"]):
             (ws.work / file).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / file, ws.work / file)
             call([ws.lean, "-DautoImplicit=false", "-DwarningAsError=true",
                   "-o", file.with_suffix(".olean"), file], ws.work, ws.env)
         targets = []
 
-        def compare(obj, same=False, program=image()):
-            request = Goal(obj).request(self.review, "", program, check=False)
-            targets.append([request, same])
+        reference = image()
+
+        def request(obj, program=reference):
+            return Goal(obj).request(self.review, "", program, check=False)
+
+        def compare(obj, same=False, program=reference):
+            targets.append([request(obj, program), same])
 
         q = goal().description
         compare(q, True)
@@ -278,11 +300,42 @@ class Sampling(unittest.TestCase):
             obj = goal().description
             obj["worlds"][1][key] = value
             compare(obj)
-        for program in (image()[::-1], image()+b"\0"):
+        for program in (reference[::-1], reference + b"\0"):
             compare(dict(q, image_sha256=digest(program)), program=program)
-        proof = self.lean("SamplingReplay", targets).decode().strip()
-        self.assertIn(f"{len(targets)} independent goals x 3 derivations", proof)
+        questions = [request(dict(q, observed=list(band))) for band in BAND_EDITS]
+        proof = self.lean("SamplingReplay", [targets, questions]).decode().strip()
+        self.assertIn(f"{len(targets)} independent goals x 3 derivations, 15 test roots", proof)
+        self.assertIn("14 study roots, 4 endpoint checks", proof)
         print(proof, flush=True)
+
+    def test_changed_bands(self):
+        # Exercise the two authored routes against the same four changed questions.
+        q, reference = goal().description, image()
+        cases = [Submission(Goal(dict(q, observed=[lo, hi])),
+                            source(route).replace("band 20 20", f"band {lo} {hi}"), reference)
+                 for lo, hi in BAND_EDITS for route in ("early", "direct")]
+        reports = run(self.ws, cases)
+        self.assertEqual([r["status"] for r in reports], ["ACCEPTED"] * 4 + ["REJECTED"] * 4)
+        identities = [r["goal_sha256"] for r in reports]
+        self.assertEqual(identities[::2], identities[1::2])
+        self.assertEqual(len(set(identities) | {goal().identity}), 5)
+        for result, reason in zip(reports[4:], ["discarded candidate", "feasible rival",
+                                               "outside the observed band", "inconsistent"], strict=True):
+            self.assertIn(reason, result["reason"])
+
+    def test_duplicate_resume(self):
+        event = "  resume at 17;\n"
+        early = source("early")
+        self.assertEqual(early.count(event), 1)
+        invalid = Submission(goal(), early.replace(event, event * 2), image())
+        report, = run(self.ws, [invalid])
+        self.assertEqual(report["status"], "REJECTED")
+        view = report["sampling"]
+        self.assertEqual(len(view["records"]), 9)
+        self.assertIn("already running", view["records"][-1]["refusal"])
+        self.assertEqual(view["records"][-1]["before"], view["final"])
+        self.assertEqual(view["final"]["credits"], 3)
+        self.assertEqual(view["final"]["pending"], [[2, 3]])
 
     def test_decisions(self):
         counts = search_oracle.decisions(lambda g: self.lean("Decisions", g))

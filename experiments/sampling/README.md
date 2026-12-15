@@ -41,6 +41,8 @@ Nearest rivals return exactly two half codes away from c. All misses with the sp
 
 [Python](bands.py) groups rivals by ideal sum and return, preserving multiplicity. It uses the engine table when supplied and the integer formula otherwise. The [Lean test](../../tests/Bands.lean) checks both screens at 512 windows and one calibrated representative of each of 2,041 ideal sums. Each decision depends only on that sum for fixed screen and band. All 2,089,984 decisions agree with the independent check. The [replay suite](../../tests/sampling_cases.py) also checks six changes including [19, 21], an odd singleton and two incorrect survivor lists. The population counts are computed from the screen decisions. Only submitted contracts go through proof replay.
 
+The [separate continuation study](../../docs/REUSE.md#a-proof-that-can-travel) transports an answer to a wider band and refutes the same answer on an empty return set. Its 14 roots are outside the released driver and the measured grid.
+
 ### All observation bands
 
 The [full sweep](bands.py) tests every closed band with integer endpoints between 0 and 510, including odd singletons. For each possible return in isolation, Python enumerates the ideal sums compatible with each error bound. The expected row for a band is the union of those rows over its even codes. Every actual hit in the engine table must survive both screens.

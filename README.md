@@ -136,7 +136,7 @@ The [paired edit study](experiments/authoring/README.md) checks direct Lean and 
 
 Run `sh tools/check.sh` for the local proof suite. [The editor tests](experiments/editor/README.md#repeat-the-checks) compare the reports from both clients with clean CLI results. See [validation](docs/VALIDATION.md) for controls, upstream tests and measured limits. Review the [security boundary](SECURITY.md) before relying on a result. The host, Python driver, approved source lock, reviewed definitions and installed Lean toolchain must be trusted.
 
-[Architecture](docs/ARCHITECTURE.md) · [Core](docs/CORE.md) · [Contributing](CONTRIBUTING.md) · [Changes](CHANGELOG.md)
+[Roadmap](docs/ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Core](docs/CORE.md) · [Contributing](CONTRIBUTING.md) · [Changes](CHANGELOG.md)
 
 ## License
 
