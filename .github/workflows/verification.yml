@@ -25,12 +25,16 @@ jobs:
       - name: Check the standalone library and local cases
         if: matrix.suite == 'local'
         run: sh tools/check.sh --individual
+      - name: Build and link the native analyzer with the installed Lean runtime
+        if: matrix.suite == 'editor'
+        run: |
+          bin/entalith-lsp prepare --prepared "$RUNNER_TEMP/frontend"
+          test -x "$RUNNER_TEMP/frontend/analyzer"
       - name: Check the delivery model, stdio and both editor entry points
         if: matrix.suite == 'editor'
         run: |
           python3 -ISB experiments/editor/check.py
           python3 -ISB experiments/editor/report.py --check
-          bin/entalith-lsp prepare --prepared "$RUNNER_TEMP/frontend"
           python3 -ISB tests/test_lsp.py --prepared "$RUNNER_TEMP/frontend"
           python3 -ISB experiments/editor/latency.py "$RUNNER_TEMP/latency.json" \
             --prepared "$RUNNER_TEMP/frontend" --starts 1 --repetitions 3

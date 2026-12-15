@@ -38,9 +38,24 @@ async function perform(input) {
       if (!ok) throw new Error('edit failed')
       return doc.version
     }
-    case 'undo':
-      await command('undo')
-      return doc.version
+    case 'undo': {
+      if (vs.window.activeTextEditor?.document !== doc) throw new Error('wrong undo target')
+      const before = doc.version
+      let revision
+      const listener = vs.workspace.onDidChangeTextDocument(event => {
+        if (event.document === doc && event.reason === vs.TextDocumentChangeReason.Undo)
+          revision = doc.version
+      })
+      try {
+        await command('undo')
+        for (let i = 0; i < 200 && !revision; ++i) await sleep(10)
+        if (!(revision > before && revision === doc.version))
+          throw new Error(`no matching undo event at v${before} (now v${doc.version}, focused=${vs.window.state.focused})`)
+        return revision
+      } finally {
+        listener.dispose()
+      }
+    }
     case 'text': return doc.getText()
     case 'save': return doc.save()
     case 'close':

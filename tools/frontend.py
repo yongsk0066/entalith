@@ -53,8 +53,11 @@ class Prepared:
         if native:
             sources = sorted(folder.rglob("*.c"))
             toolchain = Path(ws.lean).parent
+            # -leanshared selects leanc's shared mode. The executable itself
+            # must name the Lean runtime to resolve its symbols on ELF.
             call([toolchain / "leanc", "-O0", "-leanshared", "-Xlinker", "-rpath", "-Xlinker",
-                  toolchain.parent / "lib/lean", "-o", "analyzer", *sources], folder, ws.env)
+                  toolchain.parent / "lib/lean", "-o", "analyzer", *sources, "-lleanshared"],
+                 folder, ws.env)
             for generated in sources:
                 generated.unlink()
         for entry in modules:

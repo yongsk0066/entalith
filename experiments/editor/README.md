@@ -15,9 +15,11 @@ bin/entalith-lsp prepare --prepared "$work/frontend"
 python3 -ISB tests/test_lsp.py --prepared "$work/frontend"
 ```
 
-The [stdio tests](../../tests/test_lsp.py) start the public server from an unrelated directory with the prepared installation. They check initialization, framing, full replacements, unsaved edits, external input changes, cancellation, replay and shutdown. They also exercise the navigation adapter at every indexed token in the contract matrix and the earlier plans. With Node.js available, a separate test uses the unregistered record programs through the production server. This test is skipped without Node.js. To include approved Qristal sources, use a new prepared directory and pass [the same `--imports`](../../docs/AUDIT.md#optional-reviewed-imports) to both preparation and the test.
+The [stdio tests](../../tests/test_lsp.py) start the public server from an unrelated directory with the prepared installation. They check initialization, framing, full replacements, unsaved edits, external input changes, cancellation, replay and shutdown. They also exercise the navigation adapter at every indexed token in the contract matrix and the earlier plans. With the default native installation, the tests compare the linked analyzer with `lean --run` on the same installed [service](../../language/Service.lean). An installation prepared with `--interpreted` skips that comparison.
 
-Run [fresh, server-free CLI references](reference.py) once. For Neovim put `nvim` on the search path. For VS Code supply a local desktop with the `code` launcher, Node.js and npm. The test opens an isolated development window. Run either client or both.
+With Node.js available, a separate test uses the unregistered record programs through the production server. This test is skipped without Node.js. To include approved Qristal sources, use a new prepared directory and pass [the same `--imports`](../../docs/AUDIT.md#optional-reviewed-imports) to both preparation and the test.
+
+Run [fresh, server-free CLI references](reference.py) once. For Neovim put `nvim` on the search path. For VS Code supply a local desktop with the `code` launcher, Node.js and npm. The test opens an isolated development window. Keep it focused or run on a dedicated display. A background window can ignore Undo. Run either client or both.
 
 ```sh
 python3 experiments/editor/reference.py "$work/cli.json"
@@ -37,13 +39,15 @@ python3 experiments/editor/measure.py "$work/series" --pairs 5 \
 
 [The runner](measure.py) starts the two clients concurrently in each pair and waits for both before starting the next pair. It checks the fixed fields for agreement and writes `results.json` in the series directory. Keep raw logs, profiles, packets and reference files local.
 
-[Recompute both published tables](report.py) with `python3 -ISB experiments/editor/report.py --check`. To print tables from your own recordings, also run [the stdio measurement](#warm-server-timings), then use `python3 -ISB experiments/editor/report.py --series "$work/series/results.json" --warm "$work/warm.json"`. Both samples must use the same review.
+[Recompute both published tables](report.py) with `python3 -ISB experiments/editor/report.py --check`. To print tables from your own recordings, also run [the stdio measurement](#warm-server-timings), then use `python3 -ISB experiments/editor/report.py --series "$work/series/results.json" --warm "$work/warm.json"`. Both samples must use the same review. For publication, `--check` also compares their review identifier with the current [lock](../../review/inputs.toml). The [contract suite](../../tests/test_language.py) rebuilds the reader packet and checks its digest against the client recording.
 
 The [CI editor job](../../.github/workflows/verification.yml) runs the model, stdio and real Neovim checks on Ubuntu. It installs the VS Code dependencies and checks the JavaScript syntax. The VS Code host run is separate.
 
 ## How the clients are tested
 
 [Neovim](neovim.lua) runs headlessly. The [VS Code test](vscode.cjs) runs inside an Extension Development Host. [Each client](client.py) uses a copy of its source adapter and disposable files. The tests drive buffers and use actual editor APIs for diagnostics, hover, definitions, symbols and completion. They invoke the same review function as the user commands with explicit selections, bypassing the interactive prompts. The only internal VS Code command is `_workbench.captureSyntaxTokens` for the standalone grammar test. This test hook can change across editor releases.
+
+After editing a document with an approval still pending, both clients check the changed text and diagnostic. Undo must advance the revision and restore the exact original text. The VS Code host also requires an Undo event on the target document. A missing event stops the trial before the delayed result can count toward the measurements.
 
 The launcher in the test copy selects a [controlled runner](held.py) over the production session, analyzer and CLI runner. The test can stop a worker or hold a real completed verification until after invalidation. None of these controls is installed in [the public entry point](../../bin/entalith-lsp). A workspace Lake file would leave a marker if evaluated. The test requires that the marker stay absent. Only the disposable VS Code test profile turns workspace trust prompts off for these fixtures.
 
@@ -89,21 +93,23 @@ Use [the paired procedure](#repeat-the-checks) with a prepared native analyzer. 
 
 Each duration includes the controller polling interval. The times labeled `late_*` also include deliberate delays and are useful only for checking that the scenarios completed. The [audit baseline](../authoring/README.md#audit-cost-and-limits) covers a different workload. Keep the application windows, host scheduling, analysis process and command-line replay costs separate when comparing results.
 
-**Measured** on Apple M2 Max, macOS 27.3, Python 3.15.3 and Lean 4.36.0 under the [current review](../../docs/VALIDATION.md#repeat-the-checks). The [recording](results.json) covers five successive pairs, ten editor sessions in all. Each pair ran concurrently with other work on the machine. The table reports the median and observed range for five sessions of each client.
+**Measured** on Ubuntu 24.04 arm64 with Python 3.12.15 and Lean 4.36.0 under the [current review](../../docs/VALIDATION.md#repeat-the-checks). Both clients shared a network-isolated container on an Apple M2 Max host. VS Code ran on a dedicated Xvfb display with GPU acceleration disabled. The [recording](results.json) covers five successive pairs, ten editor sessions in all. Each pair ran concurrently with other work on the machine. The table reports the median and observed range for five sessions of each client.
 
 | Interval | Neovim 0.13.0 (ms) | VS Code 1.150.0 (ms) |
 | --- | ---: | ---: |
-| First reader diagnostic | 2,072.3 (1,059.5–2,512.0) | 1,471.1 (1,177.2–1,718.8) |
-| Repair to clear diagnostics and fresh hover | 90.4 (71.9–151.3) | 83.8 (73.6–141.7) |
-| Symbols and hover during verification | 89.6 (73.1–186.1) | 60.7 (46.2–68.5) |
-| Image change to fresh hover | 25.6 (22.8–29.5) | 27.6 (23.7–31.8) |
-| Verify repaired reader | 19,288.3 (17,114.7–21,926.9) | 19,391.9 (17,016.8–21,545.0) |
-| Verify repaired checksum witness | 18,642.4 (14,141.9–22,960.7) | 18,311.9 (14,278.2–22,855.1) |
-| Reject changed return | 17,629.8 (16,955.0–26,648.4) | 17,422.8 (16,156.2–26,571.2) |
-| Audit trace against a local image | 16,073.6 (14,154.9–19,437.4) | 15,875.6 (14,167.0–19,645.1) |
-| Cancel and finish worker cleanup | 49.5 (47.5–76.4) | 49.1 (44.8–51.2) |
+| First reader diagnostic | 450.8 (428.6–543.7) | 628.9 (526.5–715.1) |
+| Repair to clear diagnostics and fresh hover | 62.2 (61.3–64.1) | 61.6 (61.1–63.2) |
+| Symbols and hover during verification | 41.3 (40.9–41.4) | 41.1 (40.8–141.5) |
+| Image change to fresh hover | 20.6 (20.4–21.7) | 20.5 (20.4–22.1) |
+| Verify repaired reader | 7,040.6 (6,569.0–11,883.6) | 7,028.8 (6,466.9–12,942.4) |
+| Verify repaired checksum witness | 7,067.1 (6,614.1–11,566.4) | 7,362.7 (6,655.8–11,489.5) |
+| Reject changed return | 7,066.1 (6,956.4–10,117.3) | 6,903.5 (6,716.5–10,727.9) |
+| Audit trace against a local image | 6,886.8 (6,635.1–8,312.4) | 7,316.9 (6,821.9–8,896.1) |
+| Cancel and finish worker cleanup | 41.6 (40.8–44.0) | 41.0 (40.8–41.9) |
 
-All 160 reports matched their CLI references, including 20 audits after server shutdown. All ten fresh verifications after the delayed responses succeeded. None of the 40 delayed approvals produced a current result or an output packet.
+All 160 reports matched their CLI references, including 20 audits after server shutdown. Independently collected references from macOS and Ubuntu agreed on all 15 reports, including the packet digests. All ten fresh verifications after the delayed responses succeeded. None of the 40 delayed approvals produced a current result or an output packet.
+
+A preliminary run on macOS stopped when the background VS Code window failed to restore the edited document. We added the Undo event check and restarted the entire series on the dedicated display. The table contains only the five consecutive pairs from that run.
 
 Both clients returned symbols and a hover before the ongoing verification finished in every trial. The image change interval ends when a new hover request rechecks the file and returns. Background polling can take longer. The observations come from one machine under variable load. They cannot establish relative editor speed, user effort or a latency guarantee.
 
@@ -115,17 +121,17 @@ Use the prepared native environment and the public server. [The measurement clie
 python3 -ISB experiments/editor/latency.py "$work/warm.json" --prepared "$work/frontend"
 ```
 
-**Measured** on Apple M2 Max, macOS 27.3, Python 3.15.3 and Lean 4.36.0 under the [current review](../../docs/VALIDATION.md#repeat-the-checks). Other proof and editor checks ran concurrently. Each row has 500 observations, including serialization, stdio, server work and response decoding. The percentiles use the nearest rank across the five runs. No samples timed out.
+**Measured** on Apple M2 Max, macOS 27.3, Python 3.15.3 and Lean 4.36.0 under the [current review](../../docs/VALIDATION.md#repeat-the-checks). Other work ran on the machine during the measurement. Each row has 500 observations, including serialization, stdio, server work and response decoding. The percentiles use the nearest rank across the five runs. No samples timed out.
 
 | Source bytes | Operation | Median (ms) | p95 (ms) | Maximum (ms) |
 | ---: | --- | ---: | ---: | ---: |
-| 324 | Edit paused reader and request symbols | 2.888 | 17.583 | 79.452 |
-| 816 | Edit recovery and request symbols | 4.978 | 13.906 | 61.118 |
-| 816 | Symbols only | 0.591 | 3.460 | 70.641 |
-| 816 | Hover | 0.440 | 2.979 | 20.559 |
-| 816 | Definition | 0.366 | 2.715 | 16.494 |
-| 816 | Completion | 0.375 | 2.524 | 25.334 |
-| 16,384 | Edit padded recovery and request symbols | 7.152 | 19.266 | 118.608 |
-| 16,385 | Reject oversized document and return no symbols | 1.166 | 4.348 | 43.455 |
+| 324 | Edit paused reader and request symbols | 1.123 | 1.538 | 3.295 |
+| 816 | Edit recovery and request symbols | 1.852 | 2.383 | 4.692 |
+| 816 | Symbols only | 0.161 | 0.276 | 0.574 |
+| 816 | Hover | 0.109 | 0.214 | 0.459 |
+| 816 | Definition | 0.095 | 0.180 | 0.438 |
+| 816 | Completion | 0.096 | 0.169 | 0.738 |
+| 16,384 | Edit padded recovery and request symbols | 3.770 | 5.599 | 9.244 |
+| 16,385 | Reject oversized document and return no symbols | 0.530 | 1.168 | 2.388 |
 
 The two large documents use whitespace padding to vary bytes without adding declarations. They cannot bound the cost of a dense document. These times omit preparation, startup, editor scheduling, rendering and kernel verification. They do not measure user effort.

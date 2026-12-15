@@ -596,6 +596,12 @@ class LanguageTests(unittest.TestCase):
     def test_published_bundle(self):
         # Timing varies. Its review, bundle identity and aggregation must
         # agree across a clean build, the batch and the publication.
+        editor = ROOT / "experiments/editor/results.json"
+        session = json.loads(editor.read_bytes())["per_session"]
+        reader = pack(self.rows["covered"].submission, self.reports["covered"])
+        self.assertEqual(session["review"], self.review.identity)
+        self.assertEqual(session["reader_bundle"], digest(reader))
+
         path = ROOT / "experiments/authoring"
         sample = json.loads((path / "timing.json").read_bytes())
         item = self.rows["recovery"].submission

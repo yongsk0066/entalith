@@ -20,6 +20,7 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT), str(ROOT / "experiments/wasm"),
                 str(ROOT / "tests")]
 from contract_cases import cases, image_bytes
 from frontend import Analyzer, Prepared, prepare
+from goals import canonical
 from images import neighbor
 from lsp_client import Wire, launcher
 from replay import Review, ReviewError, digest, installation
@@ -240,6 +241,37 @@ class Navigation(unittest.TestCase):
             self.assertIn("ASSEMBLED  plan  independent", plan)
             self.assertIn("No proof has been checked", plan)
             self.assertEqual(list(work.iterdir()), [])
+
+    def test_native_matches_interpreter(self):
+        review = Review.load()
+        prepared = Prepared.load(review, PREPARED, installation(None, review))
+        if not prepared.native:
+            self.skipTest("requires a native installation")
+        # Hold the installed sources, catalogue and imported modules fixed.
+        # Run Service.lean through lean --run as well as the linked binary.
+        native = Analyzer(prepared)
+        interpreted = Analyzer(replace(prepared, native=False))
+        requests = []
+        for case in cases(review, IMPORTS is not None, image_bytes(review), neighbor()):
+            item = case.submission
+            requests.append((case.name, item.source, None))
+            requests.append((case.name, item.source, item.request(review)))
+        for path in sorted((ROOT / "examples").glob("*.ent")):
+            requests.append((path.name, path.read_text(), None))
+
+        async def compare():
+            try:
+                for name, text, selected in requests:
+                    actual = await native.query(text, selected)
+                    reference = await interpreted.query(text, selected)
+                    self.assertEqual(canonical(actual), canonical(reference),
+                                     (name, "independent" if selected else "preview"))
+                    self.assertIs(actual["approved"], False)
+            finally:
+                await asyncio.gather(native.close(), interpreted.close())
+
+        asyncio.run(compare())
+        print(f"Native and interpreted analysis agree on {len(requests)} requests", flush=True)
 
     def test_preview_at_every_indexed_token(self):
         review = Review.load()

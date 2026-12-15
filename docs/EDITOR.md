@@ -15,7 +15,9 @@ cp contracts/paused.ent "$work/reader.ent"
 printf '%s\n' "$work/reader.ent" "$work/reader.vproof"
 ```
 
-The first command builds the fixed analysis environment under `~/.cache/entalith/<review-sha256>`. It stages the complete installation in a temporary directory on the same volume. Run it once per review. It refuses to overwrite an existing directory, including one left by an interrupted older installer. To recover, use `bin/entalith-lsp prepare --prepared "$work/frontend"` with a new absolute directory and select it in the client. Use `--interpreted` during preparation if native linking is unavailable. Both modes require Lean. A damaged or outdated installation needs a new preparation and a client restart.
+The first command builds the fixed analysis environment under `~/.cache/entalith/<review-sha256>`. By default, it links the analyzer directly to the shared runtime in the pinned Lean installation. Keep that installation in place. The command stages the complete analyzer in a temporary directory on the same volume. Run it once per review.
+
+Preparation refuses to overwrite an existing directory, including one left by an interrupted older installer. To recover, use `bin/entalith-lsp prepare --prepared "$work/frontend"` with a new absolute directory and select it in the client. Use `--interpreted` during preparation if native linking is unavailable. Both modes require Lean. A damaged or outdated installation needs a new preparation and a client restart.
 
 By default 13 registered challenges and both data-driven profiles are available. To include all 16, first [install the reviewed upstream sources](AUDIT.md#optional-reviewed-imports). Use `bin/entalith-lsp prepare --imports "$imports" --prepared "$work/full"` and set **both** the imports and prepared paths in the client. Use the same installed Lean prefix for preparation and serving.
 

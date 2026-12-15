@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -85,6 +86,9 @@ def main():
             and data["per_session"]["review"] == samples["review"], "invalid or different reviews")
     tables = [clients(data), warm(samples)]
     if args.check:
+        lock = HERE.parents[1] / "review/inputs.toml"
+        require(samples["review"] == hashlib.sha256(lock.read_bytes()).hexdigest(),
+                "published measurements belong to a different review")
         page = (HERE / "README.md").read_text(encoding="utf-8")
         require(data["pairs"] == 5 and len(samples["samples"]) == 5, "different study size")
         for run in samples["samples"]:

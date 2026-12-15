@@ -238,11 +238,12 @@ class Study:
                 require(self.q("close"), "tab close failed")
                 self.q("open", name="covered")
             else:
-                self.q("change", text=source("stale"))
+                edited = self.q("change", text=source("stale"))
                 self.diagnostic("undo_edit", "Reader.RightLater", "analysis", 11, 54)
-                self.q("undo")
-                require(self.q("text") == source("covered"), "undo failed")
-                self.q("save")
+                require(self.q("text") == source("stale"), "edit did not reach the document")
+                restored = self.q("undo")
+                require(restored > edited and self.q("text") == source("covered"), "undo failed")
+                require(self.q("save"), "save after undo failed")
             # Release the genuine acceptance after the old ticket has been retired.
             wait_for(lambda number=request: self.q("job", id=number), 20, f"no invalidation for {case}")
             hold.unlink()
