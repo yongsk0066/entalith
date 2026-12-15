@@ -21,13 +21,7 @@ def replace_call(src, row, node, rule, args):
     edits = [src.token(tokens[5 + 2*i], arg)
              for i, arg in enumerate(args[:len(old)]) if arg != old[i]]
     if len(old) < len(args):
-        if old:
-            last = tokens[-3]
-            suffix = ", " + ", ".join(args[len(old):])
-        else:
-            last = tokens[3]
-            suffix = call("", args)
-        edits.append(Edit(src.offset(last["span"]) + len(last["text"]), "", suffix))
+        edits.append(src.append_arguments(row, args[len(old):]))
     return edits
 
 

@@ -5,7 +5,7 @@
 2026-12-15 · [Validation](docs/VALIDATION.md) · [Upgrade from 0.3](docs/AUDIT.md#upgrade-from-03)
 
 - [Preview a proof repair](docs/REPAIR.md) in VS Code, Neovim or `bin/entalith-repair`. Compare coverage and direct exclusion under the same reader goal. Inspect the declaration, its use and any retired steps.
-- Request [affine certificate candidates](docs/REPAIR.md#fix-a-certificate) explicitly. Keep valid digits and withhold invalid or incomplete edits. Confirmed changes update a buffer or a new source copy. Verification and packet creation stay separate.
+- Request [affine certificate candidates](docs/REPAIR.md#fix-a-certificate) explicitly. Retain valid digits, extend a correct proof prefix and inspect conflicting inputs when [a missing bit changes the answer](experiments/repair/README.md#a-missing-byte-in-two-formats). Confirmed changes update a buffer or a new source copy. Verification and packet creation stay separate.
 - Added [matched repairs and stale delivery checks](experiments/repair/README.md), a replayable edit model and a finite comparison with independent enumeration. The source grammars, goal formats, policy and proof rules are unchanged. Prepare a new analyzer and issue fresh bundles for this review.
 
 ## 0.3.0

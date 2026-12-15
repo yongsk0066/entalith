@@ -4,7 +4,7 @@ Run from the Entalith root. The [measurement record](../docs/MEASUREMENTS.md) gi
 
 ## Compare repairs
 
-[Run nine matched tasks](repair/README.md). Check an advisory repair against the saved proof, compare optional generation with a finite oracle, then test two examples where changing the claim would hide the problem.
+[Run nine matched tasks](repair/README.md). Check an advisory repair against the saved proof, compare optional generation with a finite oracle, then test two examples where changing the claim would hide the problem. [Recover three low bits](repair/README.md#a-missing-byte-in-two-formats) from a missing byte and test how losing a parity bit changes the answer.
 
 ## Try the editor workflow
 

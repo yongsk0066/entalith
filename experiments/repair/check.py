@@ -1,6 +1,7 @@
 """Replay the edit model and compare concrete Python and Lean results."""
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import sys
@@ -24,7 +25,7 @@ def cases():
                     yield text, (first, Edit(offset, second.old, second.new))
 
 
-def main():
+def execute(driver, proposals=None):
     with tempfile.TemporaryDirectory(prefix="repair-model-") as tmp:
         env = dict(os.environ, LEAN_PATH=tmp)
         dest = Path(tmp) / "experiments/repair/Repair.olean"
@@ -33,7 +34,26 @@ def main():
         call([*lean, "-o", dest, "experiments/repair/Repair.lean"], ROOT, env)
         call(["leanchecker", "--verbose", "--fresh", "experiments.repair.Repair"],
              ROOT, env, timeout=480)
-        output = call([*lean, "--run", "experiments/repair/Compare.lean"], ROOT, env)
+        args = []
+        if proposals is not None:
+            sample = Path(tmp) / "edits.json"
+            sample.write_text(json.dumps(proposals))
+            args.append(sample)
+        return call([*lean, "--run", f"experiments/repair/{driver}.lean", *args], ROOT, env)
+
+
+def compare_proposals(cases):
+    examples = [dict(before=before, after=p.text,
+                     edits=[vars(e) for e in sorted(p.draft.edits, key=lambda e: e.start)])
+                for before, p in cases]
+    result = execute("Examples", examples).decode().strip()
+    if result != f"Lean matched {len(examples)} concrete proposals and rejected both context changes":
+        raise AssertionError(result)
+    print(result)
+
+
+def main():
+    output = execute("Compare")
     lines = iter(output.decode().splitlines())
     for name in ("preserves", "stale", "retired", "original"):
         axioms = ("depends on axioms: [propext, Quot.sound]" if name in ("preserves", "original")

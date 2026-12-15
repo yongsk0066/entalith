@@ -67,7 +67,13 @@ async def preview(analyzer, runner, data, *, generate: bool) -> Preview:
 
     src = await inspect(text)
     view = src.data
-    notes = [issue["reason"] for issue in view["issues"]]
+    notes = []
+    for issue in view["issues"]:
+        span = issue["span"]
+        reason = f"{span['line']}:{span['column']}  {issue['reason']}"
+        notes.append(reason)
+        if hint := issue.get("hint"):
+            notes.append(hint[0].upper() + hint[1:])
     drafts, offered = [], []
     image = review.challenges.get(goal.target, {}).get("image")
     if view["grammar"] != "contract":
@@ -76,6 +82,9 @@ async def preview(analyzer, runner, data, *, generate: bool) -> Preview:
         notes.append("Run verify to check the trace. A different return requires a separate claim.")
     elif view["state"] == "incomplete":
         notes.append("Complete the declaration and match the independent goal before requesting edits.")
+        for ref in view["index"]["references"]:
+            if ref["role"] == "certificate" and not ref["definition"]:
+                notes.append(f"Restore the referenced certificate {ref['name']} before generating its digits.")
     elif image and files.artifact is None:
         notes.append("Supply the reviewed program image to compare a proof edit.")
     elif goal.expected is None:
@@ -93,11 +102,16 @@ async def preview(analyzer, runner, data, *, generate: bool) -> Preview:
             changed = apply(text, draft.edits)
             after = await inspect(changed)
             if (after.data["state"] != "assembled" or after.data["grammar"] != "contract"
-                    or after.data["profile"] != view["profile"] or src.fixed() != after.fixed()):
+                    or after.data["profile"] != view["profile"]):
                 why = [i["reason"] for i in after.data["issues"]]
                 raise ValueError(why[0] if why else "unrelated records would change")
-            if goal.expected is not None and not affine.complete(after, goal.description):
-                raise ValueError("missing or invalid certificate evidence")
+            if goal.expected is not None:
+                if not affine.preserves(src, after):
+                    raise ValueError("unrelated records would change")
+                if not affine.complete(after, goal.description):
+                    raise ValueError("missing or invalid certificate evidence")
+            elif src.fixed() != after.fixed():
+                raise ValueError("unrelated records would change")
             if image:
                 # Only the ordinary checker can compare a registered image with its Lean constant.
                 check = replace(data, selection=replace(selection, command="check"),
@@ -113,7 +127,7 @@ async def preview(analyzer, runner, data, *, generate: bool) -> Preview:
     if not offered:
         if not notes:
             notes.append("No repair identified. Verify to check the actual proof.")
-        elif view["state"] == "blocked":
+        elif goal.expected is None and view["state"] == "blocked":
             notes.append("No complete edit can be offered for this gap. Supply the missing evidence.")
     if not runner.matches(data, text):
         raise ReviewError("saved inputs changed during preview")

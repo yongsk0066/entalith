@@ -141,7 +141,9 @@ local function compare(buf, result)
   local r = result.report
   local lines = {'Advisory only. Press q to close or a route number to review and apply.',
                  tostring(r.goal ~= vim.NIL and r.goal or 'Incomplete goal'), r.goal_sha256}
-  vim.list_extend(lines, r.notes)
+  for _, note in ipairs(r.notes) do
+    vim.list_extend(lines, vim.split(note, '\n', {plain = true}))
+  end
   for i, p in ipairs(r.proposals) do
     table.insert(lines, '')
     table.insert(lines, ('[%d] %s'):format(i, p.route))

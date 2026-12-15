@@ -79,9 +79,18 @@ class Source:
         end = "\r\n" if old.endswith("\r\n") else "\n"
         return Edit(self.offsets[index], "", "".join(indent + s + end for s in declarations))
 
-    def fixed(self) -> list[str]:
-        """Everything outside the editable class of records, in original byte order."""
-        editable = set()
+    def append_arguments(self, row: dict, names: list[str]) -> Edit:
+        """Insert after the final argument, or after the rule name in a bare application."""
+        tokens = row["tokens"]
+        has_args = tokens[-2]["text"] == ")"
+        last = tokens[-3] if has_args else tokens[3]
+        text = ", ".join(names)
+        insertion = ", " + text if has_args else "(" + text + ")"
+        return Edit(self.offset(last["span"]) + len(last["text"]), "", insertion)
+
+    def fixed(self, *, omit_steps=()) -> list[str]:
+        """Ordered context outside the evidence records and separately checked proof steps."""
+        editable = {r["span"]["line"] for r in omit_steps if r["proof"]}
         certificate = False
         for row in self.rows:
             keyword = row["tokens"][0]["text"]

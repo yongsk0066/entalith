@@ -58,7 +58,7 @@ Analysis follows unsaved text. Save before running a review. The clients ask for
 | Entalith: Cancel Review | `:EntalithCancel` | Withdraw the pending request for this document |
 
 1. Verify the copy with `reader17`. Leave the image and output fields empty. The command reports `OPEN`. The diagnostic locates the missing argument at line 11, column 52. Hovering now distinguishes five kernel-checked steps from the blocked join.
-2. Run the repair command with the same `reader17`. Leave the program field empty. Choose **Reviewed rules only**. Compare [coverage and exclusion](REPAIR.md#see-both-routes). VS Code shows both changes in **Entalith Repairs** and asks you to select and confirm a diff. In Neovim scroll the preview, press the route number to confirm, or press `q` to close. Select `join`. The new claim and its use arrive together. They still need proof checking.
+2. Run the repair command with the same `reader17`. Leave the program field empty. Choose **Reviewed rules only**. Compare [coverage and exclusion](REPAIR.md#see-both-routes). VS Code shows both changes in **Entalith Repairs**. Scroll the output, click the desired entry in the picker and confirm the diff. Keep the original file tab active. In Neovim scroll the preview, press the route number to confirm, or press `q` to close. Select `join`. The new claim and its use arrive together. They still need proof checking.
 3. Save and verify under `reader17`. Use the new bundle path printed during setup. Check for `ACCEPTED`. Close the editor and run the command below in the original shell. An independent reviewer can do this with a separate installation and their own choice of source and goal.
 
 ```sh

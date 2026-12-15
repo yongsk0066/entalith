@@ -140,8 +140,21 @@ async function repairPrompt(editor, selection, output) {
   }
   const item = await vscode.window.showQuickPick(
     r.proposals.map(p => ({ label: p.route, description: p.detail.split('\n')[0], proposal: p })),
-    { title: 'Compare the full changes in Entalith Repairs', placeHolder: 'Choose a change to inspect' })
+    { title: 'Compare the full changes in Entalith Repairs', placeHolder: 'Choose a change to inspect',
+      ignoreFocusOut: true })
   if (!item) return
+  // Reading the diff can move focus to Output without changing the active file tab.
+  // Never reopen, redirect to or change the selection of a different document.
+  const doc = editor.document
+  if (vscode.window.activeTextEditor?.document.uri.scheme === 'output' &&
+      vscode.window.tabGroups.activeTabGroup.activeTab?.input?.uri?.toString() === reply.uri &&
+      vscode.window.visibleTextEditors.includes(editor) && offers.get(doc)?.reply === reply &&
+      !doc.isDirty && doc.version === reply.version) {
+    await vscode.window.showTextDocument(doc, { viewColumn: editor.viewColumn, preserveFocus: false })
+  }
+  if (vscode.window.activeTextEditor !== editor || offers.get(doc)?.reply !== reply ||
+      doc.isDirty || doc.version !== reply.version)
+    throw new Error('Repair expired. Request a fresh preview.')
   const p = item.proposal
   const confirm = await vscode.window.showWarningMessage('Apply ' + p.route + ' to the current buffer?',
     { modal: true, detail: [r.goal, r.goal_sha256, p.detail, p.diff].join('\n') }, 'Apply to buffer')

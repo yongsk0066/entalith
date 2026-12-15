@@ -6,6 +6,7 @@ import asyncio
 import json
 import os
 from pathlib import Path
+import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,11 +43,16 @@ async def inspect(prepared, runner, data, generate):
 def run(args):
     if (args.choose is None) != (args.out is None):
         raise ValueError("--choose and --out must be supplied together")
+    if args.choose is not None and not re.fullmatch("[a-f0-9]{64}", args.choose):
+        raise ValueError("--choose requires the full 64-character proposal ID from a matching preview")
     if args.out and args.out.suffix != ".ent":
         raise ValueError("select a new .ent file")
     review = Review.load()
     prefix = installation(args.lean_prefix, review)
-    prepared = Prepared.load(review, args.prepared or default_dir(review), prefix)
+    prepared = Prepared.find(review, args.prepared or default_dir(review), prefix)
+    if prepared is None:
+        raise ValueError("No matching analyzer. Run bin/entalith-lsp prepare once for the default path, "
+                         "or use --prepared DIR for both preparation and repair.")
     if prepared.modules != catalogue(review, args.imports is not None):
         raise ReviewError("use the same --imports selection as during preparation")
     runner = Runner(review, prefix, args.imports)
@@ -90,11 +96,13 @@ def main():
         for note in result["notes"]:
             print(note)
         for option in result["proposals"]:
+            if "selected" in result and option["id"] != result["selected"]:
+                continue
             print(f"\n{option['route']} · {option['id']}")
             print(option["detail"])
             print(option["diff"])
-        if "selected" in result:
-            print(f"Wrote {args.out}. Verify the edited file with the same --expect.")
+            if "selected" in result:
+                print(f"Wrote {option['route']} to {args.out}. Verify the edited file with the same --expect.")
     return code
 
 

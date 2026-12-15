@@ -2,7 +2,7 @@
 
 A reader needs a proof for a second region. A checksum witness has the right width but fails an equation. In both cases an editor can offer a change. What should it do if the program itself now returns a different byte?
 
-[Try the repairs](../../docs/REPAIR.md) or read the [task protocol](PROTOCOL.md). We fixed the inputs, reference edits, stop conditions and measure in [the protocol commit](https://github.com/yongsk0066/entalith/commit/deee88d) before implementing the service. [Task construction](tasks.py) is separate from the planner. All arms use the same release and strict constructive policy.
+[Try the repairs](../../docs/REPAIR.md) or read the [task protocol](PROTOCOL.md). We fixed the inputs, reference edits, stop conditions and measure in [the protocol commit](https://github.com/yongsk0066/entalith/commit/deee88d38de04ae2d4f834d165de5131d6a6ab09) before implementing the service. [Task construction](tasks.py) is separate from the planner. All arms use the same release and strict constructive policy.
 
 ## Matched tasks
 
@@ -34,6 +34,27 @@ Two tasks deliberately stop in every arm.
 1. The [telemetry model](../../goals/telemetry.json) forces 1. The source and goal now ask for 0. The original second certificate still reports 1. The reader rejects that mismatch. Direct enumeration independently shows that every feasible observation is 1. No proof can recover 0 under these equations.
 2. In [the boundary program](../../contracts/neighbor.ent#L6) a data byte changes from 42 to 43. With the new digest, the original return requirement fails at the first call. Change the expected result in separate source and goal files and the new claim verifies and audits. Reusing its packet under the original return requirement is rejected. The [record](results.json) retains both goal digests.
 
+## A missing byte in two formats
+
+The [input](stripe.ent) describes a byte that is missing from an XOR stripe. Only three low bits matter to the reader. Two record formats are possible. The input vector lists eight bits of the missing byte `x` followed by three helper bits. Each field is written least significant bit first.
+
+| Format | Helper | Captured low parity | Decoded field |
+| --- | ---: | ---: | --- |
+| Normal | 3 | 6 | `x & 7` |
+| Inverted | 7 | 5 | `(~x) & 7` |
+
+A compatible byte satisfies `(x ^ helper) & mask == parity & mask`. With mask 7 in both formats, 32 bytes per format are possible. All yield the field value 5. The first certificate contains a wrong witness and a wrong combination. The second is absent. This is an additional transfer case outside the nine matched tasks.
+
+[Run the CLI test](stripe.py) with the prepared directory from [the setup](#repeat-the-checks). The script constructs the independent goal from the captures and compares the model with byte arithmetic by enumeration. It observes the original rejection at [line 38](stripe.ent#L38), selects the complete edit, verifies the saved file and audits the three-step proof using a copy of the review lock and its 90 local inputs. The copy contains no editor, repair code or producer.
+
+```sh
+python3 -ISB experiments/repair/stripe.py "$work/stripe" --prepared "$work/frontend"
+bin/entalith audit "$work/stripe/flags.vproof" --expect "$work/stripe/flags.json" \
+  --source "$work/stripe/fixed.ent"
+```
+
+Drop bit 2 of the inverted parity by changing its mask to 3. Now 64 bytes fit that format, and field values 1 and 5 are both possible. The script checks a feasible counterexample, no proposal and a refused audit under the weaker goal. In the source bit order, decimal 1 is `100`. The kernel proof concerns the supplied equations. The comparison with byte arithmetic covers these captures only. No disk controller or format detector was verified.
+
 ## Independent finite controls
 
 [The repair tests](../../tests/test_repair.py) start with branch declarations and an empty certificate family. They compare optional generation to an [enumerator](../../tests/observation_oracle.py) using printed bits. The producer has no access to the enumeration. Every offered result goes through the contract verifier.
@@ -46,11 +67,15 @@ Two tasks deliberately stop in every arm.
 
 No false goal got a proposal in these 288 cases. The last family is constructed to have a fixed public answer. It tests varied dimensions. It cannot estimate the frequency of a successful repair in practice. Separate tests inject seven incorrect or malformed producer replies, preserve noncanonical valid evidence and exercise a contradiction, repeated arguments, a changed program image and an oversized edit.
 
+A second [test](../../tests/test_repair.py) varies two equations, their right sides, a linear projection and a required bit on three inputs. Of 4,096 combinations, 720 have no feasible input and 757 force the requested bit. In all 2,619 others, enumeration confirmed that the proposed counterexample satisfies both equations and produces the other bit. The repair service checks this property again before showing any such input. Two separate boundary cases verify generated proofs with 32 input bits, one at 16 rows per map and one at eight branches.
+
 ## What is proved
 
 [The model](Repair.lean) separates protected and evidence bytes. Each edit skips a gap, consumes an exact expected sequence of evidence bytes and inserts evidence bytes. For every successful finite script `preserves` proves equality of the ordered protected sequences. `stale` rejects changed input or context. `retired` excludes an old offer after the serial advances and remains monotone. `original` transfers a **freshly proved** predicate on the edited protected sequence, goal and policy back to the captured ones. It cannot establish that predicate on its own.
 
 [Replay](check.py) uses Lean 4.36.0 and `leanchecker --fresh`. `preserves` and `original` depend on `propext` and `Quot.sound`. The other two theorems use no axioms. [The comparison](Compare.lean) uses eight short files and one or two changes with varied gaps and old bytes. The [Python editor](../../repair/surface.py) and Lean model agreed on 4,608 scripts, including 212 changes and 4,396 refusals. The comparison omits coincident start positions and counts an unchanged output as a refusal. Python checks coincident starts and size limits separately.
+
+[The concrete comparison](Examples.lean) also reads the actual edit scripts from the [repair suite](../../tests/test_repair.py). It classifies each file from its lines without the Python source index. Proof steps and certificate records are evidence. Declarations of the model, user comments, blank lines and the conclusion are protected. Lean reconstructed all 131 proposed files collected by the suite, including their classification, and refused two deliberate context changes. The count includes repeated proposals. This finite comparison leaves the general correspondence open.
 
 The model assumes correct classification, faithful observations and an advanced serial after invalidation. It does not verify the parser, Python implementation, filesystem or editor. The [client controls](guards.py) delay a real resolved edit past goal replacement and restoration, replacement and restoration of a disposable review lock, or cancellation. A separate test stops the worker before resolution. Both clients refuse all four, accept a fresh selection, undo it in one operation and preserve CRLF without a final newline in another file.
 
@@ -74,4 +99,4 @@ python3 experiments/repair/run.py vscode "$work/code" --prepared "$work/frontend
 python3 -ISB experiments/repair/report.py --clients "$work/nvim/results.json" "$work/code/results.json"
 ```
 
-The [CI repair job](../../.github/workflows/verification.yml) repeats the model, oracle, CLI and real Neovim checks. The stdio checks run in the editor job. VS Code host tests run separately. For development, `--edits-only` omits replay and writes only an intermediate record. Keep work directories, installed modules, editor profiles, packets and raw logs local.
+The [CI repair job](../../.github/workflows/verification.yml) repeats the model, oracle, CLI, [missing-byte test](#a-missing-byte-in-two-formats) and real Neovim checks. The stdio checks run in the editor job. VS Code host tests run separately. For development, `--edits-only` omits replay and writes only an intermediate record. Keep work directories, installed modules, editor profiles, packets and raw logs local.

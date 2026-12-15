@@ -1,6 +1,14 @@
 """Untrusted binary row reduction shared with the whole-file experiment."""
 
 
+class NoCertificate(ValueError):
+    """A candidate counterexample. Consumers must check it independently."""
+
+    def __init__(self, branch: int, output: int, word: str):
+        super().__init__(f"no proposed certificate for branch {branch}, output {output}")
+        self.word = word
+
+
 def solve(branch: dict, answer: str) -> tuple[str | None, list[str]]:
     """Return an assignment and factors, or no assignment and one refutation."""
     # Use the leftmost printed bit as the high bit throughout this producer.
@@ -27,12 +35,18 @@ def solve(branch: dict, answer: str) -> tuple[str | None, list[str]]:
         elif bit:
             return None, [format(equation[2], f"0{width}b")]
 
-    value = 0
-    for pivot in sorted(pivots):
-        mask, bit, _ = pivots[pivot]
-        if (mask & value).bit_count() % 2 != bit:
-            value |= pivot
+    def assignment(free=0):
+        value = free
+        for pivot in sorted(pivots):
+            mask, bit, _ = pivots[pivot]
+            if (mask & value).bit_count() % 2 != bit:
+                value |= pivot
+        return value
 
+    def word(n):
+        return format(n, f"0{branch['inputs']}b")
+
+    value = assignment()
     mix = []
     for i, row in enumerate(branch["observe"]):
         mask = 0
@@ -43,6 +57,11 @@ def solve(branch: dict, answer: str) -> tuple[str | None, list[str]]:
                 bit ^= int(offset)
         residual, result, combination = reduce_row(mask, bit, 0)
         if residual or result != int(answer[i]):
-            raise ValueError(f"no proposed certificate for branch {branch['id']}, output {i}")
+            # An unreduced leading bit is free. If this assignment agrees,
+            # toggle that bit and recompute the dependent pivot bits.
+            other = value
+            if residual and (bit ^ ((mask & value).bit_count() % 2)) == int(answer[i]):
+                other = assignment(1 << (residual.bit_length() - 1))
+            raise NoCertificate(branch["id"], i, word(other))
         mix.append(format(combination, f"0{width}b"))
-    return format(value, f"0{branch['inputs']}b"), mix
+    return word(value), mix

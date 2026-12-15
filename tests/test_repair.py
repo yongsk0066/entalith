@@ -16,9 +16,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT), str(ROOT / "tests")]
 from contract_cases import contract, image_bytes
 from evidence import Submission, run
+from experiments.repair.check import compare_proposals
 from frontend import Analyzer, Prepared
 from goals import Goal
 from observation_oracle import heterogeneous, outcomes, pairs, tiny
+from repair import affine
 from repair.service import preview
 from repair.surface import Edit, apply
 from replay import Review, ReviewError, Workspace, digest, installation
@@ -57,6 +59,12 @@ class Repairs(unittest.TestCase):
         cls.prefix = installation(None, cls.review)
         cls.prepared = Prepared.load(cls.review, PREPARED, cls.prefix)
         cls.runner = Runner(cls.review, cls.prefix, None)
+        cls.offers = []
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls.offers:
+            compare_proposals(cls.offers)
 
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix="repair checks ")
@@ -89,6 +97,7 @@ class Repairs(unittest.TestCase):
                     self.assertFalse(result.describe()["approved"])
                     self.assertFalse(list(self.folder.glob("*.vproof")))
                     self.assertTrue(self.runner.matches(data, text))
+                    self.offers.extend((text, p) for p in result.proposals)
                     return result
                 return await action(offer)
             finally:
@@ -198,6 +207,115 @@ class Repairs(unittest.TestCase):
             return items
         self.replay(self.exercise(check))
 
+    def test_explicit_suffix_and_protected_steps(self):
+        async def check(offer):
+            rec = contract("recovery")
+            head = rec[:rec.index("certificate r")]
+            steps = rec[rec.index("claim a"):rec.index("claim b")]
+            text = head + steps + "-- keep the prefix\ncompose result using agree(left  );\nconclude result;\n"
+            missing = await offer(text, "recovery", generate=True)
+            p, = missing.proposals
+            self.assertIn(steps + "-- keep the prefix\nclaim aligned using factor(evidence);", p.text)
+            self.assertIn("agree(left, aligned  );", p.text)
+            self.assertIn("claim aligned using factor(evidence);", p.draft.detail)
+            self.assertIn("compose result using agree(left, aligned);", p.draft.detail)
+            good = (await offer(p.text, "recovery")).source
+            self.assertTrue(affine.preserves(missing.source, good))
+            for old, new in (("gives 00", "gives 01"), ("keep", "drop"), ("claim a", "claim  a")):
+                edited = (await offer(p.text.replace(old, new, 1), "recovery")).source
+                self.assertFalse(affine.preserves(missing.source, edited))
+            items = [Submission(missing.goal, p.text)]
+            dangling = head + rec[rec.index("claim a"):]
+            not_bound = await offer(dangling, "recovery", generate=True)
+            self.assertFalse(not_bound.proposals)
+            self.assertIn("Restore the referenced certificate r", " ".join(not_bound.notes))
+            gate = contract("gate")
+            for source in (rec, gate):
+                root = source[source.index("compose "):].split("agree(")[0]
+                empty = source[:source.index("certificate ")] + root + "agree;\n" + source.splitlines()[-1]
+                result = await offer(empty, "gate" if source == gate else "recovery", generate=True)
+                fixed, = result.proposals
+                self.assertFalse(fixed.text.endswith("\n"))
+                if source == gate:
+                    self.assertIn("claim empty using contradiction(evidence1);", fixed.text)
+                items.append(Submission(result.goal, fixed.text))
+            prefix = (gate[:gate.index("certificate on")] +
+                      gate[gate.index("certificate absent"):gate.index("claim actual")] +
+                      gate[gate.index("claim empty"):].replace("agree(actual, empty)", "agree(empty)"))
+            wrong = await offer(prefix, "gate", generate=True)
+            self.assertFalse(wrong.proposals)
+            self.assertIn("Match the earlier arguments", " ".join(wrong.notes))
+            return items
+        self.replay(self.exercise(check))
+
+    def test_locations_and_counterexamples(self):
+        from repair.producer import NoCertificate
+
+        async def check(offer):
+            original = contract("family")
+            typo = original.replace("witness 011;", "witness 011; -- note")
+            broken = await offer(typo, "telemetry")
+            self.assertIn("25:16  unexpected character", broken.notes[0])
+            for enabled in (False, True):
+                wrong = await offer(original.replace("gives 11", "gives 01"), "telemetry", generate=enabled)
+                self.assertFalse(wrong.proposals)
+                note = " ".join(wrong.notes)
+                for phrase in ("boardA at 19:41", "1000 projects to 11", "declares gives 01"):
+                    self.assertIn(phrase, note)
+            goal = json.loads((ROOT / "goals/telemetry.json").read_bytes())
+            goal["answer"] = "0"
+            source = unsolved(goal)
+            refused = await offer(source, goal, generate=True)
+            self.assertFalse(refused.proposals)
+            self.assertIn("yields 1. The goal requires 0", " ".join(refused.notes))
+            # Neither an invalid nor a conforming assignment explains a conflicting observation.
+            for word, answer in [("not evidence", "0"), ("0000", "0"), ("1000", "1")]:
+                goal["answer"] = answer
+                with patch("repair.producer.solve", side_effect=NoCertificate(3, 0, word)):
+                    reply = await offer(unsolved(goal), goal, generate=True)
+                self.assertFalse(reply.proposals)
+                self.assertIn("No certificate found", " ".join(reply.notes))
+                self.assertNotIn("Feasible input", " ".join(reply.notes))
+        self.exercise(check)
+
+    def test_counterexample_assignments(self):
+        from observation_oracle import bits, worlds
+        from repair.producer import NoCertificate, solve
+        # All pairs of equations on three bits, all linear projections and requested bits.
+        empty = confirmed = counterexamples = 0
+        for a, b, rhs, row, answer in product(bits(3), bits(3), bits(2), bits(3), bits(1)):
+            branch = dict(id=1, inputs=3, equations=[a, b], rhs=rhs, project=[row], offset="0",
+                          observe=["1"], bias="0")
+            values = {word: value for word, _, value in worlds(branch)}
+            try:
+                word, _ = solve(branch, answer)
+            except NoCertificate as exc:
+                self.assertIn(exc.word, values)
+                self.assertNotEqual(values[exc.word], answer)
+                counterexamples += 1
+            else:
+                self.assertEqual(set(values.values()), {answer} if word else set())
+                self.assertEqual(word is None, not values)
+                empty += int(word is None)
+                confirmed += int(word is not None)
+        self.assertEqual((empty, confirmed, counterexamples), (720, 757, 2619))
+
+    def test_dimension_boundaries(self):
+        async def check(offer):
+            items = []
+            for count, width in [(1, 16), (8, 1)]:
+                identity = [("0"*i + "1").ljust(width, "0") for i in range(width)]
+                rows = [s.ljust(32, "0") for s in identity]
+                expected = "1" * width
+                branches = [dict(id=i, inputs=32, equations=rows, rhs=expected, project=rows,
+                                 offset="0"*width, observe=identity, bias="0"*width) for i in range(count)]
+                goal = dict(format="entalith.observation/1", epoch=4294967295, answer=expected, branches=branches)
+                found = await offer(unsolved(goal), goal, generate=True)
+                self.assertEqual(len(found.proposals), 1, found.notes)
+                items.append(Submission(found.goal, found.proposals[0].text))
+            return items
+        self.replay(self.exercise(check))
+
     def test_bad_producers_and_unsupported_inputs(self):
         async def check(offer):
             for candidate in [(None, ["11"]), ("000", ["11", "01"]), ("100", ["00", "01"]),
@@ -263,9 +381,21 @@ class Repairs(unittest.TestCase):
         chosen = first["proposals"][0]
         key = chosen["id"]
         out = self.folder / "copy.ent"
+        wrong = invoke("--choose", "join", "--out", out, code=3)
+        self.assertIn("64-character proposal ID", wrong["notes"][0])
+        self.assertFalse(out.exists())
+        missing = invoke("--prepared", self.folder / "not-installed", code=3)
+        self.assertIn("--prepared DIR", missing["notes"][0])
         invoke("--choose", key, "--out", out)
         self.assertEqual(digest(out.read_bytes()), chosen["proposed_sha256"])
         invoke("--choose", key, "--out", out, code=3)
+        text_copy = self.folder / "selected.ent"
+        reply = subprocess.check_output([sys.executable, "-ISB", ROOT / "bin/entalith-repair",
+             self.source, "--prepared", PREPARED, "--expect", "reader17",
+             "--choose", key, "--out", text_copy], cwd=self.folder, text=True, timeout=90)
+        self.assertIn("Wrote join to", reply)
+        self.assertNotIn(first["proposals"][1]["id"], reply)
+        self.assertEqual(text_copy.read_bytes(), out.read_bytes())
         self.assertEqual(self.source.read_text(), contract("paused"))
         invoke("--choose", key, "--out", out.with_suffix(".vproof"), code=3)
         self.assertFalse(out.with_suffix(".vproof").exists())

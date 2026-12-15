@@ -1,0 +1,45 @@
+module MissingByte;
+import affine;
+contract flags = unique bits 101 at 913;
+
+-- Low three data bits XOR the helper. Five high data bits are unknown.
+branch normal id 11 inputs 11 {
+  equation 10000000100 = 0;
+  equation 01000000010 = 1;
+  equation 00100000001 = 1;
+  equation 00000000100 = 1;
+  equation 00000000010 = 1;
+  equation 00000000001 = 0;
+  project 10000000000 xor 0;
+  project 01000000000 xor 0;
+  project 00100000000 xor 0;
+  observe 100 xor 0;
+  observe 010 xor 0;
+  observe 001 xor 0;
+}
+
+-- Inverted low bits of the same field in the other record format.
+branch inverted id 12 inputs 11 {
+  equation 10000000100 = 1;
+  equation 01000000010 = 0;
+  equation 00100000001 = 1;
+  equation 00000000100 = 1;
+  equation 00000000010 = 1;
+  equation 00000000001 = 1;
+  project 10000000000 xor 0;
+  project 01000000000 xor 0;
+  project 00100000000 xor 0;
+  observe 100 xor 1;
+  observe 010 xor 1;
+  observe 001 xor 1;
+}
+
+certificate legacy for normal at 913 observes 101 {
+  witness 00000000110;
+  mix 100100;
+  mix 000000;
+  mix 001001;
+}
+
+compose result using agree over branches;
+conclude result;

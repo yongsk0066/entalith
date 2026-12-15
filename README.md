@@ -60,7 +60,14 @@ Insert `claim b using right;` before the join and pass `b` as its last argument.
 bin/entalith verify contracts/covered.ent contracts/exclude.ent --expect reader17
 ```
 
-Both proofs establish the same goal. To see the exact edits for your copy, [prepare the analyzer](docs/EDITOR.md#prepare-the-analyzer) once and run `bin/entalith-repair contracts/paused.ent --expect reader17`. The coverage route adds a declaration and its use. The exclusion route lists which steps can be removed. [Choose an edit in the CLI](docs/REPAIR.md#select-and-verify-the-edited-file) or [repeat it in an editor](docs/EDITOR.md#repair-and-hand-off). [Nine matched tasks](experiments/repair/README.md) include two cases that must remain unresolved. The [older plan reader](docs/REPLAY.md) remains available for `examples/`.
+Both proofs establish the same goal. To see the exact edits for your copy, [prepare the analyzer](docs/EDITOR.md#prepare-the-analyzer) once per review. Skip the first line if you already prepared the default installation. If you chose a custom directory, pass the same `--prepared DIR` to both commands.
+
+```sh
+bin/entalith-lsp prepare
+bin/entalith-repair contracts/paused.ent --expect reader17
+```
+
+The coverage route adds a declaration and its use. The exclusion route lists which steps can be removed. [Choose an edit in the CLI](docs/REPAIR.md#select-and-verify-the-edited-file) or [repeat it in an editor](docs/EDITOR.md#repair-and-hand-off). [Nine matched tasks](experiments/repair/README.md) include two cases that must remain unresolved. The [older plan reader](docs/REPLAY.md) remains available for `examples/`.
 
 ## Hand off evidence
 

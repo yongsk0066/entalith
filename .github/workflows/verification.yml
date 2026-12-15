@@ -48,6 +48,7 @@ jobs:
         run: |
           python3 -ISB experiments/repair/check.py
           python3 -ISB tests/test_repair.py --prepared "$RUNNER_TEMP/frontend"
+          python3 -ISB experiments/repair/stripe.py "$RUNNER_TEMP/stripe" --prepared "$RUNNER_TEMP/frontend"
       - name: Install pinned Neovim
         if: matrix.suite == 'editor' || matrix.suite == 'repair'
         run: |

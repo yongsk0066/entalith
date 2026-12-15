@@ -1,7 +1,7 @@
 {
   "name": "entalith",
   "displayName": "Entalith",
-  "description": "Inspect Entalith contracts and proof plans. Check, verify or audit a saved contract with an independently chosen goal.",
+  "description": "Inspect Entalith contracts and proof plans. Preview proof repairs, verify a saved contract and audit it under an independent goal.",
   "version": "0.4.0",
   "publisher": "yongsk0066",
   "license": "(Apache-2.0 OR MIT)",
