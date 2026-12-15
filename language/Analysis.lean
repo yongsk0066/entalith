@@ -23,13 +23,13 @@ private def preview (catalogue : Catalogue) (doc : Document) : Checked Request :
   | .reviewed key =>
     let some review := lookup catalogue key |
       denied (doc.header.pos 2) s!"reviewed profile {key} unavailable in this installation"
-    return {review, plan := ""}
+    return {review, plan := "", subject := .reviewed none}
   | .affine =>
     let model ← readModel doc
-    return {review := localProfile, plan := "", expected := some model.target}
+    return {review := localProfile, plan := "", subject := .affine model.target}
   | .wasm =>
     let (target, _) ← Invocation.describe doc none
-    return {review := localProfile, plan := "", execution := some ⟨target, []⟩}
+    return {review := localProfile, plan := "", subject := .wasm ⟨target, []⟩}
 
 private def templates (name : String) : Array Json :=
   let entry := fun (form rule arg : String) =>

@@ -219,6 +219,7 @@ class Goal:
     def request(self, review: Review, source: str, artifact: bytes | None, *, check: bool) -> dict:
         if self.expected is None:
             req = review.request(self.target, source, artifact)
+            req["subject"] = {"reviewed": {"artifact": req.pop("artifact")}}
         elif self.wasm:
             if artifact is None or not 1 <= len(artifact) <= IMAGE_LIMIT:
                 raise ValueError(f"an invocation requires --artifact with 1..{IMAGE_LIMIT} bytes")
@@ -226,14 +227,15 @@ class Goal:
                 raise ReviewError("artifact differs from the goal SHA-256")
             req = {"review": {"target": self.target, "moduleName": "library.wasm.Trace",
                               "goal": "Entalith.Wasm.Trace.Contract", "rules": [], "bindings": []},
-                   "plan": source, "execution": {"target": self.expected, "image": list(artifact)}}
+                   "plan": source, "subject": {"wasm": {"input": {
+                       "target": self.expected, "image": list(artifact)}}}}
         else:
             if artifact is not None:
                 raise ValueError("observation goals have no executable image")
             req = {"review": {"target": self.target, "moduleName": "library.binary.View",
                               "goal": "Entalith.Observation.Contract", "rules": [], "bindings": []},
-                   "plan": source, "expected": self.expected, "artifact": None}
+                   "plan": source, "subject": {"affine": {"target": self.expected}}}
         # Spell out defaults so the entire decoded Lean request can be
         # compared canonically even for rejected and incomplete sources.
         req["review"].setdefault("image", None)
-        return {"expected": None, "execution": None, "artifact": None, **req, "typesOnly": check}
+        return {**req, "typesOnly": check}

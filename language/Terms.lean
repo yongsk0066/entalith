@@ -139,7 +139,7 @@ private def event : Event → Expr
   | .pages n => mkApp (mkConst ``Event.pages) (mkRawNatLit n)
 
 private def invocationParams (g : Invocation.Target) (image : Nat) : Array Expr :=
-  #[masks (Invocation.ascii g.build), masks (Invocation.ascii g.name),
+  #[masks (ascii g.build), masks (ascii g.name),
     mkRawNatLit image, list ``Event (g.events.map event)]
 
 def invocation (g : Invocation.Target) (image : Nat) : Judgment :=

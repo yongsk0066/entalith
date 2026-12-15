@@ -61,7 +61,7 @@ def diagnostic (e : Diagnostic) (doc : Option Document := none) : Json :=
 -- A name in a hint is only a type match in the reviewer's rule table.
 -- It supplies no proof and is never inserted into the derivation.
 private def hint (env : Environment) (req : Request) (required : Judgment) : String := Id.run do
-  if req.expected.isSome then
+  if let .affine _ := req.subject then
     if required.type.isAppOf ``Observation.Vacant then
       return s!"derive {required.label} using contradiction with a mix that yields 0 = 1"
     return s!"for {required.label}, supply a feasible witness and use observes or an observe bridge. For an impossible branch, prove a contradiction instead"

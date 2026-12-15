@@ -500,7 +500,7 @@ class LanguageTests(unittest.TestCase):
         item = self.rows["wasm-table"].submission
         other = self.rows["wasm-actual"].submission
         rejected = self.reports["wasm-table"]
-        for key in ("execution", "plan", "typesOnly", "review"):
+        for key in ("subject", "plan", "typesOnly", "review"):
             changed = item.request(self.review)
             changed[key] = {"typesOnly": True, "review": {}}.get(key, other.request(self.review)[key])
             reply = {"input": changed, "report": rejected}

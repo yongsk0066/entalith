@@ -12,21 +12,22 @@ structure Edit where
 private def interpret (req : Request) : Option Invocation.Model := do
   let doc ← (parseDocument req.plan).toOption
   guard (doc.profile == .wasm)
-  (Invocation.read doc (← req.execution)).toOption
+  let .wasm input := req.subject | none
+  (Invocation.read doc input).toOption
 
 /-- Attempt to reuse even a stale prefix. The common checker is responsible
     for detecting a bad proposal. No saved verdict is supplied. -/
 private def compare (row : Edit) : IO Json := do
   let some base := interpret row.original | throw (IO.userError "bad baseline")
   let prior := base.target.events.take row.keep
-  let some point := save (Invocation.ascii base.target.build)
-    (Invocation.ascii base.target.name) base.image prior |
+  let some point := save (ascii base.target.build)
+    (ascii base.target.name) base.image prior |
     throw (IO.userError "could not save prefix")
   let some next := interpret row.changed |
     return Json.mkObj [("path", toJson "input"),("ok",toJson false),
       ("fresh",toJson 0),("incremental",toJson 0)]
-  let build := Invocation.ascii next.target.build
-  let name := Invocation.ascii next.target.name
+  let build := ascii next.target.build
+  let name := ascii next.target.name
   let events := next.target.events
   let rest := events.drop row.keep
   let reused := point.matchesInput build name next.image events rest

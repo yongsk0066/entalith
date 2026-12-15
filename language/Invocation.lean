@@ -1,7 +1,6 @@
 import language.Syntax
 import library.wasm.Trace
-import Lean.Data.Json
-import Lean.Elab.Deriving.FromToJson
+import language.Image
 
 namespace Entalith.Language.Invocation
 open Lean Wasm Wasm.Trace
@@ -14,19 +13,10 @@ structure Target where
   events : List Event
   deriving FromJson, ToJson, BEq
 
-/-- The independent goal selects the bytes by digest in the driver.
-    Only that driver supplies the byte array. -/
-structure Input where
-  target : Target
-  image : List Nat
-  deriving FromJson, ToJson
-
 structure Model where
   target : Target
   block : Block
   image : Nat
-
-def ascii (s : String) := s.toList.map Char.toNat
 
 private def event (r : Row) : Checked Event := do
   let word := fun i s => natural (r.pos i) s 4294967295
@@ -65,7 +55,7 @@ def describe (doc : Document) (expected : Option Target) : Checked (Target × Bl
       invalid (l.source.pos 3) s!"expected claim using execute({id})"
   return (⟨name,build,events⟩,b)
 
-def read (doc : Document) (input : Input) : Checked Model := do
+def read (doc : Document) (input : ImageInput Target) : Checked Model := do
   let (target, block) ← describe doc (some input.target)
   return ⟨target, block, Octets.pack input.image⟩
 

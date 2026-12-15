@@ -3,21 +3,32 @@ import language.Terms
 namespace Entalith.Language
 open Lean Audit
 
+/-- Exactly one independent interpretation and its well-typed data.
+    In particular, image-backed claims cannot carry a second target. -/
+inductive Subject where
+  | reviewed (artifact : Option (List Nat))
+  | affine (target : Expectation)
+  | wasm (input : ImageInput Invocation.Target)
+  deriving FromJson, ToJson
+
 /-- Only the independent challenge selects a module and a root type. -/
 structure Request where
   review : Challenge
   plan : String
-  artifact : Option (List Nat) := none
-  expected : Option Expectation := none
-  execution : Option Invocation.Input := none
+  subject : Subject
   typesOnly : Bool := false
   deriving FromJson, ToJson
 
+def Request.artifact (r : Request) : Option (List Nat) :=
+  match r.subject with
+  | .reviewed bytes => bytes
+  | _ => none
+
 def Request.goal (r : Request) : Judgment :=
-  match r.execution, r.expected with
-  | some g, _ => Terms.invocation g.target (Octets.pack g.image)
-  | none, some expected => Terms.goal expected
-  | none, none => named r.review.goal.toName
+  match r.subject with
+  | .wasm g => Terms.invocation g.target (Octets.pack g.image)
+  | .affine expected => Terms.goal expected
+  | .reviewed _ => named r.review.goal.toName
 
 private def instruction (doc : Document) (step : Step) : Result Line := do
   let some l := doc.steps.find? (·.label == step.label) |
@@ -101,8 +112,8 @@ structure Derivation where
   interpretation : Interpretation
 
 def elaborate (env : Environment) (req : Request) (doc : Document) : Checked Derivation := do
-  match doc.profile, req.expected, req.execution with
-  | .reviewed key, none, none =>
+  match doc.profile, req.subject with
+  | .reviewed key, .reviewed _ =>
     unless key == req.review.target do
       denied (doc.header.pos 2) s!"expected import reviewed {req.review.target}"
     let ["contract", _, "=", interpretation, ";"] := doc.contract.words |
@@ -110,19 +121,19 @@ def elaborate (env : Environment) (req : Request) (doc : Document) : Checked Der
     unless interpretation == req.review.goal do
       denied (doc.contract.pos 3) s!"expected interpretation {req.review.goal}"
     return ⟨doc, assemble req.goal (imported env req.review doc) (← proofPlan doc), .reviewed⟩
-  | .affine, some expected, none =>
+  | .affine, .affine expected =>
     let model ← readModel doc
     checkModel doc model expected
     let expanded ← expand model doc
     let plan ← proofPlan expanded
     return ⟨expanded, assemble req.goal (specialized model expanded) plan, .affine model⟩
-  | .wasm, none, some input =>
+  | .wasm, .wasm input =>
     let model ← Invocation.read doc input
     let plan ← proofPlan doc
     let rule := fun (step : Step) => .ok (Terms.execute model step.line)
     return ⟨doc, assemble req.goal rule plan, .wasm model⟩
-  | _, _, some _ => denied doc.header.span "expected import wasm"
-  | _, some _, none => denied doc.header.span "expected import affine"
-  | _, none, none => denied doc.header.span s!"expected import reviewed {req.review.target}"
+  | _, .wasm _ => denied doc.header.span "expected import wasm"
+  | _, .affine _ => denied doc.header.span "expected import affine"
+  | _, .reviewed _ => denied doc.header.span s!"expected import reviewed {req.review.target}"
 
 end Entalith.Language
