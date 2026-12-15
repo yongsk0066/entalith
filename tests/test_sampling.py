@@ -12,7 +12,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sampling_cases import CASES, ROOT, goal, image, source, suite
-from analysis_cases import check_assembly, check_view
+from analysis_cases import check_assembly, check_matrix, check_view
 import search_oracle
 from evidence import Packet, Snapshot, Submission, _finish, pack, run
 from frontend import Analyzer, Prepared
@@ -55,6 +55,18 @@ class Sampling(unittest.TestCase):
                 self.assertEqual("sampling" in r, any(s["rule"] == "calibrate" for s in checked))
                 self.assertEqual(r["goal_sha256"], c.item.goal.identity)
                 self.assertEqual(r["artifact_sha256"], digest(c.item.artifact))
+                if "sampling" in r:
+                    view = r["sampling"]
+                    budget = c.item.goal.description["credits"]
+                    self.assertEqual(view["budget"], budget)
+                    if view["final"] is None:
+                        self.assertEqual(view["route"], "direct")
+                        self.assertIsNone(view["charges"])
+                    else:
+                        self.assertEqual(view["route"], "scheduled")
+                        self.assertEqual(view["charges"], budget - view["final"]["credits"])
+                        self.assertEqual(view["charges"], sum(
+                            row["operation"] == "take" and "after" in row for row in view["records"]))
                 if not r["approved"]:
                     with self.assertRaises(ValueError):
                         pack(c.item, r)
@@ -78,6 +90,13 @@ class Sampling(unittest.TestCase):
         for name in ("early", "complete"):
             self.assertIn("Entalith.Search.simulation", reports[name]["dependencies"])
             self.assertIn("Entalith.Sampling.cover", reports[name]["dependencies"])
+        self.assertIn("bounds rule out inconsistent", reports["refuted"]["reason"])
+        self.assertEqual(reports["refuted"]["checked"], reports["paused"]["checked"])
+        self.assertEqual(reports["refuted"]["sampling"]["final"]["pending"], [[2, 3]])
+        self.assertIn("over 1 candidate", reports["one"]["goal"])
+        self.assertNotIn("1 candidates", reports["one"]["goal"])
+        self.assertEqual(reports["direct"]["statement"], reports["zero-direct"]["statement"])
+        self.assertNotEqual(reports["direct"]["goal_sha256"], reports["zero-direct"]["goal_sha256"])
         direct = reports["direct"]
         self.assertNotIn("Entalith.Search.simulation", direct["dependencies"])
         self.assertIn("Entalith.Sampling.exclude", direct["dependencies"])
@@ -104,7 +123,7 @@ class Sampling(unittest.TestCase):
         self.assertEqual(stale["records"][-1]["before"], stale["final"])
         self.assertNotIn("after", stale["records"][-1])
         self.assertIn("expected 18, received 17", stale["records"][-1]["refusal"])
-        self.assertEqual(len(reports["limit"]["sampling"]["records"]), 64)
+        self.assertEqual(len(reports["limit"]["sampling"]["records"]), 124)
 
     def test_validation(self):
         text = (ROOT / "docs/VALIDATION.md").read_text()
@@ -161,6 +180,11 @@ class Sampling(unittest.TestCase):
         for other in [goal("wide"), Goal(dict(goal().description, credits=7))]:
             with self.assertRaises(ReviewError):
                 Packet.read(self.review, other, data)
+        for key, value in [("route", "direct"), ("budget", 7), ("charges", 0)]:
+            obj = decode(data)
+            obj["report"]["sampling"][key] = value
+            with self.assertRaises(ReviewError):
+                read(canonical(obj) + b"\n").compare(fresh)
         for key, value in [("credits", 3), ("seen", []), ("cancelled", True)]:
             obj = decode(data)
             obj["report"]["sampling"]["final"][key] = value
@@ -205,6 +229,7 @@ class Sampling(unittest.TestCase):
                             self.assertEqual(event["applications"], ["path"])
                             self.assertIn("answer", event["affected"])
                 print("sampling analysis/strict pairs", sorted(matrix.items()), flush=True)
+                check_matrix(self, matrix, "Sampling analysis")
             finally:
                 await worker.close()
         asyncio.run(compare())
@@ -250,26 +275,52 @@ class Sampling(unittest.TestCase):
         self.assertIn(f"{len(targets)} independent goals x 3 derivations", proof)
         print(proof, flush=True)
 
+    def test_decisions(self):
+        counts = search_oracle.decisions(lambda g: self.lean("Decisions", g))
+        self.assertEqual(counts, (243, 1458, 1024))
+        print("Frontiers, requests, completions", counts, flush=True)
+
     def test_transactions(self):
         counts = search_oracle.check(lambda g: self.lean("Transactions", g))
         self.assertEqual(counts, (96, 868, 192, 83136))
         print("States, commands, accepted, refused", counts, flush=True)
 
+    def test_program_variants(self):
+        if ENGINE is None:
+            self.skipTest("supply --engine for the independent program variants")
+        grid = decode((ENGINE / "variants.json").read_bytes())
+        expected = grid.pop("expected")
+        self.assertEqual((len(grid["rows"]), len(expected), len(grid["points"])), (2028, 2028, 11))
+        self.assertEqual(sum(accepted for accepted, _ in expected), 1248)
+        actual = self.lean("MaskedGrid", grid)
+        for i, (row, line) in enumerate(zip(expected, actual.splitlines(), strict=True)):
+            self.assertEqual(canonical(row), line, f"program variant {i}")
+        print("Program variants, recognized, returns", (len(expected), 1248, len(expected)*11), flush=True)
+
     def test_real_build(self):
         if ENGINE is None:
             self.skipTest("supply --engine with the independent Rust builds")
         self.assertEqual(image(), (ENGINE / "pair_mean.wasm").read_bytes())
-        floor = (ENGINE / "floor.wasm").read_bytes()
-        with self.assertRaises(ReviewError):
-            Submission(goal(), source("early"), floor).request(self.review)
-        different = Goal(dict(goal().description, image_sha256=digest(floor)))
-        check, verify = run(self.ws, [Submission(different, source("early"), floor, b)
-                                     for b in [True, False]])
-        self.assertEqual(check["status"], "TYPED")
-        self.assertFalse(check["approved"])
-        self.assertEqual(verify["status"], "REJECTED")
-        self.assertIn("decoded body", verify["reason"])
-        self.assertFalse(verify["checked"])
+        for filename in ("floor.wasm", "swapped.wasm", "wrapped.wasm", "outside.wasm"):
+            with self.subTest(program=filename):
+                data = (ENGINE / filename).read_bytes()
+                with self.assertRaises(ReviewError):
+                    Submission(goal(), source("early"), data).request(self.review)
+                different = Goal(dict(goal().description, image_sha256=digest(data)))
+                check, verify = run(self.ws, [Submission(different, source("early"), data, b)
+                                              for b in [True, False]])
+                self.assertEqual(check["status"], "TYPED")
+                self.assertFalse(check["approved"])
+                if filename in ("swapped.wasm", "wrapped.wasm"):
+                    self.assertEqual(verify["status"], "ACCEPTED")
+                    self.assertTrue(verify["approved"])
+                    self.assertIn("Entalith.Wasm.Masked.sound", verify["dependencies"])
+                    self.assertEqual(verify["goal_sha256"], different.identity)
+                    self.assertEqual(verify["artifact_sha256"], digest(data))
+                else:
+                    self.assertEqual(verify["status"], "REJECTED")
+                    self.assertIn("decoded body", verify["reason"])
+                    self.assertFalse(verify["checked"])
 
 
 if __name__ == "__main__":

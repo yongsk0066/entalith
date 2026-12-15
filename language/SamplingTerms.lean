@@ -40,7 +40,7 @@ private def answer : Answer → Expr
   | .inconsistent => mkConst ``Answer.inconsistent
 
 def sampling (g : Target) (packed : Nat) : Judgment :=
-  let text := s!"{label g.answer} at {g.scene.epoch} from {g.name} over {g.scene.worlds.length} candidates"
+  let text := s!"{label g.answer} at {g.scene.epoch} from {g.name} over {counted g.scene.worlds.length "candidate"}"
   ⟨text, mkApp3 (mkConst ``Contract) (image g packed) (scene g.scene) (answer g.answer)⟩
 
 /-- The two proof routes have different intermediate types. Only the final
@@ -57,7 +57,7 @@ def sampleRule (m : SamplingProfile.Model) (step : Step) : Result Application :=
     | .directed => ``Screen.directed)
   let jobs := mkApp3 (mkConst ``Schedule.mk) n mode es
   let ready : Judgment := ⟨s!"Calibrated {g.name} at {g.scene.epoch}", mkApp2 (mkConst ``Ready) i q⟩
-  let trace : Judgment := ⟨s!"Recorded {m.events.length} events within {g.budget} credits using {screenName m.screen}",
+  let trace : Judgment := ⟨s!"Recorded {counted m.events.length "event"} within {counted g.budget "credit"} using {screenName m.screen}",
     mkApp2 (mkConst ``Recorded) q jobs⟩
   let bounds : Judgment := ⟨s!"Feasible coverage at {g.scene.epoch}", mkApp3 (mkConst ``Sampling.Evidence) i q jobs⟩
   let goal := sampling g m.image
@@ -78,7 +78,7 @@ def sampleRule (m : SamplingProfile.Model) (step : Step) : Result Application :=
              conclusion := bounds, cost := 7
              build := fun args => mkApp5 (mkConst ``cover) i q jobs args[0]! args[1]! }
   | "resolve" =>
-    let enough := mkApp2 (mkConst ``decisive) q jobs
+    let enough := mkApp3 (mkConst ``decisive) q jobs a
     return { name := ``Sampling.resolve, premises := [("coverage",bounds)], conclusion := goal, cost := 8
              conditions := #[⟨step.line, "decision is open", enough, .pending⟩,
                test "requested decision differs" (mkApp3 (mkConst ``matchesAnswer) q jobs a)]

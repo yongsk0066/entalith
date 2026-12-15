@@ -14,6 +14,13 @@ deriving instance ToJson for Ticket
 deriving instance ToJson for Work
 deriving instance ToJson for Event
 
+def maxWorlds : Nat := 16
+
+/-- A full binary partition has one fewer split than leaves. Allow a pause
+    and a resume before every reservation, including the very first one.
+    Each reservation also needs a take and a submission. -/
+def maxEvents : Nat := 4 * (2 * maxWorlds - 1)
+
 structure Target where
   name : String
   scene : Scene
@@ -28,6 +35,9 @@ structure Model where
   schedule : Option Block
   screen : Screen
   events : List Event
+
+def counted (n : Nat) (unit : String) : String :=
+  s!"{n} {unit}" ++ if n == 1 then "" else "s"
 
 def screenName : Screen → String
   | .symmetric => "symmetric"
@@ -92,8 +102,8 @@ private def event (r : Row) : Checked Event := do
     | "witness", ["returned", v, ";"] => return .submit t (.witness (← number r 9 v))
     | "prune", [";"] => return .submit t .prune
     | "narrow", "keep" :: ids =>
-      unless ids.getLast? == some ";" && ids.length ≤ 17 do
-        invalid (r.pos 8) "expected keep followed by 0..16 retained IDs and a semicolon"
+      unless ids.getLast? == some ";" && ids.length ≤ maxWorlds + 1 do
+        invalid (r.pos 8) s!"expected keep followed by 0..{maxWorlds} retained IDs and a semicolon"
       let kept ← ids.dropLast.zipIdx.mapM fun (id,i) => number r (i+9) id
       return .submit t (.narrow kept)
     | _, _ => invalid r.span "expected take, cancel, split, witness, prune or narrow"
@@ -118,7 +128,8 @@ private def steps (doc : Document) (population : String) (jobs : Option String) 
 def read (doc : Document) (input : Option (ImageInput Target)) : Checked Model := do
   let some pop := doc.blocks[0]? | invalid doc.contract.span "missing candidates"
   let ["candidates", name, "{"] := pop.header.words | invalid pop.header.span "expected candidates name {"
-  if pop.body.isEmpty || pop.body.size > 16 then invalid pop.header.span "expected 1..16 worlds"
+  if pop.body.isEmpty || pop.body.size > maxWorlds then
+    invalid pop.header.span s!"expected 1..{maxWorlds} worlds"
   let worlds ← pop.body.toList.mapM world
   let target ← header doc.contract worlds (input.map (·.target))
   if let some g := input then
@@ -141,7 +152,8 @@ def read (doc : Document) (input : Option (ImageInput Target)) : Checked Model :
     | "directed" => pure Screen.directed
     | _ => invalid (block.header.pos 5) "expected symmetric or directed"
   if group != name then invalid (block.header.pos 3) s!"expected candidates {name}"
-  if block.body.size > 64 then invalid block.header.span "more than 64 schedule events"
+  if block.body.size > maxEvents then
+    invalid block.header.span s!"more than {maxEvents} schedule events"
   let events ← block.body.toList.mapM event
   steps doc name (some jobs)
   unless doc.steps.any (·.rule == "dispatch") do invalid block.header.span "unused schedule"

@@ -30,7 +30,7 @@ Every `entalith.analysis/1` object has `approved: false`. Exit 0 means assembly 
 | `focus` | For a reviewed contract, which application blocked or finished the proof? `sameResult` compares each rule with this application. Each premise lists matching earlier labels and registered `providers` using equality of Lean expressions |
 | `model` | For an elaborated affine contract, which branches and certificate spans correspond to the decoded target? An independent binding requires the model comparison first |
 | `events` | Which trace observations feed `execute` or which scheduled events feed `dispatch`? One application can depend on many events |
-| `sampling` | For a [sampled decision](SAMPLING.md), see the candidate intervals, a summary and the state before and after each attempted job up to the first refusal. A refusal has no `after` state. Direct exclusion has no queue |
+| `sampling` | For a [sampled decision](SAMPLING.md), see `route`, `budget`, `charges`, the candidate intervals, a summary and the states around each attempted job through the first refusal. A refusal has no `after` state. A preview without a controller has `null` charges. Direct exclusion has no queue |
 | `issues` | What went wrong, where, and which declarations depend on that line? Later `advisories` are outside the assembled prefix |
 
 Positions count from one. The end column is exclusive. See the [source limits](LANGUAGE.md#contract-grammar). Recovery can preserve declarations after a damaged line. Only a clean scan and strict parse can enter elaboration. Syntax and model errors can occur before any proof nodes exist.
@@ -39,6 +39,7 @@ Positions count from one. The end column is exclusive. See the [source limits](L
 
 - At [line 19](../contracts/family.ent#L19), `pair` contributes a raw `factor` and a separate `observe` bridge. Both nodes point to the certificate. Their labels and results differ.
 - At [line 14](../contracts/repeat.ent#L14), the first and third arguments resolve to the same proof `call` on line 12. Slots 0 and 2 require `Product.OneCall`. Slot 1 requires the frame `Product.Stable`. Type agreement here uses Lean expressions. The displayed names alone cannot establish it.
+- The [refuted claim](../contracts/sampling/refuted.ent) assembles. Its final preview shows a witness for `00` that rules out inconsistency. Verification checks the first three applications and rejects `resolve`. The [same events](../contracts/sampling/paused.ent) leave uniqueness open.
 - In the [stale schedule](../contracts/sampling/stale.ent#L25), the final submission supplies epoch 17 where 18 is required. Analysis can assemble all four applications and preview the refusal. Verification checks one, rejects `dispatch` and leaves `cover` and `resolve` unchecked. Job previews never certify a prefix of `dispatch`.
 - In the [boundary trace](../contracts/neighbor.ent), nine events feed one `execute`. Changing the fourth event in both source and goal to expect zero still assembles. [Verification](AUDIT.md#bind-executable-bytes) observes 3 on line 9 because the preceding trap preserves the store. The whole application fails. There are no separately approved event steps.
 

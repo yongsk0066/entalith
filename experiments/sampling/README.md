@@ -30,12 +30,12 @@ Return 20 means 80 eighths. These two groups touch the closed band at an endpoin
 
 | Route | Source bytes | Charges | Median packet bytes | Median batch seconds | Median fresh CLI seconds |
 | --- | --- | --- | --- | --- | --- |
-| Complete | 951–967 | 6 | 161,028.0 | 22.850 | 15.339 |
-| Direct | 375–377 | No schedule | 137,568.5 | 18.374 | 14.929 |
-| Symmetric | 808–812 | 4 | 158,088.5 | 21.629 | 16.117 |
-| Directed | 807–811 | 4 | 158,086 | 21.742 | 17.455 |
+| Complete | 951–967 | 6 | 160,881.0 | 24.616 | 20.281 |
+| Direct | 375–377 | No schedule | 137,382.5 | 19.895 | 20.346 |
+| Symmetric | 808–812 | 4 | 157,945.5 | 23.208 | 21.089 |
+| Directed | 807–811 | 4 | 157,943 | 24.774 | 18.031 |
 
-**Measurement method.** The [recording](results.json) uses Lean 4.36.0, Python 3.15.3 on Apple Silicon, macOS 27.3. Other builds and checks ran on this machine. One temporary workspace staged the reviewed driver in 16.7887 seconds. Each batch then checked 15 submissions of one route, sharing startup and compilation. The order rotated across 15 batches per route. Batch time includes request capture, process startup, kernel replay and reading the reports. It excludes generating test data and serializing completed packets. Source sizes are ranges across all submitted cases. Packet medians include only approved cases. Rejected and open cases have no packet.
+**Measurement method.** The [recording](results.json) uses Lean 4.36.0, Python 3.15.3 on Apple Silicon, macOS 27.3. Other builds and checks ran on this machine. One temporary workspace staged the reviewed driver in 15.2877 seconds. Each batch then checked 15 submissions of one route, sharing startup and compilation. The order rotated across 15 batches per route. Batch time includes request capture, process startup, kernel replay and reading the reports. It excludes generating test data and serializing completed packets. Source sizes are ranges across all submitted cases. Packet medians include only approved cases. Rejected and open cases have no packet.
 
 The last column measures a separate experiment on the original [reader goal](../../goals/sampling/reader.json). Four rotations place each route once at each position. Each measurement invokes `verify --json --bundle` for one proof in a fresh process and workspace. It includes module compilation, replay and packet creation. OS caches stay available. The [recording](results.json) also contains the sizes and digests of these four repeatable packets. The direct route uses the fewest source and packet bytes. A smaller reservation count cannot guarantee a faster kernel check or less author effort.
 
@@ -51,19 +51,38 @@ rustup toolchain install 1.100.0 --profile minimal --target wasm32-unknown-unkno
 node experiments/sampling/engine.mjs "$work/engine"
 ```
 
-The [crate](pair_mean.rs) exports `pair_mean`. The builder also removes the rounding increment for one negative control and independently builds another export of the same arithmetic called `read_pair`. Each program is instantiated by the engine. The Lean proofs start from the actual byte sequence through the restricted [binary grammar](../../docs/TARGET.md#supported-binary-grammar). No compiler proof is assumed.
+The [crate](pair_mean.rs) exports `pair_mean`. The builder removes the rounding increment for one negative control and compiles [a second Rust function](read_pair.rs) called `read_pair`. It also assembles three variants of the first image with a fixed module header. Each program is instantiated by the engine. The Lean proofs start from the actual byte sequence through the restricted [binary grammar](../../docs/TARGET.md#supported-binary-grammar). No compiler proof is assumed.
 
 | File | Bytes | SHA-256 |
 | --- | ---: | --- |
 | `pair_mean.wasm` | 68 | `fb9f933088207455fd2eb06945b7c2d2bc11434b248f1cf35e4399a71831666c` |
 | `floor.wasm` | 65 | `aff5e386d632eea80d1708c0deb9abda3cd9746f3f35d18ef6718f832750a610` |
-| `sensor.wasm` | 68 | `f2e889019d9d094ba27cd895fb2eb16d6c7b874a1bfdd8fe46237506e10e2f82` |
+| `sensor.wasm` | 67 | `10ba535e50bda5ac3dcf7852a6e1e3050b8bcea2a0c2f368219482e2acc97f8e` |
+| `swapped.wasm` | 68 | `23c213b618b5682e02622884a0fe830949a9c49269f7b7464086db7af3a6c23c` |
+| `wrapped.wasm` | 71 | `26f1840d0c031bf602d626ed51e31ab941e15b42d6356b2a31901239b25cc50c` |
+| `outside.wasm` | 71 | `23715f1802cf720b275bb37b60468f6ca46049bacfcf1096f98a058a87701782` |
 
-Both rounded exports agree with twice the rounded mean on all 65,536 byte pairs. The original memory filled with `a5` remained unchanged. Removing the increment changes 32,768 returns. Under the original digest the altered file fails before proof checking. Under its own digest it type-checks but fails calibration because the decoded body differs. The engine also compares 586,756 admissible tuples including both ideal readings. An absolute error of six eighths occurs 32,512 times.
+Node.js 26.15.0 and Bun 1.4.3 reproduced the same files and oracle. The two rounded exports and the three assembled variants agree with twice the rounded mean on all 65,536 byte pairs. The original memory filled with `a5` remained unchanged. Removing the increment changes 32,768 returns. The engine also compares 586,756 admissible tuples including both ideal readings. An absolute error of six eighths occurs 32,512 times.
+
+The [implementation proof](../../docs/SEMANTICS.md#from-bytes-to-possible-worlds) checks an expression recovered from the selected bytes. Any replacement fails the original digest check. Under a fresh goal naming the actual digest, the outcomes distinguish these cases.
+
+| Image | Change | Result |
+| --- | --- | --- |
+| `swapped` | Read y before x | Accepted |
+| `wrapped` | Compute `510 & ((x − 1) + (y + 2))` with 32-bit wraparound | Accepted |
+| `sensor` | Clear just the low bit, including higher bits in the result | Accepted under byte calibration. On input (256, 256) it returns 512 while the reference returns 0 |
+| `floor` | Remove the increment | Rejected. The bias is wrong |
+| `outside` | Append `i32.const 0` and `i32.xor` | Rejected. This equivalent implementation exceeds the supported arithmetic |
+
+### Program variants
+
+The [generator](variants.mjs) builds 156 addition trees from permutations and groupings of the operands. The constant 1 can be a single literal, −1 + 2 or −26 + 27. For every tree, place each of six masks on the left and on the right, then add a thirteenth version that appends XOR with zero. The engine compares each distinct program against the rounded mean on every byte pair, totaling 132,907,008 calls.
+
+[Lean](../../tests/MaskedGrid.lean) receives just the images and test points. It checks recognition and reports the separate executable evaluator's return on eleven pairs per program, including three beyond the calibration domain. [The test](../../tests/test_sampling.py) compares those results with the engine. All 22,308 returns agree. Recognition accepts the 1,248 variants with masks 510, −2, 1022 and 3070. Masks 254 and 511 yield 624 differing implementations, all refused. The remaining 156 give the right values but use an unsupported instruction. These are decoder and evaluator comparisons. The six files above also exercise independent review goals and proof replay.
 
 ## Repeat the checks
 
-Use the directory from [the build](#rebuild-the-programs). The first command can also run without `--engine`, using the reference bytes and skipping the independent build check. Use a new destination file for each precision run.
+Use the directory from [the build](#rebuild-the-programs). The first command can also run without `--engine`, using the reference bytes and skipping the build and variant checks. Use a new destination file for each precision run.
 
 ```sh
 python3 -ISB tests/test_sampling.py --engine "$work/engine"
@@ -84,9 +103,11 @@ A [second goal](sensor.json) uses four unsorted identifiers, the `read_pair` exp
 python3 -ISB experiments/sampling/transfer.py "$work/engine" "$work/sensor"
 ```
 
-The script launches the public commands from outside the checkout. Owner 21 splits and witnesses ID 43 with return 202, then pauses. Owner 17 resumes the saved events and narrows the remaining group to ID 8. The first draft made one evaluator call. Resuming made none. The early proof spends three charges out of seven. An exhaustive draft makes four calls with returns 202, 202, 204 and 186. Both and direct exclusion verify at the same goal. Changing the claimed 202 to 200 fails at the witness. The producer refuses a stale event, a different screen and an unpaused history.
+The script launches the public commands from outside the checkout. Owner 21 splits and witnesses ID 43 with return 202, then pauses. Owner 17 resumes the saved events and narrows the remaining group to ID 8. The first draft made one evaluator call. Resuming made none. The early proof spends three charges out of seven. An exhaustive draft makes four calls with returns 202, 202, 204 and 186. Both and direct exclusion verify at the same goal. Changing the claimed 202 to 200 fails at the witness. The producer refuses a stale pause, a changed budget, reordered candidates, a different epoch, a switched screen and an unpaused history.
 
-A fresh process audits the early packet with just the independent goal and embedded inputs. Another compares the actual source and binary. The trial demonstrates transfer to a different supplied model under the same arithmetic. It cannot stand in for an independent author, an unrelated implementation or a hardware study.
+The [same script](transfer.py) also changes the population and budget. With a disjoint band, a single `narrow` removes all four candidates without an evaluator call. With an impossible first candidate and two matching candidates, three reservations and one call suffice. Finally, 16 candidates, two interruptions and 31 reservations produce 66 events. Each candidate is called exactly once in that complete draft. The verifier replays the whole history.
+
+A fresh process audits the early packet with just the independent goal and embedded inputs. Another compares the actual source and binary. The trial demonstrates transfer to a different supplied model under the same calibrated arithmetic and a different mask. It cannot stand in for an independent author, an unrelated implementation or a hardware study.
 
 ## Editor and offline checks
 
@@ -102,6 +123,6 @@ python3 -ISB experiments/sampling/clients.py vscode "$work/code" \
   --prepared "$work/frontend" --reference "$work/cli.json"
 ```
 
-[The test](clients.py) drives the actual client APIs with explicit file selections. Neovim 0.13.0 on macOS arm64 and VS Code 1.150.0 in an isolated Ubuntu 24.04 arm64 desktop each agreed on 12 complete CLI reports. These cover [nine reader fixtures](../../docs/SAMPLING.md#change-the-evidence-or-the-question), a changed image at the same path and two independent audits after shutdown. Both reported the pause at 18:3–15, the loose bound at 21:3–42 and the stale epoch at 25:16–18. Positions are one-based with exclusive ends. We also checked offline highlighting, declaration lookup, completion and the hover states around cancellation and narrowing.
+[The test](clients.py) drives the actual client APIs with explicit file selections. Neovim 0.13.0 on macOS arm64 and VS Code 1.150.0 in an isolated Ubuntu 24.04 arm64 desktop each agreed on 13 complete CLI reports. These cover [ten reader fixtures](../../docs/SAMPLING.md#change-the-evidence-or-the-question), a changed image at the same path and two independent audits after shutdown. Both reported the pause and the refutation at 18:3–15, the loose bound at 21:3–42 and the stale epoch at 25:16–18. Positions are one-based with exclusive ends. We also checked offline highlighting, declaration lookup, completion and the hover states around cancellation and narrowing.
 
 The [sampling CI job](../../.github/workflows/verification.yml) runs the build, replay controls, transfer and Neovim checks on Ubuntu. The precision job repeats the 225-goal comparison. The VS Code host run is separate.

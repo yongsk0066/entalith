@@ -36,9 +36,9 @@ def exercise(engine, work):
         costs[name] = round(time.perf_counter()-start, 3)
         return value
 
-    def draft(name, *args, refusal=None):
+    def draft(name, *args, expect=goal, refusal=None):
         output = work / (name + ".ent")
-        cmd = [sys.executable, "-ISB", ROOT/"bin/entalith-search", "--expect", goal, "--artifact", image,
+        cmd = [sys.executable, "-ISB", ROOT/"bin/entalith-search", "--expect", expect, "--artifact", image,
                "--json", "--output", output, *args]
         result = measure("draft-" + name, lambda: subprocess.run(
             cmd, cwd=work, stdin=subprocess.DEVNULL, capture_output=True, timeout=360))
@@ -80,7 +80,17 @@ def exercise(engine, work):
 
     stale = work / "stale.ent"
     stale.write_text(stop.read_text().replace("pause at 91", "pause at 90"))
-    draft("stale-return", "--resume", stale, refusal="invalid saved schedule")
+    draft("stale-pause", "--resume", stale, refusal="invalid saved schedule")
+    # Keep the saved source fixed and independently change only the reviewer input.
+    spec = json.loads(goal.read_bytes())
+    for name, update, reason in [
+        ("another-budget", {"credits": spec["credits"] + 1}, "credit limit differs"),
+        ("another-order", {"worlds": spec["worlds"][::-1]}, "candidate ID differs"),
+        ("another-epoch", {"epoch": spec["epoch"] + 1}, "expected exposure"),
+    ]:
+        changed = work / (name + ".json")
+        changed.write_text(json.dumps(spec | update), encoding="ascii")
+        draft(name, "--resume", stop, expect=changed, refusal=reason)
     draft("switched", "--resume", stop, "--screen", "symmetric", refusal="screening rule differs")
     draft("not-paused", "--resume", resume, refusal="not paused")
     bad = work / "wrong.ent"
@@ -106,6 +116,46 @@ def exercise(engine, work):
     audit = check("supplied", resume, "AUDITED", packet, "audit")
     require(audit.get("artifact_origin", "supplied") == "supplied", "file not compared")
     require(audit["bundle_sha256"] == success["bundle_sha256"] == embedded["bundle_sha256"], "packet")
+    # An empty lower bound is no reason to split a group whose head
+    # cannot survive. Both goals used to exhaust the budget and stay open.
+    worlds = spec["worlds"]
+    for name, update, expected, charges in [
+        ("void", dict(observed=[0, 1], decision="inconsistent", credits=4), [], 1),
+        ("head", dict(worlds=[worlds[i] for i in (3, 0, 1)], credits=3), [[43, 202]], 3),
+    ]:
+        target = work / (name + ".json")
+        target.write_text(json.dumps(spec | update), encoding="ascii")
+        planned = draft(name, expect=target)
+        result = measure(name, lambda: cli("verify", planned, target, artifact=image))
+        require(result["status"] == "ACCEPTED" and result["approved"]
+                and result["goal_sha256"] == issued[name]["goal_sha256"]
+                and result["sampling"]["charges"] == charges
+                and result["sampling"]["records"][1]["operation"] == "narrow"
+                and issued[name]["calls"] == expected and not issued[name]["paused"], name)
+        rows[name] = result
+        print(name, "ACCEPTED reservations", charges, flush=True)
+
+    # A full 16-candidate search needs 31 reservations. Two interruptions
+    # bring the history to 66 events, beyond a fixed cap of 64.
+    many = work / "sixteen.json"
+    population = [dict(spec["worlds"][0], id=i) for i in range(11, 25)] + spec["worlds"][2:]
+    many.write_text(json.dumps(spec | {"worlds": population, "credits": 31}), encoding="ascii")
+    last = None
+    calls = []
+    for n, limit in enumerate([3, 3, 25]):
+        name = f"batch-{n}"
+        prior = ["--resume", last] if last else []
+        last = draft(name, "--strategy", "complete", "--limit", str(limit), *prior, expect=many)
+        calls.extend(issued[name]["calls"])
+        require(issued[name]["paused"] is (n < 2), "unexpected pause")
+    require(calls == [[i, 202] for i in range(11, 25)] + [[62, 204], [5, 186]], "missed or repeated call")
+    large = measure("two-resumes", lambda: cli("verify", last, many, artifact=image))
+    require(large["approved"] and large["status"] == "ACCEPTED"
+            and all(large["goal_sha256"] == issued[f"batch-{i}"]["goal_sha256"] for i in range(3))
+            and large["sampling"]["charges"] == 31 and len(large["sampling"]["records"]) == 66
+            and large["sampling"]["final"]["pending"] == [], "incomplete resumed search")
+    rows["two-resumes"] = large
+    print("two-resumes ACCEPTED 16 candidates, 31 charges, 66 events", flush=True)
     summary = dict(review=success["review_sha256"], goal=success["goal_sha256"],
                    bundle=success["bundle_sha256"], bytes=packet.stat().st_size, seconds=costs,
                    reports={k: v["status"] for k, v in rows.items()},

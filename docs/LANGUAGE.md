@@ -195,7 +195,7 @@ Try [assembling two programs](../experiments/execution/README.md#assemble-your-o
 
 The [early reader](../contracts/sampling/early.ent) proves `unique 00`. Supply the [goal](../goals/sampling/reader.json) and a separate `--artifact`. Follow the [interrupted search](SAMPLING.md) to build, stop and audit a proof.
 
-The exact fields of `entalith.sampling/1` are `format`, `export`, `abi`, `image_sha256`, `epoch`, `observed`, `credits`, `worlds` and `decision`. Choose an ASCII export name other than `memory`, the ABI `i32_i32_to_i32` and the lowercase SHA-256 of the supplied bytes. `observed` gives inclusive lower and upper limits in half codes. Each ordered row supplies exactly `id`, `taps`, `ideal` and `byte`. Both pairs are in left-to-right order. The epoch applies to every row. `decision` is `{"unique":"00"}` with any one byte, `"conflict"` or `"inconsistent"`.
+The exact fields of `entalith.sampling/1` are `format`, `export`, `abi`, `image_sha256`, `epoch`, `observed`, `credits`, `worlds` and `decision`. Choose an ASCII export name other than `memory`, the ABI `i32_i32_to_i32` and the lowercase SHA-256 of the supplied bytes. `observed` gives inclusive lower and upper limits in half codes. Each ordered row supplies exactly `id`, `taps`, `ideal` and `byte`. Both pairs are in left-to-right order. The epoch applies to every row and every event. A new exposure starts a new review. `decision` is `{"unique":"00"}` with any one byte, `"conflict"` or `"inconsistent"`.
 
 Write the same alternatives and observation in the source. The author chooses the evidence. Start with `claim measured using calibrate(frame);`. Direct exclusion takes that result as its only argument. For scheduled evidence, use `claim path using dispatch(jobs);`, then `compose bounds using cover(measured, path);` and `compose decision using resolve(bounds);`. The checker compares the independent fields even when direct exclusion omits the schedule.
 
@@ -210,6 +210,10 @@ Write the same alternatives and observation in the source. The author chooses th
 | `narrow` | Match the ticket. Keep all candidates passing the chosen interval test in order. Drop the group if none survive |
 
 A ticket names the serial, epoch, owner and first candidate ID. Finishing a job releases its ticket. A refused event stops this derivation. `keep;` means zero retained IDs. A schedule binds to the named candidates block. An unused schedule is invalid. [Analysis](ANALYSIS.md) shows which events feed `dispatch`.
+
+The [event limit](../language/Sampling.lean) accommodates a complete binary partition of 16 candidates. It takes 15 splits and 16 singleton jobs. Each reservation needs a `take` and a submission. One pause and resume before every reservation, including the first, brings the total to 124. Cancellations, repeated pauses and extra jobs share this allowance. Credits are a separate limit.
+
+A schedule can leave groups pending when all tickets are retired and the [bounds determine the request](SEMANTICS.md#coverage-at-a-pause). A refuted request fails even when there is no single forced answer. A live ticket always leaves `resolve` open. Direct exclusion uses no tickets.
 
 ## Contract grammar
 
@@ -267,7 +271,7 @@ bit       = "0" | "1"
 | Proof | 64 written steps, 1,024 expansion units with repeated uses counted each time |
 | Invocation image | 1–1,024 bytes, at most 128 operations across setup, block and finish |
 | Trace | 1–16 ordered events with at least one `call` or `trap`. Both input and expected result are unsigned i32 bit patterns. Addresses use the same range, bytes use 0–255, page counts use 0–65,536 |
-| Sampling | 1–16 worlds, distinct IDs, 0–64 events, 1–1,024 image bytes and the [recognized code](../library/sampling/Program.lean). All decimal fields are unsigned 32-bit integers |
+| Sampling | 1–16 worlds, distinct IDs, 0–124 events, 1–1,024 image bytes and the [recognized code](../library/sampling/Program.lean). All decimal fields are unsigned 32-bit integers |
 | Sampling domain | Taps 0–255, ideals 0–1,020 in quarters within one quarter of each tap, ordered band 0–510 in half codes, two lowercase hexadecimal digits per byte |
 | Epoch and branch id | Decimal 0 through 4,294,967,295 without redundant leading zeroes |
 | Alternatives | 1–8 branches, distinct numeric identifiers, at most one certificate per branch |

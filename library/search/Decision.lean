@@ -113,6 +113,75 @@ theorem unknown (h : infer out f = none) (a : Answer) :
   rw [h] at confirmed
   contradiction
 
+/-- Some set between the two endpoints supports the requested answer.
+    Even when no answer is forced, a particular request can be impossible. -/
+def permits (out : X → Nat) (f : Frontier X) : Answer → Bool
+  | .unique b =>
+    f.upper.any (fun x => decide (out x = b)) && f.seen.all (fun x => decide (out x = b))
+  | .conflict => f.upper.any (fun x => f.upper.any (fun y => decide (out x ≠ out y)))
+  | .inconsistent => f.seen.isEmpty
+
+theorem permits_iff : permits out f a = true ↔
+    ∃ w, (∀ x, f.lower x → w x) ∧ (∀ x, w x → f.outer x) ∧ Holds out a w := by
+  cases a with
+  | unique b =>
+    constructor
+    · intro h
+      obtain ⟨hit,all⟩ := Bool.and_eq_true_iff.mp h
+      obtain ⟨x,hx,eq⟩ := List.any_eq_true.mp hit
+      -- Take exactly the members of the upper set that give b.
+      refine ⟨fun y => f.outer y ∧ out y = b, ?_, fun _ hy => hy.1,
+        ⟨x,hx,of_decide_eq_true eq⟩, fun _ hy _ => hy.2⟩
+      exact fun y hy => ⟨f.ordered y hy, of_decide_eq_true (List.all_eq_true.mp all y hy)⟩
+    · rintro ⟨w,lo,hi,⟨x,hx⟩,agree⟩
+      exact Bool.and_eq_true_iff.mpr
+        ⟨List.any_eq_true.mpr ⟨x,hi x hx,decide_eq_true (agree x hx trivial)⟩,
+         List.all_eq_true.mpr (fun y hy => decide_eq_true (agree y (lo y hy) trivial))⟩
+  | conflict =>
+    constructor
+    · intro h
+      obtain ⟨x,hx,other⟩ := List.any_eq_true.mp h
+      obtain ⟨y,hy,diff⟩ := List.any_eq_true.mp other
+      exact ⟨f.outer,f.ordered,fun _ h => h,x,y,hx,hy,of_decide_eq_true diff⟩
+    · rintro ⟨w,_,hi,x,y,hx,hy,diff⟩
+      exact List.any_eq_true.mpr ⟨x,hi x hx,
+        List.any_eq_true.mpr ⟨y,hi y hy,decide_eq_true diff⟩⟩
+  | inconsistent =>
+    constructor
+    · intro h
+      refine ⟨f.lower,fun _ h => h,f.ordered,?_⟩
+      rintro ⟨x,hx⟩
+      rw [lower, List.isEmpty_iff.mp h] at hx
+      contradiction
+    · rintro ⟨w,lo,_,empty⟩
+      apply List.isEmpty_iff.mpr
+      cases e : f.seen with
+      | nil => rfl
+      | cons x _ => exact False.elim (empty ⟨x,lo x (by rw [lower,e]; exact List.mem_cons_self)⟩)
+
+theorem refutes_iff : permits out f a = false ↔
+    Forced f.lower f.outer (fun w => ¬ Holds out a w) := by
+  constructor
+  · intro h w lo hi yes
+    have allowed : permits out f a = true := permits_iff.mpr ⟨w,lo,hi,yes⟩
+    rw [h] at allowed
+    contradiction
+  · intro forced
+    cases h : permits out f a with
+    | false => rfl
+    | true =>
+      obtain ⟨w,lo,hi,yes⟩ := permits_iff.mp h
+      exact False.elim (forced w lo hi yes)
+
+/-- A proof can stop at a forced answer or a refutation of this request. -/
+def settled (out : X → Nat) (f : Frontier X) (a : Answer) : Bool :=
+  decide (infer out f = some a) || !permits out f a
+
+theorem settled_iff : settled out f a = true ↔
+    Forced f.lower f.outer (Holds out a) ∨ Forced f.lower f.outer (fun w => ¬ Holds out a w) := by
+  have yes : infer out f = some a ↔ Forced f.lower f.outer (Holds out a) := ⟨sound,complete⟩
+  simp only [settled, Bool.or_eq_true, decide_eq_true_eq, Bool.not_eq_true', yes, refutes_iff]
+
 end Frontier
 namespace Space
 

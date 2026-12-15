@@ -110,6 +110,10 @@ def render(r: dict, explain: bool) -> str:
             pos = note["span"]
             lines.append(f"advisory  {pos['line']}:{pos['column']}-{pos['end_column']}  {note['reason']}")
     if study := r.get("sampling"):
+        if study["route"] == "scheduled":
+            lines.append(f"route     scheduled, reservations {study['charges']}/{study['budget']}")
+        else:
+            lines.append("route     direct exclusion, no reservations")
         if study["summary"] != r.get("reason"):
             lines.append("search    " + study["summary"])
     if explain:

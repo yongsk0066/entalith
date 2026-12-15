@@ -128,8 +128,12 @@ def response (q : Scene) (jobs : Schedule) : Option Answer :=
   | .ok s => if s.control.lease.isSome then none else s.work.infer World.byte
   | .error _ => none
 
-def decisive (q : Scene) (jobs : Schedule) : Bool :=
-  (response q jobs).isSome
+/-- Check for a refutation even if the interval cannot yet identify
+    a single answer. The approval test still requires a positive match. -/
+def decisive (q : Scene) (jobs : Schedule) (a : Answer) : Bool :=
+  match play q jobs with
+  | .ok s => s.control.lease.isNone && s.work.settled World.byte a
+  | .error _ => false
 
 def matchesAnswer (q : Scene) (jobs : Schedule) (a : Answer) : Bool :=
   decide (response q jobs = some a)
@@ -143,6 +147,25 @@ theorem resolve (i : Image) (q : Scene) (jobs : Schedule) (a : Answer)
   simp only [response, path] at eq
   split at eq <;> try contradiction
   exact Frontier.sound eq _ lower upper
+
+/-- A failure at the final match, after coverage and settlement, really
+    excludes the requested proposition. This does not apply to a failed
+    calibration, an invalid history or an outstanding reservation. -/
+theorem refuted {i : Image} {q : Scene} {jobs : Schedule} {a : Answer}
+    (evidence : Evidence i q jobs) (done : decisive q jobs a = true)
+    (mismatch : matchesAnswer q jobs a = false) : ¬ Contract i q a := by
+  obtain ⟨_,_,_,s,_,path,inv,_⟩ := evidence
+  simp only [decisive, path, Bool.and_eq_true, Option.isNone_iff_eq_none] at done
+  simp only [matchesAnswer, response, path, done.1, Option.isSome_none,
+    Bool.false_eq_true, ↓reduceIte, decide_eq_false_iff_not] at mismatch
+  have no : s.work.permits World.byte a = false := by
+    simpa only [Frontier.settled, mismatch, decide_false, Bool.false_or, Bool.not_eq_true'] using done.2
+  -- Even if the claimed contract supplies its own link, every linked
+  -- execution has the same exact membership test.
+  rintro ⟨ok,mod,m,binary,yes⟩
+  have bridge := refinement ok binary
+  exact Frontier.refutes_iff.mp no _ (fun w h => (bridge w).mpr (inv.covers.lower w h))
+    (fun w h => inv.covers.upper w ((bridge w).mp h)) yes
 
 def excludes (q : Scene) (a : Answer) : Bool := q.exact.direct a
 

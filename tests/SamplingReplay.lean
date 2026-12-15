@@ -13,7 +13,9 @@ def main (args : List String) : IO Unit := do
   let roots := #[`PairReference.byHand, `PairReference.exhaustive, `PairReference.summarized,
     `PairReference.pending, `PairReference.partialCover, `PairReference.inconclusive,
     `SampleTests.sharp, `Entalith.Search.cancelled, `Entalith.Search.Frontier.unknown,
-    `Entalith.Search.simulation, `Entalith.Sampling.link]
+    `Entalith.Search.simulation, `Entalith.Sampling.link,
+    `Entalith.Wasm.Masked.sound, `Entalith.Search.Frontier.settled_iff,
+    `Entalith.Sampling.refuted, `PairReference.nonempty]
   let used := tests.foldl (fun acc item => acc ++ item.1.goal.type.getUsedConstants) roots
   let .ok deps := dependencies env used | throw (IO.userError "missing test dependency")
   unless (forbiddenAxioms deps).isEmpty do throw (IO.userError "unexpected test axiom")

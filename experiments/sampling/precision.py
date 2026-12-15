@@ -162,7 +162,9 @@ def measure(engine: Path, folder: Path):
                 spent = None
                 if mode != "direct":
                     state = view["final"]
-                    spent = 6 - state["credits"]
+                    spent = view["charges"]
+                    require(view["route"] == "scheduled" and view["budget"] == 6
+                            and spent == 6 - state["credits"], "reservation accounting")
                     require(state["lease"] is None and spent == state["completed"] + state["cancelled"]
                             and state["cancelled"] == 1, "charges")
                     require(spent == (6 if mode == "complete" else 4), "work amount")
@@ -172,7 +174,8 @@ def measure(engine: Path, folder: Path):
                         require(state["seen"] == [1] and state["pending"] ==
                                 ([[2]] if status == "ACCEPTED" else [[2, 3]]), "wrong frontier")
                 else:
-                    require(view["final"] is None and not view["records"], "direct route scheduled work")
+                    require(view["route"] == "direct" and view["charges"] is None and view["budget"] == 6
+                            and view["final"] is None and not view["records"], "direct route scheduled work")
                 expected_depth = (2 if mode == "direct" else 4) - int(not report["approved"])
                 require(len(report["checked"]) == expected_depth, "wrong failing premise")
                 if status == "OPEN":

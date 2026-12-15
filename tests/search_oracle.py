@@ -114,3 +114,27 @@ def check(execute):
             raise AssertionError(f"transaction differs in state {i}")
     total = len(matrix)*len(events)
     return len(matrix), len(events), accepted, total-accepted
+
+
+def decisions(execute):
+    # Place each world outside the upper bound, in the gap or in the
+    # lower bound. Two pairs share outputs. Byte 3 is never realized.
+    grid, expected = [], []
+    completions = 0
+    for flags in itertools.product(range(3), repeat=5):
+        seen = [i for i, mark in enumerate(flags) if mark == 2]
+        pending = [i for i, mark in enumerate(flags) if mark == 1]
+        grid.append(dict(seen=seen, pending=pending))
+        answers = set()
+        for subset in itertools.product((False, True), repeat=len(pending)):
+            world = seen + list(itertools.compress(pending, subset))
+            values = {i // 2 for i in world}
+            answer = next(iter(values)) if len(values) == 1 else "conflict" if values else "empty"
+            answers.add(answer)
+            completions += 1
+        expected.append([[answers == {a}, a in answers, answers == {a} or a not in answers]
+                         for a in ("empty", "conflict", 0, 1, 2, 3)])
+    for i, (line, want) in enumerate(zip(execute(grid).splitlines(), expected, strict=True)):
+        if json.dumps(json.loads(line)) != json.dumps(want):
+            raise AssertionError(f"incorrect decision for {grid[i]}")
+    return len(grid), len(grid)*6, completions

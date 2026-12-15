@@ -34,6 +34,10 @@ theorem partialCover : Evidence image scene ⟨6,.symmetric,paused⟩ :=
 
 theorem inconclusive : response scene ⟨6,.symmetric,paused⟩ = none := rfl
 
+-- The bounds leave more than one answer open while still disproving this one.
+theorem nonempty : ¬ Contract image scene .inconsistent :=
+  refuted partialCover rfl rfl
+
 theorem pending : (play scene ⟨6,.symmetric,early⟩).toOption.map (fun s =>
     (s.work.queue, s.work.seen, s.control.credit, s.control.cancelled)) =
     some ([[twin]], [a], 2, 1) := rfl

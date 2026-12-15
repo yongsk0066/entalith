@@ -10,24 +10,26 @@ private def ids (xs : List World) := xs.map World.id
 private def byteList (xs : List World) : String :=
   String.intercalate ", " (xs.map fun x => s!"{x.id}={hex x.byte}")
 
-private def decision (s : State World) : String := Id.run do
+private def decision (s : State World) (requested : Answer) : String := Id.run do
   if let some t := s.control.lease then
     return s!"outstanding ticket {t.serial} owned by {t.owner} for candidate {t.subject}"
   if let some a := s.work.infer World.byte then return label a
+  if !s.work.permits World.byte requested then
+    return s!"bounds rule out {label requested}, upper [{byteList s.work.upper}]"
   let x :: _ := s.work.seen | return "unresolved, no feasible witness yet"
   let some y := s.work.queue.flatten.find? (·.byte != x.byte) | return "unresolved"
   return s!"unresolved, candidate {x.id} gives {hex x.byte} but pending candidate {y.id} could give {hex y.byte}"
 
-private def describe (s : State World) : String :=
+private def describe (s : State World) (requested : Answer) : String :=
   let mode := if s.control.paused then "paused" else "running"
-  s!"{mode}, {s.control.credit} credits left, seen [{byteList s.work.seen}], pending {ids s.work.queue.flatten}, {decision s}"
+  s!"{mode}, {counted s.control.credit "credit"} left, seen [{byteList s.work.seen}], pending {ids s.work.queue.flatten}, {decision s requested}"
 
-private def snapshot (s : State World) : Json :=
+private def snapshot (requested : Answer) (s : State World) : Json :=
   let c := s.control
   Json.mkObj [("credits",toJson c.credit), ("completed",toJson c.finished),
     ("cancelled",toJson c.cancelled), ("lease",toJson c.lease), ("paused",toJson c.paused),
     ("seen",toJson (ids s.work.seen)), ("pending",toJson (s.work.queue.map ids)),
-    ("upper",toJson (ids s.work.upper)), ("detail",toJson (describe s))]
+    ("upper",toJson (ids s.work.upper)), ("detail",toJson (describe s requested))]
 
 private def refused (l : Limit) (s : State World) (r : Row) (why : Denial) : Span × String :=
   match why with
@@ -38,7 +40,7 @@ private def refused (l : Limit) (s : State World) (r : Row) (why : Denial) : Spa
   | .stopped => (r.pos 0, "the queue is paused")
   | .running => (r.pos 0, "the queue is already running")
   | .empty => (r.pos 0, "no pending region to reserve")
-  | .exhausted => (r.pos 0, s!"all {l.budget} credits spent, cancellation gives no refund")
+  | .exhausted => (r.pos 0, s!"{counted l.budget "credit"} spent, cancellation gives no refund")
   | .unowned => (r.pos 1, "no live ticket, cancelled or completed work cannot return")
   | .wrongSerial => (r.pos 1, s!"expected fresh ticket {l.budget - s.control.credit + 1}")
   | .wrongSubject =>
@@ -118,16 +120,16 @@ def inspect (doc : Document) (m : Model) : Inspection := Id.run do
   let mut rows := #[]
   for (e,r) in m.events.zip b.body.toList do
     let common := [("span", location r.span), ("operation",toJson (r.words.headD "")),
-                   ("event", toJson e), ("before",snapshot s)]
+                   ("event", toJson e), ("before",snapshot m.target.answer s)]
     match step d l s e with
     | .error why =>
       let issue := failure d l s r why
       let record := Json.mkObj (("refusal", toJson issue.2) :: common)
       return {summary := issue.2, state := some s, records := rows.push record, issue := some issue}
     | .ok next =>
-      rows := rows.push (Json.mkObj (("after",snapshot next) :: common))
+      rows := rows.push (Json.mkObj (("after",snapshot m.target.answer next) :: common))
       s := next
-  return {summary := describe s, state := some s, records := rows}
+  return {summary := describe s m.target.answer, state := some s, records := rows}
 
 def inspectView (m : Model) (info : Inspection) : Json :=
   let q := m.target.scene
@@ -139,8 +141,12 @@ def inspectView (m : Model) (info : Inspection) : Json :=
         s!"ideal {w.taps.u + w.taps.v} eighths (-{m.screen.down}, +6), {keep}"
     let detail := s!"{w.id} gives {hex w.byte}, {test}"
     Json.mkObj [("span",location r.span), ("detail",toJson detail)]
-  Json.mkObj [("summary",toJson info.summary), ("candidates",toJson rows),
-    ("records",Json.arr info.records), ("final",toJson (info.state.map snapshot))]
+  let route := if m.schedule.isSome then "scheduled" else "direct"
+  let limit : Limit := ⟨q.epoch, m.target.budget⟩
+  let charges := info.state.map fun s => (view limit s.control).issued
+  Json.mkObj [("route",toJson route), ("charges",toJson charges), ("budget",toJson limit.budget),
+    ("summary",toJson info.summary), ("candidates",toJson rows),
+    ("records",Json.arr info.records), ("final",toJson (info.state.map (snapshot m.target.answer)))]
 
 def diagnose (doc : Document) (m : Model) (rule : String) : Span × String := Id.run do
   let info := inspect doc m
@@ -149,7 +155,7 @@ def diagnose (doc : Document) (m : Model) (rule : String) : Span × String := Id
     let pos := doc.contract.pos (if doc.contract.words[3]? == some "unique" then 8 else 7)
     let some mod := Wasm.decodeModule (ascii m.target.name) m.image |
       return (pos, "image does not decode for the selected export and ABI")
-    if !recognizes mod.code then return (pos, "decoded body differs from the proved pair sampler")
+    if !recognizes mod.code then return (pos, "decoded body does not establish the supported masked sum")
     return (pos, "sampler cannot be instantiated")
   if let some issue := info.issue then return issue
   if rule == "resolve" then

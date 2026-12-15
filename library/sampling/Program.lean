@@ -1,5 +1,5 @@
 import library.sampling.Mean
-import library.wasm.Execution
+import library.wasm.Linear
 import library.wasm.Mask
 import library.wasm.Module
 
@@ -36,9 +36,6 @@ theorem observed_iff {c : Code} (impl : Implements c)
     exact inside
   · exact fun inside => ⟨n, v, m, run, inside⟩
 
-def program : Code := ⟨[], [],
-  [.get .l0, .get .l1, .add, .const 1, .add, .const 510, .band]⟩
-
 private theorem mask (n : Nat) (h : n < 512) : n &&& 510 = 2 * (n / 2) := by
   have low : (n &&& 510) % 2 ≠ 1 := fun eq =>
     (by decide : 510 % 2 ≠ 1) (Nat.and_mod_two_eq_one.mp eq).2
@@ -47,38 +44,51 @@ private theorem mask (n : Nat) (h : n < 512) : n &&& 510 = 2 * (n / 2) := by
     exact (maskByte (n / 2)).trans (Nat.mod_eq_of_lt (by omega))
   omega
 
-private def result (p : Taps) : Word :=
-  band (add (add (input p.x) (input p.y)) 1) 510
+/-- For byte inputs x+y+1 fits in nine bits. Only the low nine bits
+    of the constant mask can affect a calibrated result. -/
+private def meanMask (u v : Form) : Bool :=
+  decide (u.first = 1 ∧ u.second = 1 ∧ u.bias.val = 1 ∧
+          v.first = 0 ∧ v.second = 0 ∧ v.bias.val % 512 = 510)
 
-private theorem noWrap (p : Taps) (h : Calibrated p) : (result p).val = rounded p := by
+private theorem exactMean {u v : Form} {p : Taps} (spec : meanMask u v = true)
+    (h : Calibrated p) :
+    (band (u.eval (input p.x) (input p.y)) (v.eval (input p.x) (input p.y))).val = rounded p := by
+  obtain ⟨ax,ay,bx,cx,cy,maskBits⟩ := of_decide_eq_true spec
   obtain ⟨hx,hy,_⟩ := h
-  have small : p.x + p.y + 1 < 512 := by omega
-  change (((p.x % 2^32 + p.y % 2^32) % 2^32 + 1) % 2^32 &&& 510) = _
-  rw [Nat.mod_eq_of_lt (show p.x < 2^32 by omega),
-      Nat.mod_eq_of_lt (show p.y < 2^32 by omega),
-      Nat.mod_eq_of_lt (show p.x + p.y < 2^32 by omega),
-      Nat.mod_eq_of_lt (show p.x + p.y + 1 < 2^32 by omega)]
+  have small : p.x + p.y + 1 < 2^9 := by omega
+  simp only [band, Form.eval, input, ax, ay, bx, cx, cy, Nat.zero_mul, Nat.one_mul, Nat.zero_add,
+    Nat.mod_eq_of_lt v.bias.isLt, Nat.mod_eq_of_lt (show p.x < 2^32 by omega),
+    Nat.mod_eq_of_lt (show p.y < 2^32 by omega),
+    Nat.mod_eq_of_lt (show p.x + p.y + 1 < 2^32 by omega)]
+  have low : (p.x + p.y + 1 &&& v.bias.val) < 2^9 := Nat.lt_of_le_of_lt Nat.and_le_left small
+  rw [← Nat.mod_eq_of_lt low, Nat.and_mod_two_pow, Nat.mod_eq_of_lt small]
+  change v.bias.val % 2^9 = 510 at maskBits
+  rw [maskBits]
   exact mask _ small
 
-theorem implements : Implements program := by
+def recognizes (c : Code) : Bool :=
+  match Masked.analyze c with
+  | some (u,v) => meanMask u v || meanMask v u
+  | none => false
+
+/-- This tests an expression recovered from the program, independently of
+    operand order, grouping, redundant constants and high mask bits. -/
+theorem implements {c : Code} (ok : recognizes c = true) : Implements c := by
   intro m p h
-  have typing : WellTyped program := (checked_iff _).mp rfl
-  have run : invoke program m 7 (input p.x) (input p.y) = .returned (result p) m := rfl
-  obtain ⟨n,actual,_⟩ := (evaluation_iff typing (by intro e; contradiction)).mp run
-  have value := noWrap p h
-  exact ⟨n, result p, actual, value, by rw [value]; exact directed p h⟩
-
-def recognizes : Code → Bool
-  | ⟨[], [], [.get .l0, .get .l1, .add, .const a, .add, .const b, .band]⟩ =>
-    decide (a = 1 ∧ b = 510)
-  | _ => false
-
-theorem recognized (c : Code) (h : recognizes c = true) : c = program := by
-  unfold recognizes at h
-  split at h
-  · obtain ⟨rfl,rfl⟩ := of_decide_eq_true h
-    rfl
-  · contradiction
+  unfold recognizes at ok
+  split at ok <;> try contradiction
+  rename_i u v eq
+  have run := Masked.sound eq m (input p.x) (input p.y)
+  refine ⟨_,_,run,?_⟩
+  have value : (band (u.eval (input p.x) (input p.y)) (v.eval (input p.x) (input p.y))).val =
+      rounded p := by
+    cases Bool.or_eq_true_iff.mp ok with
+    | inl forward => exact exactMean forward h
+    | inr reverse =>
+      change _ &&& _ = rounded p
+      rw [Nat.and_comm]
+      exact exactMean reverse h
+  exact ⟨value,by rw [value]; exact directed p h⟩
 
 def installed (i : Image) : Bool :=
   match decodeModule i.name i.packed with
@@ -96,8 +106,6 @@ theorem link (i : Image) (ok : installed i = true) : ∃ mod m, Linked i mod m :
   · rename_i mod decoded
     obtain ⟨matchCode,init⟩ := Bool.and_eq_true_iff.mp ok
     obtain ⟨m,started⟩ := Option.isSome_iff_exists.mp init
-    exact ⟨mod, m, (decoded_iff _ _ _).mp decoded, started, by
-      rw [recognized _ matchCode]
-      exact implements⟩
+    exact ⟨mod, m, (decoded_iff _ _ _).mp decoded, started,implements matchCode⟩
 
 end Entalith.Sampling

@@ -10,6 +10,7 @@ GOALS = ROOT / "goals/sampling"
 # Name, independent goal, expected status, length of the checked prefix.
 CASES = (
     ("paused", "reader", "OPEN", 3),
+    ("refuted", "refuted", "REJECTED", 3),
     ("complete", "reader", "ACCEPTED", 4),
     ("early", "reader", "ACCEPTED", 4),
     ("direct", "reader", "ACCEPTED", 2),

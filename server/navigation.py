@@ -180,6 +180,10 @@ class View:
                 info.append(f"Event {event['index']+1} of {len(self.data['events'])} → {rule} ({uses})")
         if study := self.data.get("sampling"):
             if row["proof"] or row["tokens"][0]["text"] in ("contract", "schedule"):
+                if study["route"] == "direct":
+                    info.append("Preview · direct exclusion")
+                elif study["charges"] is not None:
+                    info.append(f"Preview · reservations {study['charges']}/{study['budget']}")
                 info.append("Preview · " + study["summary"])
             for candidate in study["candidates"]:
                 if candidate["span"]["line"] == line:

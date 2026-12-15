@@ -71,9 +71,11 @@ private def restart (r : Request) (q : Scene) (l : Limit) :
 /-- A singleton uses the decoded evaluator, independently of the arithmetic
     result used to check the returned ticket. Screening uses only the ideals. -/
 private def select (c : Wasm.Code) (mem : Wasm.Memory) (d : Space World)
-    (xs : List World) (early : Bool) : Except String (Work × Option (Nat × Nat)) := do
+    (xs : List World) (early hasWitness : Bool) : Except String (Work × Option (Nat × Nat)) := do
   let x :: rest := xs | throw "empty region"
-  if early then
+  -- Prefer an exact first witness when the head can survive. If the
+  -- head is excluded, narrow the entire group before spending a split.
+  if early && (hasWitness || !d.screen x) then
     let retained := xs.filter d.screen
     if retained.length < xs.length then return (.narrow (retained.map d.key), none)
   unless rest.isEmpty do return (.split 1, none)
@@ -101,22 +103,22 @@ def propose (r : Request) : Except String Json := do
   let mut events := prior
   let mut calls := #[]
   for _ in [:min r.limit s.control.credit] do
-    if early && (s.work.infer d.output).isSome then break
+    if early && s.work.settled d.output g.answer then break
     let some xs := s.work.queue.head? | break
     let some key := s.work.front d | throw "empty queue head"
     let t : Ticket := ⟨l.epoch, l.budget - s.control.credit + 1, r.owner, key⟩
     let .ok granted := step d l s (.take t) | throw "reservation failed"
-    -- Establish a lower witness before asking whether the rest can be summarized.
-    let (job,call) ← select mod.code mem d xs (early && !s.work.seen.isEmpty)
+    let (job,call) ← select mod.code mem d xs early (!s.work.seen.isEmpty)
     if let some result := call then calls := calls.push result
     let .ok next := step d l granted (.submit t job) | throw "work result refused"
     events := (events.push (.take t)).push (.submit t job)
     s := next
-  if !s.work.queue.isEmpty && !(early && (s.work.infer d.output).isSome) then
+  if !s.work.queue.isEmpty && !(early && s.work.settled d.output g.answer) then
     let .ok paused := step d l s (.pause q.epoch) | throw "pause refused"
     events := events.push (.pause q.epoch)
     s := paused
-  if events.size > 64 then throw "schedule exceeds 64 events, start a fresh derivation"
+  if events.size > maxEvents then
+    throw s!"schedule exceeds {maxEvents} events, start a fresh derivation"
   return Json.mkObj [("source",toJson (source g screen (some events))), ("calls",toJson calls),
     ("remaining",toJson s.control.credit), ("paused",toJson s.control.paused)]
 

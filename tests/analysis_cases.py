@@ -3,6 +3,7 @@ import asyncio
 from collections import Counter
 
 from contract_cases import contract
+from evidence import STATUSES
 from frontend import Analyzer, Prepared, catalogue
 from replay import ROOT
 
@@ -23,6 +24,26 @@ def check_view(test, view):
     test.assertIs(view["approved"], False)
     for key in ("checked", "typed", "dependencies", "axioms"):
         test.assertNotIn(key, view)
+
+
+def check_matrix(test, matrix, title):
+    """Compare the complete published cross-tabulation with emitted statuses."""
+    columns = (*STATUSES, "TYPED")
+    states = ("assembled", "blocked", "incomplete")
+    header = f"| {title} | " + " | ".join(s.title() for s in columns) + " | Total |"
+    page = (ROOT / "docs/VALIDATION.md").read_text()
+    test.assertEqual(page.count(header), 1)
+    table = page.split(header + "\n", 1)[1].split("\n\n", 1)[0].splitlines()[1:]
+    expected = []
+    totals = Counter()
+    for state in states:
+        row = [matrix[state, status] for status in columns]
+        totals.update(dict(zip(columns, row, strict=True)))
+        expected.append(f"| {state.title()} | " + " | ".join(map(str, [*row, sum(row)])) + " |")
+    test.assertEqual(totals.total(), matrix.total())
+    expected.append("| Total | " + " | ".join(str(totals[s]) for s in columns)
+                    + f" | {matrix.total()} |")
+    test.assertEqual(table, expected)
 
 
 def check_assembly(test, view, report):
@@ -72,6 +93,8 @@ async def compare(test, analyzer):
                 if report["code"] and not view["issues"]:
                     test.assertEqual(report["status"], "REJECTED")
         print("analysis/strict pairs", sorted(matrix.items()), flush=True)
+        if test.imports is not None:
+            check_matrix(test, matrix, "Analysis")
         await compare_plans(test, analyzer)
         await inspect_examples(test, analyzer)
     finally:

@@ -82,6 +82,34 @@ def suite():
                     "REJECTED", 1, "credits spent")
     yield scene("all-dropped", source("empty").replace("prune 1 at 17 owner 7 head 1;",
                 "narrow 1 at 17 owner 7 head 1 keep;"), goal("empty").description, "ACCEPTED", 4)
+    # Asking a more specific question can yield a refutation before a
+    # single overall decision is known. Preserve truly open requests too.
+    for text, value, status, reason in [
+        ("unique 11", {"unique": "11"}, "REJECTED", "bounds rule out unique 11"),
+        ("conflict", "conflict", "OPEN", "pending candidate 3"),
+    ]:
+        yield scene("paused-" + text.replace(" ", "-"), source("paused").replace("unique 00", text),
+                    dict(goal().description, decision=value), status, 3, reason)
+    one = dict(goal().description, worlds=goal().description["worlds"][:1], credits=1)
+    part = source("paused")
+    part = part[:part.index("  world 2")] + part[part.index("}\n\nschedule"):]
+    part = part[:part.index("  take")] + part[part.index("}\n\nclaim"):]
+    part = part.replace("credits 6", "credits 1")
+    for text, value, status, reason in [
+        ("inconsistent", "inconsistent", "OPEN", "1 credit left"),
+        ("unique 00", {"unique": "00"}, "OPEN", "no feasible witness"),
+        ("unique 11", {"unique": "11"}, "REJECTED", "bounds rule out unique 11"),
+        ("conflict", "conflict", "REJECTED", "bounds rule out conflict"),
+    ]:
+        yield scene("waiting-" + text.replace(" ", "-"), part.replace("unique 00", text),
+                    dict(one, decision=value), status, 3, reason)
+    witness = ("  take 1 at 17 owner 7 head 1;\n"
+               "  witness 1 at 17 owner 7 head 1 returned 20;\n")
+    yield scene("one", part.replace("}\n\nclaim", witness + "}\n\nclaim"), one, "ACCEPTED", 4)
+    yield scene("zero-direct", source("direct").replace("credits 6", "credits 0"),
+                dict(goal().description, credits=0), "ACCEPTED", 2)
+    yield scene("zero-attempt", first.replace("credits 6", "credits 0"),
+                dict(goal().description, credits=0), "REJECTED", 1, "0 credits spent")
     extra = first.replace("keep 2;", "keep 2;\n  take 5 at 17 owner 9 head 2;")
     yield Case("live-at-publish", Submission(goal(), extra, wasm), "OPEN", 3, "outstanding ticket 5")
     cancelled = extra.replace("take 5 at 17 owner 9 head 2;",
@@ -152,24 +180,24 @@ def suite():
         yield Case(name, Submission(g, first, changed), "REJECTED", 0, why)
 
     # Largest supported population and schedule together, with u32 owner IDs.
-    obj = dict(goal().description, credits=32)
+    obj = dict(goal().description, credits=31)
     obj["worlds"] = [dict(obj["worlds"][0], id=i) for i in range(1, 17)]
     data = [f"  world {i} at 17 taps 10 10 ideal 40 40 byte 00;" for i in range(1, 17)]
     jobs = []
 
     def job(i, op, suffix=""):
-        ticket = f"{len(jobs)//2+1} at 17 owner 4294967295 head {i}"
-        jobs.extend((f"  take {ticket};", f"  {op} {ticket}{suffix};"))
+        ticket = f"{len(jobs)//4+1} at 17 owner 4294967295 head {i}"
+        jobs.extend(("  pause at 17;", "  resume at 17;",
+                     f"  take {ticket};", f"  {op} {ticket}{suffix};"))
 
-    job(1, "cancel")
     for i in range(1, 17):
         if i < 16:
             job(i, "split", " after 1")
         job(i, "witness", " returned 20")
-    src = first.replace("credits 6", "credits 32")
+    src = first.replace("credits 6", "credits 31")
     src = src[:src.index("  world")] + "\n".join(data) + src[src.index("\n}"):]
     src = src[:src.index("  take")] + "\n".join(jobs) + src[src.index("\n}", src.index("  take")):]
     yield scene("limit", src, obj, "ACCEPTED", 4)
     yield scene("overflow", src.replace("\n}\n\nclaim", "\n  pause at 17;\n}\n\nclaim"),
-                obj, "INVALID", 0, "64 schedule events")
+                obj, "INVALID", 0, "124 schedule events")
     yield scene("u32", src.replace("4294967295", "4294967296", 1), obj, "INVALID", 0)

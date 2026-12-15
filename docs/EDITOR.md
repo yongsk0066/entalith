@@ -19,7 +19,7 @@ The first command builds the fixed analysis environment under `~/.cache/entalith
 
 Preparation refuses to overwrite an existing directory, including one left by an interrupted older installer. To recover, use `bin/entalith-lsp prepare --prepared "$work/frontend"` with a new absolute directory and select it in the client. Use `--interpreted` during preparation if native linking is unavailable. Both modes require Lean. A damaged or outdated installation needs a new preparation and a client restart.
 
-By default 13 registered challenges and both data-driven profiles are available. To include all 16, first [install the reviewed upstream sources](AUDIT.md#optional-reviewed-imports). Use `bin/entalith-lsp prepare --imports "$imports" --prepared "$work/full"` and set **both** the imports and prepared paths in the client. Use the same installed Lean prefix for preparation and serving.
+The default installation provides 13 registered challenges and three data-driven profiles (`affine`, `wasm` and `sampling`). To include all 16 challenges, first [install the reviewed upstream sources](AUDIT.md#optional-reviewed-imports). Use `bin/entalith-lsp prepare --imports "$imports" --prepared "$work/full"` and set **both** the imports and prepared paths in the client. Use the same installed Lean prefix for preparation and serving.
 
 ### VS Code
 
@@ -77,7 +77,9 @@ For a [finite trace](LANGUAGE.md#write-an-execution-trace) supply the independen
 
 Select [reader.json](../goals/sampling/reader.json) and the extracted `pair.wasm` when verifying. A new hover on the claim should show approval. For [stale.ent](../contracts/sampling/stale.ent), select [wide.json](../goals/sampling/wide.json) and the same program. The last witness uses the earlier epoch. The diagnostic points to 17 at line 25, columns 16–18 with an exclusive end. Only calibration passed. A hover preview can explain the refusal before checking a proof.
 
-The [client experiment](../experiments/sampling/README.md#editor-and-offline-checks) exercises both routes. Use [the separate draft command](SAMPLING.md#ask-for-a-draft) for a generated schedule. The repair commands offer no schedule edits.
+Compare [paused.ent](../contracts/sampling/paused.ent) with [refuted.ent](../contracts/sampling/refuted.ent) under [its own goal](../goals/sampling/refuted.json). The schedule is identical. Both contract hovers show three reservations out of six. Candidate 1 already refutes the second request, even though candidate 3 can still prevent a unique answer. Both diagnostics point to the pause on line 18.
+
+The [client experiment](../experiments/sampling/README.md#editor-and-offline-checks) exercises these routes. Use [the separate draft command](SAMPLING.md#ask-for-a-draft) for a generated schedule. The repair commands offer no schedule edits.
 
 ## Reading a result
 

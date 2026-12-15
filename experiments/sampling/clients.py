@@ -91,7 +91,13 @@ def visit(s, program, packet):
         r = s.review("sample-" + name, status, **inputs, **extra)
         require(len(r["checked"]) == depth, name)
         summary = s.hover(2, 2)
-        require(r["sampling"]["summary"] in summary, (name, summary))
+        study = r["sampling"]
+        require(study["summary"] in summary, (name, summary))
+        costs = ("direct exclusion" if study["route"] == "direct" else
+                 f"reservations {study['charges']}/{study['budget']}")
+        require(costs in summary, (name, summary))
+        if name == "refuted":
+            require("bounds rule out inconsistent" in summary and "seen [1=00]" in summary, summary)
         if status == "ACCEPTED":
             require("ACCEPTED" in summary, summary)
         else:

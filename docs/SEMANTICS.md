@@ -185,7 +185,11 @@ The Lean definition uses addition on both sides to avoid truncated subtraction. 
 
 ### From bytes to possible worlds
 
-The [program theorem](../library/sampling/Program.lean) starts from the exported code and initialized memory of an independently supplied image. A successful match connects the marked bytes to the binary grammar and identifies one specific body. For any memory and calibrated pair, the unbudgeted execution returns normally, preserves memory and gives r with the bound above. The domain ensures the additions do not wrap. An out-of-domain input may have the same masked result as a valid one. The checker therefore requires calibration of every row before using the proof.
+The [program theorem](../library/sampling/Program.lean) starts from the exported code and initialized memory of an independently supplied image. A successful match connects the marked bytes to the binary grammar. The [symbolic interpreter](../library/wasm/Linear.lean) works over decoded code with empty setup and block lists. It propagates expressions of the form `a·x + b·y + k` through `local.get` of an argument, `i32.const` and `i32.add`. The final `i32.and` must consume exactly two expressions. `Masked.sound` proves the actual execution of every recognized body, for all i32 arguments and memories. It evaluates both expressions modulo 2³² and returns their bitwise AND, preserving memory.
+
+The sampler accepts either ordering of a sum with coefficients (1, 1) and bias 1, and a constant mask whose low nine bits equal 510. Intermediate additions can wrap. After normalization the sum x + y + 1 lies in 1–511 on the admitted domain. Higher mask bits have no effect. For example, masking by 510 and clearing just the low bit agree on byte inputs. At (256, 256) they return 0 and 512 respectively. For any memory and calibrated pair, the unbudgeted execution returns normally and gives r with the bound above. An out-of-domain input may have the same masked result as a valid one. The checker therefore requires calibration of every row before using the proof.
+
+These conditions suffice for acceptance. An [independent proof](../tests/Sampling.lean) gives a case the recognizer misses. Replace the bias 1 by 513 while keeping mask 510. Adding 512 preserves the low nine bits even across i32 wraparound. The mask discards every higher bit. `SampleTests.conservative` proves both rejection and the full `Implements` guarantee for this code.
 
 [`Feasible`](../library/sampling/Contract.lean) requires membership in the declared table at the chosen epoch and a normal execution returning inside the observed band. Existence gives one direction of the equivalence with the exact arithmetic test. Uniqueness of execution gives the other. This equivalence justifies both adding a witness and excluding a rival. The one-way interval enclosure alone would justify only exclusions.
 
@@ -208,5 +212,15 @@ where live is 0 or 1. A live ticket has the current epoch and serial, and is att
 The [frontier](../library/search/Frontier.lean) starts with the entire list pending. The seen list supplies L. Its union with all pending groups supplies U. A split constructs both pieces, a successful witness moves a feasible singleton into L, an exact prune requires no hit in the group and a summary keeps exactly the IDs passing its sound screening test. The controller retains a reserved group in U. Pause, resume and cancellation leave both sets intact.
 
 [`Frontier.sound` and `complete`](../library/search/Decision.lean) characterize the results forced by [the two endpoints](#what-the-bounds-determine). If `infer` returns nothing, no answer is forced using those bounds alone. A separate publication condition can keep a result open while a ticket is live, even if the bounds suffice. Work may remain pending after a decision. A conflict needs two witnessed outputs. A proof of inconsistency requires emptiness.
+
+A particular request can already be false. [`permits_iff`](../library/search/Decision.lean) characterizes the existence of some W with L ⊆ W ⊆ U satisfying the request.
+
+| Requested result | Condition for some W | One suitable W |
+| --- | --- | --- |
+| Unique byte b | U contains a candidate for b and every member of L gives b | All members of U giving b |
+| Conflict | U contains two different outputs | U |
+| Inconsistency | L is empty | L |
+
+`settled_iff` proves that a request is settled exactly when it holds for every such W or fails for every such W. With coverage and no live ticket, `resolve` requires the affirmative case. [`refuted`](../library/sampling/Contract.lean) proves that a failed final match after settlement excludes the external contract. An invalid ticket or unsupported implementation alone cannot establish that negation. A rejection issues no proof packet. The [reference proof](../experiments/sampling/Reference.lean) exhibits this distinction at the pause.
 
 This simulation covers the executable Lean transition used by the [producer](../producer/Search.lean) and verifier. It assumes a single serialized history at a fixed epoch. It does not order independent processes, authenticate owners or prove progress, fairness, host cancellation, restart uniqueness across new histories or a bound on elapsed time. Probabilistic error accounting would also need conditional bounds given the earlier choices.
