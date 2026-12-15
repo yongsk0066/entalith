@@ -57,6 +57,22 @@ class DocumentationTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaisesRegex(SystemExit, "VS Code"):
                 docs.check_client({**files, "editors/vscode/package.json": changed}, package)
 
+    def test_each_recording_uses_the_current_review(self):
+        lock = "a sample lock\n"
+        sample = {"review": sha256(lock.encode()).hexdigest()}
+        records = {
+            "experiments/authoring/timing.json": sample,
+            "experiments/editor/results.json": {"per_session": sample},
+            "experiments/editor/warm.json": sample,
+            "experiments/repair/results.json": sample,
+        }
+        files = {name: json.dumps(data) for name, data in records.items()}
+        files["review/inputs.toml"] = lock
+        docs.check_measurements(files)
+        for name in records:
+            with self.subTest(name=name), self.assertRaisesRegex(SystemExit, name):
+                docs.check_measurements({**files, name: files[name].replace(sample["review"], "stale")})
+
     def test_lock_and_record_must_agree_with_inputs(self):
         files = {"a.lean": "import Init\n", "review/challenges.toml": "[x]\n[y]\n"}
         lock = "[local]\n" + "".join(

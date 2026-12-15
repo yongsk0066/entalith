@@ -73,6 +73,22 @@ def check_review(files):
                 f"{page} review lock summary should include {value}")
 
 
+def check_measurements(files):
+    """Reject stale recordings before the slower fresh replay comparisons."""
+    review = sha256(files["review/inputs.toml"].encode()).hexdigest()
+    for name, field in (
+        ("experiments/authoring/timing.json", None),
+        ("experiments/editor/results.json", "per_session"),
+        ("experiments/editor/warm.json", None),
+        ("experiments/repair/results.json", None),
+    ):
+        require(name in files, f"Missing {name}")
+        data = json.loads(files[name])
+        row = data.get(field) if field and isinstance(data, dict) else data
+        require(isinstance(row, dict) and row.get("review") == review,
+                f"{name} requires new measurements under the staged review lock")
+
+
 def check_text(name, body):
     require("\r" not in body, f"{name} must use LF line endings")
     require(not body or body.endswith("\n"), f"{name} needs a final newline")
@@ -102,7 +118,6 @@ def check(files):
         "docs/REPAIR.md",
         "experiments/repair/PROTOCOL.md",
         "experiments/repair/README.md",
-        "experiments/repair/results.json",
         "bin/entalith-repair",
         "experiments/editor/README.md",
         "editors/vscode/package.json",
@@ -126,6 +141,7 @@ def check(files):
             "Lake must list both license files")
     require(package.get("reservoir") is False, "Review package indexing before enabling Reservoir")
     check_review(files)
+    check_measurements(files)
     check_client(files, package)
     check_links(files)
 
