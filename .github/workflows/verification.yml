@@ -20,7 +20,9 @@ jobs:
           curl -fsSL https://github.com/leanprover/elan/releases/download/v4.5.0/elan-x86_64-unknown-linux-gnu.tar.gz -o elan.tar.gz
           echo '797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4  elan.tar.gz' | sha256sum -c -
           tar -xzf elan.tar.gz elan-init
-          ./elan-init -y --default-toolchain "$(cat "$GITHUB_WORKSPACE/lean-toolchain")"
+          pin=$(cat "$GITHUB_WORKSPACE/lean-toolchain")
+          ./elan-init -y --default-toolchain "$pin"
+          "$HOME/.elan/bin/elan" run --install "$pin" lean --version
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Check the standalone library and local cases
         if: matrix.suite == 'local'
