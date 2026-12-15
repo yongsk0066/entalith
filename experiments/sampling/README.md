@@ -26,16 +26,37 @@ The symmetric screen loses 42 valid confirmations. Keeping the direction of roun
 
 Return 20 means 80 eighths. These two groups touch the closed band at an endpoint but both miss in the engine. [The edge tests](../../tests/Sampling.lean) include both kinds of false possibility and calibrated examples where tightening either global limit would be unsound. The [proof](../../docs/SEMANTICS.md#a-bound-in-eighths-of-a-code) applies over the whole stated domain. The measured loss rates apply only to this selected grid.
 
+## What if only the endpoints change
+
+On the calibrated domain the sampler always returns an even number of half codes. On this program [19, 21] and [20, 20] both admit exactly 20. In the [loose example](../../contracts/sampling/loose.ent) the rival's directed interval is [82, 90] in eighths. It overlaps the expanded band [76, 84] at 82–84. None of those numbers is a multiple of eight. An interval test alone used to leave the decision open. The [spacing test](../../library/Quantitative.lean) with directed error rules out that rival in either band. A symmetric interval still admits 80.
+
+**Secondary check.** We selected these windows after studying the fixed grid. For each even return c from 0 to 510 take one witness with both inputs equal to c/2 and byte `a5`. Give one rival byte `7c` and vary it over all 586,756 calibrated tuples. Compare [c, c] with [c−1, c+1] clipped to the domain. Each row covers 150,209,536 combinations. The 586,756 cases with two outputs per row must all retain the rival. Both screens did. The counts in the last four columns are true unique answers left open.
+
+| Window | True unique | Nearest rivals | Symmetric misses | Directed misses | Symmetric without spacing | Directed without spacing |
+| --- | --- | --- | --- | --- | --- | --- |
+| Point | 149,622,780 | 1,173,492 | 358,404 | 65,025 | 358,404 | 65,025 |
+| Expanded | 149,622,780 | 1,173,492 | 358,404 | 65,025 | 945,150 | 651,777 |
+
+Nearest rivals return exactly two half codes away from c. All misses with the spacing test lie in this subset. The directed screen misses 5.54% of these close cases and 0.043% of all true unique answers. The corresponding symmetric fractions are 30.54% and 0.240%. The counts describe a finite population. No distribution of physical measurements is assumed.
+
+[Python](bands.py) groups rivals by ideal sum and return, preserving multiplicity. It uses the engine table when supplied and the integer formula otherwise. The [Lean test](../../tests/Bands.lean) checks both screens at 512 windows and one calibrated representative of each of 2,041 ideal sums. Each decision depends only on that sum for fixed screen and band. All 2,089,984 decisions agree with the independent check. The [replay suite](../../tests/sampling_cases.py) also checks six changes including [19, 21], an odd singleton and two incorrect survivor lists. The population counts are computed from the screen decisions. Only submitted contracts go through proof replay.
+
+### All observation bands
+
+The [full sweep](bands.py) tests every closed band with integer endpoints between 0 and 510, including odd singletons. For each possible return in isolation, Python enumerates the ideal sums compatible with each error bound. The expected row for a band is the union of those rows over its even codes. Every actual hit in the engine table must survive both screens.
+
+The runner compiles [the same Lean driver](../../tests/Bands.lean) and the two reviewed arithmetic modules with the pinned toolchain. It streams one row per band and compares every byte. All 130,816 bands × 2,041 ideal sums × 2 screens agreed, covering 533,990,912 decisions with no lost hits. This native comparison checks implementation behavior. The [general proof](../../docs/SEMANTICS.md#which-values-can-be-returned) establishes the exclusion rule used by the kernel.
+
 ## What the routes cost
 
 | Route | Source bytes | Charges | Median packet bytes | Median batch seconds | Median fresh CLI seconds |
 | --- | --- | --- | --- | --- | --- |
-| Complete | 951–967 | 6 | 160,881.0 | 24.616 | 20.281 |
-| Direct | 375–377 | No schedule | 137,382.5 | 19.895 | 20.346 |
-| Symmetric | 808–812 | 4 | 157,945.5 | 23.208 | 21.089 |
-| Directed | 807–811 | 4 | 157,943 | 24.774 | 18.031 |
+| Complete | 951–967 | 6 | 161,656.0 | 23.387 | 22.380 |
+| Direct | 375–377 | No schedule | 137,382.5 | 20.078 | 19.659 |
+| Symmetric | 808–812 | 4 | 158,715.5 | 22.247 | 19.115 |
+| Directed | 807–811 | 4 | 158,713 | 24.087 | 19.307 |
 
-**Measurement method.** The [recording](results.json) uses Lean 4.36.0, Python 3.15.3 on Apple Silicon, macOS 27.3. Other builds and checks ran on this machine. One temporary workspace staged the reviewed driver in 15.2877 seconds. Each batch then checked 15 submissions of one route, sharing startup and compilation. The order rotated across 15 batches per route. Batch time includes request capture, process startup, kernel replay and reading the reports. It excludes generating test data and serializing completed packets. Source sizes are ranges across all submitted cases. Packet medians include only approved cases. Rejected and open cases have no packet.
+**Measurement method.** The [recording](results.json) uses Lean 4.36.0, Python 3.15.3 on Apple Silicon, macOS 27.3. Other builds and checks ran on this machine. One temporary workspace staged the reviewed driver in 19.4964 seconds. Each batch then checked 15 submissions of one route, sharing startup and compilation. The order rotated across 15 batches per route. Batch time includes request capture, process startup, kernel replay and reading the reports. It excludes generating test data and serializing completed packets. Source sizes are ranges across all submitted cases. Packet medians include only approved cases. Rejected and open cases have no packet.
 
 The last column measures a separate experiment on the original [reader goal](../../goals/sampling/reader.json). Four rotations place each route once at each position. Each measurement invokes `verify --json --bundle` for one proof in a fresh process and workspace. It includes module compilation, replay and packet creation. OS caches stay available. The [recording](results.json) also contains the sizes and digests of these four repeatable packets. The direct route uses the fewest source and packet bytes. A smaller reservation count cannot guarantee a faster kernel check or less author effort.
 
@@ -86,6 +107,7 @@ Use the directory from [the build](#rebuild-the-programs). The first command can
 
 ```sh
 python3 -ISB tests/test_sampling.py --engine "$work/engine"
+python3 -ISB experiments/sampling/bands.py "$work/engine"
 python3 -ISB experiments/sampling/precision.py "$work/engine" "$work/precision.json" --check
 python3 -ISB experiments/sampling/report.py --check
 python3 -ISB experiments/sampling/report.py --data "$work/precision.json"

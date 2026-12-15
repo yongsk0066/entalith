@@ -58,7 +58,9 @@ def cases(engine: Path):
 
         def retain(w, down):
             ideal = sum(w["ideal"])
-            return max(4*lo, ideal-down) <= min(4*hi, ideal+6)
+            # Enumerate the ABI values independently of the proved
+            # greatest-multiple test. The fixed band is a single even code.
+            return any(v % 2 == 0 and ideal-down <= 4*v <= ideal+6 for v in range(lo, hi+1))
 
         first, twin, other = obj["worlds"]
         require(hit(first) and hit(twin) and first["byte"] == twin["byte"] == "00", "lower witness")

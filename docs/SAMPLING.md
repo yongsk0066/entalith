@@ -56,7 +56,7 @@ The author first splits the ordered population after candidate 1 and supplies it
 
 At the pause, three of six credits remain. The witness list contains 1 and the queue contains the group [2, 3]. The proof of coverage passes. The final `resolve` step stays open because the queue still permits `11`. Taking the same region again issues ticket 4 even though the owner has not changed. Trying to return ticket 3 now fails.
 
-`narrow` uses the proved error interval to exclude candidate 3. The required list after `keep` is exactly the survivors in their original order. A possible rival cannot be dropped by omitting its ID. The lower set now contains 1, and the upper set contains 1 and 2. The upper set has one byte and the lower set supplies existence. Two credits remain.
+`narrow` excludes candidate 3 because its error interval and the band share no even return in half codes. The required list after `keep` is exactly the survivors in their original order. A possible rival cannot be dropped by omitting its ID. The lower set now contains 1, and the upper set contains 1 and 2. The upper set has one byte and the lower set supplies existence. Two credits remain.
 
 | Application | Claim the kernel checks | Example failure |
 | --- | --- | --- |
@@ -104,6 +104,8 @@ bin/entalith explain contracts/sampling/loose.ent --expect goals/sampling/loose.
 bin/entalith explain contracts/sampling/directed.ent --expect goals/sampling/loose.json \
   --artifact "$work/pair.wasm"
 ```
+
+Try widening the observation in a copy of `directed.ent` from `band 20 20` to `band 19 21`. In a copy of `loose.json` select `"observed": [19, 21]`. The only even return inside either band is 20. The same `keep 2;` succeeds. Adding 3 to the list fails. With `using symmetric` the retained list must include 3 and the decision stays open. The [return spacing study](../experiments/sampling/README.md#what-if-only-the-endpoints-change) explains the difference.
 
 ## Ask for a draft
 

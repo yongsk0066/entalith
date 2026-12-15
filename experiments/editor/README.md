@@ -97,15 +97,15 @@ Each duration includes the controller polling interval. The times labeled `late_
 
 | Interval | Neovim 0.13.0 (ms) | VS Code 1.150.0 (ms) |
 | --- | ---: | ---: |
-| First reader diagnostic | 305.1 (265.0–390.5) | 760.0 (681.7–971.2) |
-| Repair to clear diagnostics and fresh hover | 66.0 (62.2–131.6) | 91.9 (63.4–106.9) |
-| Symbols and hover during verification | 42.1 (41.5–42.8) | 66.1 (42.2–86.0) |
-| Image change to fresh hover | 22.0 (20.9–66.9) | 24.5 (20.7–49.0) |
-| Verify repaired reader | 13,134.4 (10,406.0–18,161.9) | 13,267.3 (10,117.7–20,151.6) |
-| Verify repaired checksum witness | 14,220.5 (12,298.6–21,886.0) | 13,767.2 (11,183.4–20,286.6) |
-| Reject changed return | 14,326.8 (13,105.6–16,804.1) | 14,879.0 (12,548.5–15,482.8) |
-| Audit trace against a local image | 15,264.7 (12,447.3–15,949.1) | 13,563.3 (12,732.4–18,259.4) |
-| Cancel and finish worker cleanup | 43.8 (42.0–62.5) | 41.8 (41.2–47.6) |
+| First reader diagnostic | 309.2 (270.3–491.3) | 595.5 (574.2–884.3) |
+| Repair to clear diagnostics and fresh hover | 66.3 (62.1–111.5) | 90.4 (63.1–127.9) |
+| Symbols and hover during verification | 62.8 (42.3–90.5) | 45.9 (42.0–65.4) |
+| Image change to fresh hover | 21.5 (20.9–47.4) | 21.0 (20.7–24.1) |
+| Verify repaired reader | 11,222.3 (9,473.0–19,577.0) | 11,258.6 (9,900.8–22,112.4) |
+| Verify repaired checksum witness | 13,130.5 (10,862.9–20,287.1) | 12,602.3 (10,603.5–17,130.6) |
+| Reject changed return | 14,860.5 (10,419.9–22,518.5) | 15,844.2 (9,985.5–20,826.3) |
+| Audit trace against a local image | 16,079.7 (12,627.1–17,155.8) | 13,857.6 (13,668.3–18,800.1) |
+| Cancel and finish worker cleanup | 83.8 (42.5–159.3) | 50.4 (41.2–86.1) |
 
 All 160 reports matched their CLI references, including 20 audits after server shutdown. Independently collected references from macOS and Ubuntu agreed on all 15 reports, including the packet digests. All ten fresh verifications after the delayed responses succeeded. None of the 40 delayed approvals produced a current result or an output packet.
 
@@ -125,13 +125,13 @@ python3 -ISB experiments/editor/latency.py "$work/warm.json" --prepared "$work/f
 
 | Source bytes | Operation | Median (ms) | p95 (ms) | Maximum (ms) |
 | ---: | --- | ---: | ---: | ---: |
-| 324 | Edit paused reader and request symbols | 3.168 | 9.822 | 27.857 |
-| 816 | Edit recovery and request symbols | 4.126 | 9.655 | 21.672 |
-| 816 | Symbols only | 0.478 | 2.670 | 11.113 |
-| 816 | Hover | 0.333 | 2.541 | 11.849 |
-| 816 | Definition | 0.270 | 2.549 | 7.471 |
-| 816 | Completion | 0.270 | 3.293 | 12.929 |
-| 16,384 | Edit padded recovery and request symbols | 6.456 | 14.810 | 30.704 |
-| 16,385 | Reject oversized document and return no symbols | 1.982 | 11.386 | 59.698 |
+| 324 | Edit paused reader and request symbols | 5.280 | 20.131 | 34.957 |
+| 816 | Edit recovery and request symbols | 6.002 | 18.293 | 38.859 |
+| 816 | Symbols only | 0.827 | 6.579 | 15.102 |
+| 816 | Hover | 0.646 | 6.955 | 14.057 |
+| 816 | Definition | 0.500 | 6.626 | 14.818 |
+| 816 | Completion | 0.490 | 6.424 | 16.740 |
+| 16,384 | Edit padded recovery and request symbols | 9.483 | 22.831 | 54.872 |
+| 16,385 | Reject oversized document and return no symbols | 2.299 | 13.948 | 79.054 |
 
 The two large documents use whitespace padding to vary bytes without adding declarations. They cannot bound the cost of a dense document. These times omit preparation, startup, editor scheduling, rendering and kernel verification. They do not measure user effort.

@@ -41,6 +41,7 @@ jobs:
         if: matrix.suite == 'sampling'
         run: |
           python3 -ISB tests/test_sampling.py --engine "$RUNNER_TEMP/engine"
+          python3 -ISB experiments/sampling/bands.py "$RUNNER_TEMP/engine"
           python3 -ISB experiments/sampling/transfer.py "$RUNNER_TEMP/engine" "$RUNNER_TEMP/transfer"
       - name: Build and link the native analyzer with the installed Lean runtime
         if: matrix.suite == 'editor' || matrix.suite == 'repair' || matrix.suite == 'sampling'

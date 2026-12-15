@@ -20,7 +20,7 @@ sh tools/check.sh --individual --report "$work/local.json"
 sh tools/check.sh --qristal "$q" --individual --report "$work/full.json"
 ```
 
-The [review lock](../review/inputs.toml) has SHA-256 `514e3e41ce7c45f40c48d54ce595f2499a3829b0bbda186ea02b9bf38bd3e508`. It covers 104 local inputs, including 95 Lean modules. The [registry](../review/challenges.toml) contains 16 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
+The [review lock](../review/inputs.toml) has SHA-256 `7c0df97c0da79d23e18af6a1d26dc17fbba18a7b53e941c30b5081275e3f98fd`. It covers 104 local inputs, including 95 Lean modules. The [registry](../review/challenges.toml) contains 16 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
 
 [The runner](../tools/check.sh) builds the library, checks [Core controls](../tests/Core.lean), replays Core with `leanchecker --fresh` and runs the plan suite, contract suite, [sampling suite](../tests/test_sampling.py), paired authoring experiments, [checksum study](../experiments/checksum/README.md) and [join and checkpoint controls](../experiments/execution/README.md). The two JSON reports for the full run are `full.json` and `full.json.contracts.json`. The launcher compiles the remaining reviewed modules on demand. The suite replays the relevant declarations in fresh kernels and checks the CLI in separate processes. The local plan suite checks 16 public plans and the full run checks 19. Both add five `--artifact` invocations using real files, including the text output for a match and a mismatch. We also extracted [Core alone](CORE.md#build-and-check) from the committed tree, built it and repeated its checks. The Core sources are identical to the 0.0.1 baseline. No adjacent application tree or extra Lake package is needed.
 
@@ -61,6 +61,7 @@ Run the [editor checks](../experiments/editor/README.md#repeat-the-checks) separ
 - **Independent statement.** [The hand proof](../experiments/sampling/Reference.lean) uses pointwise exclusion. Two further Lean proofs use a full and a summarized history. [The replay test](../tests/SamplingReplay.lean) reconstructs the dependencies of 15 test roots. It compares each of the three types with the frontend translation for 17 inputs. The original request and a change of the credit policy have the same proposition. The other 15 differ. Changing credits still invalidates the packet's goal identity.
 - **Program equivalence.** [The engine comparison](../experiments/sampling/README.md#program-variants) distinguishes recognition from agreeing on the entire byte domain. [The evaluator](../tests/MaskedGrid.lean) matches 22,308 host returns for 2,028 programs. The recognized 1,248 implement the specified operation. Among the refusals 624 differ on at least one byte pair and 156 append an unsupported operation that preserves the result.
 - **Execution and search.** [These controls](../tests/sampling_cases.py) include changes on one side and on both sides of the review. The 16-candidate, 124-event proof passes. A 125th event fails. The [independent state model](../tests/search_oracle.py) checks 868 commands from each of 96 reachable states. All 192 successful transitions and 83,136 refusals agree. [The Lean test](../tests/Transactions.lean) also checks that a refusal leaves every stored field unchanged. This finite comparison complements the simulation theorem.
+- **Return spacing.** [Two equivalent observations](../experiments/sampling/README.md#what-if-only-the-endpoints-change) give the same survivor list. The [Lean comparison](../tests/Bands.lean) runs 512 observations at all 2,041 ideal sums and both screens. A [separate sweep](../experiments/sampling/README.md#all-observation-bands) checks every legal band against independently constructed unions of singleton returns. The six additional replay controls include a band without any even return, an extra survivor and a direct proof of the same goal.
 - **Decision bounds.** [An independent enumeration](../tests/search_oracle.py) assigns each of five candidates to the seen list, the queue or neither. Two pairs share outputs. The enumerator tests every subset of pending candidates, totaling 1,024 completions over 243 frontiers. [Lean](../tests/Decisions.lean) agrees on all 1,458 requests for a forced result, possibility and settlement. These include a byte no candidate can give. [One formal refutation](../experiments/sampling/Reference.lean) rules out inconsistency while the overall answer remains unresolved.
 - **Analysis and replay.** [The shared comparison](../tests/analysis_cases.py) checks the assembled steps, matched arguments and first frontend issue against strict replay for every sampling case. It checks the full candidate and event view wherever replay supplied one after calibration. The table pairs each preview state with the result of the subsequent command.
 - **Two clients.** [Ten cases](SAMPLING.md#change-the-evidence-or-the-question), one replacement at the same binary path and two audits after shutdown give 13 comparisons per client. Both clients agree with the full independent CLI reports. In this study a paused search can have a proved cover and an open decision. A stale result stops the schedule before coverage.
@@ -68,24 +69,24 @@ Run the [editor checks](../experiments/editor/README.md#repeat-the-checks) separ
 
 | Sampling analysis | Accepted | Rejected | Open | Invalid | Typed | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Assembled | 15 | 43 | 6 | 0 | 2 | 66 |
+| Assembled | 18 | 45 | 7 | 0 | 2 | 72 |
 | Blocked | 0 | 2 | 0 | 0 | 0 | 2 |
 | Incomplete | 0 | 8 | 0 | 8 | 0 | 16 |
-| Total | 15 | 53 | 6 | 8 | 2 | 84 |
+| Total | 18 | 55 | 7 | 8 | 2 | 90 |
 
-Only 15 of the 66 assembled cases led to approval. The three proofs below reach the same independent proposition.
+Only 18 of the 72 assembled cases led to approval. The three proofs below reach the same independent proposition.
 
 | Proof under [reader.json](../goals/sampling/reader.json) | Steps | Statement declarations | Total declarations | Axioms |
 | --- | ---: | ---: | ---: | --- |
-| [Complete](../contracts/sampling/complete.ent) | 4 | 2,291 | 3,031 | propext, Quot.sound |
-| [Early](../contracts/sampling/early.ent) | 4 | 2,291 | 3,031 | propext, Quot.sound |
+| [Complete](../contracts/sampling/complete.ent) | 4 | 2,291 | 3,051 | propext, Quot.sound |
+| [Early](../contracts/sampling/early.ent) | 4 | 2,291 | 3,051 | propext, Quot.sound |
 | [Direct](../contracts/sampling/direct.ent) | 2 | 2,291 | 2,668 | propext, Quot.sound |
 
 The two scheduled proofs have the same dependencies despite different histories. The direct proof bypasses the ledger. The [sampling tests](../tests/test_sampling.py) compare the actual statement, review goal, image, axiom list and checked steps. These counts measure the declaration closure. They do not bound runtime.
 
 ## Analysis and replay
 
-[Compare the two paths](../tests/analysis_cases.py) using the same independent goals and bytes in the 144 contract cases shared with 0.4. The [84 sampling cases](#sampling-controls) are counted separately. The three states in [the analysis view](ANALYSIS.md) describe the frontend. The columns describe the subsequent strict command including type-only controls.
+[Compare the two paths](../tests/analysis_cases.py) using the same independent goals and bytes in the 144 contract cases shared with 0.4. The [90 sampling cases](#sampling-controls) are counted separately. The three states in [the analysis view](ANALYSIS.md) describe the frontend. The columns describe the subsequent strict command including type-only controls.
 
 | Analysis | Accepted | Rejected | Open | Invalid | Typed | Total |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -98,9 +99,9 @@ The strict driver reaches the frontend in 140 of the 144 cases. For those cases 
 
 ## Editor controls
 
-[The protocol tests](../tests/test_lsp.py) use a disposable working directory and the installed server. The [Ubuntu job](../.github/workflows/verification.yml) builds a native analyzer and requires an executable. For each contract, including all 84 [sampling controls](#sampling-controls), we compared the full native and interpreted analysis responses both with and without the independent request. We also compared previews for all 19 plans. The two modes agreed on 473 requests locally and on 475 with the approved upstream modules installed. Both use the same Lean source and imports. This comparison checks the two execution paths and cannot detect a shared error in the language rules.
+[The protocol tests](../tests/test_lsp.py) use a disposable working directory and the installed server. The [Ubuntu job](../.github/workflows/verification.yml) builds a native analyzer and requires an executable. For each contract, including all 90 [sampling controls](#sampling-controls), we compared the full native and interpreted analysis responses both with and without the independent request. We also compared previews for all 19 plans. The two modes agreed on 485 requests locally and on 487 with the approved upstream modules installed. Both use the same Lean source and imports. This comparison checks the two execution paths and cannot detect a shared error in the language rules.
 
-The navigation adapter also visits 33,328 indexed tokens in 228 contract cases and 19 plans with upstream sources installed. Without those sources the controls visit 33,265 tokens in 227 contract cases and 19 plans. It exercises symbols, diagnostics, range bounds, hover, definitions and completions. Specific expectations check the two references to `call`, branches with different specializations and recovery across malformed lines. Visiting each token is a coverage count. It cannot establish that every offered completion is useful.
+The navigation adapter also visits 34,253 indexed tokens in 234 contract cases and 19 plans with upstream sources installed. Without those sources the controls visit 34,190 tokens in 233 contract cases and 19 plans. It exercises symbols, diagnostics, range bounds, hover, definitions and completions. Specific expectations check the two references to `call`, branches with different specializations and recovery across malformed lines. Visiting each token is a coverage count. It cannot establish that every offered completion is useful.
 
 VS Code and Neovim completed [five paired trials](../experiments/editor/README.md#client-measurements). The [two-client test](../experiments/editor/README.md#how-the-clients-are-tested) compares 16 reports per session with 15 distinct fresh CLI references. All 160 comparisons agreed, including 20 audits after shutdown. The clients discarded 40 delayed approvals. None produced an output packet. All ten fresh retries succeeded.
 
@@ -276,5 +277,48 @@ for extra, count, changed in [
             assert set(b["dependencies"]) == set(a["dependencies"]) | {"Entalith.Wasm.maskByte"}
         assert diff == expected, (case, diff)
     print(count, "prior cases compared")
+PY
+```
+
+### Fresh verification cost for the same contract
+
+[The covered reader](../contracts/covered.ent) does not use sampling. In a fresh invocation the [launcher](../tools/replay.py) still loads the shared contract driver. Counting project modules reachable from `language.Main`, including the driver itself, gives 34 in 0.4.0 and 49 in 0.5.0. Include `proofs.Recovery` and the counts are 38 and 53. These are build inputs. The certified statement, applied rules and trusted assumptions of this proof did not change.
+
+**Measured.** We repeated the same `reader17` verification in eight pairs on an Apple M2 Max with macOS 27.3, Python 3.15.3 and Lean 4.36.0. Both versions wrote a new packet in a new directory in each trial. Timing covers process startup, compiling project modules, replay and packet creation. OS caches remained available and other checks ran on this machine. All 16 runs succeeded. Packets were repeatable within each version. Across versions only the review, input and bundle digests changed in the reports.
+
+The median elapsed times were **12.85 s** for 0.4.0 and **16.19 s** for 0.5.0. Fresh verification took longer in all eight pairs. The median of the eight ratios was 1.245. This small comparison cannot attribute the increase to a specific module or predict another machine's timings. It gives a [baseline for reuse](ROADMAP.md#06-to-09--test-changes-across-projects) on a contract that predates sampling.
+
+Use `previous` from the comparison above. Each line gives the index of the version run first (0 for the previous release), elapsed seconds for 0.4.0 and 0.5.0, and their ratio (0.5.0 divided by 0.4.0).
+
+```sh
+python3 -ISB - "$work/previous" <<'PY'
+import json, statistics, subprocess, sys, tempfile, time
+from pathlib import Path
+
+roots = [Path(sys.argv[1]).resolve(), Path.cwd()]
+source = Path("contracts/covered.ent")
+assert (roots[0]/source).read_bytes() == (roots[1]/source).read_bytes()
+pairs, reports, packets = [], {}, {}
+for first in (0, 1, 1, 0)*2:
+    elapsed = [0, 0]
+    for k in (first, 1-first):
+        root = roots[k]
+        with tempfile.TemporaryDirectory() as directory:
+            packet = Path(directory)/"reader.vproof"
+            cmd = [sys.executable, "-ISB", root/"bin/entalith", "verify", root/source,
+                   "--json", "--expect", "reader17", "--bundle", packet]
+            start = time.perf_counter()
+            raw = subprocess.check_output(cmd, cwd=directory, stdin=subprocess.DEVNULL)
+            elapsed[k] = time.perf_counter() - start
+            row = json.loads(raw)
+            assert row["approved"] and row["status"] == "ACCEPTED"
+            assert packets.setdefault(k, packet.read_bytes()) == packet.read_bytes()
+            assert reports.setdefault(k, row) == row
+    a, b = reports[0], reports[1]
+    assert a.keys() == b.keys()
+    assert {key for key in a if a[key] != b[key]} == {"review_sha256", "inputs_sha256", "bundle_sha256"}
+    pairs.append([*elapsed, elapsed[1]/elapsed[0]])
+    print(first, *pairs[-1], flush=True)
+print("Medians", *map(statistics.median, zip(*pairs)))
 PY
 ```

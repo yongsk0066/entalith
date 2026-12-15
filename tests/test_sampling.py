@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sampling_cases import CASES, ROOT, goal, image, source, suite
 from analysis_cases import check_assembly, check_matrix, check_view
 import search_oracle
+import bands
 from evidence import Packet, Snapshot, Submission, _finish, pack, run
 from frontend import Analyzer, Prepared
 from goals import Goal, canonical, decode
@@ -87,6 +88,8 @@ class Sampling(unittest.TestCase):
             self.assertEqual(reports["early"][prop], reports["complete"][prop])
             self.assertEqual(reports["early"][prop], reports["direct"][prop])
             self.assertEqual(reports["loose"][prop], reports["directed"][prop])
+            self.assertEqual(reports["band-direct"][prop], reports["band-directed"][prop])
+            self.assertEqual(reports["band-direct"][prop], reports["band-symmetric"][prop])
         for name in ("early", "complete"):
             self.assertIn("Entalith.Search.simulation", reports[name]["dependencies"])
             self.assertIn("Entalith.Sampling.cover", reports[name]["dependencies"])
@@ -102,7 +105,13 @@ class Sampling(unittest.TestCase):
         self.assertIn("Entalith.Sampling.exclude", direct["dependencies"])
         self.assertEqual(direct["sampling"]["records"], [])
         self.assertIsNone(direct["sampling"]["final"])
+        self.assertNotEqual(reports["band-directed"]["goal_sha256"], reports["directed"]["goal_sha256"])
+        for name in ("band-directed", "odd-empty"):
+            self.assertIn("no even return", reports[name]["sampling"]["candidates"][2]["detail"])
+        self.assertIn("admits an even return", reports["band-symmetric"]["sampling"]["candidates"][2]["detail"])
         for name, seen, todo, credits in [
+            ("band-directed", [1], [[2]], 2), ("band-symmetric", [1], [[2, 3]], 2),
+            ("odd-empty", [], [], 5),
             ("paused", [1], [[2, 3]], 3), ("early", [1], [[2]], 2),
             ("complete", [2, 1], [], 0), ("conflict", [3, 2, 1], [], 0),
             ("empty", [], [], 5), ("loose", [1], [[2, 3]], 2), ("directed", [1], [[2]], 2)
@@ -114,7 +123,7 @@ class Sampling(unittest.TestCase):
             self.assertEqual(end["paused"], name == "paused")
             self.assertIsNone(end["lease"])
             self.assertEqual(end["credits"] + end["completed"] + end["cancelled"], 6)
-            self.assertEqual(end["cancelled"], 0 if name == "empty" else 1)
+            self.assertEqual(end["cancelled"], 0 if name in ("empty", "odd-empty") else 1)
             self.assertEqual(view["records"][-1]["after"], end)
         for name, line in [("paused", 18), ("loose", 21), ("stale", 25)]:
             self.assertEqual(reports[name]["span"]["line"], line)
@@ -284,6 +293,12 @@ class Sampling(unittest.TestCase):
         counts = search_oracle.check(lambda g: self.lean("Transactions", g))
         self.assertEqual(counts, (96, 868, 192, 83136))
         print("States, commands, accepted, refused", counts, flush=True)
+
+    def test_return_spacing(self):
+        table = bands.scan(lambda g: self.lean("Bands", g), ENGINE)
+        article = (ROOT / "experiments/sampling/README.md").read_text()
+        self.assertEqual(article.count(table), 1)
+        print("Return spacing, 512 observations x 2041 ideal sums x 2 screens", flush=True)
 
     def test_program_variants(self):
         if ENGINE is None:

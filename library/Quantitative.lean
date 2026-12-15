@@ -33,4 +33,26 @@ theorem overlap {ideal measured down up lo hi : Nat}
   unfold Between at bound
   constructor <;> omega
 
+/-- A measurement must lie in the observed interval, the error
+    interval and the set of multiples of the instrument's stride.
+    Check the greatest multiple at or below both upper endpoints. -/
+def gridOverlap (stride lo hi ideal down up : Nat) : Bool :=
+  let last := min hi (ideal + up) / stride * stride
+  decide (lo ≤ last ∧ ideal ≤ last + down)
+
+theorem gridOverlap_iff {stride lo hi ideal down up : Nat} (pos : 0 < stride) :
+    gridOverlap stride lo hi ideal down up = true ↔
+    ∃ k, (lo ≤ k * stride ∧ k * stride ≤ hi) ∧ Between ideal (k * stride) down up := by
+  let cap := min hi (ideal + up)
+  have bounds := Nat.le_min.mp (Nat.div_mul_le_self cap stride)
+  unfold gridOverlap
+  rw [decide_eq_true_iff]
+  constructor
+  · rintro ⟨loOk, below⟩
+    exact ⟨cap / stride, ⟨loOk, bounds.1⟩, below, bounds.2⟩
+  · rintro ⟨k, ⟨lower, upper⟩, below, above⟩
+    have fits : k * stride ≤ cap := Nat.le_min.mpr ⟨upper, above⟩
+    have largest := Nat.mul_le_mul_right stride ((Nat.le_div_iff_mul_le pos).mpr fits)
+    exact ⟨Nat.le_trans lower largest, Nat.le_trans below (Nat.add_le_add_right largest _)⟩
+
 end Entalith.Quantitative

@@ -38,26 +38,36 @@ example : valid ⟨1,1,5,5⟩ = true ∧ ¬ Between 10 (4 * rounded ⟨1,1,5,5�
 -- Narrowing with directed error cannot retain an extra candidate.
 theorem directed_subset (b : Band) (p : Taps) (h : possible .directed b p = true) :
     possible .symmetric b p = true := by
-  unfold possible at *
-  obtain ⟨lo, hi⟩ := of_decide_eq_true h
-  apply decide_eq_true
-  exact ⟨lo, Nat.le_trans hi (Nat.add_le_add_left (by decide) _)⟩
+  obtain ⟨k, hit, down, up⟩ := possible_iff.mp h
+  exact possible_iff.mpr ⟨k, hit, Nat.le_trans down (Nat.add_le_add_left (by decide) _), up⟩
 
--- All returns are even. Two equivalent observations on exact returns
--- can still give different upper bounds when screening a rival.
-theorem same_returns {k : Nat} (limit : k ≤ 255) (p : Taps) :
-    Band.contains ⟨2*k - 1, min 510 (2*k + 1)⟩ (rounded p) = true ↔
-    Band.contains ⟨2*k,2*k⟩ (rounded p) = true := by
+-- The discrete screen can only remove candidates from the old interval.
+theorem interval_subset (s : Screen) (b : Band) (p : Taps) (h : possible s b p = true) :
+    4*b.lo ≤ p.u + p.v + 6 ∧ p.u + p.v ≤ 4*b.hi + s.down := by
+  obtain ⟨k, hit, err⟩ := possible_iff.mp h
+  rw [Band.contains, decide_eq_true_iff] at hit
+  exact overlap err ⟨by omega, by omega⟩
+
+-- Adding one half code on each side leaves every even return unchanged.
+theorem same_candidates {k : Nat} (limit : k ≤ 255) (s : Screen) (p : Taps) :
+    possible s ⟨2*k - 1, min 510 (2*k + 1)⟩ p = true ↔
+    possible s ⟨2*k,2*k⟩ p = true := by
+  apply possible_congr
+  intro n
   unfold Band.contains
   rw [decide_eq_true_iff, decide_eq_true_iff]
-  simp only [rounded, Nat.le_min]
+  simp only [Nat.le_min]
   constructor
   · rintro ⟨lo, _, hi⟩
     constructor <;> omega
   · rintro ⟨lo, hi⟩
     exact ⟨Nat.le_trans (Nat.sub_le _ _) lo, by omega, by omega⟩
 
-example : possible .directed ⟨19,21⟩ ⟨11,10,44,40⟩ = true ∧
+-- The error interval [82,90] intersects [76,84], but no multiple of 8
+-- lies in their intersection. An odd singleton is also impossible.
+example : possible .directed ⟨19,21⟩ ⟨11,10,44,40⟩ = false ∧
+    possible .symmetric ⟨19,21⟩ ⟨11,10,44,40⟩ = true ∧
+    possible .symmetric ⟨21,21⟩ ⟨11,10,44,40⟩ = false ∧
     rounded ⟨11,10,44,40⟩ = 22 := by decide
 
 -- The mask can be on the left. The bias wraps from (-1)+2 to 1.

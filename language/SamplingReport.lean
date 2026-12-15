@@ -137,7 +137,9 @@ def inspectView (m : Model) (info : Inspection) : Json :=
     let test := if !valid w.taps then "invalid calibration"
       else if m.schedule.isNone then s!"direct check at {rounded w.taps} half codes"
       else
-        let keep := if possible m.screen q.band w.taps then "retain" else "may exclude"
+        let keep := if possible m.screen q.band w.taps then
+          "interval admits an even return in the band, retain"
+        else "no even return in the intersection, may exclude"
         s!"ideal {w.taps.u + w.taps.v} eighths (-{m.screen.down}, +6), {keep}"
     let detail := s!"{w.id} gives {hex w.byte}, {test}"
     Json.mkObj [("span",location r.span), ("detail",toJson detail)]

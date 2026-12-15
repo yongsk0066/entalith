@@ -74,6 +74,23 @@ def suite():
                "REJECTED", 1, "keep exactly [2, 3]")
     yield Case("missing-exclusion", Submission(goal("loose"), source("directed").replace(
         "using directed", "using symmetric"), wasm), "REJECTED", 1, "keep exactly [2, 3]")
+    # The odd endpoints add no realizable return. The directed screen
+    # used to retain rival 3 and leave this same decision open.
+    widened = dict(goal("loose").description, observed=[19, 21])
+    exact = source("direct").replace("12 12 ideal 48 48", "11 10 ideal 44 40")
+    directional = source("directed").replace("band 20 20", "band 19 21")
+    yield scene("band-direct", exact.replace("band 20 20", "band 19 21"), widened, "ACCEPTED", 2)
+    yield scene("band-directed", directional, widened, "ACCEPTED", 4)
+    yield scene("band-symmetric", loose.replace("band 20 20", "band 19 21"),
+                widened, "OPEN", 3, "pending candidate 3")
+    yield scene("band-extra", directional.replace("keep 2", "keep 2 3"),
+                widened, "REJECTED", 1, "keep exactly [2]")
+    odd = dict(goal("empty").description, observed=[21, 21])
+    empty = source("empty").replace("band 2 2", "band 21 21").replace(
+        "prune 1 at 17 owner 7 head 1;", "narrow 1 at 17 owner 7 head 1 keep;")
+    yield scene("odd-empty", empty, odd, "ACCEPTED", 4)
+    yield scene("odd-extra", empty.replace("keep;", "keep 1;"), odd, "REJECTED", 1, "keep exactly []")
+
     src = source("complete").replace("prune 6 at 17 owner 9 head 3;",
                                      "witness 6 at 17 owner 9 head 3 returned 24;")
     yield Case("not-observed", Submission(goal(), src, wasm), "REJECTED", 1, "outside the observed band")

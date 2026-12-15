@@ -207,7 +207,7 @@ Write the same alternatives and observation in the source. The author chooses th
 | `split` | Match the live ticket. Replace its group with a nonempty prefix and nonempty suffix in order |
 | `witness` | Match a singleton ticket and its exact return inside the band. Add that candidate to the seen list |
 | `prune` | Match the ticket and prove every member of its group misses the band |
-| `narrow` | Match the ticket. Keep all candidates passing the chosen interval test in order. Drop the group if none survive |
+| `narrow` | Match the ticket. Keep in order exactly the candidates whose error interval admits an [even return in the band](SEMANTICS.md#which-values-can-be-returned). Drop the group if none survive |
 
 A ticket names the serial, epoch, owner and first candidate ID. Finishing a job releases its ticket. A refused event stops this derivation. `keep;` means zero retained IDs. A schedule binds to the named candidates block. An unused schedule is invalid. [Analysis](ANALYSIS.md) shows which events feed `dispatch`.
 

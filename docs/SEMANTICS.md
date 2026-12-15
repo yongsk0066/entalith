@@ -181,7 +181,13 @@ $$
 u+v-2 \leq 4r \leq u+v+6.
 $$
 
-The Lean definition uses addition on both sides to avoid truncated subtraction. The symmetric choice weakens the lower bound to u + v − 6. Either choice retains a candidate if its interval intersects the closed observed band, rescaled by 4. Disjointness rules it out. Overlap cannot witness an actual return. [Sharp examples](../tests/Sampling.lean) attain both directional limits. With (1, 2) and ideals (3, 7), r is 4 and 4r exceeds the ideal by 6. A five-eighth limit can lose a real witness.
+The Lean definition uses addition on both sides to avoid truncated subtraction. The symmetric choice weakens the lower bound to u + v − 6. [Sharp examples](../tests/Sampling.lean) attain both directional limits. With (1, 2) and ideals (3, 7), r is 4 and 4r exceeds the ideal by 6. A five-eighth limit can lose a real witness.
+
+### Which values can be returned
+
+The proved sampler returns an even number of half codes on every calibrated input. In eighths the result is a multiple of eight. A candidate survives `narrow` if and only if its error interval and the observed band, scaled by four, share such a multiple. For example, [82, 90] and [76, 84] overlap but share no multiple of eight. A surviving value can still be spurious. Only an exact hit supplies a witness.
+
+For a positive stride d, let m be the smaller of the two upper endpoints. The largest possible multiple is ⌊m/d⌋d. It suffices to compare it with both lower endpoints. [`gridOverlap_iff`](../library/Quantitative.lean) proves this criterion for any positive stride. [`possible_iff` and `covers`](../library/sampling/Mean.lean) instantiate it and show every admitted return survives. `possible_congr` proves that bands allowing exactly the same even codes keep the same candidates for a fixed screen. This does not identify two distinct reviewer inputs. [The comparison](../experiments/sampling/README.md#what-if-only-the-endpoints-change) measures how much the spacing matters.
 
 ### From bytes to possible worlds
 

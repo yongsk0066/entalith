@@ -72,14 +72,39 @@ structure Band where
 
 def Band.contains (b : Band) (v : Nat) : Bool := decide (b.lo ≤ v ∧ v ≤ b.hi)
 
-/-- This cheap test never computes the rounded return. -/
+/-- The ABI reports twice a whole code. In eighths, a possible
+    measurement must therefore be a multiple of eight. This screen
+    uses only the ideal readings, never the actual rounded return. -/
 def possible (s : Screen) (b : Band) (p : Taps) : Bool :=
-  decide (4*b.lo ≤ p.u + p.v + 6 ∧ p.u + p.v ≤ 4*b.hi + s.down)
+  gridOverlap 8 (4*b.lo) (4*b.hi) (p.u + p.v) s.down 6
+
+theorem possible_iff {s : Screen} {b : Band} {p : Taps} :
+    possible s b p = true ↔
+    ∃ k, b.contains (2*k) = true ∧ Between (p.u + p.v) (k*8) s.down 6 := by
+  rw [possible, gridOverlap_iff (by decide)]
+  apply exists_congr
+  intro k
+  rw [Band.contains, decide_eq_true_iff]
+  constructor
+  · rintro ⟨⟨lo, hi⟩, err⟩
+    exact ⟨⟨by omega, by omega⟩, err⟩
+  · rintro ⟨⟨lo, hi⟩, err⟩
+    exact ⟨⟨by omega, by omega⟩, err⟩
+
+/-- Observations that allow exactly the same return codes also
+    retain exactly the same candidates for a fixed screen. -/
+theorem possible_congr {a b : Band}
+    (same : ∀ k, a.contains (2*k) = true ↔ b.contains (2*k) = true)
+    (s : Screen) (p : Taps) :
+    possible s a p = true ↔ possible s b p = true := by
+  rw [possible_iff, possible_iff]
+  exact exists_congr (fun k => and_congr_left' (same k))
 
 theorem covers (s : Screen) (b : Band) (p : Taps) (h : Calibrated p)
     (ok : b.contains (rounded p) = true) : possible s b p = true := by
-  have inside := of_decide_eq_true ok
-  exact decide_eq_true (overlap (bound s p h) ⟨Nat.mul_le_mul_left 4 inside.1,
-    Nat.mul_le_mul_left 4 inside.2⟩)
+  apply possible_iff.mpr
+  refine ⟨(p.x + p.y + 1) / 2, ok, ?_⟩
+  rw [show (p.x + p.y + 1) / 2 * 8 = 4 * rounded p by unfold rounded; omega]
+  exact bound s p h
 
 end Entalith.Sampling
