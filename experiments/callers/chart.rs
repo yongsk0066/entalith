@@ -84,7 +84,8 @@ fn entalith_chart() {
             module_xy: base.clone(),
             module_facet: ids.clone(),
         });
-        let budget = BudgetTracker::new(&FixedClock(0), BudgetPolicy::realtime_42ms());
+        let policy = BudgetPolicy::realtime_42ms();
+        let budget = BudgetTracker::new(&FixedClock(0), policy);
         let outcome = advance_chart(&gray, side, side, &state, &budget, &mut progress);
         let trace = progress.record.join.as_ref().expect("missed join");
         let LatticeChartOutcome::Decoded(hit) = outcome else {
@@ -129,6 +130,34 @@ fn entalith_chart() {
         let mut substituted = hit.payload.raw_bytes.clone();
         substituted[0] ^= 1;
         assert_ne!(again.raw_bytes, substituted);
+        let coordinates: Vec<_> = hit
+            .module_xy
+            .iter()
+            .map(|p| {
+                p.map(|x| {
+                    assert_eq!(f64::from(x as u8), x);
+                    x as u8
+                })
+            })
+            .collect();
+        println!(
+            "RETURN {:?} {:?} {:?} {:?} {:?} {:?}",
+            [
+                policy.deadline_us as usize,
+                policy.max_hypothesis_evaluations
+            ],
+            [
+                u8::from(hit.sampling == SamplingSource::Joined),
+                hit.payload.version.0,
+                hit.payload.ec_level.to_format_bits(),
+                hit.payload.mask,
+                u8::from(hit.payload.transposed)
+            ],
+            coordinates,
+            bits(&hit.soft_grid.llr),
+            again.data_codewords,
+            again.raw_bytes
+        );
         println!("RASTER {:?}", gray);
         println!(
             "CHART {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}",

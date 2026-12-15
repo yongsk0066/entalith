@@ -8,6 +8,7 @@ python3 tests/test_replay.py "$@"
 python3 tests/test_language.py --companion "$@"
 python3 -ISB tests/test_sampling.py
 python3 -ISB tests/test_session.py
+python3 -ISB tests/test_projects.py
 python3 -ISB tests/test_scheduler.py
 python3 experiments/authoring/run.py
 python3 -I experiments/checksum/check.py

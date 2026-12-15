@@ -200,5 +200,195 @@
       "dropped": 0,
       "unverified": 0
     }
-  ]
+  ],
+  "review": "ad26ce5e65a74928b27f358ef719f4039ada8e50e2c097b4bc3bb38cd397eec6",
+  "study": "9ac19b4eaa74eb213465f8ca4d0e7d04ba8c404e7fad2f1e8ea66f2bf321d57c",
+  "address": [
+    [
+      0,
+      5,
+      64
+    ],
+    [
+      0,
+      1,
+      1,
+      0,
+      8
+    ],
+    [
+      0,
+      2,
+      0,
+      1,
+      3
+    ],
+    [
+      1,
+      2,
+      -1,
+      1,
+      3
+    ],
+    [
+      0,
+      3,
+      1,
+      1,
+      6
+    ],
+    [
+      0,
+      3,
+      1,
+      0,
+      1
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      1,
+      0
+    ],
+    [
+      0,
+      1
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      8,
+      3,
+      3,
+      6,
+      1
+    ],
+    [
+      8,
+      3,
+      3,
+      5,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      2,
+      0
+    ],
+    [
+      0,
+      8,
+      0
+    ],
+    [
+      0,
+      3,
+      0
+    ],
+    [
+      0,
+      3,
+      0
+    ],
+    [
+      0,
+      6,
+      0
+    ],
+    [
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      8,
+      0
+    ],
+    [
+      0,
+      3,
+      0
+    ],
+    [
+      0,
+      3,
+      0
+    ],
+    [
+      0,
+      6,
+      -1
+    ],
+    [
+      1,
+      1,
+      1
+    ],
+    [
+      1,
+      1,
+      1,
+      1
+    ],
+    [
+      1,
+      1,
+      1,
+      0
+    ],
+    [
+      1,
+      1,
+      1,
+      0
+    ]
+  ],
+  "joins_sha256": "a24d28818efba16a5d26cccfe95dca1cc9ce410a3dbd5ee3775ef74955418d55",
+  "kernel": {
+    "address": {
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "changed": 96,
+      "dependencies": 1840,
+      "roots": [
+        "Directed.direction",
+        "Directed.fixed",
+        "Pinned.aligned",
+        "Pinned.restore",
+        "Pinned.minimal",
+        "Pinned.cuts",
+        "Pinned.recorded",
+        "Pinned.notEverywhere"
+      ]
+    },
+    "joins": {
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "capChanges": 6,
+      "capChecks": 8,
+      "chartChanges": 24,
+      "coordinated": 6,
+      "dependencies": 1612,
+      "roots": [
+        "Words.divisors",
+        "Words.formats",
+        "Words.pointwise",
+        "Chart.certified",
+        "Clipped.counterexample"
+      ],
+      "swaps": 2,
+      "wordChecks": 9
+    }
+  }
 }

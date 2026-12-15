@@ -21,6 +21,8 @@ bin/entalith analyze examples/direct.ent --expect reader17 --json
 
 Every `entalith.analysis/1` object has `approved: false`. Exit 0 means assembly completed. A blocked or incomplete result uses the first reported issue's code. A successful analysis can precede a failed proof.
 
+For `infer` and `borrow`, [the shared argument roles](../language/Syntax.lean) distinguish a local branch from an external provider or export. Standalone analysis points to the rule needing a project. It never relabels an external reference as a local proof. The [project verifier](PROJECTS.md) resolves it from the selected module order.
+
 **Recovery in 0.6.** A valid UTF-8 edit containing a non-ASCII character gets the same source diagnostic with and without a valid independent selection. Surviving names can still be navigated. Invalid UTF-8 fails before analysis. Proof submissions still require ASCII. In an unfinished block such as `schedule` without a name, the next line can already offer `take` and `pause`. The menu is advisory.
 
 | Field | Question it answers |

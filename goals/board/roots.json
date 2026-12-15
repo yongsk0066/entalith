@@ -1,0 +1,10 @@
+{
+  "format": "entalith.roots/1",
+  "profile": "observation",
+  "modules": ["Board", "Alarm", "Service", "Pulse"],
+  "roots": [
+    {"module": "Alarm", "contract": "alarm"},
+    {"module": "Service", "contract": "service"},
+    {"module": "Pulse", "contract": "alive"}
+  ]
+}

@@ -83,7 +83,7 @@ class Trial:
         require(canonical(report) == self.reference[label], (self.arm, "report", label))
         self.finished[label] = report["status"]
         if build is not None:
-            require(build["driver"] == "language.Main", "unexpected driver")
+            require(build["driver"] in ("language.Main", "language.ObservationMain"), "unexpected driver")
             self.modules.append([len(build["compiled"]), len(build["restored"])])
 
     def sample(self):

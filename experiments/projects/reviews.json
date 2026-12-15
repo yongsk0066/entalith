@@ -1,0 +1,127 @@
+{
+  "changes": {
+    "absent": {
+      "refused": "missing dependency"
+    },
+    "addition": {
+      "changed": "",
+      "codes": "0000",
+      "controls": {
+        "driver": [
+          0,
+          1
+        ],
+        "registered": [
+          0,
+          1
+        ]
+      },
+      "forced_codes": "0000",
+      "forced_proposals": [
+        "Board.reading",
+        "Pulse.tick"
+      ],
+      "path": null,
+      "reason": null,
+      "recipes": [
+        "Board.reading",
+        "Pulse.tick"
+      ],
+      "same_dependencies": true
+    },
+    "axiom": {
+      "changed": "BASP",
+      "codes": "1111",
+      "forced_codes": "1111",
+      "forced_proposals": [
+        "Board.reading",
+        "Pulse.tick"
+      ],
+      "path": [
+        "Entalith.Observation.certified",
+        "Entalith.Observation.indirect",
+        "Entalith.Observation.hidden"
+      ],
+      "reason": "unapproved axioms: #[Entalith.Observation.hidden]",
+      "recipes": [],
+      "same_dependencies": false
+    },
+    "changed": {
+      "changed": "BASP",
+      "codes": "1111",
+      "forced_codes": "1111",
+      "forced_proposals": [
+        "Board.reading",
+        "Pulse.tick"
+      ],
+      "path": null,
+      "reason": "certificate reading fails the witness, row combination or output check",
+      "recipes": [],
+      "same_dependencies": true
+    },
+    "reversed": {
+      "changed": "BASP",
+      "codes": "0000",
+      "forced_codes": "0000",
+      "forced_proposals": [
+        "Board.reading",
+        "Pulse.tick"
+      ],
+      "path": null,
+      "reason": null,
+      "recipes": [],
+      "same_dependencies": true
+    },
+    "selected": {
+      "changed": "BASP",
+      "codes": "0000",
+      "forced_codes": "0000",
+      "forced_proposals": [
+        "Board.reading",
+        "Pulse.tick"
+      ],
+      "path": null,
+      "reason": null,
+      "recipes": [],
+      "same_dependencies": true
+    },
+    "skew": {
+      "refused": "different compiler"
+    },
+    "strict": {
+      "changed": "BASP",
+      "codes": "1111",
+      "forced_codes": "1111",
+      "forced_proposals": [
+        "Board.reading",
+        "Pulse.tick"
+      ],
+      "path": [
+        "Entalith.Observation.agree",
+        "funext",
+        "Quot.sound"
+      ],
+      "reason": "unapproved axioms: #[Quot.sound]",
+      "recipes": [],
+      "same_dependencies": true
+    },
+    "unselected": {
+      "changed": "",
+      "codes": "0000",
+      "forced_codes": "0000",
+      "forced_proposals": [
+        "Board.reading",
+        "Pulse.tick"
+      ],
+      "path": null,
+      "reason": null,
+      "recipes": [
+        "Board.reading",
+        "Pulse.tick"
+      ],
+      "same_dependencies": true
+    }
+  },
+  "old_packets_refused": 9,
+  "review": "ad26ce5e65a74928b27f358ef719f4039ada8e50e2c097b4bc3bb38cd397eec6"
+}

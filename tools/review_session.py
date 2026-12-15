@@ -136,11 +136,10 @@ class _Invocation(Workspace):
                          approved_imports=parent.approved_imports)
         self.env.update(HOME=str(self.scratch), TMPDIR=str(self.scratch))
 
-    def run_requests(self, requests: list[dict], *, language: bool) -> list[dict]:
+    def run_driver(self, driver: str, requests: list[dict], *roots: str) -> list[dict]:
         if len(requests) != 1 or self.build is not None or self.built:
             raise ReviewError("expected one independent request in an empty workspace")
-        driver = "language.Main" if language else "audit.Main"
-        sources = self.sources_for(driver, requests[0]["review"]["moduleName"])
+        sources = self.sources_for(driver, *roots)
         modules = sources.keys() - {driver}
         restored = modules & self.parent._modules.keys()
         compiled = modules - restored

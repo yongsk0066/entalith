@@ -1,7 +1,7 @@
 """Decode independent challenges. This module never reads the proof language."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 from pathlib import Path
 import re
@@ -112,9 +112,9 @@ def observation(obj: dict) -> dict:
 def _image(obj: dict, schema: str) -> None:
     if obj["format"] != schema or obj["abi"] != "i32_i32_to_i32":
         raise ValueError(f"expected {schema} with ABI i32_i32_to_i32")
-    for field in (("build", "export") if schema == WASM else ("export",)):
-        if type(obj[field]) is not str or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,63}", obj[field]):
-            raise ValueError(f"{field} needs an ASCII identifier of at most 64 characters")
+    for key in (("build", "export") if schema == WASM else ("export",)):
+        if type(obj[key]) is not str or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,63}", obj[key]):
+            raise ValueError(f"{key} needs an ASCII identifier of at most 64 characters")
     if obj["export"] == "memory":
         raise ValueError("memory is reserved for the memory export")
     sha = obj["image_sha256"]
@@ -200,12 +200,14 @@ class Goal:
     """One validated value. Every view, including the Lean model, is disposable."""
 
     _encoded: bytes
+    raw: bytes = field(compare=False, repr=False)
 
     def __init__(self, description: dict):
         encoded = canonical(description)
         if len(encoded) > GOAL_LIMIT:
             raise ValueError(f"goal exceeds {GOAL_LIMIT} bytes")
         object.__setattr__(self, "_encoded", encoded)
+        object.__setattr__(self, "raw", encoded)
         # Validate the exact bytes that will be identified, before returning.
         self._model()
 
@@ -230,7 +232,10 @@ class Goal:
 
     @classmethod
     def from_file(cls, data: bytes) -> Goal:
+        if len(data) > GOAL_LIMIT:
+            raise ValueError(f"goal exceeds {GOAL_LIMIT} bytes")
         goal = cls(decode(data))
+        object.__setattr__(goal, "raw", bytes(data))
         if goal.expected is None:
             raise ValueError("select a registered challenge by name")
         return goal
@@ -278,6 +283,12 @@ class Goal:
         return ("All binary solutions in the declared branches at the selected epoch. "
                 "The model assumes these alternatives cover the intended cases.")
 
+    def match_observation(self, reply: dict) -> None:
+        if (self.description["format"] != OBSERVATION
+                or reply.get("canonical") != self._encoded.decode("ascii")
+                or canonical(reply.get("target")) != canonical(self.expected)):
+            raise ReviewError("independent observation decoders disagree")
+
     def request(self, review: Review, source: str, artifact: bytes | None, *, check: bool) -> dict:
         if self.expected is None:
             req = review.request(self.target, source, artifact)
@@ -287,17 +298,15 @@ class Goal:
                 raise ValueError(f"{self.target} requires --artifact with 1..{IMAGE_LIMIT} bytes")
             if digest(artifact) != self.description["image_sha256"]:
                 raise ReviewError("artifact differs from the goal SHA-256")
-            module, root = (("library.wasm.Trace", "Entalith.Wasm.Trace.Contract") if self.wasm else
-                            ("library.sampling.Contract", "Entalith.Sampling.Contract"))
+            profile = review.profiles.select(self.target, self.description["format"])
             data = {"target": self.expected, "image": list(artifact)}
-            req = {"review": {"target": self.target, "moduleName": module,
-                              "goal": root, "rules": [], "bindings": []},
+            req = {"review": profile.interpretation(),
                    "plan": source, "subject": {self.target: {"input": data}}}
         else:
             if artifact is not None:
                 raise ValueError("observation goals have no executable image")
-            req = {"review": {"target": self.target, "moduleName": "library.binary.View",
-                              "goal": "Entalith.Observation.Contract", "rules": [], "bindings": []},
+            profile = review.profiles.select(self.target, OBSERVATION)
+            req = {"review": profile.interpretation(),
                    "plan": source, "subject": {"affine": {"target": self.expected}}}
         # Spell out defaults so the entire decoded Lean request can be
         # compared canonically even for rejected and incomplete sources.

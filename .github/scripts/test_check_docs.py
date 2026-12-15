@@ -28,6 +28,14 @@ class DocumentationTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "invalid link"):
             docs.check_links(files)
 
+    def test_measurement_tables(self):
+        table = "| Check | Time |\n| :--- | ---: |\n| A\\|B | 9 |\n"
+        page = table + "\n" + table + "~~~md\n| ignore |\n~~~\n"
+        docs.check_tables("ok", docs.prose("ok", page))
+        for tail in ("| stale |\n", "| extra | data | here |\n", table):
+            with self.subTest(tail=tail), self.assertRaisesRegex(SystemExit, "table"):
+                docs.check_tables("mixed", docs.prose("mixed", table + tail))
+
     def test_malformed_fence(self):
         for end in ("~~~", "```", "````extra"):
             with self.subTest(end=end), self.assertRaisesRegex(SystemExit, "unclosed fence"):
@@ -71,15 +79,21 @@ class DocumentationTests(unittest.TestCase):
             "experiments/session/review.jsonl": sample,
             "experiments/session/cost.jsonl": sample,
             "experiments/session/interactive.jsonl": sample,
+            "experiments/projects/changes.json": sample,
+            "experiments/projects/reviews.json": sample,
+            "experiments/projects/boundaries.json": sample,
+            "experiments/projects/proofs.json": sample,
+            "experiments/projects/entries.json": sample,
+            "experiments/projects/performance.jsonl": sample,
+            "experiments/callers/results.json": dict(sample, commit="selected"),
         }
         files = {name: json.dumps(data) + ("\n{}\n" if name.endswith(".jsonl") else "")
                  for name, data in records.items()}
         files["review/inputs.toml"] = lock
         callers = "experiments/callers/results.json"
-        files[callers] = json.dumps(dict(commit="selected"))
         docs.check_measurements(files)
         with self.assertRaisesRegex(SystemExit, callers):
-            docs.check_measurements({**files, callers: json.dumps(dict(commit="stale"))})
+            docs.check_measurements({**files, callers: json.dumps(dict(sample, commit="stale"))})
         for name in records:
             with self.subTest(name=name), self.assertRaisesRegex(SystemExit, name):
                 docs.check_measurements({**files, name: files[name].replace(sample["review"], "stale")})

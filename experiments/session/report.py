@@ -49,7 +49,7 @@ def modules(review, *roots):
 
     for root in roots:
         visit(root)
-    return seen - {"language.Main"}
+    return seen - {"language.Main", "language.ObservationMain"}
 
 
 def validate_cases(cases, review, edits):
@@ -122,7 +122,9 @@ def check_round(rows, number, edits, review, targets):
             require(prep == {}, "unexpected preparation")
         if arm in ("session", "linked"):
             for name in labels:
-                current = modules(review, "language.Main", targets[name])
+                driver = ("language.ObservationMain" if arm != "linked" and
+                          targets[name] == "library.binary.View" else "language.Main")
+                current = modules(review, driver, targets[name])
                 builds.append([len(current - active), len(current & active)])
                 active |= current
         require(row["modules"] == builds, (arm, "unexpected module reuse"))

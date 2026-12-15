@@ -1,5 +1,5 @@
 #!/usr/bin/env -S python3 -ISB
-"""Analyze, check, verify, explain or independently replay a contract, or start a session."""
+"""Check contracts, review a proof graph or independently audit a handoff."""
 from __future__ import annotations
 
 from dataclasses import asdict
@@ -21,18 +21,30 @@ from review_session import ReviewSession
 
 def arguments():
     p = CommandLine(description=__doc__, allow_abbrev=False)
-    p.add_argument("command", choices=("analyze", "check", "verify", "explain", "audit", "session"),
+    p.add_argument("command", choices=("analyze", "check", "verify", "explain", "audit", "session",
+                                       "project", "audit-project"),
                    help="session takes one reviewer command per line on stdin (see docs/SESSION.md)")
-    p.add_argument("inputs", type=Path, nargs="*", help="one or more .ent files, or a .vproof for audit")
-    p.add_argument("--expect", help="independent goal .json or reviewed challenge name")
+    p.add_argument("inputs", type=Path, nargs="*", help=".ent files, a project manifest, or a .vproof for audit")
+    p.add_argument("--expect", help="independent goal, challenge name or project root selection")
+    p.add_argument("--reuse", type=Path, help="propose projection recipes from a previous project packet")
     p.add_argument("--prepared", type=Path, help="trusted analysis installation for analyze only")
     p.add_argument("--artifact", type=Path, help="bind exact Wasm bytes (required for invocation and sampling outside audit)")
-    p.add_argument("--source", type=Path, help="audit against an independently supplied source file")
+    p.add_argument("--source", type=Path, help="audit against an independently supplied source or project")
     p.add_argument("--bundle", type=Path, help="write a new .vproof after successful verification")
     p.add_argument("--imports", type=Path, help="directory with separately installed upstream .lean files")
     p.add_argument("--lean-prefix", type=Path, help="installed pinned Lean directory containing bin/lean")
     p.add_argument("--json", action="store_true", help="include full evidence and dependency lists")
     args = p.parse_intermixed_args()
+    if args.reuse and args.command != "project":
+        p.error("--reuse requires project")
+    if args.command in ("project", "audit-project"):
+        if len(args.inputs) != 1 or not args.expect or args.artifact or args.prepared or args.imports:
+            p.error("a project takes one input, --expect and optional --lean-prefix and --json")
+        if args.source and args.command != "audit-project":
+            p.error("--source requires audit-project")
+        if args.bundle and args.command != "project":
+            p.error("--bundle requires project")
+        return args
     if args.command == "session":
         if args.inputs or any(x is not None for x in
                               (args.expect, args.artifact, args.prepared, args.source, args.bundle)):
@@ -64,13 +76,7 @@ def files_for(args) -> SuppliedFiles:
 
 
 def execute(args, review: Review, goal: Goal, files: SuppliedFiles, session=None) -> tuple[list[dict], dict | None]:
-    if args.bundle:
-        # Fail before compilation for a known bad destination. The exclusive
-        # open after verification remains authoritative if the path changes.
-        if os.path.lexists(args.bundle):
-            raise ValueError("bundle output already exists, supply a new path")
-        if not args.bundle.parent.is_dir():
-            raise ValueError("bundle output directory does not exist")
+    check_destination(args.bundle)
     packet = None
     if args.command == "audit":
         source = files.sources[0].decode("ascii") if files.sources else None
@@ -79,6 +85,20 @@ def execute(args, review: Review, goal: Goal, files: SuppliedFiles, session=None
     else:
         submissions = [Submission(goal, data.decode("ascii"), files.artifact, args.command == "check")
                        for data in files.sources]
+    return run_submissions(args, review, submissions, session, packet)
+
+
+def check_destination(bundle):
+    if bundle:
+        # Fail before compilation for a known bad destination. The exclusive
+        # open after verification remains authoritative if the path changes.
+        if os.path.lexists(bundle):
+            raise ValueError("bundle output already exists, supply a new path")
+        if not bundle.parent.is_dir():
+            raise ValueError("bundle output directory does not exist")
+
+
+def run_submissions(args, review, submissions, session, packet):
     build = None
     if session is None:
         prefix = installation(args.lean_prefix, review)
@@ -180,10 +200,17 @@ def refusal(exc, review, mode, goal, files):
 
 def session_command(line):
     obj = decode(line, encoding="utf-8")
-    if not {"source", "expect"} <= obj.keys() or obj.keys() - {"source", "expect", "mode", "artifact", "bundle"}:
+    if "project" in obj:
+        if "expect" not in obj or obj.keys() - {"project", "expect", "reuse", "bundle"}:
+            raise ValueError("expected project, expect and optional reuse, bundle")
+    elif not {"source", "expect"} <= obj.keys() or obj.keys() - {"source", "expect", "mode", "artifact", "bundle"}:
         raise ValueError("expected source, expect and optional mode, artifact, bundle")
     if not all(isinstance(x, str) and x and "\x00" not in x and x.encode("utf-8") for x in obj.values()):
         raise ValueError("session fields require nonempty UTF-8 strings without NUL")
+    if "project" in obj:
+        return SimpleNamespace(command="project", inputs=[Path(obj["project"])], expect=obj["expect"],
+                               reuse=Path(obj["reuse"]) if "reuse" in obj else None,
+                               bundle=Path(obj["bundle"]) if "bundle" in obj else None)
     mode = obj.get("mode", "verify")
     if mode not in ("check", "verify") or ("bundle" in obj and mode != "verify"):
         raise ValueError("session mode must be check or verify, bundle requires verify")
@@ -199,27 +226,34 @@ def serve(args, review):
     stream = sys.stdin.buffer
     try:
         for number, line in enumerate(iter(lambda: stream.readline(limit + 1), b""), 1):
-            command = goal = files = build = None
+            command = goal = files = build = work = None
             try:
                 if len(line) > limit:
                     while line and not line.endswith(b"\n"):
                         line = stream.readline(limit + 1)
                     raise ValueError(f"session command exceeds {limit} bytes")
                 command = session_command(line)
-                goal = Goal.select(review, command.expect)
-                files = files_for(command)
-                (report,), build = execute(command, review, goal, files, session)
+                if command.command == "project":
+                    import projects
+                    check_destination(command.bundle)
+                    report, work, build = projects.execute(command, review, session)
+                else:
+                    goal = Goal.select(review, command.expect)
+                    files = files_for(command)
+                    (report,), build = execute(command, review, goal, files, session)
             except FAILURES as exc:
                 report = refusal(exc, review, command.command if command else "session", goal, files)
             codes.add(report["code"])
             if args.json:
-                print(json.dumps(dict(sequence=number, build=build, closed=session.closed, report=report),
-                                 sort_keys=True), flush=True)
+                reply = dict(sequence=number, build=build, closed=session.closed, report=report)
+                if work is not None:
+                    reply["work"] = work
+                print(json.dumps(reply, sort_keys=True), flush=True)
             else:
                 print(f"Request {number}")
                 if build:
                     print(f"modules  {len(build['compiled'])} compiled, {len(build['restored'])} restored")
-                    print(render(report, False), flush=True)
+                    print(projects.render(report, work) if work is not None else render(report, False), flush=True)
                 else:
                     print(f"{report['status']}  {report['reason']}", flush=True)
                 if session.closed:
@@ -238,6 +272,13 @@ def main():
         review = Review.load()
         if args.command == "session":
             return serve(args, review)
+        if args.command in ("project", "audit-project"):
+            import projects
+            check_destination(args.bundle)
+            report, work, _ = projects.execute(args, review)
+            print(json.dumps(dict(report, work=work), sort_keys=True) if args.json
+                  else projects.render(report, work))
+            return report["code"]
         if args.expect:
             goal = Goal.select(review, args.expect)
         if args.command == "analyze":

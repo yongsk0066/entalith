@@ -65,13 +65,17 @@ def explainAxiom (deps : Closure) (roots : Array Name) (bad : Name) : List Name 
         paths := paths.push (m :: n :: rest)
   return []
 
-def checkTerm (kernel : Kernel.Environment) (claim proof : Expr) : IO Unit := do
+def prove (kernel : Kernel.Environment) (name : Name) (claim proof : Expr) :
+    IO Kernel.Environment := do
   let decl := Declaration.thmDecl {
-    name := `Entalith.Checked.root, levelParams := [], type := claim, value := proof
+    name, levelParams := [], type := claim, value := proof
   }
   match kernel.addDeclCore 0 0 decl none with
-  | .ok _ => pure ()
+  | .ok extended => return extended
   | .error err => throw (IO.userError (← (err.toMessageData {} |>.toString)))
+
+def checkTerm (kernel : Kernel.Environment) (claim proof : Expr) : IO Unit :=
+  discard <| prove kernel `Entalith.Checked.root claim proof
 
 def checkAt (kernel : Kernel.Environment) (root : Name) (proof : Expr) : IO Unit :=
   checkTerm kernel (mkConst root) proof
@@ -90,16 +94,20 @@ def matchesImage (kernel : Kernel.Environment) (name : Name) (bytes : List Nat) 
   }
   return (kernel.addDeclCore 0 0 decl none).isOk
 
-/-- Replay only reachable declarations into an initially empty kernel. -/
-def replayClosure (deps : Closure) : IO Kernel.Environment := do
+/-- Extend a kernel with declarations that have not yet been replayed in it. -/
+def extendClosure (base : Kernel.Environment) (deps : Closure) : IO Kernel.Environment := do
   -- The primitive Quot declaration creates the other three constants together.
   let generated := [`Quot.mk, `Quot.lift, `Quot.ind]
   let inputs := generated.foldl (fun m n => m.erase n) deps
-  let kernel ← (← mkEmptyEnvironment).toKernelEnv.replay inputs
+  let kernel ← base.replay inputs
   for n in generated do
     if let some ci := deps[n]? then
       unless kernel.find? n == some ci do
         throw (IO.userError s!"quotient mismatch at {n}")
   return kernel
+
+/-- Replay only reachable declarations into an initially empty kernel. -/
+def replayClosure (deps : Closure) : IO Kernel.Environment := do
+  extendClosure (← mkEmptyEnvironment).toKernelEnv deps
 
 end Entalith.Audit

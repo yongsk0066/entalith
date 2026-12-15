@@ -1,0 +1,20 @@
+module Service;
+import affine;
+contract service = unique bits 0 at 42;
+
+branch pair id 3 inputs 4 {
+  equation 1100 = 1;
+  equation 0011 = 0;
+  project 1110 xor 0;
+  project 0011 xor 1;
+  observe 01 xor 1;
+}
+
+certificate replacement for pair at 42 observes 0 {
+  witness 1000;
+  mix 01;
+}
+
+claim signal using factor(replacement);
+compose result using agree(signal);
+conclude result;

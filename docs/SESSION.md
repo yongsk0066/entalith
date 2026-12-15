@@ -10,7 +10,9 @@ bin/entalith session <<'REQUESTS'
 REQUESTS
 ```
 
-The first request builds 52 modules and leaves the root `OPEN`. The next two each restore 52 modules and return `ACCEPTED`. The two derivations and input identifiers differ. The command exits with code 2 because one request stayed open. A session can also switch goals. If the next review needs fewer modules, the child sees only those it needs.
+The first request builds 55 modules and leaves the root `OPEN`. The next two each restore 55 modules and return `ACCEPTED`. The [second and third proofs](../contracts/exclude.ent) take different routes to the same goal. Use `--json` to inspect the work for each request. The process exits with code 2 because one proof stayed open.
+
+The counts depend on which entry point and library a request needs. In the [15-request comparison](../experiments/session/README.md#successive-reviews), the first reader compiled 55 imports. The later parity contract restored 24 imports and compiled one for its [observation driver](../language/ObservationMain.lean). Reversing the order started with 51 imports for the sampler. The store compiled four more for the reader and one more for parity. A smaller count can mean a request selected a narrower driver.
 
 **Choose the command by the work you have.** For one file or one bundle, use [verify or audit](AUDIT.md). If you already have several files with one expected goal and image, [verify them together](AUDIT.md#identify-a-submission). For edits arriving one by one, start a session. See the [paired comparison](../experiments/session/README.md#successive-reviews) for preparation, first use and later requests.
 
@@ -35,7 +37,7 @@ PY
 bin/entalith audit "$work/reader.vproof" --source contracts/covered.ent --expect reader17
 ```
 
-The summary reads `1 TYPED False 52 0` and `2 ACCEPTED True 0 52`. By the time the auditor runs, the compiler products are gone. Expect `AUDITED`. The packet uses the same [format and checks](AUDIT.md#what-a-reviewer-can-inspect) as one-shot verification. The recipient chooses the reviewed checkout, expected goal, source and any local image independently. See the [transfer test](VALIDATION.md#session-controls) for audits on macOS and offline Linux.
+The summary reads `1 TYPED False 55 0` and `2 ACCEPTED True 0 55`. By the time the auditor runs, the compiler products are gone. Expect `AUDITED`. The packet uses the same [format and checks](AUDIT.md#what-a-reviewer-can-inspect) as one-shot verification. The recipient chooses the reviewed checkout, expected goal, source and any local image independently. See the [transfer test](VALIDATION.md#session-controls) for audits on macOS and offline Linux.
 
 ## Send a request
 
@@ -47,7 +49,7 @@ Use this local interface only with trusted commands. Whoever supplies the paths 
 
 | Field | Interpretation |
 | --- | --- |
-| `source` | Required path to one saved ASCII contract |
+| `source` | Required path to one saved ASCII contract for a single-file request |
 | `expect` | Required reviewed challenge name or path to an independent goal JSON file |
 | `mode` | `verify` by default, or `check` for typing only |
 | `artifact` | Path to the specific program bytes when required by the goal |
@@ -55,9 +57,15 @@ Use this local interface only with trusted commands. Whoever supplies the paths 
 
 Spelling and line endings in the source matter. Each request captures its inputs again. The command size bound is independent of the [file limits](LANGUAGE.md). To switch to sampling, create the [reference image](SAMPLING.md) and send, for example, `{"source":"contracts/sampling/early.ent","expect":"goals/sampling/reader.json","artifact":"pair.wasm"}`.
 
+For [a project](PROJECTS.md#recheck-an-edit), use a separate command shape. Supply `project` and `expect` with the two manifest paths. Only `bundle` and `reuse` are optional. Project commands verify the graph and may propose recipes from a prior packet. The issuer starts with an empty kernel for each graph. No proof terms or decisions survive to the next request.
+
+```json
+{"project":"contracts/board/project.json","expect":"goals/board/roots.json"}
+```
+
 ## Interpret a reply
 
-Each envelope carries a one-based `sequence`, `report`, `build` and `closed`. Apply the [ordinary verdict checks](AUDIT.md) to `report`. Even a successful `check` has `approved: false`. A completed build lists `driver`, `compiled` and `restored`. These module names describe work, carry no proof authority and never enter the packet. The entry point runs from source. A command failure can leave `build` null.
+Each envelope carries a one-based `sequence`, `report`, `build` and `closed`. Apply the [ordinary verdict checks](AUDIT.md) to `report`. Even a successful `check` has `approved: false`. A completed build lists `driver`, `compiled` and `restored`. These module names describe work, carry no proof authority and never enter the packet. The entry point runs from source. A command failure can leave `build` null. A completed project also reports `work`, including same-graph replay and any recipe hits. A cold session compiles 27 imports for the board, 25 for a single [observation](../contracts/parity.ent) and 55 for the registered reader. Switching between them restores their common imports.
 
 After an ordinary `OPEN`, `REJECTED` or malformed command, you can submit a correction. If you start without `--imports` and ask for `qristal17`, only that command fails. Expect `INVALID`, no build and `closed: false`. You can still review local goals. Start a new session with `--imports` for the external goal.
 

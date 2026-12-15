@@ -1,0 +1,9 @@
+{
+  "format": "entalith.roots/1",
+  "profile": "observation",
+  "modules": ["Fields", "High", "Bit4"],
+  "roots": [
+    {"module": "High", "contract": "highBit"},
+    {"module": "Bit4", "contract": "bitFour"}
+  ]
+}

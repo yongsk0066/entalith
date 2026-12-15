@@ -32,7 +32,7 @@ The table records what a caller can reuse from the pinned revision. Each row has
 
 ## Production path
 
-**Targets fixed for 0.6.** The first claim protects a relative address under a specified objective. The second binds one decoding result to one invocation and preserves uncertainty about other answers. [The new tests](../experiments/callers/README.md) record evidence toward both. Neither contract is available as a caller-level Entalith proof yet.
+**Two targets, two kinds of evidence.** The address claim protects differences under an integer objective. The join claim binds a returned payload to one invocation and preserves uncertainty about other answers. The [caller study](../experiments/callers/README.md) records Rust returns and checks the corresponding mathematical claims in Lean. Both still need the bridge to an independently authored caller contract and the actual implementation.
 
 ### Relative addresses
 
@@ -40,7 +40,9 @@ The table records what a caller can reuse from the pinned revision. Each row has
 
 **Target A.** Fix the two row sequences, integer objectives, chosen root, returned assignment and `CutSolution::pinned` masks of one successful invocation at excess five. For every vertex with its combined bit set, every alternative assignment within five of the minimum on each axis has the same two coordinate differences from the root. Both directed cuts separating the vertex and root must cost at least six. A clear bit can reflect a quota or interruption. It does not certify a move.
 
-To prove that claim, establish stable row identity across both passes, sign reconstruction, valid indexing, safe arithmetic and an exact incidence tally. Then prove the strong-component reduction and both directed cut bounds. Keep allocation failures and cancellation separate from negative answers. The [mathematical transfer](#theorem-reuse-in-001) leaves these representation and caller obligations open.
+**Proved for one captured return in 0.7.** The [four-vertex case](../experiments/callers/README.md#prove-a-two-axis-return) enters the canonical solver and calls `pinned`. Its five ordered rows and both signed flows have a kernel-checked certificate. Feasibility, balance and two directed transfers establish the minimum on each axis and preserve both coordinates relative to the root for the three marked vertices. A permitted move of the last vertex changes one coordinate.
+
+**Open.** Relate arbitrary row enumeration and both passes through the implementation to those mathematical rows. Check valid indexing, safe arithmetic, graph reduction, caller selection, cancellation and allocation failures. The [mathematical transfer](#theorem-reuse-in-001) and the captured instance do not establish general implementation correctness.
 
 [Two parallel rows](../experiments/callers/README.md#which-address-stays-fixed) admit an exact threshold proof. On a finite grid the explicit-flow entry point agreed in all 11,466 full-quota queries. At excess five, checking one direction alone can be wrong. With quota zero the test missed 18 fixed cases at that bound.
 
@@ -52,9 +54,11 @@ The [chart caller](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc42
 
 **Target B.** Fix the raster, chart at the join proposal, options, build, parser, budget and trace of one invocation. For a `Joined` return, exhibit choices that reconstruct the returned grid, coordinates, codewords and payload through the selected views and acceptance checks. Require independent exclusions for all other possible payloads before asserting uniqueness. A clipped miss with unchecked candidates leaves absence open.
 
-[Two new calls](../experiments/callers/README.md#a-hit-with-an-incomplete-search) exercise `advance_chart` with prescribed geometry. Each has a different raster and return. A separate reconstruction of the selected views matched all 841 likelihoods per call, and decoding again matched the actual codewords and bytes. Both hits were incomplete. [Six cap controls](../experiments/callers/README.md#a-miss-under-a-cap) include the late hit and clipped misses. These tests use the upstream decoder and synthetic inputs.
+**Proved for captured returns in 0.7.** Two [chart calls](../experiments/callers/README.md#prove-the-selected-join) use prescribed geometry. For each, check the chosen views and all 841 coordinates and likelihood bit patterns. Repaint the synthetic image and check the format, data, parity and payload of a narrow, error-free layout. The final grid and bytes are the actual recorded return. For a [clipped miss](../experiments/callers/README.md#a-miss-under-a-cap) a second invocation with larger caps selects a permitted pair in the same option space. Its witness rules out absence.
 
-For both callers, record the entry point, revision, build assumptions, concrete input, relevant intermediate values and actual return. Validate the link between those values and the mathematical statement. Keep trusted instrumentation and any unproved source-to-binary steps explicit. A model fixture or an upstream test alone leaves [S22](ROADMAP.md#10--demonstrate-reuse-and-maintenance) open.
+**Open.** Derive the captured likelihoods and intermediate views from the sampler, connect the limited recognition rule to general parser behavior and account for every competing answer before claiming uniqueness. The tests do not exercise detection or fitting from an unprepared image.
+
+For both callers, [a numeric capture](../experiments/callers/README.md#send-the-numbers-to-a-reviewer) includes the revision, build identity, selected inputs, relevant intermediates and return. Obtain the expected digest independently. The trusted instrumentation and unproved source-to-binary steps leave [S22](ROADMAP.md#10--demonstrate-reuse-and-maintenance) open.
 
 ## A counterexample to pruning
 

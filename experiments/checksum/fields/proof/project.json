@@ -1,0 +1,8 @@
+{
+  "format": "entalith.project/1",
+  "modules": [
+    {"name": "Fields", "exports": ["flags"]},
+    {"name": "High", "exports": []},
+    {"name": "Bit4", "exports": []}
+  ]
+}

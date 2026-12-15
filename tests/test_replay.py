@@ -62,12 +62,17 @@ class ReviewTests(unittest.TestCase):
         """Check ordinary imports, including those inside individual CLI commands."""
         review = Review.load()
         allowed = {
-            "tools/replay.py": set(),
+            "tools/replay.py": {"profiles"},
             "tools/goals.py": {"replay"},
             "tools/evidence.py": {"replay", "goals"},
+            "tools/profiles.py": set(),
             "tools/frontend.py": {"replay", "goals"},
             "tools/review_session.py": {"replay"},
-            "bin/entalith": {"replay", "goals", "evidence", "frontend", "review_session"},
+            "tools/project_files.py": {"replay", "goals"},
+            "tools/project_packet.py": {"replay", "goals", "project_files"},
+            "tools/project_report.py": {"replay", "goals", "evidence", "project_files"},
+            "tools/projects.py": {"replay", "project_files", "project_packet", "project_report"},
+            "bin/entalith": {"replay", "goals", "evidence", "frontend", "review_session", "projects"},
         }
         self.assertEqual(set(allowed), {p for p in review.sources
                                         if p.endswith(".py") or p.startswith("bin/")})
@@ -157,6 +162,7 @@ class ReviewTests(unittest.TestCase):
                 ("library/wasm/Machine.lean", "off.val + x.val", "(off.val + x.val) % (2^32)"),
                 ("review/Reader.lean", ".twin => 0x00", ".twin => 0x11"),
                 ("review/challenges.toml", "Reader.GlobalBytes", "Reader.Left"),
+                ("review/profiles.toml", "language.ProjectMain", "language.Main"),
                 ("proofs/Reader.lean", "rightAt 17", "rightAt 19"),
                 ("audit/Assemble.lean", "1024", "4096"),
                 ("audit/Resolve.lean", "info.value == law", "true"),

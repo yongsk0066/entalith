@@ -24,13 +24,19 @@ def blockProfiles : List (String × String) :=
 def blockForm (word : String) : Bool :=
   (blockProfiles.lookup word).isSome
 
-/-- The proof reader and navigation index agree on data arguments. -/
-def dataRole : String → String → Option String
-  | "affine", "factor" | "affine", "contradiction" => some "certificate"
-  | "wasm", "execute" => some "trace"
-  | "sampling", "calibrate" => some "candidates"
-  | "sampling", "dispatch" => some "schedule"
-  | _, _ => none
+private def projectInputs : String → List String
+  | "infer" => ["branch"]
+  | "borrow" => ["provider", "export", "branch"]
+  | _ => []
+
+/-- The proof reader and navigation index agree on non-premise arguments. -/
+def dataRole : String → String → Nat → Option String
+  | "affine", "factor", _ | "affine", "contradiction", _ => some "certificate"
+  | "affine", rule, slot => (projectInputs rule)[slot]?
+  | "wasm", "execute", _ => some "trace"
+  | "sampling", "calibrate", _ => some "candidates"
+  | "sampling", "dispatch", _ => some "schedule"
+  | _, _, _ => none
 
 structure Block where
   header : Row
@@ -49,6 +55,9 @@ structure Line where
   rule : String
   args : List String
   origin : Origin
+
+def Line.projectClaim (l : Line) : Bool :=
+  l.form == "claim" && !(projectInputs l.rule).isEmpty
 
 structure Document where
   name : String
@@ -160,7 +169,7 @@ def proofPlan (d : Document) : Checked Plan := do
   let mut names := []
   let mut steps := #[]
   for l in d.steps do
-    let dataArg := l.form == "claim" && (dataRole d.profile.tag l.rule).isSome
+    let dataArg := l.form == "claim" && (dataRole d.profile.tag l.rule 0).isSome
     let args := if dataArg then [] else l.args
     for (arg, i) in args.zipIdx do
       unless names.contains arg do

@@ -46,9 +46,9 @@ private def reference (symbols : Array Symbol) (row : Row) (pos : Nat) (role : S
 private def proofForm (h : Header) (s : String) : Bool :=
   if h.plan then s == "derive" else ["claim", "bridge", "compose"].contains s
 
-private def roleFor (h : Header) (row : Row) : String :=
+private def roleFor (h : Header) (row : Row) (slot : Nat) : String :=
   let rule := row.words[3]?.getD ""
-  if row.words.head? == some "claim" then (dataRole h.profile rule).getD "proof" else "proof"
+  if row.words.head? == some "claim" then (dataRole h.profile rule slot).getD "proof" else "proof"
 
 private def symbol? (h : Header) (row : Row) : Option Symbol := do
   let kind :: name :: _ := row.words | none
@@ -82,7 +82,7 @@ private def sites (h : Header) (row : Row) : Array Json := Id.run do
   let mut index := 0
   for (t, i) in row.tokens.zipIdx do
     if t.text == "(" || t.text == "," then
-      out := out.push (site row i (roleFor h row) (some index))
+      out := out.push (site row i (roleFor h row index) (some index))
       index := index + 1
   return out
 
@@ -132,10 +132,10 @@ def build (h : Header) (rows : Array Row) (compact : Bool := false) : Json := Id
       ("next", toJson menu),
       ("tokens", Json.arr tokens), ("sites", Json.arr (sites h row))])
     if proof then
-      let role := roleFor h row
       for (t, i) in row.tokens.zipIdx do
         if i ≥ 5 && i % 2 == 1 && ident t.text && row.words[4]? == some "(" then
-          refs := refs.push (reference symbols row i role (some ((i-5)/2)))
+          let slot := (i-5)/2
+          refs := refs.push (reference symbols row i (roleFor h row slot) (some slot))
     else if kind == "conclude" && row.tokens.size > 1 then
       refs := refs.push (reference symbols row 1 "proof")
     else if kind == "certificate" && row.tokens.size > 3 && row.words[2]? == some "for" then

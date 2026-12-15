@@ -1,0 +1,18 @@
+[observation]
+schema = "entalith.observation/1"
+library = "library.binary.View"
+goal = "Entalith.Observation.Contract"
+verifier = "language.ObservationMain"
+project = "language.ProjectMain"
+
+[wasm]
+schema = "entalith.wasm/1"
+library = "library.wasm.Trace"
+goal = "Entalith.Wasm.Trace.Contract"
+verifier = "language.Main"
+
+[sampling]
+schema = "entalith.sampling/1"
+library = "library.sampling.Contract"
+goal = "Entalith.Sampling.Contract"
+verifier = "language.Main"

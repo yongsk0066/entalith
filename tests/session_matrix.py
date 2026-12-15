@@ -49,7 +49,7 @@ def compare(review, prefix, imports, group, entries, session, *, reverse, linked
         reports = []
         for i in range(0, len(items), 12):
             batch = list(items[i:i+12])
-            reports.extend(ws.replay(batch) if plans else run(ws, batch))
+            reports.extend(ws.replay(batch) if plans else run(ws, batch, aggregate=True))
     packets = 0
     verdicts = Counter()
     # Keep the clean batches fixed while changing which imports a session

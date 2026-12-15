@@ -204,6 +204,20 @@ class Protocol(unittest.TestCase):
         self.assertEqual(self.path.read_text(), text)
         self.assertEqual(goal.read_bytes(), raw)
 
+    def test_project_roles(self):
+        self.open(contract("board/Alarm"))
+        problem, = self.errors()
+        self.assertIn("borrow needs the project context", problem["message"])
+        for col in (27, 35):
+            self.assertIsNone(self.query("definition", 12, col))
+        self.assertEqual(self.query("definition", 12, 43)["range"]["start"],
+                         {"line": 4, "character": 7})
+        self.assertEqual([x["label"] for x in self.query("completion", 12, 43)], ["pair"])
+        self.change(contract("board/Board"))
+        problem, = self.errors()
+        self.assertIn("infer needs the project context", problem["message"])
+        self.assertEqual(self.query("definition", 13, 28)["range"]["start"]["line"], 4)
+
     def test_recovery_and_roles(self):
         self.open(contract("repeat"))
         for col, slot in ((27, 0), (41, 2)):
@@ -422,8 +436,7 @@ class Navigation(unittest.TestCase):
         for name, item in analysis_inputs(review):
             requests.append((name, item.source, None))
             requests.append((name, item.source, item.request(review)))
-        for path in sorted((ROOT / "examples").glob("*.ent")):
-            requests.append((path.name, path.read_text(), None))
+        requests.extend((p.name, p.read_text(), None) for p in sorted((ROOT / "examples").glob("*.ent")))
 
         async def compare():
             try:

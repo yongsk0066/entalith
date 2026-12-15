@@ -1,0 +1,829 @@
+{
+  "comparisons": 31,
+  "edits": [
+    {
+      "codes": "0000",
+      "edit": "original",
+      "expected": "",
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 10,
+        "references": 2,
+        "replayed": 1590,
+        "requested": 6360
+      },
+      "observed": "",
+      "packet_bytes": 322547,
+      "packet_sha256": "fa0c7f10d2215ee520d692579465a15acca53337633ea671dde79f9f35bb8908",
+      "recipes": [
+        "Board.reading",
+        "Pulse.tick"
+      ],
+      "separate_declarations": 6360
+    },
+    {
+      "codes": "0000",
+      "edit": "comment",
+      "expected": "",
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 10,
+        "references": 2,
+        "replayed": 1590,
+        "requested": 6360
+      },
+      "observed": "",
+      "packet_bytes": 322578,
+      "packet_sha256": "76f674afc11c199457143e537d492a314b5d0e446df6cd568d5b4bcc9f51f102",
+      "recipes": [
+        "Board.reading",
+        "Pulse.tick"
+      ],
+      "separate_declarations": 6360
+    },
+    {
+      "codes": "0000",
+      "edit": "move",
+      "expected": "",
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 10,
+        "references": 2,
+        "replayed": 1590,
+        "requested": 6360
+      },
+      "observed": "",
+      "packet_bytes": 322579,
+      "packet_sha256": "e0e8c9fe721c779115d37d717972352d6b9ecc7c8a27fba9fa07d2582a7599d7",
+      "recipes": [
+        "Board.reading",
+        "Pulse.tick"
+      ],
+      "separate_declarations": 6360
+    },
+    {
+      "codes": "0000",
+      "edit": "alarm",
+      "expected": "A",
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 8,
+        "references": 4,
+        "replayed": 1590,
+        "requested": 6360
+      },
+      "observed": "A",
+      "packet_bytes": 322547,
+      "packet_sha256": "4d4e3ff8aa39b61fc3d3b7dd07adc3fb24c7f809d818399e0a1afdf08d001fa9",
+      "recipes": [
+        "Board.reading",
+        "Pulse.tick"
+      ],
+      "separate_declarations": 6360
+    },
+    {
+      "codes": "0100",
+      "edit": "unreviewed",
+      "expected": "A",
+      "first": {
+        "line": 10,
+        "module": "Alarm",
+        "reason": "pair observation row 0 differs from the goal",
+        "span": {
+          "column": 11,
+          "end_column": 13,
+          "line": 10
+        }
+      },
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 8,
+        "references": 1,
+        "replayed": 1590,
+        "requested": 4770
+      },
+      "observed": "A",
+      "recipes": [
+        "Board.reading",
+        "Pulse.tick"
+      ]
+    },
+    {
+      "codes": "0000",
+      "edit": "heartbeat",
+      "expected": "P",
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 10,
+        "references": 2,
+        "replayed": 1590,
+        "requested": 6360
+      },
+      "observed": "P",
+      "packet_bytes": 322547,
+      "packet_sha256": "3e977aa1852dc781afa4f46a6bac5644360d92cb19d8da665c611975029ba67c",
+      "recipes": [
+        "Board.reading"
+      ],
+      "separate_declarations": 6360
+    },
+    {
+      "codes": "0000",
+      "edit": "local-view",
+      "expected": "B",
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 10,
+        "references": 2,
+        "replayed": 1590,
+        "requested": 6360
+      },
+      "observed": "B",
+      "packet_bytes": 322547,
+      "packet_sha256": "2235c4bace067d79249575093a712d6ec26e6240154e2ae176695090971e4fb5",
+      "recipes": [
+        "Board.reading",
+        "Pulse.tick"
+      ],
+      "separate_declarations": 6360
+    },
+    {
+      "codes": "0000",
+      "edit": "replace",
+      "expected": "BAS",
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 10,
+        "references": 2,
+        "replayed": 1590,
+        "requested": 6360
+      },
+      "observed": "BAS",
+      "packet_bytes": 322622,
+      "packet_sha256": "b154ff821ffa86b5dc9d0c31e4f54748882fa4a5e37cd1c3e2caf8ea89e01e53",
+      "recipes": [
+        "Pulse.tick"
+      ],
+      "separate_declarations": 6360
+    },
+    {
+      "codes": "1110",
+      "edit": "witness",
+      "expected": "BAS",
+      "first": {
+        "line": 15,
+        "module": "Board",
+        "reason": "chosen witness does not satisfy the equations of pair",
+        "span": {
+          "column": 11,
+          "end_column": 15,
+          "line": 15
+        }
+      },
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 3,
+        "references": 0,
+        "replayed": 3180,
+        "requested": 3180
+      },
+      "observed": "BAS",
+      "recipes": [
+        "Pulse.tick"
+      ]
+    },
+    {
+      "codes": "1110",
+      "edit": "row",
+      "expected": "BAS",
+      "first": {
+        "line": 17,
+        "module": "Board",
+        "reason": "chosen mix does not reconstruct projection row 1 of pair",
+        "span": {
+          "column": 7,
+          "end_column": 9,
+          "line": 17
+        }
+      },
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 3,
+        "references": 0,
+        "replayed": 3180,
+        "requested": 3180
+      },
+      "observed": "BAS",
+      "recipes": [
+        "Pulse.tick"
+      ]
+    },
+    {
+      "codes": "3110",
+      "edit": "delete",
+      "expected": "BAS",
+      "first": {
+        "line": 15,
+        "module": "Board",
+        "reason": "both needs earlier proof reading",
+        "span": {
+          "column": 27,
+          "end_column": 34,
+          "line": 15
+        }
+      },
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 3,
+        "references": 0,
+        "replayed": 1590,
+        "requested": 1590
+      },
+      "observed": "BAS",
+      "recipes": [
+        "Pulse.tick"
+      ]
+    },
+    {
+      "codes": "3110",
+      "edit": "rename",
+      "expected": "BAS",
+      "first": {
+        "line": 3,
+        "module": "Board",
+        "reason": "missing export reading",
+        "span": {
+          "column": 1,
+          "end_column": 39,
+          "line": 3
+        }
+      },
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 3,
+        "references": 0,
+        "replayed": 1590,
+        "requested": 1590
+      },
+      "observed": "BAS",
+      "recipes": [
+        "Pulse.tick"
+      ]
+    },
+    {
+      "codes": "0110",
+      "edit": "private",
+      "expected": "BAS",
+      "first": {
+        "line": 13,
+        "module": "Alarm",
+        "premise": "Board.reading",
+        "reason": "missing checked export Board.reading",
+        "span": {
+          "column": 33,
+          "end_column": 40,
+          "line": 13
+        }
+      },
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 6,
+        "references": 0,
+        "replayed": 1590,
+        "requested": 3180
+      },
+      "observed": "BAS",
+      "recipes": [
+        "Board.reading",
+        "Pulse.tick"
+      ]
+    },
+    {
+      "codes": "0300",
+      "edit": "shadow",
+      "expected": "A",
+      "first": {
+        "line": 13,
+        "module": "Alarm",
+        "reason": "duplicate name pair",
+        "span": {
+          "column": 7,
+          "end_column": 11,
+          "line": 13
+        }
+      },
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 8,
+        "references": 1,
+        "replayed": 1590,
+        "requested": 4770
+      },
+      "observed": "A",
+      "recipes": [
+        "Board.reading",
+        "Pulse.tick"
+      ]
+    },
+    {
+      "codes": "0300",
+      "edit": "unknown-module",
+      "expected": "A",
+      "first": {
+        "line": 13,
+        "module": "Alarm",
+        "premise": "Missing.reading",
+        "reason": "borrow requires an earlier module Missing",
+        "span": {
+          "column": 26,
+          "end_column": 33,
+          "line": 13
+        }
+      },
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 8,
+        "references": 1,
+        "replayed": 1590,
+        "requested": 4770
+      },
+      "observed": "A",
+      "recipes": [
+        "Board.reading",
+        "Pulse.tick"
+      ]
+    },
+    {
+      "codes": "0100",
+      "edit": "unknown-label",
+      "expected": "A",
+      "first": {
+        "line": 13,
+        "module": "Alarm",
+        "premise": "Board.missing",
+        "reason": "missing checked export Board.missing",
+        "span": {
+          "column": 33,
+          "end_column": 40,
+          "line": 13
+        }
+      },
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 8,
+        "references": 1,
+        "replayed": 1590,
+        "requested": 4770
+      },
+      "observed": "A",
+      "recipes": [
+        "Board.reading",
+        "Pulse.tick"
+      ]
+    },
+    {
+      "codes": "0100",
+      "edit": "same-answer",
+      "expected": "A",
+      "first": {
+        "declaration": {
+          "module": "Board",
+          "span": {
+            "column": 1,
+            "end_column": 33,
+            "line": 14
+          }
+        },
+        "line": 13,
+        "module": "Alarm",
+        "premise": "Board.reading",
+        "reason": "Board.reading does not prove the projection of pair, branch 3, requested 30",
+        "span": {
+          "column": 42,
+          "end_column": 46,
+          "line": 13
+        }
+      },
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 8,
+        "references": 1,
+        "replayed": 1590,
+        "requested": 4770
+      },
+      "observed": "A",
+      "recipes": [
+        "Board.reading",
+        "Pulse.tick"
+      ]
+    },
+    {
+      "codes": "0110",
+      "edit": "stale",
+      "expected": "BAS",
+      "first": {
+        "declaration": {
+          "module": "Board",
+          "span": {
+            "column": 1,
+            "end_column": 33,
+            "line": 14
+          }
+        },
+        "line": 13,
+        "module": "Alarm",
+        "premise": "Board.reading",
+        "reason": "Board.reading does not prove the projection of pair, epoch 43, requested 42",
+        "span": {
+          "column": 42,
+          "end_column": 46,
+          "line": 13
+        }
+      },
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 6,
+        "references": 0,
+        "replayed": 1590,
+        "requested": 3180
+      },
+      "observed": "BAS",
+      "recipes": [
+        "Pulse.tick"
+      ]
+    },
+    {
+      "codes": "2110",
+      "edit": "projection",
+      "expected": "BAS",
+      "first": {
+        "line": 14,
+        "module": "Board",
+        "reason": "reading cannot infer pair, projection row 0 is not determined by the equations",
+        "span": {
+          "column": 27,
+          "end_column": 31,
+          "line": 14
+        }
+      },
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 3,
+        "references": 0,
+        "replayed": 1590,
+        "requested": 1590
+      },
+      "observed": "BAS",
+      "recipes": [
+        "Pulse.tick"
+      ]
+    },
+    {
+      "codes": "0000",
+      "edit": "advance",
+      "expected": "BAS",
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 10,
+        "references": 2,
+        "replayed": 1590,
+        "requested": 6360
+      },
+      "observed": "BAS",
+      "packet_bytes": 322547,
+      "packet_sha256": "6143facbfa4d357503e01821877b533f4514e3104d9addd3735490609604369e",
+      "recipes": [
+        "Pulse.tick"
+      ],
+      "separate_declarations": 6360
+    },
+    {
+      "codes": "0000",
+      "edit": "add",
+      "expected": "A",
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 12,
+        "references": 2,
+        "replayed": 1590,
+        "requested": 6360
+      },
+      "observed": "A",
+      "packet_bytes": 324109,
+      "packet_sha256": "cceece0eb7656c406ed6fc744a98c2f60d7521c30453daf92cc55872ff00a510",
+      "recipes": [
+        "Board.reading",
+        "Pulse.tick"
+      ],
+      "separate_declarations": 6360
+    },
+    {
+      "codes": "0100",
+      "edit": "reverse",
+      "expected": "A",
+      "first": {
+        "line": 23,
+        "module": "Alarm",
+        "reason": "agree.pair requires Aligned pair = 1 at 42, known proves Aligned backup = 1 at 42",
+        "span": {
+          "column": 28,
+          "end_column": 33,
+          "line": 23
+        }
+      },
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 8,
+        "references": 1,
+        "replayed": 1590,
+        "requested": 6349
+      },
+      "observed": "A",
+      "recipes": [
+        "Board.reading",
+        "Pulse.tick"
+      ]
+    },
+    {
+      "codes": "3110",
+      "edit": "cycle",
+      "expected": "BAS",
+      "first": {
+        "line": 14,
+        "module": "Board",
+        "premise": "Alarm.flags",
+        "reason": "borrow requires an earlier module Alarm",
+        "span": {
+          "column": 28,
+          "end_column": 33,
+          "line": 14
+        }
+      },
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 3,
+        "references": 0,
+        "replayed": 1590,
+        "requested": 1590
+      },
+      "observed": "BAS",
+      "recipes": [
+        "Pulse.tick"
+      ]
+    },
+    {
+      "codes": "0300",
+      "edit": "forward",
+      "expected": "A",
+      "first": {
+        "line": 13,
+        "module": "Alarm",
+        "premise": "Service.reading",
+        "reason": "borrow requires an earlier module Service",
+        "span": {
+          "column": 26,
+          "end_column": 33,
+          "line": 13
+        }
+      },
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 8,
+        "references": 1,
+        "replayed": 1590,
+        "requested": 4770
+      },
+      "observed": "A",
+      "recipes": [
+        "Board.reading",
+        "Pulse.tick"
+      ]
+    },
+    {
+      "codes": "0100",
+      "edit": "wrong-contract",
+      "expected": "A",
+      "first": {
+        "line": 3,
+        "module": "Alarm",
+        "reason": "expected contract alarm",
+        "span": {
+          "column": 10,
+          "end_column": 15,
+          "line": 3
+        }
+      },
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 8,
+        "references": 1,
+        "replayed": 1590,
+        "requested": 4770
+      },
+      "observed": "A",
+      "recipes": [
+        "Board.reading",
+        "Pulse.tick"
+      ]
+    },
+    {
+      "codes": "0100",
+      "edit": "wrong-module",
+      "expected": "A",
+      "first": {
+        "line": 1,
+        "module": "Alarm",
+        "reason": "expected module Alarm"
+      },
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 8,
+        "references": 1,
+        "replayed": 1590,
+        "requested": 4770
+      },
+      "observed": "A",
+      "recipes": [
+        "Board.reading",
+        "Pulse.tick"
+      ]
+    },
+    {
+      "codes": "3110",
+      "edit": "wrong-kind",
+      "expected": "BAS",
+      "first": {
+        "line": 15,
+        "module": "Board",
+        "reason": "export reading requires a projection claim",
+        "span": {
+          "column": 1,
+          "end_column": 35,
+          "line": 15
+        }
+      },
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 3,
+        "references": 0,
+        "replayed": 1590,
+        "requested": 1590
+      },
+      "observed": "BAS",
+      "recipes": [
+        "Pulse.tick"
+      ]
+    },
+    {
+      "codes": "0300",
+      "edit": "unbound",
+      "expected": "A",
+      "first": {
+        "declaration": {
+          "module": "Board",
+          "span": {
+            "column": 1,
+            "end_column": 33,
+            "line": 14
+          }
+        },
+        "line": 13,
+        "module": "Alarm",
+        "premise": "Board.reading",
+        "reason": "unknown branch unknown",
+        "span": {
+          "column": 42,
+          "end_column": 49,
+          "line": 13
+        }
+      },
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 8,
+        "references": 1,
+        "replayed": 1590,
+        "requested": 4770
+      },
+      "observed": "A",
+      "recipes": [
+        "Board.reading",
+        "Pulse.tick"
+      ]
+    },
+    {
+      "codes": "0300",
+      "edit": "orphan",
+      "expected": "A",
+      "first": {
+        "line": 15,
+        "module": "Alarm",
+        "reason": "unreachable step unused",
+        "span": {
+          "column": 1,
+          "end_column": 36,
+          "line": 15
+        }
+      },
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 8,
+        "references": 1,
+        "replayed": 1590,
+        "requested": 4770
+      },
+      "observed": "A",
+      "recipes": [
+        "Board.reading",
+        "Pulse.tick"
+      ]
+    },
+    {
+      "codes": "0000",
+      "edit": "relay",
+      "expected": "AS",
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 10,
+        "references": 2,
+        "replayed": 1590,
+        "requested": 6360
+      },
+      "observed": "AS",
+      "packet_bytes": 322783,
+      "packet_sha256": "a5c1061f2b9d617abd3dad80cbfd298329f9c86adba986078ce08c4f90fe7a8c",
+      "recipes": [
+        "Board.reading",
+        "Pulse.tick"
+      ],
+      "separate_declarations": 6360
+    },
+    {
+      "codes": "1110",
+      "edit": "chain-break",
+      "expected": "BAS",
+      "first": {
+        "line": 15,
+        "module": "Board",
+        "reason": "chosen witness does not satisfy the equations of pair",
+        "span": {
+          "column": 11,
+          "end_column": 15,
+          "line": 15
+        }
+      },
+      "kernel": {
+        "declarations": 1590,
+        "proofs": 3,
+        "references": 0,
+        "replayed": 3180,
+        "requested": 3180
+      },
+      "observed": "BAS",
+      "recipes": [
+        "Pulse.tick"
+      ]
+    }
+  ],
+  "excess_invalidation": 0,
+  "independently_audited": 11,
+  "missed": 0,
+  "module_visits": 124,
+  "prior_refusals": 30,
+  "recovery": [
+    {
+      "codes": "2110",
+      "first": {
+        "line": 14,
+        "module": "Board",
+        "reason": "reading cannot infer pair, projection row 0 is not determined by the equations",
+        "span": {
+          "column": 27,
+          "end_column": 31,
+          "line": 14
+        }
+      },
+      "packet": null,
+      "selection": "9c35f608b936cd0667e808d2d2386005abf08241d60a9d9d98d4c98e3b3bbf61",
+      "service": "823bc7ad9cf60c6233f2fb3c2443806b4b9379c1c0621717725703c33a4bc478"
+    },
+    {
+      "codes": "2100",
+      "first": {
+        "line": 14,
+        "module": "Board",
+        "reason": "reading cannot infer pair, projection row 0 is not determined by the equations",
+        "span": {
+          "column": 27,
+          "end_column": 31,
+          "line": 14
+        }
+      },
+      "packet": null,
+      "selection": "9c35f608b936cd0667e808d2d2386005abf08241d60a9d9d98d4c98e3b3bbf61",
+      "service": "823bc7ad9cf60c6233f2fb3c2443806b4b9379c1c0621717725703c33a4bc478"
+    }
+  ],
+  "repaired_sha256": "a62491e90f9125d2d388ddbed761cfcb4b7651e5c0582f5f986a4064335b9cc2",
+  "review": "ad26ce5e65a74928b27f358ef719f4039ada8e50e2c097b4bc3bb38cd397eec6",
+  "unaffected_visits": 71
+}

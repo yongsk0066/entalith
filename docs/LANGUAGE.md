@@ -96,12 +96,14 @@ Change `mix 11;` to `mix 10;` in a copy. Only one equation remains selected, so 
 
 The [explicit form](../contracts/telemetry.ent) names each fact and its dependencies. The [family form](../contracts/family.ent) checks the same [two-board goal](../goals/telemetry.json) with one projection certificate and one observation certificate.
 
+**Project claims.** In a [project](PROJECTS.md#choose-the-files), `claim reading using infer(pair);` constructs a projection certificate for branch `pair`. Another file can use `claim flags using borrow(Board, reading, pair);` to consume that exported proof. The names identify an earlier module, an exported claim and a branch in the current file. A shared projection can serve different views. The [worked example](PROJECTS.md#follow-an-edge) shows the types that must agree.
+
 ```text
 compose status using agree over branches;
 conclude status;
 ```
 
-Use this as the only proof step before `conclude`. The [elaborator](../language/Elaborate.lean) visits branches in goal order, selects their certificates by branch, emits a `factor` application and adds `observe` only for a projection. For an impossible branch it emits `contradiction`. It supplies all results to `agree` in order. No witness is inferred. A missing certificate leaves the first such branch open. Later branches have no checked steps in that prefix. `explain` shows the expansion with source locations. It can flag later omissions and bad evidence as advisories without treating them as checked. JSON marks the generated steps.
+Use this as the only proof step before `conclude`. The [elaborator](../language/AffineProof.lean) visits branches in goal order, selects their certificates by branch, emits a `factor` application and adds `observe` only for a projection. For an impossible branch it emits `contradiction`. It supplies all results to `agree` in order. No witness is inferred. A missing certificate leaves the first such branch open. Later branches have no checked steps in that prefix. `explain` shows the expansion with source locations. It can flag later omissions and bad evidence as advisories without treating them as checked. JSON marks the generated steps.
 
 ## Reviewed imports
 
@@ -263,7 +265,7 @@ bits      = bit+
 bit       = "0" | "1"
 ```
 
-`registeredGoal` is the literal dotted name from the selected registry entry. The grammar describes complete sources. The driver also diagnoses incomplete proofs. Contract, block and step names share one namespace. The module name labels the document. Arguments refer to earlier proof steps, except for the certificate of `factor` or `contradiction`, the trace of `execute`, the candidates of `calibrate` and the schedule of `dispatch`. The affine forms are `claim` with `factor` or `contradiction`, `bridge` with `observe` on a raw claim, and `compose` with `agree`. Every step must contribute to the conclusion. A missing final premise can leave a proof open. A forward reference is invalid.
+`registeredGoal` is the literal dotted name from the selected registry entry. The grammar describes complete sources. The driver also diagnoses incomplete proofs. Contract, block and step names share one namespace. The module name labels the document. Arguments refer to earlier proof steps, except for the certificate of `factor` or `contradiction`, the trace of `execute`, the candidates of `calibrate`, the schedule of `dispatch` and the project arguments described above. The single-file affine forms are `claim` with `factor` or `contradiction`, `bridge` with `observe` on a raw claim, and `compose` with `agree`. Every step must contribute to the conclusion. A missing final premise can leave a proof open. A forward reference is invalid.
 
 | Input | Limit |
 | --- | --- |

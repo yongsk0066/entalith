@@ -13,6 +13,7 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 
 | Document | Purpose |
 | --- | --- |
+| [Prove a project](PROJECTS.md) | Use a lemma twice, diagnose a broken dependency, repair one result and hand it off |
 | [Review successive edits](SESSION.md) | Check two proof routes, inspect module reuse and independently audit a session packet |
 | [Stop a search early](SAMPLING.md) | Prove a byte from actual returns, resume a paused schedule and compare direct exclusion |
 | [Verify and audit](AUDIT.md) | Install the pinned toolchain, check a contract, inspect assumptions and replay a data-only bundle |
@@ -24,6 +25,7 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 | [Editor setup](EDITOR.md) | Use VS Code or Neovim to find a missing premise, verify a repair and hand it off |
 | [Analysis](ANALYSIS.md) | Inspect required types, argument positions, source locations and blocked roots |
 | [Current validation](VALIDATION.md) | Repeat the checks and compare statements and dependencies |
+| [Validation for 0.6.0](VALIDATION-060.md) | Successive reviews, continuation evidence, scheduling and packet migration |
 | [Validation for 0.5.0](VALIDATION-050.md) | Sampled programs, interrupted controllers, precision and packet migration |
 | [Validation for 0.4.0](VALIDATION-040.md) | Matched proof repair, generation, stale controls and packet migration |
 | [Validation for 0.3.0](VALIDATION-030.md) | Shared analysis, editor clients and delivery checks |
@@ -64,6 +66,7 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 
 | Document | Purpose |
 | --- | --- |
+| [Project study](../experiments/projects/README.md) | Compare predictions with fresh proofs across edits and reviews. Inspect imports, failed lookups and cumulative cost |
 | [Sampling comparison](../experiments/sampling/README.md) | Repeat a 225-goal precision comparison, application transfer and two-client checks |
 | [Editor checks](../experiments/editor/README.md) | Repeat the repair, program change, delayed response and independent replay tests |
 | [Paired edits and a candidate producer](../experiments/authoring/README.md) | Reproduce 20 paired edits, compare generated steps and time local audits |

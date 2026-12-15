@@ -1,14 +1,16 @@
-# Validation for 0.6.0
+# Validation for 0.7.0
 
-2026-12-15 · Source release · Apple Silicon · Lean 4.36.0
+2026-12-16 · Source release · Apple Silicon · Lean 4.36.0
 
-**0.6 repeated review.** [Review a sequence](SESSION.md) and issue a packet. The [cost study](../experiments/session/README.md) distinguishes compiling imports, checking a continuation, verifying a proof and delivering an editor reply. [Compare with 0.5](#compare-with-05) before reissuing any evidence.
+**0.7 cross-file proof.** [Follow a single premise](PROJECTS.md) to two consumers, break it, recover one answer and audit fresh evidence. Compare the [project study](../experiments/projects/README.md) with the [caller proofs](../experiments/callers/README.md). See [migration from 0.6](#compare-with-06) for single-file evidence.
+
+**0.6 repeated review.** [Review a sequence](SESSION.md) and issue a packet. The [cost study](../experiments/session/README.md) distinguishes compiling imports, checking a continuation, verifying a proof and delivering an editor reply. [Compare with 0.5](VALIDATION-060.md#compare-with-05) before reissuing any evidence.
 
 **0.5 sampling.** [Decide a public byte](SAMPLING.md) under supplied alternatives and an independently selected executable. Check complete exploration, early stopping and direct exclusion at the same proposition. The [comparison](../experiments/sampling/README.md) measures how many confirmations are lost. See [migration from 0.4](VALIDATION-050.md#compare-with-04) for earlier evidence.
 
 **0.4 proof repair.** Compare a split with exclusion and correct certificate evidence under an independently selected goal. [The repair study](../experiments/repair/README.md) checks the actual edited files in fresh processes. The editor and generator confer no approval.
 
-**Continuity.** The [0.5 record](VALIDATION-050.md) covers the original sampling study. The [0.4 record](VALIDATION-040.md) covers the first proof repair study. The [0.3 record](VALIDATION-030.md) covers analysis, editing, delivery and one corrected test identifier. [Compare the reports](VALIDATION-040.md#compare-with-03) before migrating evidence. The [0.2 release](VALIDATION-020.md) introduced execution contracts. The [0.1 record](VALIDATION-010.md) covers authored contracts and the first authoring study.
+**Continuity.** The [0.6 record](VALIDATION-060.md) covers the original session study. The [0.5 record](VALIDATION-050.md) covers the original sampling study. The [0.4 record](VALIDATION-040.md) covers the first proof repair study. The [0.3 record](VALIDATION-030.md) covers analysis, editing, delivery and one corrected test identifier. [Compare the reports](VALIDATION-040.md#compare-with-03) before migrating evidence. The [0.2 release](VALIDATION-020.md) introduced execution contracts. The [0.1 record](VALIDATION-010.md) covers authored contracts and the first authoring study.
 
 **Proved.** The [observation library](../library/binary/Observation.lean) composes evidence across branches with distinct input widths and output maps. The [direct reference](../proofs/Observation.lean) proves equivalence to the fixed affine example, then combines it with a second branch. The existing plan suite remains a regression control. See the [0.0.5 record](VALIDATION-005.md) and [0.0.1 record](VALIDATION-001.md) for previous measurements.
 
@@ -23,9 +25,9 @@ sh tools/check.sh --qristal "$q" --individual --report "$work/full.json"
 python3 -ISB tests/session_matrix.py --qristal "$q" --linked
 ```
 
-The [review lock](../review/inputs.toml) has SHA-256 `67efe9e8730540f6ed794f36737031a1bf0abe81e6671e4f105aaad830f36e96`. It covers 105 local inputs, including 95 Lean modules. The [registry](../review/challenges.toml) contains 16 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
+The [review lock](../review/inputs.toml) has SHA-256 `ad26ce5e65a74928b27f358ef719f4039ada8e50e2c097b4bc3bb38cd397eec6`. It covers 119 local inputs, including 103 Lean modules. The [catalogue](../review/challenges.toml) contains 16 challenges. Three [data profiles](../review/profiles.toml) describe the observation, Wasm and sampling interpretations. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
 
-[The runner](../tools/check.sh) builds the library, checks [Core controls](../tests/Core.lean), replays Core with `leanchecker --fresh` and runs the plan suite, contract suite, [sampling suite](../tests/test_sampling.py), [session controls](../tests/test_session.py), [scheduler tests](../tests/test_scheduler.py), paired authoring experiments, [checksum study](../experiments/checksum/README.md) and [join and checkpoint controls](../experiments/execution/README.md). The two JSON reports for the full run are `full.json` and `full.json.contracts.json`. The launcher compiles the remaining reviewed modules on demand. The suite replays the relevant declarations in fresh kernels and checks the CLI in separate processes. The local plan suite checks 16 public plans and the full run checks 19. Both add five `--artifact` invocations using real files, including the text output for a match and a mismatch. We also extracted [Core alone](CORE.md#build-and-check) from the committed tree, built it and repeated its checks. The Core sources are identical to the 0.0.1 baseline. No adjacent application tree or extra Lake package is needed.
+[The runner](../tools/check.sh) builds the library, checks [Core controls](../tests/Core.lean), replays Core with `leanchecker --fresh` and runs the plan suite, contract suite, [sampling suite](../tests/test_sampling.py), [session controls](../tests/test_session.py), [project tests](../tests/test_projects.py), [scheduler tests](../tests/test_scheduler.py), paired authoring experiments, [checksum study](../experiments/checksum/README.md) and [join and checkpoint controls](../experiments/execution/README.md). The two JSON reports for the full run are `full.json` and `full.json.contracts.json`. The launcher compiles the remaining reviewed modules on demand. The suite replays the relevant declarations in fresh kernels and checks the CLI in separate processes. The local plan suite checks 16 public plans and the full run checks 19. Both add five `--artifact` invocations using real files, including the text output for a match and a mismatch. We also extracted [Core alone](CORE.md#build-and-check) from the committed tree, built it and repeated its checks. The Core sources are identical to the 0.0.1 baseline. No adjacent application tree or extra Lake package is needed.
 
 The full run used a fresh local clone and Git objects from the public upstream revision. The individual processes ran from outside the checkout with deliberately unrelated Lean paths. The local run used Python 3.11.17 and the full run used 3.15.3. We compare all 97 shared plan reports and 143 shared contract reports across the two runs. This is a single-host result. The [CI jobs](../.github/workflows/verification.yml) check the same source on Ubuntu. Independent user reproduction remains open.
 
@@ -33,7 +35,7 @@ The [sampling build and study](../experiments/sampling/README.md#repeat-the-chec
 
 Run the [editor checks](../experiments/editor/README.md#repeat-the-checks) separately. They use a prepared installation for navigation and a fresh verifier for each explicit review. A release checkout and the CLI alone suffice to audit packets.
 
-Repeat the [session and history checks](../experiments/session/README.md#repeat-the-checks) and [caller checks](../experiments/callers/README.md#repeat-the-checks) separately. CI includes fresh differential verification, the strict prefix experiment, an independent goal decoder, the seven-bit example, the pinned caller tests, a short four-arm interactive run and one round through all the measurement paths. CI checks the results of each path. The published latency comparisons use the longer local trials.
+Repeat the [project measurements](../experiments/projects/README.md#repeat-the-checks), [session and history checks](../experiments/session/README.md#repeat-the-checks) and [caller checks](../experiments/callers/README.md#repeat-the-checks) separately. CI includes fresh differential verification, the strict prefix experiment, an independent goal decoder, the seven-bit example, the pinned caller tests, a short four-arm interactive run and one round through all the measurement paths. CI checks the results of each path. The published latency comparisons use the longer local trials.
 
 ## Milestone evidence
 
@@ -55,25 +57,34 @@ Repeat the [session and history checks](../experiments/session/README.md#repeat-
 | S17–S18 | [Fixed-point error bounds](SEMANTICS.md#a-bound-in-eighths-of-a-code), a sharp example and a two-way link from an actual return to feasibility | Two calibrated byte inputs. No physical completeness or floating-point claim |
 | S19 | [Simulation of the scheduling transition](SEMANTICS.md#the-reservation-invariant) and retirement after cancellation, with an independent finite comparison | One serialized history, one outstanding ticket and a fixed epoch |
 | S20 | [Coverage under interrupted search](SEMANTICS.md#coverage-at-a-pause) and [direct exclusion](SAMPLING.md#change-the-evidence-or-the-question) | A declared finite universe. No elapsed-time guarantee |
-| S21 · partial | [Rebuild and replay](#session-controls) after successive changes, compare a checked prefix and inspect the dependencies | Savings from compiling once. Evidence reuse across files remains open |
-| S22 · partial | [Two caller probes](../experiments/callers/README.md) and an exact threshold theorem for parallel rows | Synthetic chart geometry and a two-vertex comparison. No production application proof or independent external author |
+| S21 · partial | [Share projection evidence](#project-controls), compare isolated replay with shared terms and [reuse compilation](#session-controls) | One project profile. Full traversal, fresh decisions and independent maintenance still matter |
+| S22 · partial | [Two directed cut bounds and an interrupted join](../experiments/callers/README.md) at actual captured returns | Prescribed inputs. No general execution proof or third application |
+| S23 · planned | [Independent application selection and effort metric](../experiments/projects/AUTHORING.md) | No outside author tested yet |
 | S25 | [Bind every decoded request](AUDIT.md#identify-a-submission) and [reverse the two event cases](VALIDATION-030.md#compare-with-02) | The installed tools, lock and hash function remain trusted |
 | S26 | [Compare assembly to strict reports](#analysis-and-replay) and inspect four public examples | No proof approval by analysis |
 | S27 | [Two clients](#editor-controls) exercise syntax, recovery, diagnostics, navigation and review during edits | Full document updates on local desktop clients |
 | S28 | [Prove the delivery invariant](../experiments/editor/README.md#what-the-delivery-proof-establishes) and hold real approvals past four invalidations | Assumes observed changes. Host scheduling and arbitrary filesystem races remain open. S19 covers a separate controller |
 | S29 | [Select and audit a proof repair](#proof-repair) with both clients under one independent goal | Bounded search, explicit selection and saved local files |
 
+## Project controls
+
+- **Proved.** [A fixed projection determines each requested view](../experiments/projects/Fork.lean) exactly when the specified map gives the required bits. On the board model four feasible words give one projection. A changed coefficient makes the alarm ambiguous but preserves a provable service bit. The [independent study](../experiments/projects/README.md#repair-one-consumer) checks thirteen theorem roots and rejects twelve mismatched applications. A [converse](../experiments/projects/README.md#when-do-the-answers-recover-the-shared-fact) reconstructs the shared value from a nonempty family of single-branch contracts whose views distinguish all projection values. Enumeration supplies a separate test for inference on 512 small and 96 constructed wide systems.
+- **Measured.** [31 comparisons](../experiments/projects/changes.json) visit 124 modules, including 71 unaffected visits. No missing or excess invalidation. All 11 successful projects pass separate replay. All 30 changed handoffs reject the old packet given the new sources or goals. The original emits a 322,547-byte packet. Two uses of a proved expression and 4,770 fewer declaration replays leave all four dependency inspections in place. [The paired study](../experiments/projects/README.md#time-the-edit-sequence) includes capture, compilation and transfer. For seven requests the public session beat separate processes in five pairs with a median ratio of 3.589×. With compiler reuse held fixed, sharing both declarations and terms beat separate kernels in five pairs at 1.217×. [Neither the extra term sharing alone nor a previous packet](../experiments/projects/README.md#what-paid-for-itself) met the four-pair speed rule for sequential edits.
+- **Measured.** [Nine changed reviews](../experiments/projects/reviews.json) refuse the old packet. Changed definitions with the same names, a hidden axiom and a stricter policy test independent checking of reused calculations. The [aggregate and isolated observation drivers](../experiments/projects/README.md#measure-the-entry-points) agree on 63 reports and ten eligible packets. Three other groups compare 25 ordinary submissions with cold reconstruction.
+- **Proved at captured values.** [Two callers](../experiments/callers/README.md) supply actual Rust returns. The graph case establishes minimum cost and both cut directions for the marked vertices. The join case verifies two different returned payloads and refutes absence on a clipped miss. Two [separate builds](../experiments/callers/README.md#compare-captures-across-hosts) on macOS and Ubuntu arm64 gave the same 93 address numbers and 15,138 likelihood bit patterns. Each host replayed the other capture and refused all 13 changed bindings. The Linux container ran with the network disabled. These tests trust the instrumentation, compiler and supplied geometry.
+- **Open.** There is no general proof of the incremental algorithm or production caller execution. The [authoring protocol](../experiments/projects/AUTHORING.md) fixes how to collect independent evidence. Neither throughput on these fixtures nor successful kernel replay establishes a saving for an outside maintainer.
+
 ## Session controls
 
 The [source and session comparison](../tests/session_matrix.py) checks 87 ordinary plans, 15 plans under a distinct test review, 144 contracts and 90 sampling cases with the approved upstream modules. It compares the entire canonical report, including refusals and incomplete results, between source-built batches and one request per fresh session child. All 336 matched. For every eligible approval the packet bytes matched too, 28 contract and 18 sampling packets. We also kept the reference batches fixed and reversed the requests within each session family on macOS. All 336 reports and 46 eligible packets matched again. The [fifteen-edit study](../experiments/session/README.md#successive-reviews) also compares actual CLI builds one at a time, in order and in reverse.
 
-- **Measured.** For 15 successive requests, 52 compilations and 688 restores cover 740 import uses. The [five paired runs](../experiments/session/README.md#successive-reviews) include preparation and ten packets per run. Total medians were 188.57 seconds for separate commands, 33.74 seconds in a session and 31.37 seconds for an experimental native driver. The first session reply came earlier in all five pairs even though it still compiled every required import. The native path was slower on the first reply in every round.
-- **Proved.** In the [cut study](../experiments/session/README.md#what-can-cross-a-pause), any strict run can be split at any event. A final interactive state cannot recognize strict success when a refused step can be inserted without changing it. Fresh kernel replay checked 11 roots over 3,096 declarations under the two permitted axioms. All nine mismatched prefix applications failed at the type check.
-- **Measured.** [Thirteen submissions](../experiments/session/changes.json) include twelve changes of input. The old packet failed on all twelve. A previously safe narrowing becomes invalid at a band that admits a rival. The separate conflict claim then succeeds. The [goal decoder pilot](../experiments/session/README.md#independent-goal-bytes) matched 110 canonical targets and 161 refusals. In a separate exhaustive test, both implementations agreed on all 47,175 single-byte substitutions of one canonical goal. The 48 accepted edits mapped to 41 distinct goal digests.
+- **Measured.** For 15 successive requests, 56 compilations and 703 restores cover 759 import uses. The [five paired runs](../experiments/session/README.md#successive-reviews) include preparation and ten packets per run. Total medians were 167.73 seconds for separate commands, 32.25 seconds in a session and 28.72 seconds for an experimental native driver. The first session reply was slower than a fresh command in two of five pairs. By the second reply all five sessions were ahead. The native path was slower on the first reply in every pair.
+- **Proved.** In the [cut study](../experiments/session/README.md#what-can-cross-a-pause), any strict run can be split at any event. A final interactive state cannot recognize strict success when a refused step can be inserted without changing it. Fresh kernel replay checked 11 roots over 3,096 declarations under the two permitted axioms. All nine mismatched prefix applications failed at the type check. In the [timed control](../experiments/session/README.md#cost-of-checking-a-continuation), continuations reduced total time in four pairs each at 10 and 64 events, then only two at 124. Stored checkpoints remain disabled.
+- **Measured.** [Thirteen submissions](../experiments/session/changes.json) include twelve changes of input. The old packet failed on all twelve. A previously safe narrowing becomes invalid at a band that admits a rival. The separate conflict claim then succeeds. The [independent observation decoder](../experiments/session/README.md#independent-goal-bytes) matched 110 canonical targets and 161 refusals. In a separate exhaustive test, both implementations agreed on all 47,175 single-byte substitutions of one canonical goal. The 48 accepted edits mapped to 41 distinct goal digests.
 - **Measured.** The [five-layout example](../experiments/session/README.md#five-layouts-one-answer) proves a fixed seven-bit observation at the source limits. Independent enumeration covers 327,680 solutions. A one-bit projection edit admits two distinct answers. Only the original proof issued a packet, and it failed under the altered goal.
 - **Measured.** [Rebuild a standalone status-byte crate](../experiments/status/README.md#review-an-in-place-rebuild) at the same paths. Changing the executable alone fails the image binding. Selecting the new image while retaining the expected events fails at line 13. Revising the claim and then restoring the original selects two distinct approvals. All five reports and three packets match fresh runs.
-- **Transferred.** One session on macOS produced four packets for the covered reader, the early stop, the neighbor trace and the five-layout decoder. Separate recipients on macOS with Python 3.11 and on Ubuntu 24.04 arm64 with Python 3.12 audited all four and rejected the decoder packet under the changed goal. Each had only the lock, its 105 local inputs, the toolchain and the supplied data. Networking was off in the Linux container. The decoder packet issued there matched byte for byte and passed a new macOS audit. Both systems used the same physical host.
-- **Open.** No verifier consumes a stored checkpoint. A new process rebuilds imports. The independent recipient rechecks the proof. [Cross-file reuse and maintenance by another author](ROADMAP.md#10--demonstrate-reuse-and-maintenance) need further evidence.
+- **Transferred.** One macOS session produced four single-file packets and two project packets. Recipients on macOS with Python 3.11 and Ubuntu 24.04 arm64 with Python 3.12 each had only the lock, its 119 local inputs, their toolchain and the supplied data. Each audited the reader, early stop, neighbor and five-layout decoder and rejected the decoder under the changed question. Each audited the board and repaired service with embedded and separately supplied source. Networking was disabled in the Linux container. Its own decoder and board packets matched byte for byte and passed a fresh macOS audit. Both systems shared a physical machine.
+- **Open.** No verifier consumes a stored checkpoint. A new process rebuilds imports. The independent recipient rechecks the proof. [Cross-application reuse and maintenance by another author](ROADMAP.md#10--demonstrate-reuse-and-maintenance) need further evidence.
 
 ## Sampling controls
 
@@ -105,7 +116,7 @@ The two scheduled proofs have the same dependencies despite different histories.
 
 ## Analysis and replay
 
-[Compare the two paths](../tests/analysis_cases.py) using the same independent goals and bytes in the 144 contract cases shared with 0.5. The [90 sampling cases](#sampling-controls) are counted separately. The three states in [the analysis view](ANALYSIS.md) describe the frontend. The columns describe the subsequent strict command including type-only controls.
+[Compare the two paths](../tests/analysis_cases.py) using the same independent goals and bytes in the 144 contract cases shared with 0.6. The [90 sampling cases](#sampling-controls) are counted separately. The three states in [the analysis view](ANALYSIS.md) describe the frontend. The columns describe the subsequent strict command including type-only controls.
 
 | Analysis | Accepted | Rejected | Open | Invalid | Typed | Total |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -198,6 +209,8 @@ The [multi-branch study](../experiments/authoring/README.md#generated-branch-com
 
 Beyond the table, the [CRC32 case](../experiments/checksum/README.md) uses the public CLI with a new goal, source and two possible headers. On all 131,072 three-byte records in the domain the binary model reproduced the observed low 16 checksum bits from Python zlib and Go. At 16 bits two records remained and agreed on the flag. Verification and audit succeeded. At 15 bits, two additional records disagreed with the flag. The old bundle failed against the changed goal, and the resized proof failed on the second branch. A second contract proves sufficiency for [seven selected bits](../experiments/checksum/README.md#which-seven-bits-suffice) with 1,024 possible records. The study classifies all 65,536 subsets of checksum positions and supplies a counterexample for each necessary position. The default suite runs the zlib comparison. The Go comparison is optional. The correspondence between the model and running code is a finite measurement.
 
+The [two-field study](../experiments/checksum/README.md#recover-two-fields) encodes header choice as an additional input bit. It compares all 131,072 checksums with this mapping. Across 16 single-bit losses, six pair proofs and 20 of 32 separate proofs succeed. Eight answers survive only in the separate checks. All 16 changed selections reject the prior packet. A [separate kernel check](../experiments/checksum/README.md#prove-that-the-other-answers-are-impossible) refutes every unique answer on the 12 ambiguous fields. It refuses 24 altered proofs. Use `python3 -ISB experiments/checksum/fields.py --audit-all` to issue and independently audit the 27 successful packets including the original.
+
 ## Same result through different proofs
 
 Each row gives the file, the requested proposition, decision, applied rules, declarations reachable from the statement, total declarations traversed and logical axioms. The total includes the statement. For the open plan it includes the checked prefix and excludes the incomplete join. The suite checks the table against the reports. These counts measure neither runtime nor author effort.
@@ -261,18 +274,18 @@ The policy also blocked a proof hole, classical choice, unapproved axioms throug
 
 The [original partial-definition regression](VALIDATION-001.md#a-policy-change-found-during-review) remains covered. In this Lean revision the auditor checks both the opaque logical name and its compiler companion. A permitted ordinary opaque proof still passes.
 
-## Compare with 0.5
+## Compare with 0.6
 
-The [previous release](VALIDATION-050.md) has the same 102 plan cases and 144 contract cases with pinned upstream inputs. Compare every report field. The plan test's review identifier and the contract review and input digests change. Decisions, checked prefixes, definitions, dependencies, assumptions, spans and reasons remain identical. The [0.2 correction](VALIDATION-030.md#compare-with-02) remains covered by the paired event lists.
+The [previous release](VALIDATION-060.md) has the same 102 plan cases and 144 contract cases with pinned upstream inputs. Compare every report field. The plan test's review identifier and the contract review and input digests change. Decisions, checked prefixes, definitions, dependencies, assumptions, spans and reasons remain identical. The [0.2 correction](VALIDATION-030.md#compare-with-02) remains covered by the paired event lists.
 
-We audited nine 0.5.0 packets under their original review. Five covered the reader, a repaired seven-bit checksum, a boundary trace, a compiled product and a stateful session. Four came from sampling, including a second export. The current auditor refused all nine because the review changed. A new verification with the same inputs followed by a clean audit succeeded for every case. Only the review, input and packet digests changed in the successful audit reports. See [how to migrate](AUDIT.md#upgrade-from-05).
+We audited nine 0.6.0 packets under their original review. Five covered the reader, a repaired seven-bit checksum, a boundary trace, a compiled product and a stateful session. Four came from sampling, including a second export. The current auditor refused all nine because the review changed. A new verification with the same inputs followed by a clean audit succeeded for every case. Only the review, input and packet digests changed in the successful audit reports. See [how to migrate](AUDIT.md#upgrade-from-06).
 
 Compare all fields with the previous release using a checkout containing its tag, the full reports above and an absolute path for `q`.
 
 ```sh
 q=$(cd "$q" && pwd -P)
 mkdir "$work/previous"
-git archive v0.5.0 | tar -xf - -C "$work/previous"
+git archive v0.6.0 | tar -xf - -C "$work/previous"
 (cd "$work/previous" && python3 tests/test_replay.py --qristal "$q" --report "$work/old.json")
 (cd "$work/previous" && python3 tests/test_language.py --qristal "$q" --report "$work/old.json.contracts.json")
 python3 - "$work" <<'PY'
@@ -297,24 +310,24 @@ PY
 
 ### Fresh verification cost for the same contract
 
-[The covered reader](../contracts/covered.ent) imports the same proof in both releases. Counting project modules reachable from `language.Main` including the driver gives 49 in both. Adding `proofs.Recovery` brings the count to 53. The [session](SESSION.md) compiles 52 of them and runs the entry point from source. The proof still uses the same definitions and assumptions.
+[The covered reader](../contracts/covered.ent) imports the same proof in both releases. Counting local modules reachable from `language.Main` including the driver gives 49 in 0.6 and 52 in 0.7. Adding `proofs.Recovery` brings the totals to 53 and 56. The [session](SESSION.md) now compiles 55 and runs the entry point from source. The separate observation entry point uses 26 modules for external affine goals. The registered reader still uses the aggregate path.
 
 **Measured.** We repeated the same `reader17` verification in eight pairs on an Apple M2 Max with macOS 27.3, Python 3.15.3 and Lean 4.36.0. Both versions wrote a new packet in a new directory in each trial. Timing covers process startup, compiling project modules, replay and packet creation. OS caches remained available. All 16 runs succeeded. Packets were repeatable within each version. Across versions only the review, input and bundle digests changed in the reports.
 
-The median times were **12.25 s on 0.5.0** and **12.32 s on 0.6.0**. The median within-pair ratio was 1.016. The newer version took longer in five of eight pairs. The ratio medians were 1.016 when the old version went first and 1.021 when the new one went first. We see no consistent first-use speedup here. The [successive-edit savings](../experiments/session/README.md#successive-reviews) require retaining a session.
+The median times were **11.54 s on 0.6.0** and **11.52 s on 0.7.0**. The median within-pair ratio was 1.004. The newer version took longer in five of eight pairs. The ratio medians were 1.004 when 0.6 went first and 0.999 when 0.7 went first. The separate medians and the paired ratio put different versions just ahead. This result gives no consistent speed advantage for a single reader verification.
 
-| First version | 0.5.0 s | 0.6.0 s | Ratio |
+| First version | 0.6.0 s | 0.7.0 s | Ratio |
 | --- | ---: | ---: | ---: |
-| 0.5.0 | 14.0557 | 14.7648 | 1.050 |
-| 0.6.0 | 11.8572 | 14.0017 | 1.181 |
-| 0.6.0 | 12.0755 | 12.0480 | 0.998 |
-| 0.5.0 | 12.1100 | 12.3512 | 1.020 |
-| 0.5.0 | 12.7771 | 12.2980 | 0.963 |
-| 0.6.0 | 12.6531 | 12.2536 | 0.968 |
-| 0.6.0 | 11.7231 | 12.2329 | 1.043 |
-| 0.5.0 | 12.3867 | 12.5481 | 1.013 |
+| 0.6.0 | 11.5909 | 11.6464 | 1.005 |
+| 0.7.0 | 12.0160 | 11.8625 | 0.987 |
+| 0.7.0 | 11.7409 | 12.2848 | 1.046 |
+| 0.6.0 | 11.4959 | 11.7633 | 1.023 |
+| 0.6.0 | 11.7218 | 11.3860 | 0.971 |
+| 0.7.0 | 11.1129 | 11.2433 | 1.012 |
+| 0.7.0 | 11.3001 | 11.1026 | 0.983 |
+| 0.6.0 | 11.0193 | 11.0489 | 1.003 |
 
-Use `previous` from the comparison above. Each line gives the index of the version run first (0 for 0.5.0), elapsed seconds for 0.5.0 and 0.6.0, and their ratio (0.6.0 divided by 0.5.0).
+Use `previous` from the comparison above. Each line gives the index of the version run first (0 for 0.6.0), elapsed seconds for 0.6.0 and 0.7.0, and their ratio (0.7.0 divided by 0.6.0).
 
 ```sh
 python3 -ISB - "$work/previous" <<'PY'

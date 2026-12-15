@@ -4,6 +4,8 @@ Open a [paused proof](../contracts/paused.ent). At the end of line 11, hover ove
 
 The [VS Code](#vs-code) and [Neovim](#neovim) clients are experimental and run from a trusted source checkout. No editor is required to [verify and audit](AUDIT.md) evidence.
 
+[Project manifests](PROJECTS.md) are a CLI feature. In one project file the editor can link a local branch and distinguish a provider name from a local proof. It does not open other files to resolve an export or select a root. Run `bin/entalith project` with an independent selection to check those claims.
+
 ## Prepare the analyzer
 
 Use a local installation on Linux or macOS with Python 3.11 or later. Install the [pinned Lean](AUDIT.md#prepare-once) and run these commands from the Entalith root. Use a trusted path for `python3` and keep the checkout and analyzer outside any untrusted project.

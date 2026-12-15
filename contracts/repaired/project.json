@@ -1,0 +1,4 @@
+{
+  "format": "entalith.project/1",
+  "modules": [{"name": "Service", "exports": []}]
+}

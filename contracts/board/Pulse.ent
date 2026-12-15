@@ -1,0 +1,14 @@
+module Pulse;
+import affine;
+contract alive = unique bits 1 at 6;
+
+branch clock id 20 inputs 2 {
+  equation 11 = 1;
+  project 11 xor 0;
+  observe 1 xor 0;
+}
+
+claim tick using infer(clock);
+bridge state using observe(tick);
+compose status using agree(state);
+conclude status;

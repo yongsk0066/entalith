@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tarfile
 import tempfile
 import tomllib
@@ -15,6 +16,9 @@ import tomllib
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 PIN = tomllib.loads((ROOT / "review/inputs.toml").read_text())["qristal"]["commit"]
+sys.path[:0] = [str(HERE), str(ROOT / "tools")]
+import receipt
+from replay import Review, Workspace, call, installation
 
 
 def require(test, message):
@@ -36,11 +40,14 @@ def threshold(tmp):
     print("Five integer threshold theorems replayed", flush=True)
 
 
-def attach(tmp, name, file, marker=None):
+def attach(tmp, name, file, marker=None, before=None):
     test = f"entalith_{name}.rs"
     src = tmp / "crates" / file
     data = src.read_text()
-    if marker:
+    if before:
+        require(data.count(before) == 1, "probe site moved")
+        data = data.replace(before, f'    #[cfg(test)]\n    include!("{test}");\n' + before)
+    elif marker:
         require(data.count(marker) == 1, "test module moved")
         data = data.replace(marker, marker + f'    include!("{test}");\n')
     else:
@@ -57,25 +64,74 @@ def collect(tmp, repo):
     attach(tmp, "axis", "qristal-vision/src/lattice_transport/optimal_face.rs")
     attach(tmp, "chart", "qristal-vision/src/chart_atlas.rs", "mod tests {\n")
     attach(tmp, "caps", "qristal-codec/src/quotient_join/caps.rs")
+    attach(tmp, "selected", "qristal-vision/src/chart_atlas.rs", before="            use qristal_codec::JoinStatus;")
+    attach(tmp, "table", "qristal-codec/src/quotient_join/caps.rs", before="    (report, hit, expected)")
     env = dict(os.environ, CARGO_TARGET_DIR=str(tmp / "target"))
     for key in ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS"):
         env.pop(key, None)
-    data = {}
+    data, builds = {}, {}
     for package in ("qristal-vision", "qristal-codec"):
-        log = subprocess.check_output(["cargo", "+1.100.0", "test", "--locked", "--offline",
-                                       "-p", package, "--features", "std", "--lib", "entalith_",
-                                       "--", "--nocapture", "--test-threads=1", "--quiet"],
-                                      cwd=tmp, env=env, text=True, timeout=420)
+        args = ["cargo", "+1.100.0", "test", "--locked", "--offline", "-p", package,
+                "--features", "std", "--lib", "--no-run", "--message-format=json"]
+        artifacts = subprocess.check_output(args, cwd=tmp, env=env, text=True, timeout=420)
+        objects = [json.loads(s) for s in artifacts.splitlines()]
+        for obj in objects:
+            if obj.get("reason") == "compiler-message":
+                print(obj["message"].get("rendered", ""), file=sys.stderr)
+        [binary] = [Path(rec["executable"]) for rec in objects if rec.get("executable")
+                    and rec["target"]["name"] == package.replace("-", "_") and rec["profile"]["test"]]
+        require(binary.resolve().is_relative_to(tmp.resolve() / "target"), "unexpected test path")
+        builds[package] = sha256(binary.read_bytes()).hexdigest()
+        log = subprocess.check_output([binary, "entalith_", "--nocapture", "--test-threads=1", "--quiet"],
+                                      cwd=tmp / "crates" / package, env=env, text=True, timeout=420)
+        require(sha256(binary.read_bytes()).hexdigest() == builds[package], "executable changed")
         for line in log.splitlines():
             key, _, body = line.lstrip(".").partition(" ")
-            if key in {"RASTER", "GRID", "CODEWORDS", "CHART", "AXIS", "CAP"}:
+            if key in {"RASTER", "GRID", "CODEWORDS", "CHART", "AXIS", "CAP", "PINNED", "ARCS",
+                       "OPTIONS", "JOININPUT", "SHIFT", "JOINCHOICE", "RETURN", "TABLE", "LATE"}:
                 values = []
                 while body:
                     value, end = json.JSONDecoder().raw_decode(body)
                     values.append(value)
                     body = body[end:].lstrip()
                 data.setdefault(key, []).append(values)
-    return data
+    return data, builds
+
+
+def prove(tmp, repo, review, records):
+    imports = tmp / "inputs"
+    imports.mkdir()
+    (imports / "GraphFace.lean").write_bytes(review.upstream(repo, "GraphFace"))
+    folder = tmp / "modules"
+    folder.mkdir()
+    ws = Workspace(review, folder, installed=installation(None, review), approved_imports=imports)
+    ws.stage("adapters.qristal.FlowCertificate")
+    ws.stage("audit.Kernel")
+    base = Path("experiments/callers")
+    (folder / base).mkdir(parents=True)
+    flags = ["-DautoImplicit=false", "-DwarningAsError=true"]
+    for name in ("Audit", "Directed", "Pinned", "Words", "Chart", "Clipped"):
+        source = base / f"{name}.lean"
+        (folder / source).write_bytes((ROOT / source).read_bytes())
+        call([ws.lean, *flags, "-o", source.with_suffix(".olean"), source], folder, ws.env)
+
+    def run(driver, record):
+        path = base / f"{driver}.lean"
+        (folder / path).write_bytes((ROOT / path).read_bytes())
+        case = tmp / f"{driver}.json"
+        case.write_text(json.dumps(record, separators=(",", ":")))
+        return json.loads(call([ws.lean, *flags, "--run", path, case], folder, ws.env, timeout=420))
+
+    address, joins = records
+    first = run("AddressMain", address)
+    second = run("JoinMain", joins)
+    require(first["changed"] == 96 and second["chartChanges"] == 24 and second["swaps"] == 2
+            and second["capChanges"] == 6 and second["coordinated"] == 6
+            and second["capChecks"] == 8 and second["wordChecks"] == 9, "missing controls")
+    require(first["axioms"] == second["axioms"] == ["propext", "Quot.sound"], "unexpected assumptions")
+    return dict(review=review.identity, study=sha256(receipt.encode(receipt.experiment())).hexdigest(),
+                address=address["rows"], joins_sha256=receipt.portable(records),
+                kernel=dict(address=first, joins=second))
 
 
 def summarize(data):
@@ -113,19 +169,43 @@ def summarize(data):
 
 def main(args):
     with tempfile.TemporaryDirectory() as tmp:
-        threshold(Path(tmp))
+        directory = Path(tmp)
+        if args.replay:
+            review = Review.load()
+            records = receipt.read(args.replay, review, args.expect)
+            result = prove(directory, args.qristal.resolve(), review, records)
+            published = json.loads((HERE / "results.json").read_bytes())
+            require(all(value == published[k] for k, value in result.items()), "different caller receipt")
+            print("Both captures replayed under the selected review", args.expect)
+            return
+        threshold(directory)
         if args.qristal:
-            data = summarize(collect(Path(tmp), args.qristal.resolve()))
+            review = Review.load()
+            repo = args.qristal.resolve()
+            traces, builds = collect(directory, repo)
+            data = summarize(traces)
+            records = receipt.inputs(traces, PIN, builds)
+            data.update(prove(directory, repo, review, records))
             if args.record:
                 with args.record.open("x") as out:
                     print(json.dumps(data, indent=2), file=out)
             else:
                 require(data == json.loads((HERE / "results.json").read_bytes()), "caller trace changed")
             print(data["queries"], "two chart hits, six cap controls")
+            if args.capture:
+                print("Caller manifest SHA-256", receipt.write(args.capture, review, records, builds))
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--qristal", type=Path, help="Git repository containing the pinned commit")
     p.add_argument("--record", type=Path)
-    main(p.parse_args())
+    p.add_argument("--capture", type=Path, help="save both host-specific numeric inputs in a new directory")
+    p.add_argument("--replay", type=Path, help="recheck a numeric capture without building Rust")
+    p.add_argument("--expect", help="independently supplied capture manifest SHA-256")
+    args = p.parse_args()
+    if (args.replay or args.record or args.capture) and not args.qristal:
+        p.error("caller studies require --qristal with the pinned commit")
+    if bool(args.replay) != bool(args.expect) or (args.replay and (args.record or args.capture)):
+        p.error("use --replay and --expect together without --record or --capture")
+    main(args)

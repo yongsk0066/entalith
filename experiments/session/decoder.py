@@ -140,6 +140,6 @@ if __name__ == "__main__":
     review = Review.load()
     with tempfile.TemporaryDirectory() as tmp:
         ws = Workspace(review, Path(tmp), installed=installation(None, review))
-        ws.stage("language.Affine")
+        ws.stage("language.ObservationGoal")
         compare(ws)
         substitutions(ws)

@@ -1,0 +1,32 @@
+module Fields;
+import affine;
+contract flagsTogether = unique bits 10 at 1;
+
+-- Two payload bytes, low bits first. The last bit selects A (0) or B (1).
+branch record id 1 inputs 17 {
+  equation 10001011001000001 = 0;
+  equation 01000101100100000 = 1;
+  equation 00100010110010000 = 0;
+  equation 00010001011001001 = 1;
+  equation 00001000101100101 = 1;
+  equation 00000100010110010 = 1;
+  equation 10001001000011001 = 1;
+  equation 01000100100001100 = 1;
+  equation 10100010010000110 = 0;
+  equation 01011010000000011 = 0;
+  equation 00100110001000001 = 0;
+  equation 00010011000100001 = 0;
+  equation 10001001100010001 = 1;
+  equation 11000100110001001 = 0;
+  equation 01100010011000100 = 1;
+  equation 00110001001100011 = 1;
+  project 00000001000000000 xor 0;
+  project 00001000000000000 xor 0;
+  observe 10 xor 0;
+  observe 01 xor 0;
+}
+
+claim flags using infer(record);
+bridge right using observe(flags);
+compose result using agree(right);
+conclude result;

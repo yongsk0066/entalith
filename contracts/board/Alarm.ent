@@ -1,0 +1,16 @@
+module Alarm;
+import affine;
+contract alarm = unique bits 1 at 42;
+
+branch pair id 3 inputs 4 {
+  equation 1100 = 1;
+  equation 0011 = 0;
+  project 1111 xor 0;
+  project 0011 xor 1;
+  observe 11 xor 1;
+}
+
+claim flags using borrow(Board, reading, pair);
+bridge signal using observe(flags);
+compose result using agree(signal);
+conclude result;

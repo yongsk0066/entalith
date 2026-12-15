@@ -1,0 +1,135 @@
+# Use one proof in two files
+
+A board exposes two flags. An alarm needs the parity of the pair, inverted. A maintenance indicator needs the second flag, inverted. A heartbeat comes from another device. Which conclusions survive a change in the board?
+
+[Install the pinned tools](AUDIT.md#prepare-once) and run from the checkout root. The example uses local files only. It needs no editor, generated Lean, build script from the author or running service.
+
+```sh
+work=$(mktemp -d)
+bin/entalith project contracts/board/project.json --expect goals/board/roots.json \
+  --bundle "$work/board.vproof"
+bin/entalith audit-project "$work/board.vproof" --expect goals/board/roots.json
+```
+
+Expect `ACCEPTED` followed by `AUDITED`. The reviewer independently fixes `Alarm.alarm = 1`, `Service.service = 0` and `Pulse.alive = 1` in [the selection](../goals/board/roots.json) and its sibling goal files. `Board` is a local lemma. It cannot authorize or change a root. A successful project verifies every listed module, including the lemma's own conclusion.
+
+## Follow an edge
+
+Here is [the producer](../contracts/board/Board.ent).
+
+```ent
+module Board;
+import affine;
+contract flags = unique bits 11 at 42;
+
+branch pair id 3 inputs 4 {
+  equation 1100 = 1;
+  equation 0011 = 0;
+  project 1111 xor 0;
+  project 0011 xor 1;
+  observe 10 xor 0;
+  observe 01 xor 0;
+}
+
+claim reading using infer(pair);
+bridge both using observe(reading);
+compose display using agree(both);
+conclude display;
+```
+
+Take the bits from left to right. The first two inputs have different values and the last two agree. Four assignments satisfy those equations. Their total parity is always one. The second projection inverts the parity of the last two, also giving one. The two `observe` rows here display both values.
+
+The [manifest](../contracts/board/project.json) makes `reading` public. This is a proof of `Raw`, the unique projection before either view. [Alarm](../contracts/board/Alarm.ent) has its own `observe 11 xor 1;` row and uses the exported term directly.
+
+```ent
+claim flags using borrow(Board, reading, pair);
+bridge signal using observe(flags);
+compose result using agree(signal);
+conclude result;
+```
+
+[Service](../contracts/board/Service.ent) uses `observe 01 xor 1;`. Both consumers specify the equations and projection they depend on. Entalith compares the actual closed Lean type including the epoch, branch identifier, input width, rows, constants and projected value. Matching labels or matching displayed bits are insufficient. Each consumer then proves the bridge to its own view and accounts for its branches. [Pulse](../contracts/board/Pulse.ent) uses no board premise.
+
+## Break the binding
+
+Change the producer's epoch while keeping both consumer questions fixed. The following check exits with status 1.
+
+```sh
+cp -R contracts/board "$work/next"
+sed 's/at 42/at 43/' contracts/board/Board.ent > "$work/next/Board.ent"
+bin/entalith project "$work/next/project.json" --expect goals/board/roots.json \
+  --reuse "$work/board.vproof" --bundle "$work/next.vproof"
+```
+
+The first failure is in `Alarm.ent` on line 13. The earlier proof now lives at epoch 43. Its declaration is on line 14 in `Board.ent`. Both consumers fail. The heartbeat still checks and there is no `next.vproof`. Use `--json` for the full edge and source location. `first` identifies the first failure in the approved order. A module's `failure.cause` follows a failed dependency, including a re-export. For an existing proof of a different type, `failure.declaration` points to its definition.
+
+Restore the original epoch and change one projection coefficient instead. This time expect `OPEN` and exit 2.
+
+```sh
+sed 's/project 1111/project 1110/' contracts/board/Board.ent > "$work/next/Board.ent"
+bin/entalith project "$work/next/project.json" --expect goals/board/roots.json \
+  --reuse "$work/board.vproof"
+```
+
+The equations no longer determine the first projection row. The feasible inputs `1000` and `1011` give different readings. With the changed projection in the consumer questions too, **no unique alarm value exists**. Yet the second flag is still fixed. The service can use [a direct certificate](../contracts/repaired/Service.ent) for that observation. [Independent proofs](../experiments/projects/Fork.lean) establish both conclusions. Failure to find a proof by itself would only leave the obligation open.
+
+```sh
+bin/entalith project contracts/repaired/project.json --expect goals/repaired/roots.json \
+  --bundle "$work/service.vproof"
+bin/entalith audit-project "$work/service.vproof" --expect goals/repaired/roots.json \
+  --source contracts/repaired/project.json
+```
+
+This handoff covers **only Service under the revised question**. It cannot be audited as a solution for the three original roots. The [repair comparison](../experiments/projects/README.md#repair-one-consumer) also checks the new service proof while retaining the broken alarm and the independent heartbeat. The whole project still fails.
+
+## Choose the files
+
+| Who supplies it | Format and interpretation |
+| --- | --- |
+| Reviewer | [`entalith.roots/1`](../goals/board/roots.json) fixes `profile`, an ordered `modules` list and nonempty `roots` of `module` and `contract`. Each root reads a sibling `Module.json` in the [observation schema](LANGUAGE.md#write-a-contract). |
+| Author | [`entalith.project/1`](../contracts/board/project.json) lists the same modules in the same order. Each has `name` and `exports`. A module reads one sibling `Module.ent`. |
+| Reviewer installation | The [complete lock](../review/inputs.toml), policy and installed Lean revision are independent of both sets of files. |
+| Issuer | [`entalith.proof/2`](#hand-off-a-project) binds the selected roots and the full evidence graph. |
+
+Only `observation` projects are available. Choose a directory for each manifest. File references are derived from the reviewer's names. There are no path fields, search paths, plugins or project-provided commands. Keep the two sets separate when they come from different people. Use ordinary files, not symlinks. The reviewer chooses and protects the parent directories. A capture reads each file once. Use an immutable checkout if simultaneous changes are possible.
+
+- Use ASCII JSON with exactly the fields shown. Duplicate keys and unknown formats fail. Use one to sixteen modules, each named by an ASCII letter followed by letters, digits or underscores, at most 64 characters total. Names that differ only in case cannot designate distinct modules. List each root once. Match the header and the selected contract name exactly.
+- Each module exports zero to eight distinct, explicitly named projection claims. It can export an earlier proof again under its own claim name. Every module must be reachable from a selected root. Each import must point backward. The rule prohibits cycles and forward references.
+- Each manifest and each source has a 16,384-byte limit. Each goal has a 65,536-byte limit. The existing [contract limits](LANGUAGE.md#contract-grammar) also apply per module. The packet limit is 8,388,608 bytes. Use a new file for `--bundle`.
+- `claim name using infer(branch);` asks for a feasible input and row combinations for **every** projection bit. A fixed pivot order chooses one representation. Contradictory equations or an undetermined row leave this inference open. Explicit certificates and impossibility proofs remain available.
+- `claim name using borrow(Module, export, branch);` requires a checked projection from that module for this branch. Use `bridge` and `compose` as usual. Only the project commands resolve these two claim forms. The single-file verifier and editor have no project context.
+
+## Hand off a project
+
+For an offline review, obtain a trusted installation, the root selection and its questions independently. Receive the packet from the author. If you also have an independent checkout of the project, add `--source contracts/board/project.json`. This checks the exact manifest and source bytes. The independent questions use their canonical JSON identity.
+
+```sh
+bin/entalith audit-project "$work/board.vproof" --expect goals/board/roots.json \
+  --source contracts/board/project.json --json > "$work/audit.json"
+```
+
+The packet contains the original manifest, the ordered source text, canonical selection, profile dependencies, complete review identifier, compiler revision, policy and module reports. Each report includes the checked steps, named imports, exported projections, inferred witnesses, assumptions, dependency names and source spans. Work counters and hints are outside the evidence. The packet contains no executable module. Its contents can disclose your source and questions.
+
+The auditor reconstructs the goal and every proof from the approved files and embedded sources. It expands imports, starts a new kernel per module and compares the entire canonical packet, including the root list and evidence graph. A missing edge, a different review or any changed byte fails. A digest identifies data. Authenticate the goal and the installation separately. See the [trust boundary](../SECURITY.md).
+
+### When to separate the proofs
+
+If the requested views together distinguish all projected values, [a theorem for any nonempty family](../experiments/projects/README.md#when-do-the-answers-recover-the-shared-fact) explains when proving all their answers is equivalent to proving a shared projection. The alarm and maintenance views satisfy this condition. A maintenance view alone cannot distinguish changes in the first flag.
+
+If two answers can survive different losses, sharing a stronger lemma can hide a useful partial result. In the [checksum example](../experiments/checksum/README.md#recover-two-fields), a damaged record can leave only one of two flags determined. The verifier refuses to issue the pair. A certificate for that one observation can still succeed against its original question for the damaged record.
+
+## Recheck an edit
+
+For repeated edits, start a session. Pass `reuse` when you want a comparison against earlier evidence. On the [seven-request sequence](../experiments/projects/README.md#what-paid-for-itself) a session beat separate CLI calls in all five pairs. Adding the earlier packet beat the same session in two of five. The auditor always starts from scratch.
+
+`--reuse` is an optional proposal from a prior format-2 envelope. It can supply a feasible input and a row combination for each output, subject to [fresh checks](REUSE.md#recheck-a-project). Its claimed change summary is advisory. Audit the original separately if its provenance matters. An incompatible inventory is a miss. Malformed envelopes and ill-shaped candidate data can be refused. Omit the option to start without hints.
+
+```sh
+bin/entalith session --json > "$work/edits.jsonl" <<REQUESTS
+{"project":"contracts/board/project.json","expect":"goals/board/roots.json","bundle":"$work/start.vproof"}
+{"project":"contracts/board/project.json","expect":"goals/board/roots.json","reuse":"$work/start.vproof","bundle":"$work/repeat.vproof"}
+REQUESTS
+cmp "$work/start.vproof" "$work/repeat.vproof"
+```
+
+Inspect `build` for compiled and restored imports, `work.recipes` for reused projection calculations, `work.kernel` for replay and term sharing inside this graph, and `report` for the new decision. A [session](SESSION.md) retains compiler products only. Sharing checked terms ends with the graph. A separate `audit-project` always starts fresh. See [the measurements](../experiments/projects/README.md) for costs and exclusions.

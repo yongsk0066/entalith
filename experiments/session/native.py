@@ -62,5 +62,5 @@ class Linked(ReviewSession):
         with self.request() as ws:
             # Only this experimental instance substitutes the last launch.
             ws.invoke = partial(self.invoke, ws)
-            report, = run(ws, [item])
+            report, = run(ws, [item], aggregate=True)
         return report, ws.build

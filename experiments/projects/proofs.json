@@ -1,0 +1,29 @@
+{
+  "replay": {
+    "axioms": [
+      "propext",
+      "Quot.sound"
+    ],
+    "dependencies": 2033,
+    "goals": 4,
+    "refused": 12,
+    "theorems": 13
+  },
+  "review": "ad26ce5e65a74928b27f358ef719f4039ada8e50e2c097b4bc3bb38cd397eec6",
+  "solver": {
+    "2": {
+      "ambiguous": 78,
+      "canonical_hits": 532,
+      "empty": 168,
+      "proposals": 17980,
+      "unique": 266
+    },
+    "32": {
+      "ambiguous": 32,
+      "canonical_hits": 32,
+      "empty": 32,
+      "proposals": 192,
+      "unique": 32
+    }
+  }
+}

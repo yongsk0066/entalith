@@ -29,9 +29,9 @@ A [separate program change](../status/README.md#review-an-in-place-rebuild) test
 
 - **clean** starts the ordinary CLI from source for each request.
 - **session** sends one request at a time to `bin/entalith session --json`, including startup, building imports, installing the private trees, checking them and closing the process.
-- **linked** builds a native [driver](native.py) with `leanc -O0` and the shared Lean runtime. It uses the same private store and launches a new copy of the executable for each request. This experimental Python harness calls the internal API. Its build includes C generation and linking. It adds trust in the linker, loader and local executable build. It provides no reusable distribution.
+- **linked** builds a native [driver](native.py) with `leanc -O0` and the shared Lean runtime. It uses the same private store and launches a new copy of the executable for each request. This experimental Python harness calls the internal API. The linked control always uses the aggregate driver. The clean and session paths use the isolated driver for an observation. Its build includes C generation and linking. It adds trust in the linker, loader and local executable build. It provides no reusable distribution.
 - **groups** knows the workload in advance and runs eight existing same-goal CLI batches. Answers are checked in each batch's request order and matched back to the original labels.
-- **mixed** knows all questions in advance and submits them to the internal source-based driver in a single build. The last two controls compare reports only. Neither issues packets. Neither measures feedback while editing.
+- **mixed** knows all questions in advance and submits them to the internal source-based driver in a single build. The last two controls compare reports only. Neither issues packets. Neither measures feedback while editing. The internal mixed batch uses the aggregate driver for all profiles.
 
 [The recording](review.jsonl) includes the protocol hash, input identities, baseline report and packet digests, completion order, cumulative microseconds at each reply or batch and total time through shutdown. Each timed run loads the same comparison bytes before the clock starts. The timer includes input acquisition, checking, comparison and any issuance. It excludes installation, fixture materialization, baseline creation, parent harness startup and final disposal of the outer test directory. A batch reply cannot supply an earlier edit on demand.
 
@@ -39,35 +39,35 @@ Time pairs give median / nearest-rank p95. The first-reply comparison uses the d
 
 | Arm | Total s | First result s | Later results s | Peak parent / children MiB |
 | --- | ---: | ---: | ---: | ---: |
-| clean | 188.57 / 211.48 | 13.43 / 15.06 | 12.51 / 15.86 | 30.2 / 1229.5 |
-| session | 33.74 / 37.13 | 11.96 / 13.81 | 1.71 / 2.07 | 30.3 / 1229.5 |
-| linked | 31.37 / 32.74 | 17.75 / 18.41 | 1.07 / 1.48 | 59.0 / 856.5 |
-| groups | 106.62 / 113.99 | batch | batch | 33.4 / 1232.6 |
-| mixed | 20.16 / 22.37 | batch | batch | 37.7 / 1230.6 |
+| clean | 167.73 / 169.13 | 11.20 / 12.87 | 11.30 / 12.03 | 30.4 / 1229.6 |
+| session | 32.25 / 33.62 | 11.71 / 12.16 | 1.62 / 1.87 | 30.4 / 1233.5 |
+| linked | 28.72 / 29.27 | 16.22 / 16.36 | 1.00 / 1.26 | 60.8 / 855.9 |
+| groups | 93.84 / 97.81 | batch | batch | 33.2 / 1233.1 |
+| mixed | 17.92 / 18.91 | batch | batch | 37.9 / 1231.0 |
 
 | Pair | Wins | Paired median speedup | Break-even by round |
 | --- | ---: | ---: | --- |
-| session vs clean | 5/5 | 5.63× | 1, 1, 1, 1, 1 |
-| linked vs clean | 5/5 | 6.14× | 2, 2, 2, 2, 2 |
-| linked vs session | 5/5 | 1.09× | 10, 11, 12, 8, 12 |
-| mixed vs groups | 5/5 | 5.19× | batch |
+| session vs clean | 5/5 | 5.20× | 2, 1, 1, 1, 2 |
+| linked vs clean | 5/5 | 5.84× | 2, 2, 2, 2, 2 |
+| linked vs session | 5/5 | 1.13× | 9, 7, 11, 10, 8 |
+| mixed vs groups | 5/5 | 5.23× | batch |
 
 | First reply vs clean | Slower starts | Median difference s | Largest delay s |
 | --- | ---: | ---: | ---: |
-| session | 0/5 | -0.74 | 0.00 |
-| linked | 5/5 | +4.29 | 5.35 |
+| session | 2/5 | -0.32 | 0.62 |
+| linked | 5/5 | +5.03 | 5.27 |
 
-- Each session compiled 52 imports and restored 688 out of 740 required across the 15 requests.
-- Session build in a separate run took 11.29 / 13.23 s.
-- Native build and link took 15.99 / 16.91 s.
-- Independent audit of reader took 12.51 / 16.88 s.
-- Independent audit of early took 12.99 / 14.87 s.
+- Each session compiled 56 imports and restored 703 out of 759 required across the 15 requests.
+- Session build in a separate run took 10.19 / 10.36 s.
+- Native build and link took 14.79 / 15.04 s.
+- Independent audit of reader took 11.80 / 11.82 s.
+- Independent audit of early took 11.84 / 12.81 s.
 
-**Use a session for successive edits.** Across five pairs on an Apple M2 Max with macOS 27.3, Python 3.15.3 and Lean 4.36.0, the median total fell from 188.57 to 33.74 seconds. The median of the five paired speedups was 5.63×. Cumulative time was lower at every reply in every pair. A session starting with the reader built 52 imports. A session starting with the early stop built 48 and added four on the second request. The entry point still ran 15 times. The session skipped no proof checks. A recipient's clean audit still paid for a build.
+**Use a session for successive edits.** Across five pairs on an Apple M2 Max with macOS 27.3, Python 3.15.3 and Lean 4.36.0, the median total fell from 167.73 to 32.25 seconds. The median paired speedup was 5.20×. Cumulative time stayed lower from the second reply in every pair. The session starting with the reader built 55 imports. The reverse sequence started with 51 for the early stop and added four for the reader. In both orders parity needed one additional module for the observation driver and reused 24. There were 15 fresh Lean invocations and no skipped proof checks. A recipient's clean audit still paid for a build.
 
-**Keep the ordinary CLI for one submission.** The first session reply came 0.30 to 2.70 seconds earlier in these five pairs. Both paths built all the imports they needed for that reply. The difference cannot be attributed to reuse. The native control had the lowest total of the three sequential paths and stayed ahead of the session from replies 8–12, depending on the round. It started slower than clean every time. Its 1.09× median advantage over the session across the full sequence includes building locally but omits the cost of distributing, maintaining and authenticating another executable. Keep it as a comparison while measuring longer projects.
+**Keep the ordinary CLI for one submission.** The first session reply varied from 0.71 seconds earlier to 0.62 seconds later. Both paths built all the imports they needed for that reply. The difference cannot be attributed to reuse. The native control had the lowest total of the three sequential paths. It stayed ahead of the session from replies 7–11, depending on the round. Its first reply was slower than clean replay in all five pairs. The 1.13× median paired advantage over the session across the full sequence includes building locally but omits the cost of distributing, maintaining and authenticating another executable. Keep it as a control while measuring longer projects.
 
-**Separate batches from editing.** The mixed internal batch had all 15 questions up front and only returned reports. Its 20.16 seconds is a useful target for a future project command. Today's CLI can already check a group of files with one expectation and one image. Use the session if later questions depend on earlier replies or the reviewer needs to issue packets.
+**Separate batches from editing.** The mixed internal batch had all 15 questions up front. At a median of 17.92 seconds, it returned reports and issued no packets. Today's CLI can check a group of files with one expectation and one image. Use the session if later questions depend on earlier replies or the reviewer needs packets. See the [project study](../projects/README.md#time-the-edit-sequence) for batches of related proofs that include issuance.
 
 All five rounds are included. The host retained OS caches and normal desktop activity. The timings describe this workload on this host. They give no general latency bound.
 
@@ -102,17 +102,19 @@ A `Prefix` is indexed by the image, scene, complete schedule and reached state. 
 
 | Events | Proof | Declarations | Collect ms | Replay ms | Root ms | Total ms |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| 10 | full | 3057 | 50.46 / 50.74 | 649.26 / 656.13 | 5.32 / 5.86 | 705.31 / 711.50 |
-| 10 | part | 3069 | 51.24 / 51.60 | 656.41 / 659.33 | 2.58 / 2.64 | 710.41 / 712.83 |
-| 10 | save | 2702 | 41.83 / 43.05 | 497.87 / 571.33 | 3.63 / 4.02 | 543.54 / 618.13 |
-| 64 | full | 3057 | 50.06 / 51.22 | 656.93 / 669.67 | 13.30 / 13.63 | 720.11 / 733.03 |
-| 64 | part | 3069 | 52.07 / 55.40 | 667.75 / 675.03 | 2.79 / 2.97 | 723.20 / 730.06 |
-| 64 | save | 2702 | 41.76 / 43.06 | 499.02 / 506.77 | 10.18 / 10.86 | 550.55 / 559.08 |
-| 124 | full | 3057 | 51.01 / 52.44 | 652.75 / 662.53 | 21.01 / 23.41 | 724.98 / 735.98 |
-| 124 | part | 3069 | 51.55 / 53.22 | 669.05 / 727.65 | 2.59 / 2.96 | 724.77 / 781.17 |
-| 124 | save | 2702 | 42.41 / 42.89 | 496.93 / 502.52 | 17.15 / 17.57 | 555.97 / 562.56 |
+| 10 | full | 3057 | 50.74 / 52.09 | 644.02 / 655.08 | 5.06 / 5.45 | 700.80 / 712.15 |
+| 10 | part | 3069 | 50.04 / 51.28 | 647.46 / 651.53 | 2.76 / 2.93 | 699.77 / 704.51 |
+| 10 | save | 2702 | 41.54 / 42.33 | 492.98 / 497.19 | 3.43 / 3.76 | 537.64 / 542.34 |
+| 64 | full | 3057 | 50.47 / 51.90 | 650.99 / 663.37 | 12.77 / 14.05 | 714.17 / 727.72 |
+| 64 | part | 3069 | 50.25 / 51.18 | 657.46 / 662.75 | 2.75 / 3.05 | 710.56 / 715.74 |
+| 64 | save | 2702 | 41.88 / 42.27 | 491.75 / 557.83 | 9.80 / 11.34 | 542.82 / 611.04 |
+| 124 | full | 3057 | 50.43 / 52.59 | 654.50 / 662.66 | 21.17 / 21.29 | 727.07 / 736.54 |
+| 124 | part | 3069 | 51.05 / 52.23 | 668.46 / 675.97 | 2.61 / 2.88 | 721.97 / 730.75 |
+| 124 | save | 2702 | 41.97 / 43.04 | 496.84 / 506.12 | 16.77 / 17.86 | 556.34 / 565.20 |
 
-For 124 events the median final term check falls from 21.01 ms to 2.59 ms. The continuation adds 12 declarations, including evidence of prefix success. The corresponding total medians are 724.98 and 724.77 ms. Paired totals improve in none of the five comparisons at 10 events, two at 64 and two at 124. None clears the four-win criterion even before charging storage and handoff. Keep full replay. Reusing a successfully elaborated term can reduce the final check while still leaving the main cost of re-establishing its dependencies.
+For 124 events the median final term check fell from 21.17 ms to 2.61 ms. The continuation added 12 declarations, including evidence of prefix success. Median totals were 727.07 and 721.97 ms. Compare each variant with its own full proof before taking a median. At 10 and 64 events the continuation won four of five pairs, saving a paired median of 1.02 and 4.19 ms respectively. At 124 events it won only two of five pairs and cost a paired median of 3.68 ms extra. The separate column medians hide that reversal.
+
+The [0.6 trials](https://github.com/yongsk0066/entalith/blob/v0.6.0/experiments/session/README.md#cost-of-checking-a-continuation) had no four-win comparison. The result varies with the run and history length. This control also excludes transport and storage. Keep full replay until a checkpoint shows repeatable savings with those costs included.
 
 ## Foreground and background
 
@@ -124,24 +126,24 @@ Use the median of each round's six observations when counting faster rounds in t
 
 | Scheduler and frame | Startup ms | Foreground ms | Whole burst ms | Cancellations |
 | --- | ---: | ---: | ---: | ---: |
-| fair-compact | 380.42 / 396.72 | 8.79 / 9.55 | 371.39 / 392.43 | 8/8 |
-| fifo-full | 382.06 / 391.59 | 414.59 / 460.95 | 419.20 / 466.76 | 8/8 |
-| fair-full | 378.93 / 432.18 | 10.55 / 11.30 | 417.62 / 438.73 | 8/8 |
-| fifo-compact | 379.77 / 427.70 | 367.05 / 412.99 | 372.07 / 418.60 | 8/8 |
+| fair-compact | 376.27 / 387.55 | 8.87 / 9.69 | 367.73 / 443.31 | 8/8 |
+| fifo-full | 376.09 / 387.69 | 411.19 / 469.51 | 416.14 / 476.75 | 8/8 |
+| fair-full | 377.41 / 415.77 | 10.48 / 12.73 | 416.27 / 445.36 | 8/8 |
+| fifo-compact | 382.46 / 399.09 | 364.60 / 418.07 | 369.17 / 427.54 | 8/8 |
 
 | Change | Faster foreground rounds | Faster whole rounds |
 | --- | ---: | ---: |
 | fifo-full → fair-compact | 8/8 | 8/8 |
 | fifo-full → fair-full | 8/8 | 5/8 |
 | fifo-compact → fair-compact | 8/8 | 3/8 |
-| fair-full → fair-compact | 8/8 | 8/8 |
+| fair-full → fair-compact | 8/8 | 7/8 |
 | fifo-full → fifo-compact | 8/8 | 8/8 |
 
 The dense worker reply shrank from 121,969 to 64,199 bytes.
 
 The small worker reply shrank from 14,028 to 11,377 bytes.
 
-On one Apple M2 Max running macOS 27.3, Python 3.15.3 and Lean 4.36.0, the foreground median fell from 414.59 to 8.79 ms and the whole burst from 419.20 to 371.39 ms. All 8,288 replies were accounted for. At either frame size, promotion helped the foreground in all eight pairs. With compact frames it helped the whole burst in just three pairs. Compact encoding reduced the whole burst time in all eight pairs under either scheduler. The two changes address different costs. The priority rule preserves a turn for older work. These observations give no hard deadline under other edit patterns or loads.
+On one Apple M2 Max running macOS 27.3, Python 3.15.3 and Lean 4.36.0, the foreground median fell from 411.19 to 8.87 ms and the whole burst from 416.14 to 367.73 ms. All 8,288 replies were accounted for. At either frame size, promotion helped the foreground in all eight pairs. With compact frames it helped the whole burst in three pairs. Compact encoding reduced the whole burst time in eight of eight pairs under FIFO and seven of eight with promotion. The two changes address different costs. The priority rule preserves a turn for older work. These observations give no hard deadline under other edit patterns or loads.
 
 ### How long can a pending key wait
 
@@ -163,13 +165,13 @@ Both Neovim 0.13.0 on macOS arm64 and VS Code 1.150.0 on Ubuntu 24.04 arm64 pass
 
 ## Independent goal bytes
 
-[The Lean prototype](Raw.lean) reads the original bounded ASCII file for `entalith.observation/1`. It checks lexical constraints before JSON loses number spellings. The [pinned Lean parser](https://github.com/leanprover/lean4/blob/611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9/src/Lean/Data/Json/Parser.lean#L220-L235) checks duplicate object keys after unescaping. Schema, limits, matrix shapes and bit order are checked independently of the Python decoder. The two paths share target data types with the frontend.
+[The observation decoder](../../language/ObservationGoal.lean) reads the original bounded ASCII file for `entalith.observation/1`. It checks lexical constraints before JSON loses number spellings. The [pinned Lean parser](https://github.com/leanprover/lean4/blob/611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9/src/Lean/Data/Json/Parser.lean#L220-L235) checks duplicate object keys after unescaping. Schema, limits, matrix shapes and bit order are checked independently of the Python decoder. The two paths share target data types with the frontend.
 
 [The comparison](decoder.py) checks 271 inputs including reordered or escaped data, duplicate keys, numeric forms, booleans, lengths, branch counts, malformed bytes and 256 versus 257 records. Both routes decoded the same 110 inputs and rejected the other 161. Every decoded value matched the complete target fields and canonical bytes used for the goal digest.
 
 An exhaustive edit test starts with the 185-byte canonical form of [parity.json](../../goals/parity.json). Each implementation replaces each byte independently with all 255 other byte values. The two decoders agreed on all **47,175 substitutions**, including 47,127 refusals. Among 48 accepted edits, 13 flip a bit, nine change the epoch and 26 change the branch identifier. They produce 41 distinct canonical goals. For instance, changing `20` to `-0` or replacing its first digit with a JSON space gives the same identifier. Each accepted edit must match in target fields, canonical bytes and digest. This checks decoding. A syntactically valid goal still needs its own evidence.
 
-This pilot gives no general parser-equivalence theorem. It excludes other goal formats. The shipping launcher still selects goals through [Python](../../tools/goals.py).
+[The test driver](Raw.lean) uses the same decoder as the observation and project commands. The shipping launcher selects the goal in [Python](../../tools/goals.py), gives the independent bytes to Lean and checks the canonical result. [Separate reference terms and profile comparisons](../projects/README.md#measure-the-entry-points) check another boundary. The study excludes the other goal formats and gives no general parser-equivalence theorem.
 
 ## Repeat the checks
 

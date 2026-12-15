@@ -4,6 +4,8 @@ Run from the Entalith root. The [measurement record](../docs/MEASUREMENTS.md) gi
 
 ## Review a change
 
+[Change a shared proof](projects/README.md) and compare every result to a recipient's fresh reconstruction. Examine transitive dependencies, costs and the [protocol for independent authors](projects/AUTHORING.md). Check [caller returns](callers/README.md) at their captured values.
+
 [Compare verification strategies](session/README.md) on consecutive edits, batches and independent audits. Check the editor queue, a raw goal decoder and strict continuations. [Verify a seven-bit observation](session/README.md#five-layouts-one-answer) from public input files alone. Use the [two caller studies](callers/README.md) to test how far the evidence reaches in an existing project.
 
 ## Decide a byte with work pending
@@ -24,6 +26,14 @@ The [checksum study](checksum/README.md) checks all records with two allowed hea
 
 ```sh
 python3 -I experiments/checksum/check.py
+```
+
+[Recover two fields](checksum/README.md#recover-two-fields) using a shared projection or separate proofs. Check all sixteen single-bit losses, including two-input refutations for the ambiguous questions.
+
+```sh
+work=$(mktemp -d)
+python3 -ISB experiments/checksum/fields.py --keep "$work/loss" --audit-all
+python3 -ISB experiments/checksum/refute.py --compare "$work/loss"
 ```
 
 ## Finite models

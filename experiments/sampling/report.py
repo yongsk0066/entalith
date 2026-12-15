@@ -63,7 +63,10 @@ if __name__ == "__main__":
         digest = sha256((HERE.parents[1] / "review/inputs.toml").read_bytes()).hexdigest()
         require(data["review"] == digest, "different review")
         article = (HERE / "README.md").read_text()
-    for table in tables(data):
-        print(table)
-        if args.check:
-            require(article.count(table) == 1, "precision or work table differs")
+    outcomes, costs = tables(data)
+    if args.check:
+        for table in (outcomes, costs):
+            header = table.splitlines()[0]
+            require(article.count(header) == 1 and article.count(table) == 1,
+                    "duplicate or stale precision or work table")
+    print(outcomes, costs, sep="\n\n")

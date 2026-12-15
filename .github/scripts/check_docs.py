@@ -55,6 +55,23 @@ def headings(name, lines):
     return anchors
 
 
+def check_tables(name, lines):
+    """Check pipe tables in prose. Adjacent rows can swallow another recording."""
+    previous, width, last = None, None, 0
+    for i, line in lines:
+        if not (line.startswith("|") and line.endswith("|")):
+            continue
+        if last + 1 != i:
+            previous = width = None
+        cells = re.split(r"(?<!\\)\|", line[1:-1])
+        if all(re.fullmatch(r"\s*:?-{3,}:?\s*", cell) for cell in cells) and previous is not None:
+            require(width is None, f"{name}:{i} second table divider without a break")
+            width = previous
+        if width is not None:
+            require(len(cells) == width, f"{name}:{i} table requires {width} columns")
+        previous, last = len(cells), i
+
+
 def check_review(files):
     """Compare the staged inputs, lock and current record without running the launcher."""
     manifest = files["review/inputs.toml"]
@@ -87,6 +104,13 @@ def check_measurements(files):
         ("experiments/session/cost.jsonl", None),
         ("experiments/session/review.jsonl", None),
         ("experiments/session/interactive.jsonl", None),
+        ("experiments/projects/changes.json", None),
+        ("experiments/projects/reviews.json", None),
+        ("experiments/projects/boundaries.json", None),
+        ("experiments/projects/proofs.json", None),
+        ("experiments/projects/entries.json", None),
+        ("experiments/projects/performance.jsonl", None),
+        ("experiments/callers/results.json", None),
     ):
         require(name in files, f"Missing {name}")
         data = json.loads(files[name].partition("\n")[0] if name.endswith(".jsonl") else files[name])
@@ -128,6 +152,10 @@ def check(files):
         "docs/REPAIR.md",
         "docs/SAMPLING.md",
         "docs/SESSION.md",
+        "docs/PROJECTS.md",
+        "experiments/projects/PROTOCOL.md",
+        "experiments/projects/AUTHORING.md",
+        "experiments/projects/README.md",
         "experiments/session/PROTOCOL.md",
         "experiments/session/README.md",
         "experiments/callers/README.md",
@@ -144,6 +172,7 @@ def check(files):
         "docs/VALIDATION.md",
         "review/inputs.toml",
         "review/challenges.toml",
+        "review/profiles.toml",
         "lakefile.toml",
         "SECURITY.md",
         "CONTRIBUTING.md",
@@ -171,6 +200,7 @@ def check_links(files):
         require(not PRIVATE.search(body), f"{name} contains a private reference")
         if name.endswith(".md"):
             pages[name] = list(prose(name, body))
+            check_tables(name, pages[name])
     anchors = {name: headings(name, lines) for name, lines in pages.items()}
     links = 0
     for name, lines in pages.items():

@@ -523,6 +523,9 @@ class LanguageTests(unittest.TestCase):
             item = self.rows[name].submission
             requests.append(item.goal.request(self.review, "", item.artifact, check=False))
         self.ws.stage("proofs.Observation")
+        self.ws.stage("language.ObservationGoal")
+        for name in targets:
+            (self.work / f"{name}.json").write_bytes(self.rows[name].submission.goal.raw)
         self.ws.stage("review.AccumulatorImage")
         self.ws.stage("library.wasm.Trace")
         (self.work / "tests").mkdir(exist_ok=True)
@@ -533,7 +536,8 @@ class LanguageTests(unittest.TestCase):
         (self.work / "references.json").write_bytes(canonical(requests))
         (self.work / "Reference.lean").write_bytes((ROOT / "tests/Reference.lean").read_bytes())
         output = call([self.ws.lean, "-DwarningAsError=true", "-DautoImplicit=false",
-                       "--run", "Reference.lean", "references.json"], self.work, self.ws.env)
+                       "--run", "Reference.lean", "references.json",
+                       *(f"{name}.json" for name in targets)], self.work, self.ws.env)
         self.assertEqual(output.decode().splitlines(), [
             "Reference.twoViews", "Reference.publicParity", "Reference.mixed", "Reference.lateSample",
             "Reference.session", "Reference.neighbor", "Reference.relabeled"])

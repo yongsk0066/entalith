@@ -14,7 +14,7 @@ The driver uses an installed Lean 4.36.0 with revision `611c117bfaf7b7ae1cfcf246
 
 ## Identify a submission
 
-`goal_sha256` names the canonical JSON value of the independently selected goal. A registered goal uses `{"challenge":"reader17","format":"entalith.reviewed/1"}`, for example. The [decoder](../tools/goals.py) stores one immutable byte string and derives fresh views of the description and model. A formatting change to the goal file preserves this identifier. Errors after selection also carry it. Errors before a successful selection cannot name a decoded goal.
+`goal_sha256` names the canonical JSON value of the independently selected goal. A registered goal uses `{"challenge":"reader17","format":"entalith.reviewed/1"}`, for example. The [decoder](../tools/goals.py) retains immutable canonical bytes and, for an external observation goal, the original bytes for [a second decoder](REUSE.md#where-meaning-lives). A formatting change to the goal file preserves this identifier. Errors after selection also carry it. Errors before a successful selection cannot name a decoded goal.
 
 `inputs_sha256` identifies [the complete replay inputs](../tools/evidence.py). It covers the goal digest, exact decoded request (source including line endings, model, registry entry, image and type-only flag), review lock digest, Lean revision and policy. The review pins the approved import hashes. The launcher checks the sources it stages. Lean returns the decoded request even on failure and the launcher compares every field before associating the result with a submission. A launcher error can precede a replay identity.
 
@@ -24,11 +24,19 @@ An audit reconstructs the same proof inputs as verification. The command, bundle
 
 For successive edits, [start a review session](SESSION.md). Each line selects its own source, mode, independent goal and optional image. A session can issue a packet, and a new process always performs `audit`. The build inventory and command sequence stay outside the canonical receipt.
 
+For [projects](PROJECTS.md#hand-off-a-project), the independent input is an ordered selection and a goal per public root. `selection_sha256` binds the profile, module order, root names, contract names and canonical questions. `project_sha256` binds the precise manifest and ordered source texts. Compare these separately from the complete review, module-level derivations, source spans and `bundle_sha256`. Only `audit-project` accepts project evidence. Neither command treats the other format as a fallback.
+
+### Upgrade from 0.6
+
+Keep the approved 0.6 installation for its packets. Version 0.7 has a [new review](VALIDATION.md#compare-with-06), a separate observation entry point and a new project format. It retains the meaning of the earlier single-file goals, policies and `entalith.proof/1` packets. Review each independent goal again, run `verify` with the intended source and any image, then `audit` the new packet. Prepare a new analyzer directory for the matching clients.
+
+Choose a [root list](PROJECTS.md#choose-the-files) before combining files. Approve each question and the module order. Issue a new `entalith.proof/2` packet with `project` and check it with `audit-project`. A format-1 packet cannot stand in for an exported lemma. A previous project can suggest a calculation through `--reuse`. It cannot attest to the new decision.
+
 ### Upgrade from 0.5
 
-The packet format, proof language, policy and interpretation of existing goals are unchanged. Version 0.6 adds an optional session command and revises the [reviewed inputs](VALIDATION.md#repeat-the-checks). Use the matching CLI and clients. Prepare a fresh analyzer, in a new directory if you specified its location.
+The packet format, proof language, policy and interpretation of existing goals are unchanged. Version 0.6 adds an optional session command and revises the [reviewed inputs](VALIDATION-060.md#repeat-the-checks). Use the matching CLI and clients. Prepare a fresh analyzer, in a new directory if you specified its location.
 
-Audit an old packet with the trusted installation that produced it. To migrate, review the goal again, provide the exact source and any intended image, and issue a new packet with `verify` or [a session](SESSION.md#issue-and-independently-audit). Then run `audit` under the same new review. [Compare the migrations](VALIDATION.md#compare-with-05). Never substitute a new lock digest in an old receipt.
+Audit an old packet with the trusted installation that produced it. To migrate, review the goal again, provide the exact source and any intended image, and issue a new packet with `verify` or [a session](SESSION.md#issue-and-independently-audit). Then run `audit` under the same new review. [Compare the migrations](VALIDATION-060.md#compare-with-05). Never substitute a new lock digest in an old receipt.
 
 ### Upgrade from 0.4
 
@@ -115,7 +123,7 @@ bin/entalith audit "$work/session.vproof" --expect goals/session.json \
   --source contracts/session.ent --artifact "$work/accumulate.wasm" --json
 ```
 
-The [driver](../tools/goals.py) requires 1–1,024 bytes and checks the digest. The [term builder](../language/Terms.lean) places the complete marked integer, export, build label and ordered events in the proposition. The kernel checks a derivation about these data. The driver cross-checks the returned model and integer against the independent goal and supplied bytes. Require `approved` and `matched_image` equal to `goal SHA-256` with the expected `artifact_sha256`. For a trace, the text report places the digest next to the build label. Only an approved trace has `matched_image`. A failed trace can still report the digest of the input. A rejection diagnosis reuses the grammar productions and evaluator to report the failing section or actual observation. It runs after the verdict and cannot approve evidence. `check` skips execution evidence and cannot establish that the module decodes or that any event succeeds.
+The [driver](../tools/goals.py) requires 1–1,024 bytes and checks the digest. The [term builder](../language/InvocationTerms.lean) places the complete marked integer, export, build label and ordered events in the proposition. The kernel checks a derivation about these data. The driver cross-checks the returned model and integer against the independent goal and supplied bytes. Require `approved` and `matched_image` equal to `goal SHA-256` with the expected `artifact_sha256`. For a trace, the text report places the digest next to the build label. Only an approved trace has `matched_image`. A failed trace can still report the digest of the input. A rejection diagnosis reuses the grammar productions and evaluator to report the failing section or actual observation. It runs after the verdict and cannot approve evidence. `check` skips execution evidence and cannot establish that the module decodes or that any event succeeds.
 
 The goal scopes the claim to this [finite execution](TARGET.md#evaluation-and-traps) from a new instance. A label change requires a new goal and proof. The label cannot authenticate a compiler, deployment or runtime. The [checkpoint experiment](../experiments/execution/README.md#editing-a-trace) checks prefix reuse separately. Every public audit still checks the full trace.
 

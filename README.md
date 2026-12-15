@@ -7,7 +7,7 @@ Entalith is an experimental verification language for composing evidence about e
 
 **Two different words can justify one answer.** Suppose the possible readings are `01` and `10`. Neither bit is fixed, yet their XOR is always `1`. [This contract](contracts/parity.ent) proves the public answer and supplies a feasible input. A [separate Lean proof](proofs/Observation.lean) shows why claiming a unique word would fail.
 
-**0.6.0.** [Review successive edits](docs/SESSION.md) in one local session. See exactly which modules were compiled or restored. Each verification runs in a fresh Lean process. Close the session and give the resulting packet to someone else for a clean audit.
+**New in [0.7.0](CHANGELOG.md#070)** · [Share a proof across files](docs/PROJECTS.md). One board feeds an alarm and a maintenance indicator. Change one coefficient and the alarm becomes ambiguous. The maintenance indicator still has a proof. Find the first broken premise, repair the surviving claim and give it to a reviewer who has no saved state.
 
 **Work with a paused search.** [Stop a search with work pending](docs/SAMPLING.md). A compiled sampler returns 20. Two different explanations fit that observation, and both give the byte `00`. Prove the answer after one witness by ruling out a rival. Widen the observed band at a new exposure and prove a conflict instead.
 
@@ -15,7 +15,7 @@ Entalith is an experimental verification language for composing evidence about e
 
 **Try a program change.** Two [73-byte Wasm files](experiments/editor/flag/README.md) write a ready flag and a payload. If the payload write traps, will the flag already be set? One order of stores violates the required observation. Entalith points to the fourth event. A separate proof can certify the failure itself.
 
-[Language](docs/LANGUAGE.md) · [Sessions](docs/SESSION.md) · [Sampling](docs/SAMPLING.md) · [Proof repair](docs/REPAIR.md) · [Editor setup](docs/EDITOR.md) · [Offline audit](docs/AUDIT.md) · [Validation](docs/VALIDATION.md) · [Roadmap](docs/ROADMAP.md) · [All documentation](docs/README.md)
+[Language](docs/LANGUAGE.md) · [Projects](docs/PROJECTS.md) · [Sessions](docs/SESSION.md) · [Sampling](docs/SAMPLING.md) · [Proof repair](docs/REPAIR.md) · [Editor setup](docs/EDITOR.md) · [Offline audit](docs/AUDIT.md) · [Validation](docs/VALIDATION.md) · [Roadmap](docs/ROADMAP.md) · [All documentation](docs/README.md)
 
 ## Verify a contract
 
@@ -28,11 +28,26 @@ elan run --install "$(cat lean-toolchain)" lean --version
 bin/entalith explain contracts/parity.ent --expect goals/parity.json
 ```
 
-The commands use the default branch. To reproduce [0.6.0](CHANGELOG.md#060), run `git switch --detach v0.6.0` after cloning and before installing Lean. An older bundle needs [its original reviewed checkout](docs/AUDIT.md#upgrade-from-05).
+The commands use the default branch. To reproduce [0.7.0](CHANGELOG.md#070), run `git switch --detach v0.7.0` after cloning and before installing Lean. An older bundle needs [its original reviewed checkout](docs/AUDIT.md#upgrade-from-06).
 
-The first build can take tens of seconds. In a [15-request comparison](experiments/session/README.md#successive-reviews) on one Apple M2 Max, the median total fell from 188.57 seconds with separate commands to 33.74 seconds in a session, including preparation. Later replies in the session took a median of 1.71 seconds. The [editor](docs/EDITOR.md) keeps a separate analyzer for navigation. Each editor verification still starts with a clean build.
+The first build can take tens of seconds. In a [15-request comparison](experiments/session/README.md#successive-reviews) on one Apple M2 Max, the median total fell from 167.73 seconds with separate commands to 32.25 seconds in a session, including preparation. Later replies in the session took a median of 1.62 seconds. The [editor](docs/EDITOR.md) keeps a separate analyzer for navigation. Each editor verification still starts with a clean build.
 
 The [goal](goals/parity.json) fixes the alternatives, equations, interpretation and answer. The [source](contracts/parity.ent) must agree and provide a proof. `ACCEPTED` covers all satisfying binary assignments at epoch 6. The model cannot establish which physical readings are possible.
+
+## Reuse a proved observation
+
+```sh
+work=$(mktemp -d)
+bin/entalith project contracts/board/project.json --expect goals/board/roots.json \
+  --bundle "$work/board.vproof"
+bin/entalith audit-project "$work/board.vproof" --expect goals/board/roots.json
+```
+
+The author supplies [four source files](contracts/board/project.json). The reviewer chooses [three questions](goals/board/roots.json). The first two answers depend on the same projection. The heartbeat is independent. Expect `ACCEPTED` and then `AUDITED`. The auditor reconstructs the proof in a separate kernel for each file. Try [changing the board](docs/PROJECTS.md#break-the-binding) and [comparing the work after each edit](experiments/projects/README.md).
+
+For repeated changes, a [session](docs/PROJECTS.md#recheck-an-edit) can keep compiled imports. On [seven edits](experiments/projects/README.md#what-paid-for-itself) it took a median of 17.86 seconds, including six packets and a refusal. Adding an earlier packet helped diagnose the changes and made only two of five runs faster.
+
+See [two fields of a damaged record](experiments/checksum/README.md#recover-two-fields) for a case where one shared proof can fail while a separate answer is still recoverable.
 
 ## Review an edit
 
@@ -43,7 +58,7 @@ bin/entalith session <<'END'
 END
 ```
 
-Both proofs establish the same public answer. The first request compiles 52 modules. The second restores those modules and checks a different derivation. [Issue a packet and audit it after shutdown](docs/SESSION.md#issue-and-independently-audit). For a larger example, [derive seven flags across five layouts](experiments/session/README.md#five-layouts-one-answer) using only a contract and a separate goal.
+Both proofs establish the same public answer. The first request compiles 55 modules. The second restores those modules and checks a different derivation. [Issue a packet and audit it after shutdown](docs/SESSION.md#issue-and-independently-audit). For a larger example, [derive seven flags across five layouts](experiments/session/README.md#five-layouts-one-answer) using only a contract and a separate goal.
 
 ## Stop with work pending
 

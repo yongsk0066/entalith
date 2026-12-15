@@ -55,10 +55,54 @@ private def requireProp (kernel : Kernel.Environment) (goal : Judgment) : IO Uni
   let .ok (.sort .zero) := Kernel.check (Environment.ofKernelEnv kernel) {} goal.type |
     throw (IO.userError s!"ill-formed proposition {goal.label}")
 
-/-- The same replay path checks reviewed applications and data-specialized
-    applications. Checking types alone cannot produce an accepted proof. -/
-def replay (env : Environment) (goal : Judgment) (statement : Closure)
-    (assembly : Assembly) (typesOnly : Bool := false) : IO Json := do
+/- A pool lives inside one proof graph, with one immutable source environment.
+   Inspect all dependencies on the original expanded terms before sharing.
+   The generated names and bodies never come from a file or another graph. -/
+private structure Pool where
+  kernel : Kernel.Environment
+  loaded : NameSet := {}
+  proofs : Std.HashMap Expr Name := {}
+  uses : Nat := 0
+  intern : Bool := false
+
+private def Pool.load (pool : Pool) (deps : Closure) : IO Pool := do
+  let delta := deps.filter fun n _ => !pool.loaded.contains n
+  if delta.isEmpty then return pool
+  let kernel ← extendClosure pool.kernel delta
+  let loaded := delta.fold (fun seen n _ => seen.insert n) pool.loaded
+  return {pool with kernel, loaded}
+
+/-- Count actual replay, even if a later obligation prevents a commit.
+    The counters are write-only during verification. -/
+private structure Counts where
+  requested : Nat := 0
+  replayed : Nat := 0
+
+private structure Store where
+  accepted : IO.Ref Pool
+  counts : IO.Ref Counts
+
+private def Store.prepare (store : Store) (deps : Closure) : IO Pool := do
+  let previous ← store.accepted.get
+  let next ← previous.load deps
+  store.counts.modify fun c =>
+    ⟨c.requested + deps.size, c.replayed + (next.loaded.size - previous.loaded.size)⟩
+  return next
+
+private def Pool.reference (pool : Pool) (term : Expr) : Expr :=
+  term.replace fun e => pool.proofs[e]?.map (fun n => mkConst n)
+
+private def Pool.add (pool : Pool) (goal term : Expr) : IO Pool := do
+  if let some n := pool.proofs[term]? then
+    -- Recheck every use at its actual requested type.
+    checkTerm pool.kernel goal (mkConst n)
+    return {pool with uses := pool.uses + 1}
+  let name := Name.num `Entalith.Checked.node pool.proofs.size
+  let kernel ← prove pool.kernel name goal (pool.reference term)
+  return {pool with kernel, proofs := pool.proofs.insert term name}
+
+private def verify (env : Environment) (goal : Judgment) (statement : Closure)
+    (assembly : Assembly) (typesOnly : Bool) (store : Option Store) : IO Json := do
   let roots := proofRoots assembly goal
   match collect env roots with
   | .error issue => return issueReport issue
@@ -77,26 +121,64 @@ def replay (env : Environment) (goal : Judgment) (statement : Closure)
       let path := (explainAxiom deps roots first).map Name.toString
       return Json.mkObj (("code", toJson 1) :: ("path", toJson path) ::
         ("reason", toJson s!"unapproved axioms: {forbidden}") :: details)
-    let kernel ← replayClosure deps
-    requireProp kernel goal
+    let mut pool ← match store with
+      | some state => state.prepare deps
+      | none => pure ({ kernel := ← replayClosure deps } : Pool)
+    requireProp pool.kernel goal
     let key := if typesOnly then "typed" else "checked"
     let mut done : Array String := #[]
     for step in assembly.steps do
-      requireProp kernel step.app.conclusion
+      requireProp pool.kernel step.app.conclusion
       if !typesOnly then
         for condition in step.app.conditions do
-          let .ok valid := Kernel.isDefEq (Environment.ofKernelEnv kernel) {} condition.test (mkConst `Bool.true) |
+          let .ok valid := Kernel.isDefEq (Environment.ofKernelEnv pool.kernel) {} condition.test (mkConst `Bool.true) |
             throw (IO.userError "failed to check a Boolean obligation")
           unless valid do
             return issueReport ⟨condition.failure, condition.line, condition.detail⟩
               ((key, toJson done) :: details)
-        checkTerm kernel step.app.conclusion.type step.term
+        if pool.intern then
+          pool ← pool.add step.app.conclusion.type step.term
+        else
+          checkTerm pool.kernel step.app.conclusion.type step.term
       done := done.push step.app.conclusion.label
     let checked := (key, toJson done) :: details
     match assembly.root with
     | .error issue => return issueReport issue checked
     | .ok term =>
-      if !typesOnly then checkTerm kernel goal.type term
+      if !typesOnly then
+        checkTerm pool.kernel goal.type (if pool.intern then pool.reference term else term)
+        if let some state := store then state.accepted.set pool
       return Json.mkObj (("code", toJson 0) :: checked)
+
+/-- The default path has no prior state. -/
+def replay (env : Environment) (goal : Judgment) (statement : Closure)
+    (assembly : Assembly) (typesOnly : Bool := false) : IO Json :=
+  verify env goal statement assembly typesOnly none
+
+structure GraphVerifier where
+  check : Judgment → Assembly → IO Json
+  work : IO Json
+
+/-- Issue a new verifier for one ordered graph. The closure captures the
+    environment. Only a successfully checked module extends its pool.
+    Inline mode supplies a separate kernel for each module. -/
+def graphVerifier (env : Environment) (share : Bool) (intern : Bool := true) : IO GraphVerifier := do
+  let store ← if share then do
+      let empty ← mkEmptyEnvironment
+      let accepted ← IO.mkRef ({ kernel := empty.toKernelEnv, intern } : Pool)
+      pure (some (⟨accepted, ← IO.mkRef {}⟩ : Store))
+    else pure none
+  let check := fun (goal : Judgment) (assembly : Assembly) => do
+    match ← statementFor env goal none none with
+    | .error e => return issueReport e
+    | .ok statement => verify env goal statement assembly false store
+  let work : IO Json := do
+    let some state := store | return .null
+    let pool ← state.accepted.get
+    let counts ← state.counts.get
+    return Json.mkObj [("declarations", toJson pool.loaded.size),
+      ("requested", toJson counts.requested), ("replayed", toJson counts.replayed),
+      ("proofs", toJson pool.proofs.size), ("references", toJson pool.uses)]
+  return ⟨check, work⟩
 
 end Entalith.Audit

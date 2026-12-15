@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [local, upstream, editor, repair, sampling, precision, session]
+        suite: [local, upstream, editor, repair, sampling, precision, session, projects, callers]
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
@@ -97,8 +97,25 @@ jobs:
           python3 -ISB experiments/sampling/clients.py reference "$RUNNER_TEMP/sampling.json"
           python3 -ISB experiments/sampling/clients.py neovim "$RUNNER_TEMP/reader" \
             --prepared "$RUNNER_TEMP/frontend" --reference "$RUNNER_TEMP/sampling.json"
+      - name: Check the proof graph on edits, review changes and unrelated profiles
+        if: matrix.suite == 'projects'
+        run: |
+          for check in matrix reviews proofs boundaries entries; do
+            python3 -ISBu "experiments/projects/$check.py"
+          done
+          python3 -ISB experiments/projects/report.py --check --replay
+      - name: Compare shared and separate proofs for a damaged checksum
+        if: matrix.suite == 'projects'
+        run: |
+          python3 -ISBu experiments/checksum/fields.py --keep "$RUNNER_TEMP/loss"
+          python3 -ISBu experiments/checksum/refute.py --compare "$RUNNER_TEMP/loss"
+      - name: Exercise all ten project paths without ranking a trial round
+        if: matrix.suite == 'projects'
+        run: |
+          python3 -ISBu experiments/projects/measure.py "$RUNNER_TEMP/projects.jsonl" --rounds 1
+          python3 -ISB experiments/projects/report.py --record "$RUNNER_TEMP/projects.jsonl" --trial
       - name: Fetch reviewed upstream objects
-        if: matrix.suite == 'upstream' || matrix.suite == 'session'
+        if: matrix.suite == 'upstream' || matrix.suite == 'session' || matrix.suite == 'callers'
         run: |
           pin=$(python3 -c 'import tomllib; print(tomllib.load(open("review/inputs.toml", "rb"))["qristal"]["commit"])')
           git init -q "$RUNNER_TEMP/qristal"
@@ -116,11 +133,20 @@ jobs:
         run: |
           python3 tests/test_replay.py --individual --qristal "$RUNNER_TEMP/qristal"
           python3 tests/test_language.py --individual --qristal "$RUNNER_TEMP/qristal"
+      - name: Capture the two caller results, then replay the checked numbers independently
+        if: matrix.suite == 'callers'
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --no-self-update
+          capture="$RUNNER_TEMP/calls"
+          python3 -ISB experiments/callers/check.py --qristal "$RUNNER_TEMP/qristal" --capture "$capture"
+          expected=$(sha256sum "$capture/manifest.json" | cut -d' ' -f1)
+          python3 -ISB experiments/callers/check.py --qristal "$RUNNER_TEMP/qristal" \
+            --replay "$capture" --expect "$expected"
+          python3 -ISB experiments/callers/controls.py "$capture" "$expected"
       - name: Rebuild the probes and bind both compiled images
         if: matrix.suite == 'upstream'
         run: |
           rustup toolchain install 1.100.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
-          python3 -ISB experiments/callers/check.py --qristal "$RUNNER_TEMP/qristal"
           sh experiments/wasm/build.sh "$RUNNER_TEMP/qristal" "$RUNNER_TEMP/wasm"
           python3 tools/replay.py product examples/product.ent --artifact "$RUNNER_TEMP/wasm/product.wasm"
           bin/entalith verify contracts/product.ent --expect product \

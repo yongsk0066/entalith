@@ -1,0 +1,17 @@
+module Board;
+import affine;
+contract flags = unique bits 11 at 42;
+
+branch pair id 3 inputs 4 {
+  equation 1100 = 1;
+  equation 0011 = 0;
+  project 1111 xor 0;
+  project 0011 xor 1;
+  observe 10 xor 0;
+  observe 01 xor 0;
+}
+
+claim reading using infer(pair);
+bridge both using observe(reading);
+compose display using agree(both);
+conclude display;

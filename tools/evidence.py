@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from goals import Goal, canonical, decode, fields
+from goals import OBSERVATION, Goal, canonical, decode, fields
 from replay import (ARTIFACT_LIMIT, PLAN_LIMIT, POLICY, Review, ReviewError, Workspace,
                     bounded_read, digest)
 
@@ -130,11 +130,34 @@ def _finish(ws: Workspace, snapshot: Snapshot, reply: dict) -> dict:
     return report
 
 
-def run(ws: Workspace, submissions: list[Submission]) -> list[dict]:
+def _observations(ws: Workspace, requests: list[dict], goals: list[Goal]) -> list[dict]:
+    # The Lean reader gets the independently acquired text. Keep the old
+    # typed request for comparison and format-1 evidence identity.
+    inputs = [dict(plan=r["plan"], typesOnly=r["typesOnly"], raw=g.raw.decode("ascii"))
+              for r, g in zip(requests, goals, strict=True)]
+    profile = ws.review.profiles.select("observation", OBSERVATION)
+    rows = ws.run_profile(profile.name, profile.schema, inputs)
+    reports = []
+    for item, req, goal, row in zip(inputs, requests, goals, rows, strict=True):
+        if canonical(row.get("input")) != canonical(item):
+            raise ReviewError("elaborated request differs from the observation submission")
+        goal.match_observation(row)
+        if (req["review"] != profile.interpretation() or
+                canonical(req["subject"]) != canonical({"affine": {"target": row["target"]}})):
+            raise ReviewError("observation profile differs from the approved request")
+        reports.append({"input": req, "report": row["report"]})
+    return reports
+
+
+def run(ws: Workspace, submissions: list[Submission], *, aggregate: bool = False) -> list[dict]:
     if not ws.offline:
         raise ValueError("contract verification requires an installed toolchain")
     snapshots = [Snapshot.capture(ws.review, item) for item in submissions]
-    replies = ws.run_requests([decode(s.payload) for s in snapshots], language=True)
+    requests = [decode(s.payload) for s in snapshots]
+    if not aggregate and requests and all("affine" in item["subject"] for item in requests):
+        replies = _observations(ws, requests, [s.item.goal for s in snapshots])
+    else:
+        replies = ws.run_requests(requests, language=True)
     return [_finish(ws, s, reply) for s, reply in zip(snapshots, replies, strict=True)]
 
 

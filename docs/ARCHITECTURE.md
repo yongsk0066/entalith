@@ -2,7 +2,7 @@
 
 The [contract driver](AUDIT.md) reconstructs proof applications from an observation model, an execution trace, a sampling decision or a reviewed import. The [earlier plan driver](REPLAY.md) shares the assembler and fresh-kernel replay. Each target owns its interpretation. The common checker applies a proof at a specified proposition without knowing the target's domain.
 
-For the proposed project and verifier architecture, see [what survives a change](REUSE.md). The [change matrix](#what-can-change-independently) defines the edits to exercise. The [roadmap](ROADMAP.md#06-to-09--test-changes-across-projects) gives the delivery order.
+A [project](PROJECTS.md) can reuse a proved judgment across files. See [what survives a change](REUSE.md) for the lifetime of each record. The [change matrix](#what-can-change-independently) defines the edits to exercise. The [roadmap](ROADMAP.md#06-to-09--test-changes-across-projects) gives the delivery order.
 
 ## Implemented boundary
 
@@ -61,6 +61,16 @@ The [launcher](../tools/replay.py) resolves a closed graph of approved source by
 4. Compare the complete echoed request and report bindings before issuing a packet. A failure during the trusted operation clears the parent and closes the session, including when the last comparison fails. Ordinary proof refusals are valid results.
 
 The [protocol](SESSION.md) keeps compilation telemetry outside the proof. Neither session products nor a linked executable can be supplied to `audit`. The [native comparison](../experiments/session/native.py) adds linker and runtime dependencies and stays experimental. See the [local lifetime assumptions](../SECURITY.md#review-sessions).
+
+### One proof graph per request
+
+1. The [registry reader](../tools/profiles.py) selects a name and schema from the [locked profiles](../review/profiles.toml). Both observation drivers report the library they import and the contract declaration used in their goal builder. The launcher checks both against the selected entry. A homogeneous observation verification uses [ObservationMain](../language/ObservationMain.lean). A project uses [ProjectMain](../language/ProjectMain.lean). Registered challenges, Wasm, sampling and mixed controls use [Main](../language/Main.lean). They share the assembler, closed judgments and [replay policy](../audit/Replay.lean).
+2. The launcher [captures](../tools/project_files.py) an independent selection, then matches the author's manifest and exact sources. A [Lean decoder](../language/ObservationGoal.lean) builds each external observation target from the selected text. The host compares the result and canonical bytes against its own decoder. The [affine frontend](../language/AffineProof.lean) still elaborates the source independently.
+3. The [linker](../language/Project.lean) resolves a public projection to a proof term from an earlier successful module. A consumer supplies its own source and observation. The requested `Raw` type must match the export structurally. The same projection may prove different observations. Consumers re-establish their own bridges and joins.
+4. The audit layer sees an immutable Lean environment and a sequence of assemblies. For each one, follow dependencies through the **expanded** types, terms and side conditions before sharing. Check the policy over that entire closure. Extend the graph's kernel with missing declarations. A fresh theorem name for a checked expression lets a later proof refer to it. Check each use at its requested type. Publish the extended kernel and names only on module success. Discard the graph at request end.
+5. The [report checker](../tools/project_report.py) compares the echo, selected roots, ordered steps, exports and imported evidence. Reachability runs backwards from the reviewer roots. A [packet](../tools/project_packet.py) binds the resulting graph. An offline audit reconstructs every module in isolation with imported terms inlined, then compares all bytes.
+
+The [study](../experiments/projects/README.md) also runs the checker with declaration sharing alone, without a previous recipe and without any sharing. The proof calculus and Core have no project names, profile dispatch, file IO or session lifetimes.
 
 ### Repository layout
 
@@ -238,7 +248,7 @@ Keep three kinds of records. Use versioned encodings and store full objects for 
 
 Track attempted and detached proofs for repair. A similar goal may suggest a script. Compare incremental results against a fresh audit with caches removed after every controlled edit. A release bundle needs a schema version, root, definitions, target manifest, rules, proof data, dependencies, environment lock and an assumption report. Trusted policy and challenge inputs come from outside the bundle.
 
-The [continuation study](REUSE.md#a-proof-that-can-travel) checks how a theorem about a prefix or an earlier observation can support a new proof. The [proposed records](REUSE.md#six-records-with-different-lifetimes) distinguish these three logical identities from build products, source maps and one-use delivery tickets.
+The [continuation study](REUSE.md#a-proof-that-can-travel) checks how a theorem about a prefix or an earlier observation can support a new proof. The [six records](REUSE.md#six-records-with-different-lifetimes) distinguish these three logical identities from build products, source maps and one-use delivery tickets.
 
 ## Policies
 

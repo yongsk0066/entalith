@@ -1,0 +1,6 @@
+{
+  "format": "entalith.roots/1",
+  "profile": "observation",
+  "modules": ["Service"],
+  "roots": [{"module": "Service", "contract": "service"}]
+}

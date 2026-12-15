@@ -16,6 +16,10 @@ import sys
 import tempfile
 import tomllib
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from profiles import Registry
+
 ROOT = Path(__file__).resolve().parents[1]
 POLICY = "strict-constructive"
 PLAN_LIMIT = 16_384
@@ -82,6 +86,7 @@ class Review:
     identity: str
     sources: dict[str, bytes]
     challenges: dict
+    profiles: Registry
 
     @classmethod
     def load(cls, root: Path = ROOT) -> Review:
@@ -106,7 +111,11 @@ class Review:
                         or not all(isinstance(item, str) and item for item in [
                             *binding["arguments"], *binding["premises"], binding["result"]])):
                     raise ReviewError(f"invalid binding {name}.{alias}")
-        return cls(root, lock, digest(data), sources, challenges)
+        try:
+            profiles = Registry.read(sources)
+        except (KeyError, ValueError) as error:
+            raise ReviewError(f"invalid profile registry: {error}") from error
+        return cls(root, lock, digest(data), sources, challenges, profiles)
 
     def request(self, target: str, plan: str, artifact: bytes | None = None) -> dict:
         if target not in self.challenges:
@@ -251,9 +260,20 @@ class Workspace:
 
     def run_requests(self, requests: list[dict], *, language: bool) -> list[dict]:
         driver = "language.Main" if language else "audit.Main"
+        return self.run_driver(driver, requests, *(item["review"]["moduleName"] for item in requests))
+
+    def run_profile(self, name: str, schema: str, requests: list[dict], *, project: bool = False) -> list[dict]:
+        profile = self.review.profiles.select(name, schema)
+        rows = self.run_driver(profile.driver(project=project), requests, profile.library)
+        binding = {"library": profile.library, "goal": profile.goal}
+        if any(row.get("profile") != binding for row in rows):
+            raise ReviewError("profile differs from the driver library or judgment")
+        return rows
+
+    def run_driver(self, driver: str, requests: list[dict], *modules: str) -> list[dict]:
         self.stage(driver, main=True)
-        for item in requests:
-            self.stage(item["review"]["moduleName"])
+        for module in modules:
+            self.stage(module)
         return self.invoke(driver, requests, self.work)
 
     def invoke(self, driver: str, requests: list[dict], scratch: Path) -> list[dict]:
