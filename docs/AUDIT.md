@@ -22,11 +22,19 @@ After selecting the goal and reading all submitted files, a launcher refusal inc
 
 An audit reconstructs the same proof inputs as verification. The command, bundle identity and any additional local comparisons are separate. A digest is an identifier. Approval requires fresh replay. Version 1 bundles still require an exact review match. Use the original approved installation to audit older packets, or verify the source again under this review and issue a new bundle.
 
+For successive edits, [start a review session](SESSION.md). Each line selects its own source, mode, independent goal and optional image. A session can issue a packet, and a new process always performs `audit`. The build inventory and command sequence stay outside the canonical receipt.
+
+### Upgrade from 0.5
+
+The packet format, proof language, policy and interpretation of existing goals are unchanged. Version 0.6 adds an optional session command and revises the [reviewed inputs](VALIDATION.md#repeat-the-checks). Use the matching CLI and clients. Prepare a fresh analyzer, in a new directory if you specified its location.
+
+Audit an old packet with the trusted installation that produced it. To migrate, review the goal again, provide the exact source and any intended image, and issue a new packet with `verify` or [a session](SESSION.md#issue-and-independently-audit). Then run `audit` under the same new review. [Compare the migrations](VALIDATION.md#compare-with-05). Never substitute a new lock digest in an old receipt.
+
 ### Upgrade from 0.4
 
-The existing plan and contract sources still use their original entry points. [Sampling](SAMPLING.md) adds a new profile and an independent goal format. Internal submissions now carry one typed subject. The public packet format remains `entalith.proof/1`. The [review lock](VALIDATION.md#repeat-the-checks) and installation identity changed. Prepare a fresh analyzer and use the matching client code.
+The existing plan and contract sources still use their original entry points. [Sampling](SAMPLING.md) adds a new profile and an independent goal format. Internal submissions now carry one typed subject. The public packet format remains `entalith.proof/1`. The [review lock](VALIDATION-050.md#repeat-the-checks) and installation identity changed. Prepare a fresh analyzer and use the matching client code.
 
-Audit a 0.4.0 packet with its original trusted checkout. For a new approval, supply the same source, independently selected goal and any required executable to `verify` under 0.5.0. Write a new packet and use `audit` on it. [Compare five migrations](VALIDATION.md#compare-with-04), including the one changed proof dependency. Changing a digest in the old packet cannot perform this migration.
+Audit a 0.4.0 packet with its original trusted checkout. For a new approval, supply the same source, independently selected goal and any required executable to `verify` under 0.5.0. Write a new packet and use `audit` on it. [Compare five migrations](VALIDATION-050.md#compare-with-04), including the one changed proof dependency. Changing a digest in the old packet cannot perform this migration.
 
 ### Upgrade from 0.3
 

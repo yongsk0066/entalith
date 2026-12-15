@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [local, upstream, editor, repair, sampling, precision]
+        suite: [local, upstream, editor, repair, sampling, precision, session]
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
@@ -53,7 +53,10 @@ jobs:
         run: |
           python3 -ISB experiments/editor/check.py
           python3 -ISB experiments/editor/report.py --check
+          python3 -ISB tests/test_scheduler.py
           python3 -ISB tests/test_lsp.py --prepared "$RUNNER_TEMP/frontend"
+          python3 -ISB experiments/session/interactive.py "$RUNNER_TEMP/interactive.jsonl" \
+            --prepared "$RUNNER_TEMP/frontend" --rounds 1 --repeats 1
           python3 -ISB experiments/editor/latency.py "$RUNNER_TEMP/latency.json" \
             --prepared "$RUNNER_TEMP/frontend" --starts 1 --repetitions 3
           npm ci --prefix editors/vscode --ignore-scripts --no-audit --no-fund
@@ -78,6 +81,8 @@ jobs:
           python3 experiments/editor/reference.py "$RUNNER_TEMP/cli.json"
           python3 experiments/editor/run.py neovim "$RUNNER_TEMP/client" \
             --prepared "$RUNNER_TEMP/frontend" --reference "$RUNNER_TEMP/cli.json"
+          python3 -ISB experiments/session/clients.py neovim "$RUNNER_TEMP/overlap" \
+            --prepared "$RUNNER_TEMP/frontend"
       - name: Compare matched repairs, stale selections and fresh audits
         if: matrix.suite == 'repair'
         run: |
@@ -91,11 +96,20 @@ jobs:
           python3 -ISB experiments/sampling/clients.py neovim "$RUNNER_TEMP/reader" \
             --prepared "$RUNNER_TEMP/frontend" --reference "$RUNNER_TEMP/sampling.json"
       - name: Fetch reviewed upstream objects
-        if: matrix.suite == 'upstream'
+        if: matrix.suite == 'upstream' || matrix.suite == 'session'
         run: |
           pin=$(python3 -c 'import tomllib; print(tomllib.load(open("review/inputs.toml", "rb"))["qristal"]["commit"])')
           git init -q "$RUNNER_TEMP/qristal"
           git -C "$RUNNER_TEMP/qristal" fetch --no-tags --depth=1 https://github.com/yongsk0066/qristal.git "$pin"
+      - name: Compare source, session and native replay and test the prefix, raw decoder and CLI
+        if: matrix.suite == 'session'
+        run: |
+          python3 -ISB tests/test_session.py
+          python3 -ISB tests/session_matrix.py --qristal "$RUNNER_TEMP/qristal" --linked
+          python3 -ISB experiments/session/check.py --cost "$RUNNER_TEMP/cost.jsonl"
+          python3 -ISB experiments/session/decoder.py
+          python3 -ISB experiments/session/flags.py "$RUNNER_TEMP/flags" --check
+          python3 -ISB experiments/session/report.py --check --replay
       - name: Replay all examples in the batch and in individual processes
         if: matrix.suite == 'upstream'
         run: |
@@ -105,6 +119,7 @@ jobs:
         if: matrix.suite == 'upstream'
         run: |
           rustup toolchain install 1.100.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
+          python3 -ISB experiments/callers/check.py --qristal "$RUNNER_TEMP/qristal"
           sh experiments/wasm/build.sh "$RUNNER_TEMP/qristal" "$RUNNER_TEMP/wasm"
           python3 tools/replay.py product examples/product.ent --artifact "$RUNNER_TEMP/wasm/product.wasm"
           bin/entalith verify contracts/product.ent --expect product \

@@ -86,7 +86,27 @@ private def sites (h : Header) (row : Row) : Array Json := Id.run do
       index := index + 1
   return out
 
-def build (h : Header) (rows : Array Row) : Json := Id.run do
+/-- Recovery and completion share the block state. Send each menu once,
+    including in a partial document that has no named declarations yet. -/
+private def keywords (h : Header) : Json :=
+  let body := if h.plan then ["derive", "conclude"] else
+    let common := ["claim", "compose", "conclude"]
+    match h.profile with
+    | "affine" => common ++ ["branch", "certificate", "bridge"]
+    | "sampling" => common ++ ["candidates", "schedule"]
+    | "wasm" => ["trace", "claim", "conclude"]
+    | _ => common
+  Json.mkObj [
+    ("start", toJson ["module", "target"]), ("module", toJson ["import"]),
+    ("import", toJson ["contract"]), ("body", toJson body),
+    ("profile", toJson ["reviewed", "affine", "wasm", "sampling"]),
+    ("candidates", toJson ["world"]),
+    ("schedule", toJson ["take", "cancel", "pause", "resume", "split", "witness", "narrow", "prune"]),
+    ("trace", toJson ["call", "trap", "byte", "write", "grow", "pages"]),
+    ("branch", toJson ["equation", "project", "observe"]),
+    ("certificate", toJson ["witness", "mix"])]
+
+def build (h : Header) (rows : Array Row) (compact : Bool := false) : Json := Id.run do
   let mut symbols : Array Symbol := #[]
   let mut refs := #[]
   let mut records := #[]
@@ -96,10 +116,16 @@ def build (h : Header) (rows : Array Row) : Json := Id.run do
     let proof := proofForm h kind
     if proof || blockForm kind || ["conclude", "}"].contains kind then
       block := ""
+    let inside := block
+    if blockForm kind then block := kind
+    let menu := if block != "" then block else
+      if !h.plan && ["module", "import"].contains kind then kind else "body"
     let tokens := row.tokens.map fun t =>
-      Json.mkObj [("text", toJson t.text), ("span", location t.span)]
+      if compact then Json.arr #[toJson t.text, toJson t.span.column, toJson t.span.endColumn]
+      else Json.mkObj [("text", toJson t.text), ("span", location t.span)]
     records := records.push (Json.mkObj [
-      ("span", location row.span), ("block", toJson block), ("proof", toJson proof),
+      ("span", location row.span), ("block", toJson inside), ("proof", toJson proof),
+      ("next", toJson menu),
       ("tokens", Json.arr tokens), ("sites", Json.arr (sites h row))])
     if proof then
       let role := roleFor h row
@@ -114,8 +140,7 @@ def build (h : Header) (rows : Array Row) : Json := Id.run do
       refs := refs.push (reference symbols row 3 "candidates")
     if let some s := symbol? h row then
       symbols := symbols.push s
-      if blockForm kind then block := kind
   return Json.mkObj [("symbols", Json.arr (symbols.map describe)), ("references", Json.arr refs),
-                     ("records", Json.arr records)]
+                     ("records", Json.arr records), ("keywords", keywords h)]
 
 end Entalith.Language.Index

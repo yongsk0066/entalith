@@ -1,7 +1,6 @@
 """Full document synchronization. Keep advisory analysis independent of proof tasks."""
 from __future__ import annotations
 
-import asyncio
 from dataclasses import dataclass, field
 
 from frontend import Analyzer
@@ -10,6 +9,7 @@ from replay import PLAN_LIMIT
 from server.lifetime import Ledger
 from server.navigation import View
 from server.protocol import RpcError
+from server.scheduler import AnalysisQueue, Job
 from server.submission import Inputs
 
 
@@ -20,10 +20,12 @@ class Document:
     version: int
     text: str
     view: View | None = None
-    analysis: asyncio.Task | None = None
+    analysis: Job | None = None
+    synchronized: bool = True
     ledger: Ledger = field(default_factory=Ledger)
     inputs: Inputs | None = None
     offer: tuple[str, Preview] | None = None
+    offer_request: str | int | None = None
 
     def publish(self, send):
         errors = self.view.diagnostics(self.ledger.report) if self.view else []
@@ -36,13 +38,12 @@ class Document:
 class Documents:
     def __init__(self, analyzer: Analyzer, send, invalidate):
         self.analyzer = analyzer
+        self.queue = AnalysisQueue(analyzer)
         self.send, self.invalidate = send, invalidate
         self.opened: dict[str, Document] = {}
         self.count = 0
         self.epoch = 0
         self.worker = None
-        self.tasks = set()
-        self.stopping = False
 
     def get(self, uri):
         if uri not in self.opened:
@@ -50,10 +51,13 @@ class Documents:
         return self.opened[uri]
 
     def current(self, doc, version):
-        return self.opened.get(doc.uri) is doc and doc.version == version
+        return self.opened.get(doc.uri) is doc and doc.version == version and doc.synchronized
 
     def close(self, uri):
         if doc := self.opened.pop(uri, None):
+            self.queue.drop(doc.opened)
+            # The scheduled action closes over this document and its text.
+            doc.analysis = None
             self.invalidate(doc)
             doc.view = None
             doc.publish(self.send)
@@ -77,8 +81,12 @@ class Documents:
             doc = self.get(uri)
             if method == "textDocument/didSave":
                 if "text" in params and params["text"] != doc.text:
-                    self.close(uri)
-                    raise ValueError("save differs from the synchronized buffer, reopen the file")
+                    self.invalidate(doc)
+                    self.queue.drop(doc.opened)
+                    doc.analysis = None
+                    doc.synchronized, doc.view = False, None
+                    doc.publish(self.send)
+                    raise ValueError("save differs from buffer, send a new full replacement or reopen")
                 return
             self.invalidate(doc)
             changes = params.get("contentChanges")
@@ -92,42 +100,36 @@ class Documents:
             self.close(uri)
             raise ValueError("invalid document")
         doc.text, doc.version, doc.view = text, version, None
+        doc.synchronized = True
         self.opened[uri] = doc
         doc.publish(self.send)
         self.schedule(doc)
 
     def schedule(self, doc):
-        if doc.analysis is None or doc.analysis.done():
-            doc.analysis = asyncio.create_task(self._refresh(doc))
-            self.tasks.add(doc.analysis)
-            doc.analysis.add_done_callback(self.tasks.discard)
+        version, text = doc.version, doc.text
+        doc.analysis = self.queue.submit(doc.opened, lambda: self._refresh(doc, version, text))
 
-    async def _refresh(self, doc):
-        # Coalesce edits while another document owns the worker. A stale
-        # response is discarded even when a later undo restores every byte.
-        while self.opened.get(doc.uri) is doc and not self.stopping:
-            version, text = doc.version, doc.text
-            try:
-                size = len(text.encode("utf-8"))
-                source = text if size <= PLAN_LIMIT else "x" * (PLAN_LIMIT + 1)
-                data = await self.analyzer.query(source)
-            except (ValueError, RuntimeError, OSError, KeyError) as exc:
-                self.health()
-                if not self.current(doc, version):
-                    continue
-                self.send({"method": "window/logMessage",
-                           "params": {"type": 1, "message": f"Analysis failed. {exc}"}})
-                return
-            if self.current(doc, version):
-                self.health()
+    async def _refresh(self, doc, version, text):
+        try:
+            size = len(text.encode("utf-8"))
+            source = text if size <= PLAN_LIMIT else "x" * (PLAN_LIMIT + 1)
+            data = await self.analyzer.query(source, compact=True)
+            if self.health() and self.current(doc, version):
                 doc.view = View(text if size <= PLAN_LIMIT else "", data)
                 doc.publish(self.send)
-                return
+        except (ValueError, RuntimeError, OSError, KeyError, TypeError) as exc:
+            self.health()
+            if self.current(doc, version):
+                self.send({"method": "window/logMessage",
+                           "params": {"type": 1, "message": f"Analysis failed. {exc}"}})
 
     async def ready(self, doc, version):
+        if not doc.synchronized:
+            raise RpcError(-32801, "save differs from buffer, send a new full replacement or reopen")
         if doc.view is None:
-            self.schedule(doc)
-            await asyncio.shield(doc.analysis)
+            if doc.analysis is None or doc.analysis.reply.done():
+                self.schedule(doc)
+            await doc.analysis.foreground()
         if not self.current(doc, version) or not doc.view:
             raise RpcError(-32801, "analysis was superseded")
         return doc.view
@@ -148,8 +150,4 @@ class Documents:
         return self.worker is not None
 
     async def stop(self):
-        self.stopping = True
-        for task in self.tasks:
-            task.cancel()
-        await asyncio.gather(*self.tasks, return_exceptions=True)
-        await self.analyzer.close()
+        await self.queue.close()

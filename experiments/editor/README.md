@@ -97,19 +97,19 @@ Each duration includes the controller polling interval. The times labeled `late_
 
 | Interval | Neovim 0.13.0 (ms) | VS Code 1.150.0 (ms) |
 | --- | ---: | ---: |
-| First reader diagnostic | 309.2 (270.3–491.3) | 595.5 (574.2–884.3) |
-| Repair to clear diagnostics and fresh hover | 66.3 (62.1–111.5) | 90.4 (63.1–127.9) |
-| Symbols and hover during verification | 62.8 (42.3–90.5) | 45.9 (42.0–65.4) |
-| Image change to fresh hover | 21.5 (20.9–47.4) | 21.0 (20.7–24.1) |
-| Verify repaired reader | 11,222.3 (9,473.0–19,577.0) | 11,258.6 (9,900.8–22,112.4) |
-| Verify repaired checksum witness | 13,130.5 (10,862.9–20,287.1) | 12,602.3 (10,603.5–17,130.6) |
-| Reject changed return | 14,860.5 (10,419.9–22,518.5) | 15,844.2 (9,985.5–20,826.3) |
-| Audit trace against a local image | 16,079.7 (12,627.1–17,155.8) | 13,857.6 (13,668.3–18,800.1) |
-| Cancel and finish worker cleanup | 83.8 (42.5–159.3) | 50.4 (41.2–86.1) |
+| First reader diagnostic | 270.1 (245.0–294.5) | 550.3 (408.9–876.8) |
+| Repair to clear diagnostics and fresh hover | 65.1 (62.1–71.3) | 65.2 (61.8–92.9) |
+| Symbols and hover during verification | 42.5 (41.6–43.3) | 42.8 (41.2–62.1) |
+| Image change to fresh hover | 21.1 (20.7–41.2) | 20.8 (20.5–21.6) |
+| Verify repaired reader | 8,983.1 (8,655.2–13,462.2) | 9,160.7 (8,573.3–12,893.5) |
+| Verify repaired checksum witness | 9,096.0 (8,137.5–14,618.0) | 10,074.2 (8,092.5–14,196.0) |
+| Reject changed return | 9,295.2 (8,489.8–13,868.5) | 8,807.1 (8,437.2–14,719.3) |
+| Audit trace against a local image | 8,811.0 (8,322.4–13,209.3) | 9,034.8 (8,420.4–11,978.4) |
+| Cancel and finish worker cleanup | 42.7 (41.4–44.3) | 41.5 (41.2–41.7) |
 
 All 160 reports matched their CLI references, including 20 audits after server shutdown. Independently collected references from macOS and Ubuntu agreed on all 15 reports, including the packet digests. All ten fresh verifications after the delayed responses succeeded. None of the 40 delayed approvals produced a current result or an output packet.
 
-The [0.4 measurements](https://github.com/yongsk0066/entalith/tree/93a11733c7e3cc8943f34690e636b7dbf611373c/experiments/editor) used a different review and workload on the host. Several intervals took longer in this series. Other builds and checks ran concurrently, so the difference cannot be attributed to a single change.
+The [0.5 measurements](https://github.com/yongsk0066/entalith/tree/f145e34cb9d310a9d8851c8b2c4deb80728f8202/experiments/editor) used a different review. Other builds and checks ran concurrently. For an isolated comparison of scheduling and encoding at the same review, see the [32-document study](../session/README.md#foreground-and-background).
 
 Both clients returned symbols and a hover before the ongoing verification finished in every trial. The image change interval ends when a new hover request rechecks the file and returns. Background polling can take longer. The observations come from one machine under variable load. They cannot establish relative editor speed, user effort or a latency guarantee.
 
@@ -125,13 +125,13 @@ python3 -ISB experiments/editor/latency.py "$work/warm.json" --prepared "$work/f
 
 | Source bytes | Operation | Median (ms) | p95 (ms) | Maximum (ms) |
 | ---: | --- | ---: | ---: | ---: |
-| 324 | Edit paused reader and request symbols | 5.280 | 20.131 | 34.957 |
-| 816 | Edit recovery and request symbols | 6.002 | 18.293 | 38.859 |
-| 816 | Symbols only | 0.827 | 6.579 | 15.102 |
-| 816 | Hover | 0.646 | 6.955 | 14.057 |
-| 816 | Definition | 0.500 | 6.626 | 14.818 |
-| 816 | Completion | 0.490 | 6.424 | 16.740 |
-| 16,384 | Edit padded recovery and request symbols | 9.483 | 22.831 | 54.872 |
-| 16,385 | Reject oversized document and return no symbols | 2.299 | 13.948 | 79.054 |
+| 324 | Edit paused reader and request symbols | 1.100 | 1.260 | 2.243 |
+| 816 | Edit recovery and request symbols | 1.604 | 1.769 | 2.298 |
+| 816 | Symbols only | 0.149 | 0.208 | 0.298 |
+| 816 | Hover | 0.108 | 0.153 | 0.213 |
+| 816 | Definition | 0.092 | 0.136 | 0.187 |
+| 816 | Completion | 0.093 | 0.137 | 0.202 |
+| 16,384 | Edit padded recovery and request symbols | 3.433 | 3.646 | 9.996 |
+| 16,385 | Reject oversized document and return no symbols | 0.495 | 0.615 | 0.813 |
 
-The two large documents use whitespace padding to vary bytes without adding declarations. They cannot bound the cost of a dense document. These times omit preparation, startup, editor scheduling, rendering and kernel verification. They do not measure user effort.
+The two large documents use whitespace padding to vary bytes without adding declarations. For a contract with 256 records at the source limit see the [foreground and background comparison](../session/README.md#foreground-and-background). These times omit preparation, startup, editor scheduling, rendering and kernel verification. They do not measure user effort.

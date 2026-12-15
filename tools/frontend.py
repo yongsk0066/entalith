@@ -8,7 +8,6 @@ import os
 from pathlib import Path
 import tempfile
 
-from evidence import Submission
 from goals import Goal, canonical, decode, fields
 from replay import (ARTIFACT_LIMIT, PLAN_LIMIT, Review, ReviewError, Workspace, bounded_read,
                     call, digest, imports, installation)
@@ -133,7 +132,7 @@ class Analyzer:
         if await asyncio.wait_for(worker.stdout.readline(), timeout=90) != b"ready\n":
             raise RuntimeError("analysis worker failed to initialize")
 
-    async def query(self, text: str, selected: dict | None = None) -> dict:
+    async def query(self, text: str, selected: dict | None = None, *, compact: bool = False) -> dict:
         if selected is not None and selected["plan"] != text:
             raise ReviewError("analysis request differs from submitted text")
         async with self.lock:
@@ -141,7 +140,7 @@ class Analyzer:
                 if self.worker is None:
                     await self.start()
                 worker = self.worker
-                worker.stdin.write(canonical({"text": text, "selected": selected}) + b"\n")
+                worker.stdin.write(canonical({"text": text, "selected": selected, "compact": compact}) + b"\n")
                 await worker.stdin.drain()
                 line = await asyncio.wait_for(worker.stdout.readline(), timeout=20)
                 if not line:
@@ -149,6 +148,14 @@ class Analyzer:
                 result = json.loads(line)
                 if result["format"] != "entalith.analysis/1" or result["approved"] is not False:
                     raise RuntimeError("invalid analysis response")
+                if compact:
+                    # The scanner never splits a token across rows. Restore the
+                    # public analysis shape before handing it to any consumer.
+                    for row in result["index"]["records"]:
+                        number = row["span"]["line"]
+                        row["tokens"] = [
+                            {"text": word, "span": {"line": number, "column": start, "end_column": end}}
+                            for word, start, end in row["tokens"]]
                 return result
             except BaseException:
                 # Do not let a late line satisfy the next query.
@@ -186,7 +193,9 @@ async def analyze(args, review: Review, goal: Goal | None) -> list[dict]:
                 text = raw.decode("utf-8")
                 request = None
                 if goal is not None:
-                    request = Submission(goal, text, image, True).request(review)
+                    # Let the same scanner diagnose non-ASCII edits with or
+                    # without a goal. Proof submissions still require ASCII.
+                    request = goal.request(review, text, image, check=True)
                 result = await analyzer.query(text, request)
                 code = result["issues"][0]["code"] if result["issues"] else 0
                 result.update(mode="analyze", code=code, source_sha256=digest(raw),

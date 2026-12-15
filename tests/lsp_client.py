@@ -15,12 +15,13 @@ def launcher(*args):
 
 
 class Wire:
-    def __init__(self, folder, *args):
+    def __init__(self, folder, *args, command=None):
         self.log = []
         self.responses = {}
+        self.replies = []
         self.queue = queue.Queue()
         self.seq = 0
-        self.process = subprocess.Popen(launcher(*args), cwd=folder,
+        self.process = subprocess.Popen(command or launcher(*args), cwd=folder,
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         self.thread = threading.Thread(target=self.read, daemon=True)
         self.thread.start()
@@ -63,6 +64,7 @@ class Wire:
             if "id" not in m:
                 self.log.append(m)
             else:
+                self.replies.append(m["id"])
                 self.responses[m["id"]] = m
         return self.responses.pop(request)
 

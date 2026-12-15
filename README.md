@@ -7,13 +7,15 @@ Entalith is an experimental verification language for composing evidence about e
 
 **Two different words can justify one answer.** Suppose the possible readings are `01` and `10`. Neither bit is fixed, yet their XOR is always `1`. [This contract](contracts/parity.ent) proves the public answer and supplies a feasible input. A [separate Lean proof](proofs/Observation.lean) shows why claiming a unique word would fail.
 
-**0.5.0.** [Stop a search with work pending](docs/SAMPLING.md). A compiled sampler returns 20. Two different explanations fit that observation, and both give the byte `00`. Prove the answer after one witness by ruling out a rival. Widen the observed band at a new exposure and prove a conflict instead.
+**0.6.0.** [Review successive edits](docs/SESSION.md) in one local session. See exactly which modules were compiled or restored. Each verification runs in a fresh Lean process. Close the session and give the resulting packet to someone else for a clean audit.
+
+**Work with a paused search.** [Stop a search with work pending](docs/SAMPLING.md). A compiled sampler returns 20. Two different explanations fit that observation, and both give the byte `00`. Prove the answer after one witness by ruling out a rival. Widen the observed band at a new exposure and prove a conflict instead.
 
 **Repair a proof.** [Compare two proof repairs](docs/REPAIR.md) under one fixed goal in the CLI, VS Code or Neovim. Inspect every change before choosing a route. For binary observations you can also request a candidate witness or row combination. Save and verify the actual edit. A reviewer can audit it with the editor and generator removed.
 
 **Try a program change.** Two [73-byte Wasm files](experiments/editor/flag/README.md) write a ready flag and a payload. If the payload write traps, will the flag already be set? One order of stores violates the required observation. Entalith points to the fourth event. A separate proof can certify the failure itself.
 
-[Language](docs/LANGUAGE.md) · [Sampling](docs/SAMPLING.md) · [Proof repair](docs/REPAIR.md) · [Editor setup](docs/EDITOR.md) · [Offline audit](docs/AUDIT.md) · [Validation](docs/VALIDATION.md) · [Roadmap](docs/ROADMAP.md) · [All documentation](docs/README.md)
+[Language](docs/LANGUAGE.md) · [Sessions](docs/SESSION.md) · [Sampling](docs/SAMPLING.md) · [Proof repair](docs/REPAIR.md) · [Editor setup](docs/EDITOR.md) · [Offline audit](docs/AUDIT.md) · [Validation](docs/VALIDATION.md) · [Roadmap](docs/ROADMAP.md) · [All documentation](docs/README.md)
 
 ## Verify a contract
 
@@ -26,11 +28,22 @@ elan run --install "$(cat lean-toolchain)" lean --version
 bin/entalith explain contracts/parity.ent --expect goals/parity.json
 ```
 
-The commands use the default branch. To reproduce [0.5.0](CHANGELOG.md#050), run `git switch --detach v0.5.0` after cloning and before installing Lean. An older bundle needs [its original reviewed checkout](docs/AUDIT.md#upgrade-from-04).
+The commands use the default branch. To reproduce [0.6.0](CHANGELOG.md#060), run `git switch --detach v0.6.0` after cloning and before installing Lean. An older bundle needs [its original reviewed checkout](docs/AUDIT.md#upgrade-from-05).
 
-Each proof review compiles the reviewed modules in a fresh directory. On our test machine this can take tens of seconds before the first result appears. See [audit timings](experiments/authoring/README.md#audit-cost-and-limits).
+The first build can take tens of seconds. In a [15-request comparison](experiments/session/README.md#successive-reviews) on one Apple M2 Max, the median total fell from 180.51 seconds with separate commands to 32.48 seconds in a session, including preparation. Later replies in the session took a median of 1.61 seconds.
 
 The [goal](goals/parity.json) fixes the alternatives, equations, interpretation and answer. The [source](contracts/parity.ent) must agree and provide a proof. `ACCEPTED` covers all satisfying binary assignments at epoch 6. The model cannot establish which physical readings are possible.
+
+## Review an edit
+
+```sh
+bin/entalith session <<'END'
+{"source":"contracts/covered.ent","expect":"reader17"}
+{"source":"contracts/exclude.ent","expect":"reader17"}
+END
+```
+
+Both proofs establish the same public answer. The first request compiles 52 modules. The second restores those modules and checks a different derivation. [Issue a packet and audit it after shutdown](docs/SESSION.md#issue-and-independently-audit). For a larger example, [derive seven flags across five layouts](experiments/session/README.md#five-layouts-one-answer) using only a contract and a separate goal.
 
 ## Stop with work pending
 

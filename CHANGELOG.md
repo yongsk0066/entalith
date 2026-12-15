@@ -2,18 +2,25 @@
 
 ## Unreleased
 
+## 0.6.0
+
+2026-12-15 · [Validation](docs/VALIDATION.md) · [Upgrade from 0.5](docs/AUDIT.md#upgrade-from-05)
+
+- [Review successive edits](docs/SESSION.md) with `bin/entalith session`. Reuse reviewed compiler products for one session. Compare canonical reports and packets with clean builds, then audit the packet in a separate process. The source grammar, proof rules and packet format remain unchanged. The lock and analyzer installation change.
+- Keep navigation and repair previews available during an independent verification. [Recover after a mismatched save](docs/EDITOR.md) with a full replacement or reopen. Use the same recovery locations with and without a selected goal. Completion choices now come from Lean.
+- [Compare the costs](experiments/session/README.md) of a clean review, a session, a native driver and batches. For 15 successive requests the session took a median of 32.48 seconds, down from 180.51 seconds for separate builds on one machine. Check strict continuations at every split, compare a Lean decoder on raw observation goals and exercise [two Qristal callers](experiments/callers/README.md).
 - Added a [continuation and observation study](docs/REUSE.md#a-proof-that-can-travel) with checked positive and negative goals. A [population change](docs/REUSE.md#six-records-with-different-lifetimes) tests why unchanged declaration names can mask a changed interpretation.
-- Added controls for the verifier's Python imports and revised the [0.6–1.0 roadmap](docs/ROADMAP.md#06-to-09--test-changes-across-projects). The released language, review lock and packet format are unchanged.
+- Added controls for the verifier's Python imports and revised the [0.6–1.0 roadmap](docs/ROADMAP.md#06-to-09--test-changes-across-projects).
 
 ## 0.5.0
 
-2026-12-15 · [Validation](docs/VALIDATION.md) · [Upgrade from 0.4](docs/AUDIT.md#upgrade-from-04)
+2026-12-15 · [Validation](docs/VALIDATION-050.md) · [Upgrade from 0.4](docs/AUDIT.md#upgrade-from-04)
 
 - [Prove a sampled decision](docs/SAMPLING.md) about the return of a selected Wasm function. Supply an independent `entalith.sampling/1` goal. Compare direct exclusion, complete exploration and early success. Conflict and inconsistency are separate claims.
 - [Check the program](docs/SEMANTICS.md#from-bytes-to-possible-worlds) by recovering masked sums from decoded Wasm. This admits different evaluation orders and masks that agree for calibrated inputs. An unsupported operation still fails even if a test engine observes the same outputs.
 - Added [directional error bounds](docs/SEMANTICS.md#a-bound-in-eighths-of-a-code), a simulation of the executable reservation controller and proof of coverage through cancellation, pause, resume and pruning. The supported sampler uses whole codes with ties rounded up. Both screens [check return spacing](experiments/sampling/README.md#what-if-only-the-endpoints-change) before retaining a rival. Actual device scheduling and physical coverage remain open.
 - Draft ordinary contracts with [`bin/entalith-search`](docs/SAMPLING.md#ask-for-a-draft). Inspect a candidate, reservation count or job in the CLI, VS Code or Neovim. [A paused proof](contracts/sampling/paused.ent) can [refute a different request](contracts/sampling/refuted.ent) before it settles an answer. [Repeat the experiment](experiments/sampling/README.md) with another export and compare lost confirmations over 225 goals.
-- The plan grammar, existing goal formats and proof packet format are unchanged. Verification uses a new review and a single typed subject for each request. Prepare a matching analyzer. Audit previous packets under their original review or reissue them from the original inputs. [Fresh verification of an existing reader](docs/VALIDATION.md#fresh-verification-cost-for-the-same-contract) took longer in all eight local pairs.
+- The plan grammar, existing goal formats and proof packet format are unchanged. Verification uses a new review and a single typed subject for each request. Prepare a matching analyzer. Audit previous packets under their original review or reissue them from the original inputs. [Fresh verification of an existing reader](docs/VALIDATION-050.md#fresh-verification-cost-for-the-same-contract) took longer in all eight local pairs.
 
 ## 0.4.0
 

@@ -133,6 +133,18 @@ class Protocol(unittest.TestCase):
         self.assertEqual(list(self.cwd.iterdir()), [self.path])
         self.assertIn("Analysis only", self.query("hover", 10, 51)["contents"]["value"])
 
+    def test_recycled_id_does_not_withdraw_an_unrelated_offer(self):
+        self.path.write_text(contract("paused"))
+        self.open(self.path.read_text())
+        offer = self.offer()
+        number = self.s.seq
+        self.s.write(json.dumps(dict(jsonrpc="2.0", id=number, method="textDocument/documentSymbol",
+                                     params=dict(textDocument=self.doc))).encode())
+        self.assertIn("result", self.s.receive(number))
+        self.s.notify("$/cancelRequest", {"id": number})
+        self.assertIn("result", self.choose(offer))
+        self.assertEqual(self.s.replies.count(number), 2)
+
     def test_expired_edits(self):
         text = contract("paused")
         self.path.write_text(text)
@@ -224,6 +236,26 @@ class Protocol(unittest.TestCase):
         self.change(contract("family"))
         self.assertEqual(self.errors(), [])
         self.assertIn("boardA.observe", self.query("hover", 18, 13)["contents"]["value"])
+
+    def test_unfinished_block(self):
+        self.open(contract("neighbor").replace("trace edge {", "trace {")
+                  .replace("  byte 0 equals 12;", "  "))
+        self.assertTrue(self.errors())
+        self.assertEqual([i["label"] for i in self.query("completion", 6, 2)],
+                         ["call", "trap", "byte", "write", "grow", "pages"])
+        self.assertNotIn("edge", [item["name"] for item in self.query()])
+
+    def test_save_disagreement_requires_new_sync(self):
+        self.path.write_text(contract("covered"))
+        self.open(self.path.read_text())
+        self.assertEqual(self.errors(), [])
+        self.s.notify("textDocument/didSave", {"textDocument": self.doc, "text": "other"})
+        for mode in ("check", "verify", "repair"):
+            failed = self.s.receive(self.command(mode, expect="reader17"))
+            self.assertEqual(failed["error"]["code"], -32801)
+        self.change(self.path.read_text())
+        self.assertEqual(self.errors(), [])
+        self.assertFalse(self.offer()["report"]["approved"])
 
     def test_selected_catalogue(self):
         text = contract("upstream")
@@ -318,7 +350,9 @@ class Protocol(unittest.TestCase):
         self.assertEqual(answer["report"]["status"], "ACCEPTED")
         self.assertEqual(answer["report"]["bundle_sha256"], digest(bundle.read_bytes()))
         self.assertNotIn("opened", json.loads(bundle.read_bytes())["report"])
+        self.s.notify("$/cancelRequest", {"id": req})
         self.assertIn("ACCEPTED", self.query("hover", 10, 53)["contents"]["value"])
+        self.assertNotIn(req, self.s.responses)
         self.s.notify("workspace/didChangeConfiguration", {"settings": {}})
         self.assertNotIn("ACCEPTED", self.query("hover", 10, 53)["contents"]["value"])
         req = self.command("audit", expect="reader17", bundle=str(bundle))
@@ -350,6 +384,13 @@ class Navigation(unittest.TestCase):
             self.assertIn("ASSEMBLED  plan  independent", plan)
             self.assertIn("No proof has been checked", plan)
             self.assertEqual(list(work.iterdir()), [])
+            nonascii = work / "unicode.ent"
+            nonascii.write_text(contract("covered").replace("left;", "😀;"))
+            a = json.loads(analyze(work, 3, nonascii, "--json"))
+            b = json.loads(analyze(work, 3, nonascii, "--expect", "reader17", "--json"))
+            self.assertEqual(a["issues"], b["issues"])
+            self.assertEqual(a["index"], b["index"])
+            self.assertFalse(a["approved"] or b["approved"])
 
     def test_native_matches_interpreter(self):
         review = Review.load()
@@ -374,6 +415,8 @@ class Navigation(unittest.TestCase):
                     reference = await interpreted.query(text, selected)
                     self.assertEqual(canonical(actual), canonical(reference),
                                      (name, "independent" if selected else "preview"))
+                    self.assertEqual(canonical(actual), canonical(await native.query(
+                        text, selected, compact=True)), (name, "compact"))
                     self.assertIs(actual["approved"], False)
             finally:
                 await asyncio.gather(native.close(), interpreted.close())

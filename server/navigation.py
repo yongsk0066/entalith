@@ -247,41 +247,12 @@ class View:
             for c in self.data["available"]:
                 offer(c, "installed challenge", 9)
         elif role == "profile":
-            for name in ("reviewed", "affine", "wasm", "sampling"):
+            for name in self.index["keywords"]["profile"]:
                 offer(name, "contract profile")
         elif row is None or len(row["tokens"]) == 1:
             j = bisect_left(self.numbers, line)
             prev = self.records[self.numbers[j-1]] if j else None
-            block = ""
-            if prev:
-                first = prev["tokens"][0]["text"]
-                block = first if first in ("trace", "certificate", "branch", "candidates", "schedule") else prev["block"]
-            if not prev:
-                names = ["module", "target"]
-            elif block == "candidates":
-                names = ["world"]
-            elif block == "schedule":
-                names = ["take", "cancel", "pause", "resume", "split", "witness", "narrow", "prune"]
-            elif block == "trace":
-                names = ["call", "trap", "byte", "write", "grow", "pages"]
-            elif block == "branch":
-                names = ["equation", "project", "observe"]
-            elif block == "certificate":
-                names = ["witness", "mix"]
-            elif self.data["grammar"] == "plan":
-                names = ["derive", "conclude"]
-            elif first == "module":
-                names = ["import"]
-            elif first == "import":
-                names = ["contract"]
-            else:
-                names = ["claim", "compose", "conclude"]
-                if self.data["profile"] == "affine":
-                    names += ["branch", "certificate", "bridge"]
-                if self.data["profile"] == "sampling":
-                    names += ["candidates", "schedule"]
-                if self.data["profile"] == "wasm":
-                    names = ["trace", "claim", "conclude"]
-            for name in names:
+            menu = prev["next"] if prev else "start"
+            for name in self.index["keywords"][menu]:
                 offer(name, "keyword")
         return list(options.values())

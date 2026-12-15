@@ -21,12 +21,12 @@ bin/entalith analyze examples/direct.ent --expect reader17 --json
 
 Every `entalith.analysis/1` object has `approved: false`. Exit 0 means assembly completed. A blocked or incomplete result uses the first reported issue's code. A successful analysis can precede a failed proof.
 
-**Recovery in 0.5.** The language requires ASCII source. With valid UTF-8 containing a non-ASCII character, `analyze` can still return surviving symbols and a location. Adding `--expect` invokes the stricter [submission check](../tools/evidence.py) first and can return a launcher error without the index. Malformed UTF-8 fails before analysis in either case. For an incomplete block, enter its name before relying on keyword completion.
+**Recovery in 0.6.** A valid UTF-8 edit containing a non-ASCII character gets the same source diagnostic with and without a valid independent selection. Surviving names can still be navigated. Invalid UTF-8 fails before analysis. Proof submissions still require ASCII. In an unfinished block such as `schedule` without a name, the next line can already offer `take` and `pause`. The menu is advisory.
 
 | Field | Question it answers |
 | --- | --- |
 | `binding` | `preview` infers the proposed interpretation from the source. `independent` uses `--expect` and the selected model. A selected Wasm or sampling goal requires `--artifact`. The analyzer performs no kernel check of registered images or proof conditions |
-| `index` | Which names were declared? Where does a reference point? Which tokens and completion positions survived recovery? |
+| `index` | Which names were declared? Where does a reference point? Which tokens and completion positions survived recovery? `keywords` maps menu names to choices. Each record's `next` names a menu after that row. The editor worker can transfer token text and column pairs compactly. The host restores the same public spans before use |
 | `rules` | What are the resolved signatures? Reviewed rules use the installed table. Data-specialized signatures follow the concrete applications. `templates` give grammar roles when specialization is incomplete |
 | `applications` | Which steps assembled? Which one blocked? Each premise has a zero-based index, required type, supplied argument and type, state, location and earlier candidates of the exact type |
 | `focus` | For a reviewed contract, which application blocked or finished the proof? `sameResult` compares each rule with this application. Each premise lists matching earlier labels and registered `providers` using equality of Lean expressions |

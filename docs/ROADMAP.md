@@ -2,9 +2,9 @@
 
 The [paused sampler](../contracts/sampling/paused.ent) has a confirmed witness and a competing byte in the queue. Can a reviewer approve a unique answer while some of that work is still pending?
 
-**Available in [0.5.0](../CHANGELOG.md#050).** Prove that a return from a [specific Wasm program](SAMPLING.md) is in range. Explain which candidates remain possible after each scheduled event. Hand off a proof based on a complete search, a conservative summary or direct exclusion. The [previous milestone](#04--repair-a-proof-without-changing-the-claim) covers proof repairs.
+**Available in [0.6.0](../CHANGELOG.md#060).** [Compare edits](SESSION.md) under a fixed review, inspect what was rebuilt and audit a packet after the session ends. In the sampler, a pending job can coexist with a decisive [bound](SAMPLING.md). An unexcluded rival still leaves the result open. [Probe one change](../experiments/session/README.md#what-can-cross-a-pause) at a time.
 
-**Next in [0.6](#06-to-09--test-changes-across-projects).** Make a second review cheaper and keep editing responsive during verification. A [separate study](REUSE.md#a-proof-that-can-travel) shows what can be carried across a pause or a change of observation. Product work for 0.6–1.0 is planned.
+**Next in [0.7](#07--explain-and-reuse-a-proof-across-files).** Follow an invalidated premise through two consumers and reuse an unaffected derivation. [Build reuse](REUSE.md#build-once-within-a-review-session) supplies a measured comparison. The project graph, profile registry and proof reuse remain open.
 
 ## The release promise
 
@@ -80,17 +80,17 @@ The [repair boundary](ARCHITECTURE.md#repair-boundary) keeps the independent goa
 
 ## 0.6 to 0.9 — Test changes across projects
 
-The [reuse design](REUSE.md) specifies the boundaries to test. These milestones describe intended results. Keep the source-only verifier and offline auditor runnable at every step.
+The [reuse design](REUSE.md) distinguishes the first implemented boundary from the tests still needed for 0.7–0.9. Keep the source-only verifier and offline auditor runnable at every step.
 
 ### 0.6 — Make a second review cheaper
 
-**Deliver one repeatable edit and review loop.** Verify the [reader](VALIDATION.md#fresh-verification-cost-for-the-same-contract), interrupt and finish the [sampler](../contracts/sampling/paused.ent), then change one [Wasm event](../experiments/execution/README.md#editing-a-trace). A reviewer can tell what was rebuilt, replayed, reused or refused. An independent clean audit must reproduce the result after the session ends.
+**Implemented for successive edits.** Check the [reader](SESSION.md), interrupt and finish the [sampler](SAMPLING.md), and change a [Wasm event](../experiments/session/workload.py). A session reply reports the compiled and restored modules when the build completes. Verification reconstructs the proof against the selected goal, and a separate auditor needs only the handoff and an approved installation.
 
-- **Critical path.** Build an opt-in [verifier session](REUSE.md#build-once-within-a-review-session). Compare staged modules and a compiled Lean driver with clean builds, existing batches and a single clean build for a known workload. Keep independent requests in fresh processes and replay each proof closure in a fresh kernel. Isolate preview from verification and handle cancellation without losing unrelated work. Retain fail-closed handling of worker loss and mismatched saves.
-- **Reuse experiment.** Compare [checked continuations](REUSE.md#a-proof-that-can-travel) with full replay. Vary the epoch, candidate order, budget, screen, band, image and one event independently. Compare a prefix proved successful by strict replay with a controller snapshot. Include the refused second resume, unchanged returns and a newly feasible rival. Report which work was avoided, including the cost of validating the prefix. Leave stored checkpoints disabled unless they pay for themselves.
-- **In parallel.** Test compact views and fair scheduling under [interactive load](REUSE.md#editor-responsiveness-and-host-selection). Pilot one independent goal decoder on raw bytes in Lean and compare with the current launcher. Freeze the two [caller guarantees](QRISTAL.md#production-path) and collect the first join trace. These probes inform 0.7. Record unfinished probes and their next test at the 0.6 review. They do not block 0.6 unless they expose a failure in the shipping path.
+- **[Verifier](ARCHITECTURE.md#reuse-compilation-within-a-review).** One private compiler store, a new Lean process per request, fresh replay for each proof. The measured comparison covers a compiled native entry point, clean builds, the current CLI batch and a mixed internal batch. A recipient can discard the session. The editor keeps fresh verification and its own [bounded analysis queue](../server/scheduler.py). Both clients tested repair during verification, cancellation, mismatched saves and recovery. The [queue model](../experiments/session/README.md#how-long-can-a-pending-key-wait) bounds preceding work under continuous arrivals.
+- **[Strict history](../experiments/session/README.md#what-can-cross-a-pause).** Proved success and first-refusal laws at arbitrary splits and the insufficiency of a final interactive state when an ignored refusal can be inserted. Nine changed prefix types reject the old proof. Twelve edited submissions reject the earlier packet, including changes that still allow the same answer. At 124 events the continuation reduced the median final term check from 22.93 to 2.79 ms but won only three of five total comparisons. Stored checkpoints stay off.
+- **[Other controls](../experiments/session/README.md).** Compare four scheduling and encoding combinations. The raw Lean goal decoder agrees on 271 observation inputs. [Two caller targets](QRISTAL.md#production-path) and the first chart returns are recorded. The tests use prescribed geometry. Independent profile selection, precision on production data and source-to-return proofs remain open.
 
-**Exit.** Publish the [three workload comparisons](REUSE.md#how-to-decide) and exact differential results on plan, contract and sampling controls, plus stale, damaged and reordered inputs. Require clean agreement and isolation. Enable only the paths with measured savings after preparation. If none qualify, retain clean replay and publish the blocking cost. Build savings alone leave S21 open.
+**Exit for this scope.** [The three comparisons](../experiments/session/README.md#successive-reviews) charge preparation and preserve the one-shot source path. On the 15-request workload a session beat clean builds in five of five pairs with a median paired speedup of 5.48×. All five cumulative comparisons favored the session by the second reply. In the full differential test all 336 canonical reports and 46 issued packets agreed. A [seven-bit contract](../experiments/session/README.md#five-layouts-one-answer) works at the source limits and loses its guarantee after a single projection edit. Compiler savings alone leave S21 open.
 
 ### 0.7 — Explain and reuse a proof across files
 
@@ -98,7 +98,7 @@ The [reuse design](REUSE.md) specifies the boundaries to test. These milestones 
 
 - Predeclare expected impact for the [change matrix](ARCHITECTURE.md#what-can-change-independently). Include shadowing, deleted premises, a changed definition with identical dependency names, a new transitive axiom and a valid replacement proof. Compare every prediction with fresh reconstruction and count excess work.
 - Demonstrate actual proof reuse and a rejected stale derivation under a new review. Preserve the old packet's rejection. Bind the project graph in a versioned handoff. Move one profile through a closed registry only after the independent decoder comparison. Retain the current host unless a [measured obstacle](REUSE.md#editor-responsiveness-and-host-selection) justifies replacing it.
-- Bind the [interrupted join](QRISTAL.md#interrupted-join) to a real return and test an incomplete miss. Start the [relative-address proof](QRISTAL.md#relative-addresses) with the two directed cut obligations. Freeze the external project selection procedure, assistance rules and primary effort metric before authoring begins.
+- Extend the [first chart traces](../experiments/callers/README.md#a-hit-with-an-incomplete-search) into a proof. Bind the [interrupted join](QRISTAL.md#interrupted-join) to a real return and test an incomplete miss. Start the [relative-address proof](QRISTAL.md#relative-addresses) with the two directed cut obligations. Freeze the external project selection procedure, assistance rules and primary effort metric before authoring begins.
 
 **Exit.** A fresh reviewer reconstructs both consumers without cached state. Publish the skipped work, all missed invalidations and the first broken premise. A project that merely runs several unrelated files leaves this milestone open.
 
@@ -133,7 +133,7 @@ All four conditions are required. Record the tested scope and link the underlyin
 
 ## Scope limits
 
-The CLI and offline audit remain the reference workflow. Editor support remains experimental in 0.5. At 1.0, list a client feature as stable only where the two-client tests, stale-result controls, compatibility checks and independent repair study support that claim. Keep unqualified features experimental. Editor adoption cannot satisfy a missing application proof or waive S21–S24.
+The CLI and offline audit remain the reference workflow. Editor support remains experimental in 0.6. At 1.0, list a client feature as stable only where the two-client tests, stale-result controls, compatibility checks and independent repair study support that claim. Keep unqualified features experimental. Editor adoption cannot satisfy a missing application proof or waive S21–S24.
 
 Native instructions, unrestricted Rust or LLVM refinement, general IEEE arithmetic, whole-camera correctness and distributed liveness remain outside the first stable scope. A missing release condition stays open until satisfied or explicitly revised in a [reviewed decision](DECISIONS.md).
 

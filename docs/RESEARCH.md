@@ -36,6 +36,8 @@ The [checksum exercise](../experiments/checksum/README.md) applies the same rule
 
 **0.5.0.** A [paused search](SAMPLING.md) can establish a byte before ruling on every world. The [matched experiment](../experiments/sampling/README.md) separates loss from an imprecise summary from loss due to missing lower evidence. The exact control keeps the same witness and recovers all 144 true unique cases. Preserving the direction of rounding recovers 35 of the 42 confirmations lost by the symmetric screen. This is a secondary comparison on the original grid. Early proofs use fewer reservations than the complete history. Direct exclusion needs less source and a smaller packet here. No speed advantage or reduction in human effort follows from a lower credit count.
 
+**0.6.0.** [Repeated reviews](../experiments/session/README.md#successive-reviews) measure cumulative response time, including the initial build. [A five-layout decoder](../experiments/session/README.md#five-layouts-one-answer) admits a contract and an independently replayable counterexample to a stronger claim after one edit. The new [caller probes](../experiments/callers/README.md) narrow two statements about real functions. The inputs remain synthetic. Distinguish compiler work saved from proof reuse, an independently chosen goal from an independent human user, and a replayed return from uniqueness.
+
 ## Prior work and what to reuse
 
 | Question | Reference | Consequence for this study |

@@ -1,0 +1,20 @@
+{
+  "branches": 5,
+  "solutions": 327680,
+  "intermediate_per_branch": 128,
+  "flag": "1010101",
+  "changed_branch_inputs": {
+    "1010101": "b6900000",
+    "0010101": "b6910001"
+  },
+  "review": "b823dd9eeae84dffd0fd9ad5bbefa76b3cbb57b03a56ea99b55f2a42a07cb0a9",
+  "inputs": "101ba737cfff6ad2abe8462caa5848b35258148af06ab327614c1f83df82509f",
+  "changed_inputs": "96673ce3e0d066e06c24b29f657f2eb2e4f2c04809285e63ce1ff2cd70fcf429",
+  "packet": "572e635acb9c34cc781d593044f5f570f53e1fdd0b90e1c741c182990ef59c87",
+  "size": 106925,
+  "checked": 6,
+  "axioms": [
+    "propext",
+    "Quot.sound"
+  ]
+}

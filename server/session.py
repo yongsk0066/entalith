@@ -30,6 +30,7 @@ class Session:
         self.runner, self.send = runner, send
         self.docs = Documents(analyzer, send, self.invalidate)
         self.slot = asyncio.Lock()
+        self.preview_slot = asyncio.Lock()
         self.pending = {}
         self.tasks = set()
         self.initialized = self.shutdown = False
@@ -46,7 +47,19 @@ class Session:
         if ticket and doc.ledger.report is None and doc.offer is None:
             self.dismiss(ticket.context.request, -32801, "verification superseded")
         doc.ledger.invalidate()
-        doc.inputs = doc.offer = None
+        doc.inputs = doc.offer = doc.offer_request = None
+
+    def cancel(self, request, code, reason):
+        if type(request) not in (int, str):
+            return
+        self.dismiss(request, code, reason)
+        for doc in self.docs.opened.values():
+            ticket = doc.ledger.ticket
+            active = (ticket and ticket.context.request == request
+                      and doc.ledger.report is None and doc.offer is None)
+            if active or doc.offer_request == request:
+                self.invalidate(doc)
+                doc.publish(self.send)
 
     def fresh(self, doc, *, full=False):
         data = doc.inputs
@@ -67,13 +80,7 @@ class Session:
 
     def notify(self, method, params):
         if method == "$/cancelRequest":
-            request = params["id"]
-            self.dismiss(request, -32800, "request cancelled")
-            for doc in self.docs.opened.values():
-                ticket = doc.ledger.ticket
-                if ticket and ticket.context.request == request:
-                    self.invalidate(doc)
-                    doc.publish(self.send)
+            self.cancel(params["id"], -32800, "request cancelled")
         elif method in SYNC:
             self.docs.notify(method, params)
         elif method in ("workspace/didChangeWatchedFiles", "workspace/didChangeConfiguration"):
@@ -131,11 +138,11 @@ class Session:
 
         ticket = doc.ledger.begin(observed())
         try:
-            async with self.slot:
+            async with self.preview_slot if name == "repair" else self.slot:
                 if not self.fresh(doc):
                     raise RpcError(-32801, "inputs changed before replay")
                 if name == "repair":
-                    offer = await preview(self.docs.analyzer, self.runner, data, generate=generate)
+                    offer = await preview(self.docs.queue, self.runner, data, generate=generate)
                 else:
                     result = await self.runner.run(data)
             # No await from the last read through commit and response.
@@ -147,6 +154,7 @@ class Session:
             if name == "repair":
                 key = secrets.token_hex(24)
                 doc.offer = key, offer
+                doc.offer_request = request
                 return dict(uri=doc.uri, version=version, opened=doc.opened, command=name,
                             inputs=data.identity, offer=key, watched=[str(f) for f in data.files],
                             report=offer.describe())
@@ -159,7 +167,7 @@ class Session:
         except BaseException:
             if doc.ledger.ticket == ticket:
                 doc.ledger.invalidate()
-                doc.inputs = doc.offer = None
+                doc.inputs = doc.offer = doc.offer_request = None
                 doc.publish(self.send)
             raise
 
@@ -219,9 +227,14 @@ class Session:
                 if "id" in message:
                     request = message["id"]
                     if request in self.pending:
-                        self.dismiss(request, -32600, "duplicate active request id")
+                        self.cancel(request, -32600, "duplicate active request id")
                         continue
-                    if len(self.pending) >= 64:
+                    # A delivered offer can still be withdrawn, but a client
+                    # can legally recycle its JSON-RPC id for unrelated work.
+                    for doc in self.docs.opened.values():
+                        if doc.offer_request == request:
+                            doc.offer_request = None
+                    if len(self.tasks) >= 64:
                         self.send(failure(request, -32600, "too many simultaneous requests"))
                         continue
                     task = asyncio.create_task(self.respond(request, method, params))

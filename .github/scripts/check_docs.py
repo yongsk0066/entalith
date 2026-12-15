@@ -82,9 +82,14 @@ def check_measurements(files):
         ("experiments/editor/warm.json", None),
         ("experiments/repair/results.json", None),
         ("experiments/sampling/results.json", None),
+        ("experiments/session/changes.json", None),
+        ("experiments/session/flags.json", None),
+        ("experiments/session/cost.jsonl", None),
+        ("experiments/session/review.jsonl", None),
+        ("experiments/session/interactive.jsonl", None),
     ):
         require(name in files, f"Missing {name}")
-        data = json.loads(files[name])
+        data = json.loads(files[name].partition("\n")[0] if name.endswith(".jsonl") else files[name])
         row = data.get(field) if field and isinstance(data, dict) else data
         require(isinstance(row, dict) and row.get("review") == review,
                 f"{name} requires new measurements under the staged review lock")
@@ -118,6 +123,10 @@ def check(files):
         "docs/EDITOR.md",
         "docs/REPAIR.md",
         "docs/SAMPLING.md",
+        "docs/SESSION.md",
+        "experiments/session/PROTOCOL.md",
+        "experiments/session/README.md",
+        "experiments/callers/README.md",
         "experiments/sampling/PROTOCOL.md",
         "experiments/sampling/FOLLOWUP.md",
         "experiments/sampling/README.md",

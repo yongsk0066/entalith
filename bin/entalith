@@ -1,25 +1,29 @@
 #!/usr/bin/env -S python3 -ISB
-"""Analyze, check, verify, explain or independently replay a contract."""
+"""Analyze, check, verify, explain or independently replay a contract, or start a session."""
 from __future__ import annotations
 
+from dataclasses import asdict
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from evidence import Packet, STATUSES, Submission, SuppliedFiles, pack, run
-from goals import Goal
+from goals import Goal, decode
 from replay import CommandLine, Review, ReviewError, Workspace, digest, installation
+from review_session import ReviewSession
 
 
 def arguments():
     p = CommandLine(description=__doc__, allow_abbrev=False)
-    p.add_argument("command", choices=("analyze", "check", "verify", "explain", "audit"))
-    p.add_argument("inputs", type=Path, nargs="+", help="one or more .ent files, or a .vproof for audit")
+    p.add_argument("command", choices=("analyze", "check", "verify", "explain", "audit", "session"),
+                   help="session takes one reviewer command per line on stdin (see docs/SESSION.md)")
+    p.add_argument("inputs", type=Path, nargs="*", help="one or more .ent files, or a .vproof for audit")
     p.add_argument("--expect", help="independent goal .json or reviewed challenge name")
     p.add_argument("--prepared", type=Path, help="trusted analysis installation for analyze only")
     p.add_argument("--artifact", type=Path, help="bind exact Wasm bytes (required for invocation and sampling outside audit)")
@@ -29,6 +33,13 @@ def arguments():
     p.add_argument("--lean-prefix", type=Path, help="installed pinned Lean directory containing bin/lean")
     p.add_argument("--json", action="store_true", help="include full evidence and dependency lists")
     args = p.parse_intermixed_args()
+    if args.command == "session":
+        if args.inputs or any(x is not None for x in
+                              (args.expect, args.artifact, args.prepared, args.source, args.bundle)):
+            p.error("session accepts only --json, --imports and --lean-prefix")
+        return args
+    if not args.inputs:
+        p.error("expected at least one input")
     if args.command != "analyze" and not args.expect:
         p.error("--expect is required for this command")
     if args.prepared and (args.command != "analyze" or args.imports):
@@ -52,7 +63,7 @@ def files_for(args) -> SuppliedFiles:
     return SuppliedFiles.read(tuple(args.inputs), args.artifact, None)
 
 
-def execute(args, review: Review, goal: Goal, files: SuppliedFiles) -> list[dict]:
+def execute(args, review: Review, goal: Goal, files: SuppliedFiles, session=None) -> tuple[list[dict], dict | None]:
     if args.bundle:
         # Fail before compilation for a known bad destination. The exclusive
         # open after verification remains authoritative if the path changes.
@@ -68,10 +79,21 @@ def execute(args, review: Review, goal: Goal, files: SuppliedFiles) -> list[dict
     else:
         submissions = [Submission(goal, data.decode("ascii"), files.artifact, args.command == "check")
                        for data in files.sources]
-    prefix = installation(args.lean_prefix, review)
-    with tempfile.TemporaryDirectory(prefix="entalith-") as tmp:
-        ws = Workspace(review, Path(tmp), installed=prefix, approved_imports=args.imports)
-        reports = run(ws, submissions)
+    build = None
+    if session is None:
+        prefix = installation(args.lean_prefix, review)
+        with tempfile.TemporaryDirectory(prefix="entalith-") as tmp:
+            ws = Workspace(review, Path(tmp), installed=prefix, approved_imports=args.imports)
+            reports = run(ws, submissions)
+    else:
+        if packet is not None or len(submissions) != 1:
+            raise ValueError("a session takes one source at a time")
+        # Reject bad source encodings and image bindings before entering the
+        # build. Only failures inside the trusted operation retire the session.
+        submissions[0].request(review)
+        with session.request() as ws:
+            reports = run(ws, submissions)
+            build = asdict(ws.build)
     if packet is not None:
         reports = [packet.compare(reports[0])]
     if args.bundle and reports[0]["approved"]:
@@ -81,7 +103,7 @@ def execute(args, review: Review, goal: Goal, files: SuppliedFiles) -> list[dict
         reports[0]["bundle_sha256"] = digest(data)
     if packet is not None and packet.item.artifact is not None and args.artifact is None:
         reports[0]["artifact_origin"] = "embedded"
-    return reports
+    return reports, build
 
 
 def render(r: dict, explain: bool) -> str:
@@ -139,11 +161,79 @@ def render(r: dict, explain: bool) -> str:
     return "\n".join(lines)
 
 
+FAILURES = (ReviewError, OSError, ValueError, RuntimeError, KeyError, subprocess.TimeoutExpired)
+
+
+def refusal(exc, review, mode, goal, files):
+    code = 1 if isinstance(exc, ReviewError) else 3
+    if files is not None:
+        return files.refusal(review, goal, mode, code, str(exc))
+    report = dict(status=STATUSES[code], approved=False, code=code, mode=mode, reason=str(exc))
+    if goal is not None:
+        report.update(goal_sha256=goal.identity, target=goal.target)
+    return report
+
+
+def session_command(line):
+    obj = decode(line, encoding="utf-8")
+    if not {"source", "expect"} <= obj.keys() or obj.keys() - {"source", "expect", "mode", "artifact", "bundle"}:
+        raise ValueError("expected source, expect and optional mode, artifact, bundle")
+    if not all(isinstance(x, str) and x and "\x00" not in x and x.encode("utf-8") for x in obj.values()):
+        raise ValueError("session fields require nonempty UTF-8 strings without NUL")
+    mode = obj.get("mode", "verify")
+    if mode not in ("check", "verify") or ("bundle" in obj and mode != "verify"):
+        raise ValueError("session mode must be check or verify, bundle requires verify")
+    return SimpleNamespace(command=mode, inputs=[Path(obj["source"])], expect=obj["expect"],
+                           artifact=Path(obj["artifact"]) if "artifact" in obj else None,
+                           bundle=Path(obj["bundle"]) if "bundle" in obj else None)
+
+
+def serve(args, review):
+    session = ReviewSession(review, installation(args.lean_prefix, review), args.imports)
+    codes = set()
+    limit = 16_384
+    stream = sys.stdin.buffer
+    try:
+        for number, line in enumerate(iter(lambda: stream.readline(limit + 1), b""), 1):
+            command = goal = files = build = None
+            try:
+                if len(line) > limit:
+                    while line and not line.endswith(b"\n"):
+                        line = stream.readline(limit + 1)
+                    raise ValueError(f"session command exceeds {limit} bytes")
+                command = session_command(line)
+                goal = Goal.select(review, command.expect)
+                files = files_for(command)
+                (report,), build = execute(command, review, goal, files, session)
+            except FAILURES as exc:
+                report = refusal(exc, review, command.command if command else "session", goal, files)
+            codes.add(report["code"])
+            if args.json:
+                print(json.dumps(dict(sequence=number, build=build, closed=session.closed, report=report),
+                                 sort_keys=True), flush=True)
+            else:
+                print(f"Request {number}")
+                if build:
+                    print(f"modules  {len(build['compiled'])} compiled, {len(build['restored'])} restored")
+                    print(render(report, False), flush=True)
+                else:
+                    print(f"{report['status']}  {report['reason']}", flush=True)
+                if session.closed:
+                    print("Session stopped. Recheck in a clean invocation.", flush=True)
+            if session.closed:
+                break
+    finally:
+        session.close()
+    return next((code for code in (3, 1, 2) if code in codes), 0)
+
+
 def main():
     args = arguments()
-    goal = files = None
+    review = goal = files = None
     try:
         review = Review.load()
+        if args.command == "session":
+            return serve(args, review)
         if args.expect:
             goal = Goal.select(review, args.expect)
         if args.command == "analyze":
@@ -152,7 +242,7 @@ def main():
             reports = asyncio.run(analyze(args, review, goal))
         else:
             files = files_for(args)
-            reports = execute(args, review, goal, files)
+            reports, _ = execute(args, review, goal, files)
         if args.json:
             print(json.dumps(reports[0] if len(reports) == 1 else reports, sort_keys=True))
         else:
@@ -162,14 +252,9 @@ def main():
                 print(render(report, args.command == "explain"))
         codes = {report["code"] for report in reports}
         return next(code for code in (3, 1, 2, 0) if code in codes)
-    except (ReviewError, OSError, ValueError, RuntimeError, KeyError, subprocess.TimeoutExpired) as exc:
-        code = 1 if isinstance(exc, ReviewError) else 3
-        failure = {"status": STATUSES[code], "code": code, "approved": False,
-                   "mode": args.command, "reason": str(exc)}
-        if files is not None:
-            failure = files.refusal(review, goal, args.command, code, str(exc))
-        elif goal is not None:
-            failure.update(goal_sha256=goal.identity, target=goal.target)
+    except FAILURES as exc:
+        failure = refusal(exc, review, args.command, goal, files)
+        code = failure["code"]
         if args.json:
             print(json.dumps(failure))
         else:

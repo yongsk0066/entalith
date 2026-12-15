@@ -35,9 +35,9 @@ def _reject(token: str):
     raise ValueError(f"expected a JSON integer, received {token[:60]!r}")
 
 
-def decode(data: bytes) -> dict:
+def decode(data: bytes, *, encoding: str = "ascii") -> dict:
     try:
-        value = json.loads(data.decode("ascii"), object_pairs_hook=_object,
+        value = json.loads(data.decode(encoding), object_pairs_hook=_object,
                            parse_float=_reject, parse_constant=_reject)
     except RecursionError as exc:
         raise ValueError("JSON nesting limit exceeded") from exc

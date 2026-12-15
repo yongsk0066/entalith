@@ -5,6 +5,7 @@ import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from '
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reviewEdits } from './session.mjs';
 
 const input = name => new URL(name, import.meta.url);
 const cli = fileURLToPath(input('../../bin/entalith'));
@@ -68,9 +69,10 @@ try {
   compare(first, second);
 
   const original = ['verify', 'toggle.ent', '--expect', 'goal.json', '--artifact'];
-  run('ACCEPTED', ...original, first.path, '--bundle', 'first.vproof');
+  const initial = run('ACCEPTED', ...original, first.path, '--bundle', 'first.vproof');
   run('AUDITED', 'audit', 'first.vproof', '--source', 'toggle.ent', '--expect', 'goal.json');
-  assert.match(run('REJECTED', ...original, second.path).reason, /SHA-256/);
+  const mismatch = run('REJECTED', ...original, second.path);
+  assert.match(mismatch.reason, /SHA-256/);
 
   // Keep every event, but deliberately select the second file and label.
   const revised = {...structuredClone(goal), image_sha256: other, build: 'addFirst'};
@@ -79,6 +81,7 @@ try {
   writeFileSync(join(work, 'revised.json'), JSON.stringify(revised));
   const changed = ['verify', 'revised.ent', '--expect', 'revised.json', '--artifact', second.path];
   const wrong = run('REJECTED', ...changed);
+  const unchanged = structuredClone(revised);
   assert.equal(wrong.span.line, 13);
   assert.match(wrong.reason, /expected return 127, observed 129/);
 
@@ -92,9 +95,16 @@ try {
   }
   writeFileSync(join(work, 'revised.ent'), repaired);
   writeFileSync(join(work, 'revised.json'), JSON.stringify(revised));
-  run('ACCEPTED', ...changed, '--bundle', 'second.vproof');
+  const replacement = run('ACCEPTED', ...changed, '--bundle', 'second.vproof');
   run('AUDITED', 'audit', 'second.vproof', '--source', 'revised.ent',
       '--expect', 'revised.json', '--artifact', second.path);
+  const text = readFileSync(input('toggle.ent'));
+  await reviewEdits(cli, work, [
+    {source: text, expected: goal, program: first.path, report: initial, packet: 'first.vproof'},
+    {source: text, expected: goal, program: second.path, report: mismatch},
+    {source: stale, expected: unchanged, program: second.path, report: wrong},
+    {source: repaired, expected: revised, program: second.path, report: replacement, packet: 'second.vproof'}
+  ]);
 } finally {
   rmSync(work, {recursive: true, force: true});
 }

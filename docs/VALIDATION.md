@@ -1,12 +1,14 @@
-# Validation for 0.5.0
+# Validation for 0.6.0
 
 2026-12-15 · Source release · Apple Silicon · Lean 4.36.0
 
-**0.5 sampling.** [Decide a public byte](SAMPLING.md) under supplied alternatives and an independently selected executable. Check complete exploration, early stopping and direct exclusion at the same proposition. The [comparison](../experiments/sampling/README.md) measures how many confirmations are lost. See [migration from 0.4](#compare-with-04) for earlier evidence.
+**0.6 repeated review.** [Review a sequence](SESSION.md) and issue a packet. The [cost study](../experiments/session/README.md) distinguishes compiling imports, checking a continuation, verifying a proof and delivering an editor reply. [Compare with 0.5](#compare-with-05) before reissuing any evidence.
+
+**0.5 sampling.** [Decide a public byte](SAMPLING.md) under supplied alternatives and an independently selected executable. Check complete exploration, early stopping and direct exclusion at the same proposition. The [comparison](../experiments/sampling/README.md) measures how many confirmations are lost. See [migration from 0.4](VALIDATION-050.md#compare-with-04) for earlier evidence.
 
 **0.4 proof repair.** Compare a split with exclusion and correct certificate evidence under an independently selected goal. [The repair study](../experiments/repair/README.md) checks the actual edited files in fresh processes. The editor and generator confer no approval.
 
-**Continuity.** The [0.4 record](VALIDATION-040.md) covers the first proof repair study. The [0.3 record](VALIDATION-030.md) covers analysis, editing, delivery and one corrected test identifier. [Compare the reports](VALIDATION-040.md#compare-with-03) before migrating evidence. The [0.2 release](VALIDATION-020.md) introduced execution contracts. The [0.1 record](VALIDATION-010.md) covers authored contracts and the first authoring study.
+**Continuity.** The [0.5 record](VALIDATION-050.md) covers the original sampling study. The [0.4 record](VALIDATION-040.md) covers the first proof repair study. The [0.3 record](VALIDATION-030.md) covers analysis, editing, delivery and one corrected test identifier. [Compare the reports](VALIDATION-040.md#compare-with-03) before migrating evidence. The [0.2 release](VALIDATION-020.md) introduced execution contracts. The [0.1 record](VALIDATION-010.md) covers authored contracts and the first authoring study.
 
 **Proved.** The [observation library](../library/binary/Observation.lean) composes evidence across branches with distinct input widths and output maps. The [direct reference](../proofs/Observation.lean) proves equivalence to the fixed affine example, then combines it with a second branch. The existing plan suite remains a regression control. See the [0.0.5 record](VALIDATION-005.md) and [0.0.1 record](VALIDATION-001.md) for previous measurements.
 
@@ -20,7 +22,7 @@ sh tools/check.sh --individual --report "$work/local.json"
 sh tools/check.sh --qristal "$q" --individual --report "$work/full.json"
 ```
 
-The [review lock](../review/inputs.toml) has SHA-256 `7c0df97c0da79d23e18af6a1d26dc17fbba18a7b53e941c30b5081275e3f98fd`. It covers 104 local inputs, including 95 Lean modules. The [registry](../review/challenges.toml) contains 16 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
+The [review lock](../review/inputs.toml) has SHA-256 `b823dd9eeae84dffd0fd9ad5bbefa76b3cbb57b03a56ea99b55f2a42a07cb0a9`. It covers 105 local inputs, including 95 Lean modules. The [registry](../review/challenges.toml) contains 16 challenges. [The suite](../tests/test_replay.py) compares the locked module set with the tree, cross-checks imports with Lean's parser and enforces the [layer boundaries](ARCHITECTURE.md#repository-layout). The independently supplied lock and installed toolchain remain trusted.
 
 [The runner](../tools/check.sh) builds the library, checks [Core controls](../tests/Core.lean), replays Core with `leanchecker --fresh` and runs the plan suite, contract suite, [sampling suite](../tests/test_sampling.py), paired authoring experiments, [checksum study](../experiments/checksum/README.md) and [join and checkpoint controls](../experiments/execution/README.md). The two JSON reports for the full run are `full.json` and `full.json.contracts.json`. The launcher compiles the remaining reviewed modules on demand. The suite replays the relevant declarations in fresh kernels and checks the CLI in separate processes. The local plan suite checks 16 public plans and the full run checks 19. Both add five `--artifact` invocations using real files, including the text output for a match and a mismatch. We also extracted [Core alone](CORE.md#build-and-check) from the committed tree, built it and repeated its checks. The Core sources are identical to the 0.0.1 baseline. No adjacent application tree or extra Lake package is needed.
 
@@ -29,6 +31,8 @@ The full run used a fresh local clone and Git objects from the public upstream r
 The [sampling build and study](../experiments/sampling/README.md#repeat-the-checks) add the Rust rebuild, an engine comparison, a second export and the precision comparison. The local shell suite uses the literal example and skips the two engine-backed tests. The CI sampling job also supplies the rebuilt bytes. Sampling reports are separate from the two earlier JSON matrices.
 
 Run the [editor checks](../experiments/editor/README.md#repeat-the-checks) separately. They use a prepared installation for navigation and a fresh verifier for each explicit review. A release checkout and the CLI alone suffice to audit packets.
+
+Repeat the [session and history checks](../experiments/session/README.md#repeat-the-checks) and [caller checks](../experiments/callers/README.md#repeat-the-checks) separately. CI includes fresh differential verification, the strict prefix experiment, an independent goal decoder, the seven-bit example, the pinned caller tests and a short four-arm interactive run. The published latency samples come from longer local trials.
 
 ## Milestone evidence
 
@@ -50,11 +54,25 @@ Run the [editor checks](../experiments/editor/README.md#repeat-the-checks) separ
 | S17–S18 | [Fixed-point error bounds](SEMANTICS.md#a-bound-in-eighths-of-a-code), a sharp example and a two-way link from an actual return to feasibility | Two calibrated byte inputs. No physical completeness or floating-point claim |
 | S19 | [Simulation of the scheduling transition](SEMANTICS.md#the-reservation-invariant) and retirement after cancellation, with an independent finite comparison | One serialized history, one outstanding ticket and a fixed epoch |
 | S20 | [Coverage under interrupted search](SEMANTICS.md#coverage-at-a-pause) and [direct exclusion](SAMPLING.md#change-the-evidence-or-the-question) | A declared finite universe. No elapsed-time guarantee |
+| S21 · partial | [Rebuild and replay](#session-controls) after successive changes, compare a checked prefix and inspect the dependencies | Savings from compiling once. Evidence reuse across files remains open |
+| S22 · partial | [Two caller probes](../experiments/callers/README.md) and an exact threshold theorem for parallel rows | Synthetic chart geometry and a two-vertex comparison. No production application proof or independent external author |
 | S25 | [Bind every decoded request](AUDIT.md#identify-a-submission) and [reverse the two event cases](VALIDATION-030.md#compare-with-02) | The installed tools, lock and hash function remain trusted |
 | S26 | [Compare assembly to strict reports](#analysis-and-replay) and inspect four public examples | No proof approval by analysis |
 | S27 | [Two clients](#editor-controls) exercise syntax, recovery, diagnostics, navigation and review during edits | Full document updates on local desktop clients |
 | S28 | [Prove the delivery invariant](../experiments/editor/README.md#what-the-delivery-proof-establishes) and hold real approvals past four invalidations | Assumes observed changes. Host scheduling and arbitrary filesystem races remain open. S19 covers a separate controller |
 | S29 | [Select and audit a proof repair](#proof-repair) with both clients under one independent goal | Bounded search, explicit selection and saved local files |
+
+## Session controls
+
+The [source and session comparison](../tests/session_matrix.py) checks 87 ordinary plans, 15 plans under a distinct test review, 144 contracts and 90 sampling cases with the approved upstream modules. It compares the entire canonical report, including refusals and incomplete results, between source-built batches and one request per fresh session child. All 336 matched. For every eligible approval the packet bytes matched too, 28 contract and 18 sampling packets. The [fifteen-edit study](../experiments/session/README.md#successive-reviews) also compares actual CLI builds one at a time, in order and in reverse.
+
+- **Measured.** For 15 successive requests, 52 compilations and 688 restores cover 740 import uses. The [five paired runs](../experiments/session/README.md#successive-reviews) include preparation and ten packets per run. Total medians were 180.51 seconds for separate commands, 32.48 seconds in a session and 28.58 seconds for an experimental native driver. Session first replies were slower once. The native path was slower on the first reply in every round.
+- **Proved.** In the [cut study](../experiments/session/README.md#what-can-cross-a-pause), any strict run can be split at any event. A final interactive state cannot recognize strict success when a refused step can be inserted without changing it. Fresh kernel replay checked 11 roots over 3,096 declarations under the two permitted axioms. All nine mismatched prefix applications failed at the type check.
+- **Measured.** [Thirteen submissions](../experiments/session/changes.json) include twelve changes of input. The old packet failed on all twelve. A previously safe narrowing becomes invalid at a band that admits a rival. The separate conflict claim then succeeds. The [goal decoder pilot](../experiments/session/README.md#independent-goal-bytes) matched 110 canonical targets and 161 refusals.
+- **Measured.** The [five-layout example](../experiments/session/README.md#five-layouts-one-answer) proves a fixed seven-bit observation at the source limits. Independent enumeration covers 327,680 solutions. A one-bit projection edit admits two distinct answers. Only the original proof issued a packet, and it failed under the altered goal.
+- **Measured.** [Rebuild a standalone status-byte crate](../experiments/status/README.md#review-an-in-place-rebuild) at the same paths. Changing the executable alone fails the image binding. Selecting the new image while retaining the expected events fails at line 13. Revising the claim and then restoring the original selects two distinct approvals. All five reports and three packets match fresh runs.
+- **Transferred.** One session on macOS produced four packets for the covered reader, the early stop, the neighbor trace and the five-layout decoder. Separate recipients on macOS with Python 3.11 and on Ubuntu 24.04 arm64 with Python 3.12 audited all four and rejected the decoder packet under the changed goal. Each had only the lock, its 105 local inputs, the toolchain and the supplied data. Networking was off in the Linux container. The decoder packet issued there matched byte for byte and passed a new macOS audit. Both systems used the same physical host.
+- **Open.** No verifier consumes a stored checkpoint. A new process rebuilds imports. The independent recipient rechecks the proof. [Cross-file reuse and maintenance by another author](ROADMAP.md#10--demonstrate-reuse-and-maintenance) need further evidence.
 
 ## Sampling controls
 
@@ -86,7 +104,7 @@ The two scheduled proofs have the same dependencies despite different histories.
 
 ## Analysis and replay
 
-[Compare the two paths](../tests/analysis_cases.py) using the same independent goals and bytes in the 144 contract cases shared with 0.4. The [90 sampling cases](#sampling-controls) are counted separately. The three states in [the analysis view](ANALYSIS.md) describe the frontend. The columns describe the subsequent strict command including type-only controls.
+[Compare the two paths](../tests/analysis_cases.py) using the same independent goals and bytes in the 144 contract cases shared with 0.5. The [90 sampling cases](#sampling-controls) are counted separately. The three states in [the analysis view](ANALYSIS.md) describe the frontend. The columns describe the subsequent strict command including type-only controls.
 
 | Analysis | Accepted | Rejected | Open | Invalid | Typed | Total |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -99,9 +117,13 @@ The strict driver reaches the frontend in 140 of the 144 cases. For those cases 
 
 ## Editor controls
 
-[The protocol tests](../tests/test_lsp.py) use a disposable working directory and the installed server. The [Ubuntu job](../.github/workflows/verification.yml) builds a native analyzer and requires an executable. For each contract, including all 90 [sampling controls](#sampling-controls), we compared the full native and interpreted analysis responses both with and without the independent request. We also compared previews for all 19 plans. The two modes agreed on 485 requests locally and on 487 with the approved upstream modules installed. Both use the same Lean source and imports. This comparison checks the two execution paths and cannot detect a shared error in the language rules.
+[The protocol tests](../tests/test_lsp.py) use a disposable working directory and the installed server. The [Ubuntu job](../.github/workflows/verification.yml) builds a native analyzer and requires an executable. For each contract, including all 90 [sampling controls](#sampling-controls), we compared the full native and interpreted analysis responses both with and without the independent request. We also compared previews for all 19 plans. The full, compact and interpreted responses agreed on 485 requests locally and on 487 with the approved upstream modules installed. Both use the same Lean source and imports. This comparison checks the two execution paths and cannot detect a shared error in the language rules.
 
 The navigation adapter also visits 34,253 indexed tokens in 234 contract cases and 19 plans with upstream sources installed. Without those sources the controls visit 34,190 tokens in 233 contract cases and 19 plans. It exercises symbols, diagnostics, range bounds, hover, definitions and completions. Specific expectations check the two references to `call`, branches with different specializations and recovery across malformed lines. Visiting each token is a coverage count. It cannot establish that every offered completion is useful.
+
+[Four additional Lean roots](../experiments/session/README.md#how-long-can-a-pending-key-wait) bound the number of other jobs dispatched ahead of a continuously pending key by 160 under the queue model. The separate Python tests reach that count with a continuous supply of foreground requests. This assumes the worker makes progress.
+
+[Two additional runs](../experiments/session/README.md#two-open-buffers) confirmed that a repair preview could complete during verification of a different document. Cancelling a preview after the analyzer received the query left the other document's delivered approval available. A save disagreement blocked review until synchronization recovered. Both packets passed an audit after shutdown. [The 32-document test](../experiments/session/README.md#foreground-and-background) checks foreground latency and service of all other documents separately.
 
 VS Code and Neovim completed [five paired trials](../experiments/editor/README.md#client-measurements). The [two-client test](../experiments/editor/README.md#how-the-clients-are-tested) compares 16 reports per session with 15 distinct fresh CLI references. All 160 comparisons agreed, including 20 audits after shutdown. The clients discarded 40 delayed approvals. None produced an output packet. All ten fresh retries succeeded.
 
@@ -238,18 +260,18 @@ The policy also blocked a proof hole, classical choice, unapproved axioms throug
 
 The [original partial-definition regression](VALIDATION-001.md#a-policy-change-found-during-review) remains covered. In this Lean revision the auditor checks both the opaque logical name and its compiler companion. A permitted ordinary opaque proof still passes.
 
-## Compare with 0.4
+## Compare with 0.5
 
-The [previous release](VALIDATION-040.md) has the same 102 plan cases and 144 contract cases in the full comparison. The review identifier changes in all rows, and contract inputs have new digests. [A shared byte-mask lemma](../library/wasm/Mask.lean) adds one dependency to the three plan and eight contract reports that use `Product.mask`. The `no-import` and `solver-import` errors now list `sampling` among the supported imports. The statement dependencies, goals, checked prefixes, decisions and assumptions stay fixed. Compare the full fields below. The [0.2 correction](VALIDATION-030.md#compare-with-02) remains covered by the paired execution controls.
+The [previous release](VALIDATION-050.md) has the same 102 plan cases and 144 contract cases with pinned upstream inputs. Compare every report field. The plan test's review identifier and the contract review and input digests change. Decisions, checked prefixes, definitions, dependencies, assumptions, spans and reasons remain identical. The [0.2 correction](VALIDATION-030.md#compare-with-02) remains covered by the paired event lists.
 
-We also audited five 0.4 packets under their original review. The subjects were the covered reader, seven-bit checksum with the manual replacement, boundary trace, compiled product and stateful session. All five were refused under 0.5 for a different review. Reissuing from the same sources and goals, with the original program inputs where applicable, yielded five successful audits. The review, input and bundle digests changed in all five audit reports. The product also acquired the shared mask dependency. See [migration](AUDIT.md#upgrade-from-04).
+We audited nine 0.5.0 packets under their original review. Five covered the reader, a repaired seven-bit checksum, a boundary trace, a compiled product and a stateful session. Four came from sampling, including a second export. The current auditor refused all nine because the review changed. A new verification with the same inputs followed by a clean audit succeeded for every case. Only the review, input and packet digests changed in the successful audit reports. See [how to migrate](AUDIT.md#upgrade-from-05).
 
 Compare all fields with the previous release using a checkout containing its tag, the full reports above and an absolute path for `q`.
 
 ```sh
 q=$(cd "$q" && pwd -P)
 mkdir "$work/previous"
-git archive v0.4.0 | tar -xf - -C "$work/previous"
+git archive v0.5.0 | tar -xf - -C "$work/previous"
 (cd "$work/previous" && python3 tests/test_replay.py --qristal "$q" --report "$work/old.json")
 (cd "$work/previous" && python3 tests/test_language.py --qristal "$q" --report "$work/old.json.contracts.json")
 python3 - "$work" <<'PY'
@@ -267,28 +289,31 @@ for extra, count, changed in [
         b = new[case]
         diff = {k for k in a.keys() | b.keys() if k not in a or k not in b
                 or json.dumps(a[k], sort_keys=True) != json.dumps(b[k], sort_keys=True)}
-        expected = changed.copy()
-        if extra and case in {"no-import", "solver-import"}:
-            expected.add("reason")
-            assert a["reason"] == "expected import affine; import wasm; or import reviewed name;"
-            assert b["reason"] == "expected import affine, wasm, sampling or reviewed name"
-        if "Product.mask" in a.get("dependencies", []):
-            expected.add("dependencies")
-            assert set(b["dependencies"]) == set(a["dependencies"]) | {"Entalith.Wasm.maskByte"}
-        assert diff == expected, (case, diff)
+        assert diff == changed, (case, diff)
     print(count, "prior cases compared")
 PY
 ```
 
 ### Fresh verification cost for the same contract
 
-[The covered reader](../contracts/covered.ent) does not use sampling. In a fresh invocation the [launcher](../tools/replay.py) still loads the shared contract driver. Counting project modules reachable from `language.Main`, including the driver itself, gives 34 in 0.4.0 and 49 in 0.5.0. Include `proofs.Recovery` and the counts are 38 and 53. These are build inputs. The certified statement, applied rules and trusted assumptions of this proof did not change.
+[The covered reader](../contracts/covered.ent) imports the same proof in both releases. Counting project modules reachable from `language.Main` including the driver gives 49 in both. Adding `proofs.Recovery` brings the count to 53. The [session](SESSION.md) compiles 52 of them and runs the entry point from source. The proof still uses the same definitions and assumptions.
 
 **Measured.** We repeated the same `reader17` verification in eight pairs on an Apple M2 Max with macOS 27.3, Python 3.15.3 and Lean 4.36.0. Both versions wrote a new packet in a new directory in each trial. Timing covers process startup, compiling project modules, replay and packet creation. OS caches remained available and other checks ran on this machine. All 16 runs succeeded. Packets were repeatable within each version. Across versions only the review, input and bundle digests changed in the reports.
 
-The median elapsed times were **12.85 s** for 0.4.0 and **16.19 s** for 0.5.0. Fresh verification took longer in all eight pairs. The median of the eight ratios was 1.245. This small comparison cannot attribute the increase to a specific module or predict another machine's timings. It gives a [baseline for reuse](ROADMAP.md#06-to-09--test-changes-across-projects) on a contract that predates sampling.
+The median times were **11.82 s on 0.5.0** and **11.97 s on 0.6.0**. The median within-pair ratio was 1.006. The newer version took longer in five of eight pairs. The ratio medians were 1.010 when the old version went first and 0.999 when the new one went first. We see no consistent first-use speedup here. The [successive-edit savings](../experiments/session/README.md#successive-reviews) require retaining a session.
 
-Use `previous` from the comparison above. Each line gives the index of the version run first (0 for the previous release), elapsed seconds for 0.4.0 and 0.5.0, and their ratio (0.5.0 divided by 0.4.0).
+| First version | 0.5.0 s | 0.6.0 s | Ratio |
+| --- | ---: | ---: | ---: |
+| 0.5.0 | 11.7033 | 11.8987 | 1.017 |
+| 0.6.0 | 11.6606 | 11.6949 | 1.003 |
+| 0.6.0 | 11.8976 | 11.8444 | 0.996 |
+| 0.5.0 | 11.9416 | 12.0400 | 1.008 |
+| 0.5.0 | 11.9968 | 12.1408 | 1.012 |
+| 0.6.0 | 13.5130 | 12.6102 | 0.933 |
+| 0.6.0 | 11.6997 | 12.1144 | 1.035 |
+| 0.5.0 | 11.7397 | 11.1678 | 0.951 |
+
+Use `previous` from the comparison above. Each line gives the index of the version run first (0 for 0.5.0), elapsed seconds for 0.5.0 and 0.6.0, and their ratio (0.6.0 divided by 0.5.0).
 
 ```sh
 python3 -ISB - "$work/previous" <<'PY'

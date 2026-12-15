@@ -135,8 +135,19 @@ def installation(prefix: Path | None, review: Review) -> Path:
     return prefix
 
 
+def dependencies(data: bytes) -> list[str]:
+    return [name for name in imports(data) if name.split(".")[0] not in ("Init", "Std", "Lean")]
+
+
+def module_file(module: str) -> Path:
+    parts = module.split(".")
+    if not all(part.isascii() and part.isidentifier() for part in parts):
+        raise ReviewError(f"invalid module name {module}")
+    return Path(*parts).with_suffix(".lean")
+
+
 class Workspace:
-    """No reuse of local build products or search paths between reviews."""
+    """Resolve a closed set of reviewed sources and run one selected driver."""
 
     def __init__(self, review: Review, work: Path, checkout: Path | None = None, *,
                  installed: Path | None = None, approved_imports: Path | None = None):
@@ -152,6 +163,8 @@ class Workspace:
         else:
             # No elan, Git, Lake, inherited module paths or external solver.
             prefix = installed.resolve()
+            if os.pathsep in str(work) or os.pathsep in str(prefix):
+                raise ReviewError("expected single directories for Lean and its module path")
             self.env = {"PATH": str(prefix / "bin"), "HOME": str(work), "TMPDIR": str(work)}
         self.env.update(LEAN_PATH=str(work), LEAN_SYSROOT=str(prefix))
         self.lean = str(prefix / "bin" / "lean")
@@ -160,7 +173,7 @@ class Workspace:
             raise ReviewError(f"unexpected Lean revision {self.commit}")
 
     def _source(self, module: str) -> bytes:
-        path = module.replace(".", "/") + ".lean"
+        path = str(module_file(module))
         upstream = self.review.lock["qristal"]["modules"]
         if module in upstream:
             if not self.offline:
@@ -173,37 +186,44 @@ class Workspace:
             raise ReviewError(f"unreviewed module {module}")
         return self.review.sources[path]
 
-    def stage(self, module: str, *, main: bool = False, emit_c: bool = False) -> None:
-        if module in self.built:
-            return
-        graph = TopologicalSorter()
+    def sources_for(self, *roots: str) -> dict[str, bytes]:
+        """Resolve before building, including pinned imports requested by the reviewer."""
         sources: dict[str, bytes] = {}
 
         def visit(name):
-            if name in sources:
+            if name in sources or name in self.built:
                 return
             data = sources[name] = self._source(name)
-            needs = [dep for dep in imports(data) if dep not in self.built
-                     and dep.split(".")[0] not in ("Init", "Std", "Lean")]
-            graph.add(name, *needs)
-            for dep in needs:
+            for dep in dependencies(data):
                 visit(dep)
 
+        for root in roots:
+            visit(root)
+        return sources
+
+    def stage(self, module: str, *, main: bool = False, emit_c: bool = False) -> None:
+        self.compile(self.sources_for(module), main=module if main else None, emit_c=emit_c)
+
+    def compile(self, sources: dict[str, bytes], *, main: str | None, emit_c: bool = False) -> None:
+        graph = TopologicalSorter()
+        for name, data in sources.items():
+            if name not in self.built:
+                graph.add(name, *(dep for dep in dependencies(data) if dep not in self.built))
+
         def compile_module(name):
-            path = name.replace(".", "/") + ".lean"
+            path = module_file(name)
             dest = self.work / path
             dest.parent.mkdir(exist_ok=True, parents=True)
             dest.write_bytes(sources[name])
-            if not (main and name == module):
+            if name != main:
                 flags = [] if name in self.review.lock["qristal"]["modules"] else ["-DautoImplicit=false"]
                 if emit_c:
                     flags.extend(["-c", dest.with_suffix(".c")])
                 call([self.lean, "-DwarningAsError=true", *flags, "-o", dest.with_suffix(".olean"),
-                      path], self.work, self.env)
+                      str(path)], self.work, self.env)
 
         # Load and check every source before starting independent Lean
         # processes. Dependents see only completely built prerequisites.
-        visit(module)
         graph.prepare()
         with ThreadPoolExecutor(max_workers=3) as workers:
             while graph.is_active():
@@ -217,18 +237,26 @@ class Workspace:
         self.stage(driver, main=True)
         for item in requests:
             self.stage(item["review"]["moduleName"])
-        payload = self.work / "requests.json"
+        return self.invoke(driver, requests, self.work)
+
+    def invoke(self, driver: str, requests: list[dict], scratch: Path) -> list[dict]:
+        payload = scratch / "requests.json"
         payload.write_text(json.dumps(requests), encoding="ascii")
         raw = call([self.lean, "-DautoImplicit=false", "-DwarningAsError=true", "--run",
-                    driver.replace(".", "/") + ".lean", payload], self.work, self.env)
+                    module_file(driver), payload], self.work, self.env)
         reports = [json.loads(line) for line in raw.splitlines()]
         if len(reports) != len(requests):
             raise RuntimeError("unexpected number of replay reports")
         return reports
 
     def replay(self, requests: list[dict]) -> list[dict]:
-        reports = self.run_requests(requests, language=False)
-        for item, report in zip(requests, reports, strict=True):
+        replies = self.run_requests(requests, language=False)
+        reports = []
+        for item, reply in zip(requests, replies, strict=True):
+            if json.dumps(reply.get("input"), sort_keys=True) != json.dumps(item, sort_keys=True):
+                raise ReviewError("decoded plan request differs from the submission")
+            report = reply["report"]
+            reports.append(report)
             target = item["review"]["target"]
             report.update(target=target, goal=item["review"]["goal"],
                           scope=self.review.challenges[target]["scope"],

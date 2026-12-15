@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import sys
 import time
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT)]
@@ -14,6 +15,33 @@ from replay import Review, installation
 from server.protocol import send, stream
 from server.session import Session
 from server.submission import Runner, invoke
+
+
+class DelayedAnalyzer(Analyzer):
+    async def query(self, text, selected=None, *, compact=False):
+        gate = HOME / "hold-preview"
+        if selected is None or not gate.exists():
+            return await super().query(text, selected, compact=compact)
+        reader = self.worker.stdout
+        receive = reader.readline
+
+        async def delayed():
+            # The worker has the request. Hold the read, then drain exactly
+            # its actual reply, even after cancellation by the editor.
+            (HOME / "written").touch()
+            deadline = time.monotonic() + 18
+            while gate.exists():
+                # A separate client process removes this file. Fail before
+                # the analyzer's 20-second read timeout for a useful error.
+                if time.monotonic() > deadline:
+                    raise RuntimeError("unreleased preview control")
+                await asyncio.sleep(.01)
+            line = await receive()
+            (HOME / "drained").touch()
+            return line
+
+        with patch.object(reader, "readline", delayed):
+            return await super().query(text, selected, compact=compact)
 
 
 class Held(Runner):
@@ -49,6 +77,12 @@ class Held(Runner):
 class DelayedSession(Session):
     """Exercise the last client check even after the server has resolved a real choice."""
 
+    def notify(self, method, params):
+        if method == "textDocument/didSave" and (HOME / "change-save").exists():
+            (HOME / "change-save").unlink()
+            params = dict(params, text="mismatching save control")
+        return super().notify(method, params)
+
     async def execute(self, request, params):
         resolving = params.get("command") == "entalith.resolveRepair"
         stop = HOME / "lose-worker"
@@ -73,7 +107,7 @@ async def start():
     installation_copy = HOME / "review-copy"
     review = Review.load(installation_copy) if installation_copy.exists() else Review.load()
     prefix = installation(None, review)
-    analyzer = Analyzer(Prepared.load(review, Path((HOME / "prepared").read_text()), prefix))
+    analyzer = DelayedAnalyzer(Prepared.load(review, Path((HOME / "prepared").read_text()), prefix))
     runner = Held(review, prefix, None)
     runner.analyzer = analyzer
     await analyzer.start()

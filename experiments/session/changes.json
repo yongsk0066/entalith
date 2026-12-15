@@ -1,0 +1,126 @@
+{
+  "review": "b823dd9eeae84dffd0fd9ad5bbefa76b3cbb57b03a56ea99b55f2a42a07cb0a9",
+  "kernel": {
+    "axioms": [
+      "propext",
+      "Quot.sound"
+    ],
+    "dependencies": 3096,
+    "different": 9,
+    "service": {
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "dependencies": 1587,
+      "theorems": 4
+    },
+    "theorems": 11
+  },
+  "changes": {
+    "original": {
+      "status": "ACCEPTED",
+      "checked": 4,
+      "events": 10,
+      "inputs": "a96f7067f0c0a498dec219446cd317961d66c884124886dc92a2fa9c695b133d",
+      "charges": 4,
+      "report": "62a7f45b5eb6195d68f20cd2b0ac7a473119f7a6aea6bbcb20266ab54dac0d0d"
+    },
+    "epoch": {
+      "status": "REJECTED",
+      "checked": 1,
+      "events": 1,
+      "inputs": "c0b58613880866b19960585ceabc5bb41493387295d35e6796733484ec909cc6",
+      "charges": 0,
+      "report": "e360a6de494beeb1b2842b53d06ed9ccd482ecce715cdd1b405edadfd3554018"
+    },
+    "order": {
+      "status": "REJECTED",
+      "checked": 1,
+      "events": 1,
+      "inputs": "214e6eb932715a1120e7000ef187e791e2d5faa6bf42b240e6d5d2fd569fe018",
+      "charges": 0,
+      "report": "92ac41bd1bb6d137e88629f59a59123216c8c8c5c8dc4074b7fd4e3db2bfe198"
+    },
+    "low": {
+      "status": "REJECTED",
+      "checked": 1,
+      "events": 9,
+      "inputs": "28d2c84d780bb5eb08c49e2e2e7f7c711d6fa328612f6e6cd04238fd213bafb2",
+      "charges": 3,
+      "report": "79f3237c13580156525d80a0671c7d81081ba81b6a6a74f11a04d1295bd5e694"
+    },
+    "high": {
+      "status": "ACCEPTED",
+      "checked": 4,
+      "events": 10,
+      "inputs": "b42e8cfae22f73ab959d8327a3bfeb7d50bd4f99d6a91438f8efccd26530d798",
+      "charges": 4,
+      "report": "7a326812da174b4a6b9aa9ec0d5081abbe071ec47dd741d421d00dc837cf8dec"
+    },
+    "screen": {
+      "status": "ACCEPTED",
+      "checked": 4,
+      "events": 10,
+      "inputs": "0c4d3f1afa68a416a779fcb864bf596d43cdbac1667c6e7108b2760e6d7159fc",
+      "charges": 4,
+      "report": "7c95ff2de28c9ae17ac28faa15312dda007b7e3471c3330126822da11f02178f"
+    },
+    "band": {
+      "status": "ACCEPTED",
+      "checked": 4,
+      "events": 10,
+      "inputs": "852e68b934bea0d9b634941ca6a21e02f8b7fc14e5b1d98925b856fcc5420c58",
+      "charges": 4,
+      "report": "d12322b62f0feac0d313dff8d44b88843098045da7fb387b37d83e283557e302"
+    },
+    "unused": {
+      "status": "ACCEPTED",
+      "checked": 4,
+      "events": 10,
+      "inputs": "0b21ad28e9697bd5c314d667ccae8d1283724962e52549624d45d1ac49ba846f",
+      "charges": 4,
+      "report": "5b46a74b0407b1dcbde8e4b53e74fc92ce7ae89e1f793fe6dba4af2e37eeba6f"
+    },
+    "rival": {
+      "status": "REJECTED",
+      "checked": 1,
+      "events": 10,
+      "inputs": "fe07312f02138e1a284af737b1a85b6d1a733a920fca64a3e531ca1f71cda8f6",
+      "charges": 4,
+      "report": "98371157d10230f2f931c41cc34651207662e9ed3a3ed33c75c6a38f0e5b3d97"
+    },
+    "conflict": {
+      "status": "ACCEPTED",
+      "checked": 4,
+      "events": 14,
+      "inputs": "e8c873a731bfdc581d53366919819993490681080106c38bd20f49e2ba421f80",
+      "charges": 6,
+      "report": "228ac18dabe799fb10e6f8cdd9449f1d2b26806216f666de275377548eb275df"
+    },
+    "image": {
+      "status": "REJECTED",
+      "checked": 0,
+      "events": 0,
+      "inputs": "efc1dc2ceece9d6cc85fc8ae005090f16383d6185c0f00df7d04203fededc382",
+      "charges": null,
+      "report": "16a6c13e44df3ee8c504ee777edfed495a7981bcb8cb9e02a88d8bee241c8fc9"
+    },
+    "event": {
+      "status": "REJECTED",
+      "checked": 1,
+      "events": 7,
+      "inputs": "ff2639b2648161b3cff419439182dfb823cfa70e9ce0b66e2671acd45322e15f",
+      "charges": 3,
+      "report": "9bd8833fdd5cdc4242334e2a6d6286cee89848ddf3a964b3f3bab1092eaf820b"
+    },
+    "twice": {
+      "status": "REJECTED",
+      "checked": 1,
+      "events": 9,
+      "inputs": "bf2b52a14b185118cbfef72b795188c7c1c7f300b345561d98ca89e03c14d13c",
+      "charges": 3,
+      "report": "f1157b9c95d40fa5f0611d15e38a2084ff95140fc8c7490422c8ec817b2260e0"
+    }
+  }
+}

@@ -6,7 +6,7 @@ structure Request where
   review : Challenge
   plan : String
   artifact : Option (List Nat) := none
-  deriving FromJson
+  deriving FromJson, ToJson
 
 def checkRequest (env : Environment) (request : Request) : IO Json := do
   let review := request.review
@@ -27,4 +27,5 @@ def main (args : List String) : IO Unit := do
   let modules := (requests.map (·.review.moduleName.toName)).eraseDups
   let env ← importModules (modules.toArray.map (fun n => { module := n })) {}
   for request in requests do
-    IO.println (← checkRequest env request).compress
+    let report ← checkRequest env request
+    IO.println (Json.mkObj [("input", toJson request), ("report", report)]).compress

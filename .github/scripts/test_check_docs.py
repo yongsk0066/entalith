@@ -66,8 +66,14 @@ class DocumentationTests(unittest.TestCase):
             "experiments/editor/warm.json": sample,
             "experiments/repair/results.json": sample,
             "experiments/sampling/results.json": sample,
+            "experiments/session/changes.json": sample,
+            "experiments/session/flags.json": sample,
+            "experiments/session/review.jsonl": sample,
+            "experiments/session/cost.jsonl": sample,
+            "experiments/session/interactive.jsonl": sample,
         }
-        files = {name: json.dumps(data) for name, data in records.items()}
+        files = {name: json.dumps(data) + ("\n{}\n" if name.endswith(".jsonl") else "")
+                 for name, data in records.items()}
         files["review/inputs.toml"] = lock
         docs.check_measurements(files)
         for name in records:

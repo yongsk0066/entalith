@@ -9,6 +9,7 @@ abbrev Catalogue := List Challenge
 structure Query where
   text : String
   selected : Option Request := none
+  compact : Bool := false
   deriving FromJson
 
 private def lookup (catalogue : Catalogue) (key : String) : Option Challenge :=
@@ -47,14 +48,14 @@ private def templates (name : String) : Array Json :=
   | _ => #[]
 
 private def base (env : Environment) (catalogue : Catalogue) (h : Index.Header)
-    (s : Scan) (selected : Bool) : Json := Id.run do
+    (s : Scan) (selected compact : Bool) : Json := Id.run do
   let rules := ((lookup catalogue h.key).map (Obligations.registry env)).getD #[]
   let grammar := if h.plan then "plan" else "contract"
   let binding := if selected then "independent" else "preview"
   return Json.mkObj [("format", toJson "entalith.analysis/1"), ("approved", toJson false),
     ("grammar", toJson grammar), ("profile", toJson h.profile), ("challenge", toJson h.key),
     ("binding", toJson binding), ("available", toJson (catalogue.map (·.target))),
-    ("index", Index.build h s.rows), ("rules", Json.arr rules),
+    ("index", Index.build h s.rows compact), ("rules", Json.arr rules),
     ("templates", Json.arr (templates h.profile)), ("issues", Json.arr #[]),
     ("applications", Json.arr #[]), ("events", Json.arr #[]), ("state", toJson "incomplete")]
 
@@ -130,7 +131,7 @@ private def scanForIndex (text : String) : Scan := Id.run do
 def analyze (env : Environment) (catalogue : Catalogue) (q : Query) : Json := Id.run do
   let s := scanForIndex q.text
   let h := Index.identify s.rows
-  let data := base env catalogue h s q.selected.isSome
+  let data := base env catalogue h s q.selected.isSome q.compact
   if !s.issues.isEmpty then return problems data (s.issues.map (diagnostic ·))
   if h.plan then return plan env catalogue h data s.rows q
   match parseRows s.rows with

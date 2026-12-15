@@ -14,6 +14,12 @@ The experiment asks how often a sound bound leaves a valid decision open. We fix
 | Direct | 144 | 0 | 0 | 81 | 0 | 0 (0.0%) |
 | Symmetric | 102 | 0 | 123 | 0 | 0 | 42 (29.2%) |
 | Directed | 137 | 0 | 88 | 0 | 0 | 7 (4.9%) |
+| Route | Source bytes | Charges | Median packet bytes | Median batch seconds | Median fresh CLI seconds |
+| --- | --- | --- | --- | --- | --- |
+| Complete | 951–967 | 6 | 161,656.0 | 14.648 | 11.815 |
+| Direct | 375–377 | No schedule | 137,382.5 | 12.118 | 11.448 |
+| Symmetric | 808–812 | 4 | 158,715.5 | 14.652 | 11.734 |
+| Directed | 807–811 | 4 | 158,713 | 14.603 | 11.696 |
 
 Each row totals 225 before the final column. Correct and false count approvals of the requested proposition. Lost confirmations count true claims left unapproved. Complete exploration observes both bytes on the 81 negative cases. Direct exclusion finds a feasible rival. Both reject the requested unique answer. The two early routes can leave that answer open even on a false claim. A pending rival supplies no conflict witness.
 
@@ -58,7 +64,7 @@ The runner compiles [the same Lean driver](../../tests/Bands.lean) and the two r
 | Symmetric | 808–812 | 4 | 158,715.5 | 22.247 | 19.115 |
 | Directed | 807–811 | 4 | 158,713 | 24.087 | 19.307 |
 
-**Measurement method.** The [recording](results.json) uses Lean 4.36.0, Python 3.15.3 on Apple Silicon, macOS 27.3. Other builds and checks ran on this machine. One temporary workspace staged the reviewed driver in 19.4964 seconds. Each batch then checked 15 submissions of one route, sharing startup and compilation. The order rotated across 15 batches per route. Batch time includes request capture, process startup, kernel replay and reading the reports. It excludes generating test data and serializing completed packets. Source sizes are ranges across all submitted cases. Packet medians include only approved cases. Rejected and open cases have no packet.
+**Measurement method.** The [recording](results.json) uses Lean 4.36.0, Python 3.15.3 on Apple Silicon, macOS 27.3. Other builds and checks ran on this machine. One temporary workspace staged the reviewed driver in 14.6877 seconds. Each batch then checked 15 submissions of one route, sharing startup and compilation. The order rotated across 15 batches per route. Batch time includes request capture, process startup, kernel replay and reading the reports. It excludes generating test data and serializing completed packets. Source sizes are ranges across all submitted cases. Packet medians include only approved cases. Rejected and open cases have no packet.
 
 The last column measures a separate experiment on the original [reader goal](../../goals/sampling/reader.json). Four rotations place each route once at each position. Each measurement invokes `verify --json --bundle` for one proof in a fresh process and workspace. It includes module compilation, replay and packet creation. OS caches stay available. The [recording](results.json) also contains the sizes and digests of these four repeatable packets. The direct route uses the fewest source and packet bytes. A smaller reservation count cannot guarantee a faster kernel check or less author effort.
 

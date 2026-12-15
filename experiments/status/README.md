@@ -40,3 +40,17 @@ The third call starts after a host write of 129. The low bytes of the arguments 
 **Checked by the driver.** The revised image fails the old digest check. Giving it the correct digest and a new label, while keeping the old observations, reaches the semantic check. Line 13 fails with `expected return 127, observed 129`. Correct the two returns and the two byte observations in the source and goal. Verification and independent audit then succeed.
 
 **Measured on Node 26.15.0.** Reset the cell before each call. For all 16,777,216 triples of byte values, both modules returned and stored the predicted byte. The two versions disagreed on 14,537,728 triples. This enumeration covers one call per reset with byte arguments. The 12-event proofs cover the specified histories, including high bits and growth. They establish no general Rust refinement, concurrency guarantee, deployment identity or human authoring advantage.
+
+## Review an in-place rebuild
+
+The same command runs a [second comparison](session.mjs) using the public [review session](../../docs/SESSION.md). It keeps the same three filenames and resets each modification time to a fixed instant after each edit. Each write follows the preceding reply. The comparison checks the entire report against the corresponding source-only run.
+
+| Source and independent goal | Wasm bytes | Expected result |
+| --- | --- | --- |
+| Original | Mask first | Approve and issue a packet |
+| Original | Add first | Refuse the image digest before replay |
+| Add first, original observations | Add first | Refuse the third return at line 13 |
+| Add first, revised observations | Add first | Approve a different claim |
+| Original restored | Mask first | Reconstruct the original result |
+
+All five reports matched. Each of the three new packets matched the corresponding independent packet byte for byte. Neither refusal wrote a file. The last turn restored compiler products and verified the original program again. Timestamps and path names cannot stand in for the current program and goal. This control uses sequential updates. It cannot establish a coherent snapshot during concurrent writes.

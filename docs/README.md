@@ -13,6 +13,7 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 
 | Document | Purpose |
 | --- | --- |
+| [Review successive edits](SESSION.md) | Check two proof routes, inspect module reuse and independently audit a session packet |
 | [Stop a search early](SAMPLING.md) | Prove a byte from actual returns, resume a paused schedule and compare direct exclusion |
 | [Verify and audit](AUDIT.md) | Install the pinned toolchain, check a contract, inspect assumptions and replay a data-only bundle |
 | [Recover a flag](../experiments/checksum/README.md) | Verify a record with two possible originals and see what changes when one checksum bit is lost |
@@ -23,6 +24,7 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 | [Editor setup](EDITOR.md) | Use VS Code or Neovim to find a missing premise, verify a repair and hand it off |
 | [Analysis](ANALYSIS.md) | Inspect required types, argument positions, source locations and blocked roots |
 | [Current validation](VALIDATION.md) | Repeat the checks and compare statements and dependencies |
+| [Validation for 0.5.0](VALIDATION-050.md) | Sampled programs, interrupted controllers, precision and packet migration |
 | [Validation for 0.4.0](VALIDATION-040.md) | Matched proof repair, generation, stale controls and packet migration |
 | [Validation for 0.3.0](VALIDATION-030.md) | Shared analysis, editor clients and delivery checks |
 | [Validation for 0.2.0](VALIDATION-020.md) | Execution traces, repeated calls and checkpoint comparisons |
@@ -51,12 +53,14 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 | Document | Purpose |
 | --- | --- |
 | [Verification architecture](ARCHITECTURE.md) | Current checker boundary, repository layout, three identity connections, change matrix and obligations `M1`–`M9` |
-| [What survives a change?](REUSE.md) | Checked prefix and observation transport, proposed verifier session, cross-file evidence and host selection criteria |
+| [What survives a change?](REUSE.md) | Checked prefix and observation transport, verifier sessions, cross-file evidence and host selection criteria |
 | [Security and trust](../SECURITY.md) | Untrusted contracts, bundles and executable bytes, axiom allowlist, trusted computing base and vulnerability reporting |
 | [Design decisions](DECISIONS.md) | Stable decision IDs, alternatives considered and conditions for reopening each choice |
 | [Roadmap to 1.0](ROADMAP.md) | Evidence-ordered milestones from `0.0.1` through `1.0`, exit tests and scope limits |
 
 ## Empirical and comparative studies
+
+[Compare clean builds, sessions and batches](../experiments/session/README.md), [change a strict history](../experiments/session/README.md#what-can-cross-a-pause) and [follow two caller traces](../experiments/callers/README.md).
 
 | Document | Purpose |
 | --- | --- |

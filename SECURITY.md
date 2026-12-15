@@ -1,6 +1,6 @@
 # Security and trust
 
-Entalith is experimental. Version 0.5.0 carries no stability or operational guarantee. Treat a false acceptance, a mismatch between a statement and its target, or an omitted assumption as a correctness issue even if every tool exits successfully.
+Entalith is experimental. Version 0.6.0 carries no stability or operational guarantee. Treat a false acceptance, a mismatch between a statement and its target, or an omitted assumption as a correctness issue even if every tool exits successfully.
 
 Keep sensitive reports out of public issues. Use [Report a vulnerability](https://github.com/yongsk0066/entalith/security/advisories/new) to send a private report to the maintainers on GitHub. Share the smallest synthetic example, expected and observed decisions, target identity and tool versions. Omit credentials, original imagery and decoded messages.
 
@@ -28,6 +28,14 @@ The auditor rebuilds the reachable declarations in a fresh Lean kernel, then che
 
 This workflow trusts the host, Python and its import environment, the driver, the parser and goal decoder, the auditor, the approved sources and the installed Lean distribution, including its libraries, compiler and kernel. Trust Git when using it to obtain inputs. It will execute reviewed Lean code. A revision check alone cannot authenticate an installation. There is no sandbox for other people's repositories or hostile toolchains, no verified parser and no resource isolation. Plan size limits and subprocess timeouts limit some failure modes. They do not make the launcher a public service.
 
+## Review sessions
+
+[Session commands](docs/SESSION.md#send-a-request) are trusted local instructions. Paths allow the caller to read files and request a new output. Only the input data can come from an untrusted producer. Never pipe untrusted text into the command stream. Keep the checkout, installation, temporary space and operating system under the reviewer's control.
+
+The [session parent](tools/review_session.py) retains compiler products only in its own memory. It rechecks the lock, selected sources, compiler revision and installation metadata, then checks the exact inventory, contents, modes and file identities of a private tree around each invocation. No persisted manifest, document analysis, previous verdict or user-supplied object file is eligible. Product corruption, review changes or a failed trusted invocation retire the session. Diagnose the error before a clean restart.
+
+The installed compiler, its libraries and the loader must remain trusted throughout. The metadata checks do not authenticate the whole installation. Same-user writes, hostile filesystems, concurrent substitution between checks and privileged interference are outside the model. Use a trusted local filesystem and user account. A new recipient still runs [independent source replay](docs/AUDIT.md).
+
 ## Editor installations
 
 Use a trusted local checkout, Python search path, Lean installation, editor, clients and dependencies. Keep these and any [prepared analyzer](docs/EDITOR.md#prepare-the-analyzer) separate from untrusted workspaces. Preparation builds reviewed Lean modules and by default links a native executable. The manifest detects changed products relative to the saved manifest. It cannot authenticate itself or protect a directory writable by a different party. An analyzer can execute code with the privileges of your account. Use owner-controlled directories. Never load a cache received with a submission.
@@ -54,4 +62,4 @@ The reviewer provides `--expect`, a trusted installation and the approved checko
 
 Bundles include source, comments, assignment data, row combinations, candidate readings, job identities and optional executable bytes in clear text. They carry no signature, expiration service or authorship proof. Use `--source` and `--artifact` to bind separately obtained files when identity matters. A changed but valid proof of the same independent goal is still possible. Verify the actual approved review outside the bundle.
 
-The [change matrix](docs/ARCHITECTURE.md#what-can-change-independently) specifies when previous work is only a candidate. A clean replay disagreement disables incremental approval until resolved. The [checkpoint law](library/wasm/Resume.lean) concerns a reached state for the same bytes, export, build and event prefix within a fixed model. A prefix or an externally supplied snapshot cannot grant approval. The implementation rebuilds reviewed inputs for each CLI invocation. It supports offline bundles under a matching review. Incremental approval and qualification across arbitrary hosts remain open.
+The [change matrix](docs/ARCHITECTURE.md#what-can-change-independently) specifies when previous work is only a candidate. A clean replay disagreement disables incremental approval until resolved. The [checkpoint law](library/wasm/Resume.lean) concerns a reached state for the same bytes, export, build and event prefix within a fixed model. A prefix or an externally supplied snapshot cannot grant approval. Each clean invocation builds from source. Session invocations can reuse imports within a process and still replay proof dependencies. It supports offline bundles under a matching review. Incremental approval and qualification across arbitrary hosts remain open.

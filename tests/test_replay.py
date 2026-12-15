@@ -65,8 +65,9 @@ class ReviewTests(unittest.TestCase):
             "tools/replay.py": set(),
             "tools/goals.py": {"replay"},
             "tools/evidence.py": {"replay", "goals"},
-            "tools/frontend.py": {"replay", "goals", "evidence"},
-            "bin/entalith": {"replay", "goals", "evidence", "frontend"},
+            "tools/frontend.py": {"replay", "goals"},
+            "tools/review_session.py": {"replay"},
+            "bin/entalith": {"replay", "goals", "evidence", "frontend", "review_session"},
         }
         self.assertEqual(set(allowed), {p for p in review.sources
                                         if p.endswith(".py") or p.startswith("bin/")})
@@ -79,6 +80,8 @@ class ReviewTests(unittest.TestCase):
                     elif isinstance(node, ast.ImportFrom):
                         self.assertEqual(node.level, 0, "expected absolute driver imports")
                         modules.add(node.module)
+                self.assertEqual({m for m in modules if m.split(".")[0] not in sys.stdlib_module_names},
+                                 local, "update the reviewed driver dependency graph")
                 for module in modules - local:
                     name = module.split(".")[0]
                     self.assertIn(name, sys.stdlib_module_names, f"unexpected import {module}")
@@ -166,6 +169,8 @@ class ReviewTests(unittest.TestCase):
                 ("language/Affine.lean", "model.target == expected", "true"),
                 ("library/binary/Observation.lean", "x.branch ∈ branches", "True"),
                 ("bin/entalith", "packet.compare(reports[0])", "reports[0]"),
+                ("tools/review_session.py", "self._inventory != self._contents()", "False"),
+                ("audit/Main.lean", "toJson request", "Json.null"),
                 ("tools/goals.py", "text[::-1]", "text"),
                 ("tools/evidence.py", "pack(self.item, fresh) != self.data", "False"),
             ]:
@@ -378,8 +383,7 @@ class ReplayTests(unittest.TestCase):
         full = render(paused).replace(paused["review_sha256"], "<sha256>")
         self.assertIn(f"```text\n{full}\n```", (ROOT / "docs/REPLAY.md").read_text())
 
-    def test_registered_plans(self):
-        review = Review.load()
+    def registered_cases(self, review, upstream):
         # The test harness is a separate reviewer for the adversarial inputs.
         # Neither its new registrations nor their module are in the product lock.
         self.assertNotIn("tests/Adversarial.lean", review.sources)
@@ -487,7 +491,7 @@ class ReplayTests(unittest.TestCase):
         case("expansion-limit", "reader17", "\n".join(["target reader17;", *levels, "conclude x10;"]),
              3, "expanded proof exceeds", override=adversary)
 
-        if CHECKOUT is not None:
+        if upstream:
             case("graph", "graph", example("graph"))
             case("net", "net", example("net"))
             case("unchecked-balance", "net", "target net;\nderive circulation using certify;\n"
@@ -496,7 +500,11 @@ class ReplayTests(unittest.TestCase):
                  "expected Graph.ChangedMinimum, received Graph.Minimum",
                  override={"goal": "Graph.ChangedMinimum"})
             case("upstream", "qristal17", example("upstream"))
+        return cases
 
+    def test_registered_plans(self):
+        review = Review.load()
+        cases = self.registered_cases(review, CHECKOUT is not None)
         with tempfile.TemporaryDirectory(prefix="entalith test ") as tmp:
             fixtures = ["tests/Adversarial.lean", "tests/Product.lean", "tests/Invocation.lean",
                         "tests/Binary.lean", "tests/Protocol.lean"]
