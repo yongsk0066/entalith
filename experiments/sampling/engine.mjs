@@ -1,0 +1,73 @@
+// Build both programs and obtain an oracle from an independent Wasm engine.
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join, resolve} from 'node:path';
+
+if (process.argv.length !== 3) throw Error('supply a fresh output directory');
+const out = resolve(process.argv[2]);
+mkdirSync(out);
+const input = file => new URL(file, import.meta.url);
+const scratch = mkdtempSync(join(tmpdir(), 'mean-'));
+
+function build(label, source) {
+  writeFileSync(join(scratch, 'pair_mean.rs'), source);
+  const target = 'wasm32-unknown-unknown';
+  const env = {...process.env};
+  delete env.RUSTFLAGS;
+  delete env.CARGO_ENCODED_RUSTFLAGS;
+  execFileSync('cargo', ['+1.100.0', 'build', '--offline', '--locked', '--release',
+                         '--target', target, '--target-dir', label], {cwd: scratch, env});
+  const image = readFileSync(join(scratch, label, target, 'release/pair_mean.wasm'));
+  writeFileSync(join(out, label + '.wasm'), image);
+  const sha = createHash('sha256').update(image).digest('hex');
+  const module = new WebAssembly.Module(image);
+  assert.deepEqual(WebAssembly.Module.imports(module), []);
+  const {pair_mean, memory} = new WebAssembly.Instance(module).exports;
+  console.log(label, image.length, sha);
+  return {call: pair_mean, memory: new Uint8Array(memory.buffer), sha};
+}
+
+try {
+  for (const f of ['Cargo.lock', 'Cargo.toml']) copyFileSync(input(f), join(scratch, f));
+  const source = readFileSync(input('pair_mean.rs'), 'utf8');
+  const original = build('pair_mean', source);
+  const floor = build('floor', source.replace('.wrapping_add(1)', ''));
+  const goal = JSON.parse(readFileSync(input('../../goals/sampling/reader.json')));
+  assert.equal(original.sha, goal.image_sha256);
+  const values = [];
+  let differences = 0, calibrated = 0, sharp = 0;
+  original.memory.fill(0xa5);
+  for (let x = 0; x <= 255; x++) {
+    for (let y = 0; y <= 255; y++) {
+      const v = original.call(x, y);
+      const changed = floor.call(x, y);
+      assert.equal(v, 2 * Math.round((x + y) / 2));
+      assert.equal(changed, 2 * Math.floor((x + y) / 2));
+      values.push(v);
+      if (v !== changed) differences++;
+      for (let u = Math.max(0, 4*x-1); u <= Math.min(1020, 4*x+1); u++) {
+        for (let w = Math.max(0, 4*y-1); w <= Math.min(1020, 4*y+1); w++) {
+          const distance = Math.abs(u+w-4*v);
+          assert(distance <= 6);
+          if (distance === 6) sharp++;
+          calibrated++;
+        }
+      }
+    }
+  }
+  assert(original.memory.every(x => x === 0xa5));
+  assert.equal(differences, 32768);
+  assert.equal(calibrated, 766 ** 2);
+  assert(sharp > 0);
+  assert.equal(original.call(1, 2), 4);
+  // The two calls agree after masking. Only the second meets the input domain.
+  assert.equal(original.call(256, 256), original.call(0, 0));
+  const counts = {pairs: values.length, differences, calibrated, sharp};
+  console.log(counts);
+  writeFileSync(join(out, 'oracle.json'), JSON.stringify({counts, values}) + '\n');
+} finally {
+  rmSync(scratch, {recursive: true, force: true});
+}

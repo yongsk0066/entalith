@@ -1,0 +1,73 @@
+#!/usr/bin/env -S python3 -ISB
+"""Draft a sampling contract. No approval or proof packet is issued."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from goals import IMAGE_LIMIT, Goal, canonical, decode
+from replay import (PLAN_LIMIT, CommandLine, Review, ReviewError, Workspace, bounded_read,
+                    call, installation, read_plan)
+
+
+def draft(args, review: Review) -> dict:
+    if not 0 <= args.owner < 2**32 or not 0 <= args.limit <= 64:
+        raise ValueError("expected a u32 owner and 0..64 new reservations")
+    goal = Goal.select(review, args.expect)
+    if not goal.sampling:
+        raise ValueError("expected an entalith.sampling/1 goal")
+    image = bounded_read(args.artifact, "sampler", IMAGE_LIMIT)
+    request = goal.request(review, "", image, check=False)
+    payload = {"input": request["subject"]["sampling"]["input"],
+               "strategy": args.strategy, "owner": args.owner, "limit": args.limit,
+               "resume": read_plan(args.resume) if args.resume else None}
+    with tempfile.TemporaryDirectory(prefix="entalith-search-") as tmp:
+        folder = Path(tmp)
+        ws = Workspace(review, folder, installed=installation(args.lean_prefix, review))
+        ws.stage("language.Sampling")
+        # This optional planner is deliberately outside the proof input lock.
+        (folder / "Draft.lean").write_bytes((ROOT / "producer/Search.lean").read_bytes())
+        (folder / "input.json").write_bytes(canonical(payload))
+        result = decode(call([ws.lean, "-DautoImplicit=false", "-DwarningAsError=true",
+                              "--run", "Draft.lean", "input.json"], folder, ws.env))
+    if "error" in result:
+        raise ValueError(result["error"])
+    if len(result["source"].encode("ascii")) > PLAN_LIMIT:
+        raise ValueError("draft exceeds the source limit")
+    return dict(result, approved=False, goal_sha256=goal.identity)
+
+
+def main() -> int:
+    p = CommandLine(description=__doc__, allow_abbrev=False)
+    p.add_argument("--expect", required=True, help="independent sampling goal .json")
+    p.add_argument("--artifact", required=True, type=Path, help="exact sampler bytes")
+    p.add_argument("--strategy", choices=("early", "complete", "direct"), default="early")
+    p.add_argument("--owner", type=int, default=1, help="owner of newly reserved work")
+    p.add_argument("--limit", type=int, default=64, help="pause after this many new reservations")
+    p.add_argument("--resume", type=Path, help="replay the events in a paused .ent file")
+    p.add_argument("--output", type=Path, help="write the draft to a new file")
+    p.add_argument("--json", action="store_true", help="include actual calls in this drafting run")
+    p.add_argument("--lean-prefix", type=Path, help="installed Lean directory")
+    args = p.parse_args()
+    try:
+        result = draft(args, Review.load())
+        if args.output:
+            with args.output.open("xb") as f:
+                f.write(result["source"].encode("ascii"))
+        if args.json:
+            print(json.dumps(result, ensure_ascii=True))
+        elif not args.output:
+            sys.stdout.write(result["source"])
+        return 0
+    except (OSError, ValueError, RuntimeError, ReviewError, subprocess.TimeoutExpired) as exc:
+        print(f"Draft failed. {exc}", file=sys.stderr)
+        return 3
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
