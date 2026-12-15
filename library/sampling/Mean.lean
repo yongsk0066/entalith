@@ -23,32 +23,47 @@ def valid (p : Taps) : Bool :=
     p.u ≤ 4*p.x + 1 ∧ 4*p.x ≤ p.u + 1 ∧ p.v ≤ 4*p.y + 1 ∧ 4*p.y ≤ p.v + 1)
 
 theorem valid_iff (p : Taps) : valid p = true ↔ Calibrated p := by
-  simp [valid, Calibrated, inRange, close, Within, and_assoc]
+  simp [valid, Calibrated, inRange, close, Within, Between, and_assoc]
 
 /-- The exact mean of two quarter codes, expressed in eighths. -/
 def mean (p : Nat × Nat) := p.1 + p.2
 
 theorem stable : LipschitzOn inRange close mean 2 := by
   intro a b e _ _ h
-  unfold close Within at h
-  unfold Within mean
+  unfold close Within Between at h
+  unfold Within Between mean
   constructor <;> omega
 
 /-- Round half ties up to a whole code. The ABI reports half codes. -/
 def rounded (p : Taps) := 2 * ((p.x + p.y + 1) / 2)
 
-theorem rounding (p : Taps) : Within (mean (4*p.x, 4*p.y)) (4 * rounded p) 4 := by
-  simp only [Within, mean, rounded]
+theorem rounding (p : Taps) : Between (mean (4*p.x, 4*p.y)) (4 * rounded p) 0 4 := by
+  simp only [Between, mean, rounded]
   constructor <;> omega
 
 /-- One quarter per tap, followed by at most one half from rounding.
     Both intermediate pairs are inside the calibrated square. -/
-theorem error (p : Taps) (h : Calibrated p) : Within (p.u + p.v) (4 * rounded p) 6 := by
+theorem directed (p : Taps) (h : Calibrated p) : Between (p.u + p.v) (4 * rounded p) 2 6 := by
   have bounded : inRange (4*p.x, 4*p.y) := by
     obtain ⟨hx, hy, _⟩ := h
     simp only [inRange]
     constructor <;> omega
   exact compose stable h.2.2.1 bounded h.2.2.2 (rounding p)
+
+inductive Screen where
+  | symmetric
+  | directed
+  deriving BEq
+
+def Screen.down : Screen → Nat
+  | .symmetric => 6
+  | .directed => 2
+
+theorem bound (s : Screen) (p : Taps) (h : Calibrated p) :
+    Between (p.u + p.v) (4 * rounded p) s.down 6 := by
+  have actual := directed p h
+  have lower : 2 ≤ s.down := by cases s <;> decide
+  exact ⟨Nat.le_trans actual.1 (Nat.add_le_add_left lower _), actual.2⟩
 
 structure Band where
   lo : Nat
@@ -58,13 +73,13 @@ structure Band where
 def Band.contains (b : Band) (v : Nat) : Bool := decide (b.lo ≤ v ∧ v ≤ b.hi)
 
 /-- This cheap test never computes the rounded return. -/
-def possible (b : Band) (p : Taps) : Bool :=
-  decide (4*b.lo ≤ p.u + p.v + 6 ∧ p.u + p.v ≤ 4*b.hi + 6)
+def possible (s : Screen) (b : Band) (p : Taps) : Bool :=
+  decide (4*b.lo ≤ p.u + p.v + 6 ∧ p.u + p.v ≤ 4*b.hi + s.down)
 
-theorem covers (b : Band) (p : Taps) (h : Calibrated p)
-    (ok : b.contains (rounded p) = true) : possible b p = true := by
+theorem covers (s : Screen) (b : Band) (p : Taps) (h : Calibrated p)
+    (ok : b.contains (rounded p) = true) : possible s b p = true := by
   have inside := of_decide_eq_true ok
-  exact decide_eq_true (overlap (error p h) ⟨Nat.mul_le_mul_left 4 inside.1,
+  exact decide_eq_true (overlap (bound s p h) ⟨Nat.mul_le_mul_left 4 inside.1,
     Nat.mul_le_mul_left 4 inside.2⟩)
 
 end Entalith.Sampling

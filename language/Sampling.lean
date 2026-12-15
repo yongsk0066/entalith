@@ -26,7 +26,12 @@ structure Model where
   image : Nat
   population : Block
   schedule : Option Block
+  screen : Screen
   events : List Event
+
+def screenName : Screen → String
+  | .symmetric => "symmetric"
+  | .directed => "directed"
 
 def hex (b : Nat) : String :=
   (if b < 16 then "0" else "") ++ String.ofList (Nat.toDigits 16 b)
@@ -128,14 +133,18 @@ def read (doc : Document) (input : Option (ImageInput Target)) : Checked Model :
   let image := Octets.pack ((input.map (·.image)).getD [])
   let some block := doc.blocks[1]? | do
     steps doc name none
-    return ⟨target, image, pop, none, []⟩
-  let ["schedule", jobs, "for", group, "{"] := block.header.words |
-    invalid block.header.span "expected schedule name for candidates {"
+    return ⟨target, image, pop, none, .symmetric, []⟩
+  let ["schedule", jobs, "for", group, "using", mode, "{"] := block.header.words |
+    invalid block.header.span "expected schedule name for candidates using bound {"
+  let screen ← match mode with
+    | "symmetric" => pure Screen.symmetric
+    | "directed" => pure Screen.directed
+    | _ => invalid (block.header.pos 5) "expected symmetric or directed"
   if group != name then invalid (block.header.pos 3) s!"expected candidates {name}"
   if block.body.size > 64 then invalid block.header.span "more than 64 schedule events"
   let events ← block.body.toList.mapM event
   steps doc name (some jobs)
   unless doc.steps.any (·.rule == "dispatch") do invalid block.header.span "unused schedule"
-  return ⟨target, image, pop, some block, events⟩
+  return ⟨target, image, pop, some block, screen, events⟩
 
 end Entalith.Language.SamplingProfile

@@ -18,13 +18,16 @@ structure Scene where
   worlds : List World
   deriving BEq
 
-def Scene.space (q : Scene) : Space World where
+def Scene.exact (q : Scene) : Space World where
   worlds := q.worlds
   key := World.id
   result := fun w => rounded w.taps
   accepts := q.band.contains
-  screen := fun w => possible q.band w.taps
+  screen := fun _ => true
   output := World.byte
+
+def Scene.space (q : Scene) (s : Screen) : Space World :=
+  {q.exact with screen := fun w => possible s q.band w.taps}
 
 /-- A duplicate ID could otherwise identify two different jobs. Every row
     must be calibrated, including a candidate eliminated by a summary. -/
@@ -61,14 +64,14 @@ theorem calibrate (i : Image) (q : Scene) (ok : accepts i q = true) : Ready i q 
     obtain ⟨same,bounded⟩ := of_decide_eq_true row
     exact ⟨same,bounded,(valid_iff w.taps).mp validTaps⟩
 
-theorem screening {q : Scene} (ok : Admissible q) : q.space.Sound :=
-  fun w hw => covers q.band w.taps (ok.2.2.2.2 w hw.1).2.2 hw.2
+theorem screening {q : Scene} (s : Screen) (ok : Admissible q) : (q.space s).Sound :=
+  fun w hw => covers s q.band w.taps (ok.2.2.2.2 w hw.1).2.2 hw.2
 
 /-- This is the two-way link. Screening alone only gives an upper bound.
     The forward direction uses uniqueness of actual unbudgeted executions. -/
 theorem refinement {i : Image} {q : Scene} {mod : Module} {m : Memory}
     (ok : Admissible q) (binary : Linked i mod m) :
-    ∀ w, Feasible q mod.code m w ↔ q.space.Feasible w := by
+    ∀ w, Feasible q mod.code m w ↔ q.exact.Feasible w := by
   intro w
   constructor
   · rintro ⟨mem,_,obs⟩
@@ -78,62 +81,70 @@ theorem refinement {i : Image} {q : Scene} {mod : Module} {m : Memory}
     have row := ok.2.2.2.2 w mem
     exact ⟨mem,row.1,(observed_iff binary.2.2 m q.band w.taps row.2.2).mpr hit⟩
 
-def play (q : Scene) (budget : Nat) (es : List Event) : Except Failure (State World) :=
-  let l : Limit := ⟨q.epoch, budget⟩
-  run q.space l (start q.space l) es
+/-- The credit limit is fixed by the reviewer. The choice of a sound
+    bound and the ordered job submissions are evidence. -/
+structure Schedule where
+  budget : Nat
+  screen : Screen
+  events : List Event
 
-def Recorded (q : Scene) (budget : Nat) (es : List Event) : Prop :=
-  ∃ s, play q budget es = .ok s
+def play (q : Scene) (jobs : Schedule) : Except Failure (State World) :=
+  let l : Limit := ⟨q.epoch, jobs.budget⟩
+  let d := q.space jobs.screen
+  run d l (start d l) jobs.events
 
-def submitted (q : Scene) (budget : Nat) (es : List Event) : Bool :=
-  match play q budget es with
+def Recorded (q : Scene) (jobs : Schedule) : Prop :=
+  ∃ s, play q jobs = .ok s
+
+def submitted (q : Scene) (jobs : Schedule) : Bool :=
+  match play q jobs with
   | .ok _ => true
   | .error _ => false
 
-theorem dispatch (q : Scene) (budget : Nat) (es : List Event)
-    (ok : submitted q budget es = true) : Recorded q budget es := by
+theorem dispatch (q : Scene) (jobs : Schedule)
+    (ok : submitted q jobs = true) : Recorded q jobs := by
   unfold submitted at ok
   split at ok <;> try contradiction
   exact ⟨_,by assumption⟩
 
-def Evidence (i : Image) (q : Scene) (budget : Nat) (es : List Event) : Prop :=
-  Admissible q ∧ ∃ mod m s, Linked i mod m ∧ play q budget es = .ok s ∧
-    Invariant q.space ⟨q.epoch,budget⟩ s ∧
+def Evidence (i : Image) (q : Scene) (jobs : Schedule) : Prop :=
+  Admissible q ∧ ∃ mod m s, Linked i mod m ∧ play q jobs = .ok s ∧
+    Invariant (q.space jobs.screen) ⟨q.epoch,jobs.budget⟩ s ∧
     (∀ w, s.work.lower w → Feasible q mod.code m w) ∧
     ∀ w, Feasible q mod.code m w → s.work.outer w
 
-theorem cover (i : Image) (q : Scene) (budget : Nat) (es : List Event)
-    (ready : Ready i q) (jobs : Recorded q budget es) : Evidence i q budget es := by
+theorem cover (i : Image) (q : Scene) (jobs : Schedule)
+    (ready : Ready i q) (recorded : Recorded q jobs) : Evidence i q jobs := by
   obtain ⟨ok,mod,m,binary⟩ := ready
-  obtain ⟨s,path⟩ := jobs
+  obtain ⟨s,path⟩ := recorded
   have bridge := refinement ok binary
-  have inv := preserved (screening ok) (beginSearch q.space ⟨q.epoch,budget⟩) path
+  have inv := preserved (screening jobs.screen ok) (beginSearch (q.space jobs.screen) ⟨q.epoch,jobs.budget⟩) path
   exact ⟨ok,mod,m,s,binary,path,inv,fun w h => (bridge w).mpr (inv.covers.lower w h),
     fun w h => inv.covers.upper w ((bridge w).mp h)⟩
 
 /-- Publication waits for outstanding leases. Work can remain in the queue. -/
-def response (q : Scene) (budget : Nat) (es : List Event) : Option Answer :=
-  match play q budget es with
+def response (q : Scene) (jobs : Schedule) : Option Answer :=
+  match play q jobs with
   | .ok s => if s.control.lease.isSome then none else s.work.infer World.byte
   | .error _ => none
 
-def decisive (q : Scene) (budget : Nat) (es : List Event) : Bool :=
-  (response q budget es).isSome
+def decisive (q : Scene) (jobs : Schedule) : Bool :=
+  (response q jobs).isSome
 
-def matchesAnswer (q : Scene) (budget : Nat) (es : List Event) (a : Answer) : Bool :=
-  decide (response q budget es = some a)
+def matchesAnswer (q : Scene) (jobs : Schedule) (a : Answer) : Bool :=
+  decide (response q jobs = some a)
 
-theorem resolve (i : Image) (q : Scene) (budget : Nat) (es : List Event) (a : Answer)
-    (evidence : Evidence i q budget es) (ok : matchesAnswer q budget es a = true) :
+theorem resolve (i : Image) (q : Scene) (jobs : Schedule) (a : Answer)
+    (evidence : Evidence i q jobs) (ok : matchesAnswer q jobs a = true) :
     Contract i q a := by
   obtain ⟨validScene,mod,m,s,binary,path,_,lower,upper⟩ := evidence
   refine ⟨validScene,mod,m,binary,?_⟩
-  have eq : response q budget es = some a := of_decide_eq_true ok
+  have eq : response q jobs = some a := of_decide_eq_true ok
   simp only [response, path] at eq
   split at eq <;> try contradiction
   exact Frontier.sound eq _ lower upper
 
-def excludes (q : Scene) (a : Answer) : Bool := q.space.direct a
+def excludes (q : Scene) (a : Answer) : Bool := q.exact.direct a
 
 theorem exclude (i : Image) (q : Scene) (a : Answer)
     (ready : Ready i q) (ok : excludes q a = true) : Contract i q a := by

@@ -15,11 +15,21 @@ theorem sharp :
     Calibrated ⟨1,2,3,7⟩ ∧ rounded ⟨1,2,3,7⟩ = 4 ∧
     ¬ Within (3+7) (4 * rounded ⟨1,2,3,7⟩) 5 := by
   rw [← valid_iff]
-  unfold Within
+  unfold Within Between
   decide
 
-example : possible ⟨4,4⟩ ⟨1,2,3,7⟩ = true := by decide
-example : possible ⟨20,20⟩ ⟨11,10,44,40⟩ = true ∧
+example : possible .directed ⟨4,4⟩ ⟨1,2,3,7⟩ = true := by decide
+example : possible .symmetric ⟨20,20⟩ ⟨11,10,44,40⟩ = true ∧
     (Band.contains ⟨20,20⟩ (rounded ⟨11,10,44,40⟩)) = false := by decide
+
+example : possible .directed ⟨20,20⟩ ⟨11,10,44,40⟩ = false := by decide
+example : possible .directed ⟨20,20⟩ ⟨11,10,43,39⟩ = true ∧
+    Band.contains ⟨20,20⟩ (rounded ⟨11,10,43,39⟩) = false := by decide
+
+-- Both endpoints are necessary. A return two eighths below the ideal
+-- remains possible, as does a return six eighths above.
+example : valid ⟨1,1,5,5⟩ = true ∧ ¬ Between 10 (4 * rounded ⟨1,1,5,5⟩) 1 6 := by
+  unfold Between
+  decide
 
 end SampleTests

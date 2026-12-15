@@ -29,20 +29,20 @@ set_option maxRecDepth 8192
 
 theorem ready : Ready image scene := calibrate image scene rfl
 
-theorem partialCover : Evidence image scene 6 paused :=
-  cover image scene 6 paused ready (dispatch scene 6 paused rfl)
+theorem partialCover : Evidence image scene ⟨6,.symmetric,paused⟩ :=
+  cover image scene ⟨6,.symmetric,paused⟩ ready (dispatch scene ⟨6,.symmetric,paused⟩ rfl)
 
-theorem inconclusive : response scene 6 paused = none := rfl
+theorem inconclusive : response scene ⟨6,.symmetric,paused⟩ = none := rfl
 
-theorem pending : (play scene 6 early).toOption.map (fun s =>
+theorem pending : (play scene ⟨6,.symmetric,early⟩).toOption.map (fun s =>
     (s.work.queue, s.work.seen, s.control.credit, s.control.cancelled)) =
     some ([[twin]], [a], 2, 1) := rfl
 
 theorem summarized : Contract image scene (.unique 0) :=
-  resolve image scene 6 early _ (cover image scene 6 early ready (dispatch scene 6 early rfl)) rfl
+  resolve image scene ⟨6,.symmetric,early⟩ _ (cover image scene ⟨6,.symmetric,early⟩ ready (dispatch scene ⟨6,.symmetric,early⟩ rfl)) rfl
 
 theorem exhaustive : Contract image scene (.unique 0) :=
-  resolve image scene 6 full _ (cover image scene 6 full ready (dispatch scene 6 full rfl)) rfl
+  resolve image scene ⟨6,.symmetric,full⟩ _ (cover image scene ⟨6,.symmetric,full⟩ ready (dispatch scene ⟨6,.symmetric,full⟩ rfl)) rfl
 
 /-- A direct pointwise argument with no assumption about the answer, queue
     or screening rule. Check the independent type against the .ent root. -/

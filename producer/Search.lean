@@ -6,12 +6,15 @@ open Lean Entalith Entalith.Language SamplingProfile Search Sampling
 
 namespace Producer
 
+deriving instance FromJson for Screen
+
 structure Request where
   input : ImageInput Target
   resume : Option String
   owner : Nat
   limit : Nat
   strategy : String
+  screen : Option Screen
   deriving FromJson
 
 private def ticket (t : Ticket) :=
@@ -28,7 +31,7 @@ private def command : Event → String
   | .submit t (.narrow ids) =>
     s!"narrow {ticket t} keep" ++ String.join (ids.map fun i => s!" {i}")
 
-private def source (g : Target) (es : Option (Array Event)) : String :=
+private def source (g : Target) (screen : Screen) (es : Option (Array Event)) : String :=
   let q := g.scene
   let data := q.worlds.map fun w =>
     s!"  world {w.id} at {w.epoch} taps {w.taps.x} {w.taps.y} " ++
@@ -37,7 +40,7 @@ private def source (g : Target) (es : Option (Array Event)) : String :=
     s!"band {q.band.lo} {q.band.hi} credits {g.budget};"
   let jobs := match es with
     | none => []
-    | some rows => ["", "schedule jobs for frame {"] ++
+    | some rows => ["", "schedule jobs for frame using " ++ screenName screen ++ " {"] ++
       (rows.toList.map fun e => "  " ++ command e ++ ";") ++ ["}"]
   let route := if es.isSome then
       ["claim path using dispatch(jobs);", "compose bounds using cover(measured, path);",
@@ -49,17 +52,21 @@ private def source (g : Target) (es : Option (Array Event)) : String :=
 
 /-- Re-read and replay the saved events. A saved state or approval from
     another process would not be a usable authority here. -/
-private def restart (r : Request) (d : Space World) (l : Limit) :
-    Except String (State World × Array Event) := do
-  let some text := r.resume | return (start d l, #[])
+private def restart (r : Request) (q : Scene) (l : Limit) :
+    Except String (Screen × State World × Array Event) := do
+  let some text := r.resume | do
+    let mode := r.screen.getD .directed
+    return (mode, start (q.space mode) l, #[])
   let doc ← (parseDocument text).mapError (·.detail)
   unless doc.profile == .sampling do throw "expected a sampling contract"
   let m ← (SamplingProfile.read doc (some r.input)).mapError (·.detail)
   discard ((proofPlan doc).mapError (·.detail))
+  if r.screen.any (· != m.screen) then throw "screening rule differs from the saved schedule"
+  let d := q.space m.screen
   let .ok s := run d l (start d l) m.events | throw "invalid saved schedule"
   unless s.control.paused do throw "the saved schedule is not paused"
   let .ok active := step d l s (.resume l.epoch) | throw "cannot resume"
-  return (active, m.events.toArray.push (.resume l.epoch))
+  return (m.screen, active, m.events.toArray.push (.resume l.epoch))
 
 /-- A singleton uses the decoded evaluator, independently of the arithmetic
     result used to check the returned ticket. Screening uses only the ideals. -/
@@ -81,14 +88,15 @@ def propose (r : Request) : Except String Json := do
   unless accepts i q do throw "check the image, candidate IDs, observation and calibration"
   if r.strategy == "direct" then
     if r.resume.isSome then throw "direct exclusion cannot resume a schedule"
-    return Json.mkObj [("source",toJson (source g none)), ("calls",Json.arr #[])]
+    if r.screen.isSome then throw "direct exclusion has no screening rule"
+    return Json.mkObj [("source",toJson (source g .symmetric none)), ("calls",Json.arr #[])]
   let some mod := Wasm.decodeModule i.name i.packed | throw "cannot decode sampler"
   let some mem := Wasm.instantiate mod | throw "cannot start sampler"
   let early := r.strategy == "early"
   unless early || r.strategy == "complete" do throw "unknown strategy"
-  let d := q.space
   let l : Limit := ⟨q.epoch,g.budget⟩
-  let (initialState, prior) ← restart r d l
+  let (screen, initialState, prior) ← restart r q l
+  let d := q.space screen
   let mut s := initialState
   let mut events := prior
   let mut calls := #[]
@@ -109,7 +117,7 @@ def propose (r : Request) : Except String Json := do
     events := events.push (.pause q.epoch)
     s := paused
   if events.size > 64 then throw "schedule exceeds 64 events, start a fresh derivation"
-  return Json.mkObj [("source",toJson (source g (some events))), ("calls",toJson calls),
+  return Json.mkObj [("source",toJson (source g screen (some events))), ("calls",toJson calls),
     ("remaining",toJson s.control.credit), ("paused",toJson s.control.paused)]
 
 end Producer

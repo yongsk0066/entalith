@@ -8,7 +8,7 @@ candidates frame {
   world 3 at 17 taps 11 10 ideal 44 40 byte 11;
 }
 
-schedule jobs for frame {
+schedule jobs for frame using symmetric {
   take 1 at 17 owner 7 head 1;
   split 1 at 17 owner 7 head 1 after 1;
   take 2 at 17 owner 7 head 1;

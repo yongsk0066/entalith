@@ -23,7 +23,7 @@ def Observed (c : Code) (m : Memory) (b : Band) (p : Taps) : Prop :=
 def Implements (c : Code) : Prop :=
   ∀ m p, Calibrated p → ∃ n v,
     Executes c m (input p.x) (input p.y) n (.returned v m) ∧
-    v.val = rounded p ∧ Within (p.u + p.v) (4 * v.val) 6
+    v.val = rounded p ∧ Between (p.u + p.v) (4 * v.val) 2 6
 
 theorem observed_iff {c : Code} (impl : Implements c)
     (m : Memory) (b : Band) (p : Taps) (h : Calibrated p) :
@@ -66,7 +66,7 @@ theorem implements : Implements program := by
   have run : invoke program m 7 (input p.x) (input p.y) = .returned (result p) m := rfl
   obtain ⟨n,actual,_⟩ := (evaluation_iff typing (by intro e; contradiction)).mp run
   have value := noWrap p h
-  exact ⟨n, result p, actual, value, by rw [value]; exact error p h⟩
+  exact ⟨n, result p, actual, value, by rw [value]; exact directed p h⟩
 
 def recognizes : Code → Bool
   | ⟨[], [], [.get .l0, .get .l1, .add, .const a, .add, .const b, .band]⟩ =>

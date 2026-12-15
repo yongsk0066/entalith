@@ -25,6 +25,7 @@ def draft(args, review: Review) -> dict:
     request = goal.request(review, "", image, check=False)
     payload = {"input": request["subject"]["sampling"]["input"],
                "strategy": args.strategy, "owner": args.owner, "limit": args.limit,
+               "screen": args.screen,
                "resume": read_plan(args.resume) if args.resume else None}
     with tempfile.TemporaryDirectory(prefix="entalith-search-") as tmp:
         folder = Path(tmp)
@@ -47,6 +48,8 @@ def main() -> int:
     p.add_argument("--expect", required=True, help="independent sampling goal .json")
     p.add_argument("--artifact", required=True, type=Path, help="exact sampler bytes")
     p.add_argument("--strategy", choices=("early", "complete", "direct"), default="early")
+    p.add_argument("--screen", choices=("directed", "symmetric"),
+                   help="default to directed or inherit the paused schedule")
     p.add_argument("--owner", type=int, default=1, help="owner of newly reserved work")
     p.add_argument("--limit", type=int, default=64, help="pause after this many new reservations")
     p.add_argument("--resume", type=Path, help="replay the events in a paused .ent file")

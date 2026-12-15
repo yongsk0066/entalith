@@ -52,10 +52,14 @@ def sampleRule (m : SamplingProfile.Model) (step : Step) : Result Application :=
   let a := answer g.answer
   let n := mkRawNatLit g.budget
   let es := list ``Event (m.events.map job)
+  let mode := mkConst (match m.screen with
+    | .symmetric => ``Screen.symmetric
+    | .directed => ``Screen.directed)
+  let jobs := mkApp3 (mkConst ``Schedule.mk) n mode es
   let ready : Judgment := ⟨s!"Calibrated {g.name} at {g.scene.epoch}", mkApp2 (mkConst ``Ready) i q⟩
-  let trace : Judgment := ⟨s!"Recorded {m.events.length} events within {g.budget} credits",
-    mkApp3 (mkConst ``Recorded) q n es⟩
-  let bounds : Judgment := ⟨s!"Feasible coverage at {g.scene.epoch}", mkApp4 (mkConst ``Sampling.Evidence) i q n es⟩
+  let trace : Judgment := ⟨s!"Recorded {m.events.length} events within {g.budget} credits using {screenName m.screen}",
+    mkApp2 (mkConst ``Recorded) q jobs⟩
+  let bounds : Judgment := ⟨s!"Feasible coverage at {g.scene.epoch}", mkApp3 (mkConst ``Sampling.Evidence) i q jobs⟩
   let goal := sampling g m.image
   let test := fun (why : String) (expr : Expr) => Condition.mk step.line why expr .denied
   match step.rule with
@@ -67,18 +71,18 @@ def sampleRule (m : SamplingProfile.Model) (step : Step) : Result Application :=
   | "dispatch" =>
     return { name := ``dispatch, premises := [], conclusion := trace
              cost := 5 + 6 * m.events.length
-             conditions := #[test "schedule refused" (mkApp3 (mkConst ``submitted) q n es)]
-             build := fun _ => mkApp4 (mkConst ``dispatch) q n es reflTrue }
+             conditions := #[test "schedule refused" (mkApp2 (mkConst ``submitted) q jobs)]
+             build := fun _ => mkApp3 (mkConst ``dispatch) q jobs reflTrue }
   | "cover" =>
     return { name := ``cover, premises := [("calibration",ready), ("schedule",trace)]
              conclusion := bounds, cost := 7
-             build := fun args => mkApp6 (mkConst ``cover) i q n es args[0]! args[1]! }
+             build := fun args => mkApp5 (mkConst ``cover) i q jobs args[0]! args[1]! }
   | "resolve" =>
-    let enough := mkApp3 (mkConst ``decisive) q n es
+    let enough := mkApp2 (mkConst ``decisive) q jobs
     return { name := ``Sampling.resolve, premises := [("coverage",bounds)], conclusion := goal, cost := 8
              conditions := #[⟨step.line, "decision is open", enough, .pending⟩,
-               test "requested decision differs" (mkApp4 (mkConst ``matchesAnswer) q n es a)]
-             build := fun args => mkAppN (mkConst ``Sampling.resolve) #[i,q,n,es,a,args[0]!,reflTrue] }
+               test "requested decision differs" (mkApp3 (mkConst ``matchesAnswer) q jobs a)]
+             build := fun args => mkAppN (mkConst ``Sampling.resolve) #[i,q,jobs,a,args[0]!,reflTrue] }
   | "exclude" =>
     return { name := ``exclude, premises := [("calibration",ready)], conclusion := goal, cost := 6
              conditions := #[test "direct exclusion failed" (mkApp2 (mkConst ``excludes) q a)]

@@ -1,7 +1,11 @@
 namespace Entalith.Quantitative
 
-/-- Closed absolute error in a common integral scale. No truncated subtraction. -/
-def Within (x y error : Nat) : Prop := x ≤ y + error ∧ y ≤ x + error
+/-- Directional absolute error in a common integral scale. The measured
+    value may fall below the ideal by down or exceed it by up. -/
+def Between (ideal measured down up : Nat) : Prop :=
+  ideal ≤ measured + down ∧ measured ≤ ideal + up
+
+def Within (ideal measured error : Nat) : Prop := Between ideal measured error error
 
 variable {X : Type}
 
@@ -12,20 +16,21 @@ def LipschitzOn (domain : X → Prop) (near : X → X → Nat → Prop)
   ∀ x y e, domain x → domain y → near x y e → Within (f x) (f y) (k * e)
 
 theorem compose {domain : X → Prop} {near : X → X → Nat → Prop}
-    {f : X → Nat} {k ε δ measured : Nat} {ideal approx : X}
+    {f : X → Nat} {k ε down up measured : Nat} {ideal approx : X}
     (stable : LipschitzOn domain near f k)
     (inside : domain ideal) (also : domain approx)
-    (first : near ideal approx ε) (second : Within (f approx) measured δ) :
-    Within (f ideal) measured (δ + k * ε) := by
+    (first : near ideal approx ε) (second : Between (f approx) measured down up) :
+    Between (f ideal) measured (down + k * ε) (up + k * ε) := by
   have propagated := stable ideal approx ε inside also first
-  unfold Within at propagated second ⊢
+  unfold Within at propagated
+  unfold Between at propagated second ⊢
   constructor <;> omega
 
 /-- Disjoint intervals justify an exclusion by contraposition. -/
-theorem overlap {ideal measured error lo hi : Nat}
-    (bound : Within ideal measured error) (observed : lo ≤ measured ∧ measured ≤ hi) :
-    lo ≤ ideal + error ∧ ideal ≤ hi + error := by
-  unfold Within at bound
+theorem overlap {ideal measured down up lo hi : Nat}
+    (bound : Between ideal measured down up) (observed : lo ≤ measured ∧ measured ≤ hi) :
+    lo ≤ ideal + up ∧ ideal ≤ hi + down := by
+  unfold Between at bound
   constructor <;> omega
 
 end Entalith.Quantitative

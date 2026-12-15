@@ -95,13 +95,13 @@ structure Inspection where
 
 private def direct (m : Model) : Inspection := Id.run do
   let q := m.target.scene
-  let feasible := q.worlds.filter q.space.hit
+  let feasible := q.worlds.filter q.exact.hit
   let f : Frontier World := ⟨[],feasible⟩
   let result := (f.infer World.byte).map label
   let text := s!"direct, feasible [{byteList feasible}], {result.getD "unresolved"}"
   if let .unique b := m.target.answer then
     for (w,r) in q.worlds.zip m.population.body.toList do
-      if w.byte != b && q.space.hit w then
+      if w.byte != b && q.exact.hit w then
         return {summary := text, issue := some (r.pos 11, s!"feasible rival {w.id} yields {hex w.byte}")}
   return {summary := text}
 
@@ -112,7 +112,7 @@ def inspect (doc : Document) (m : Model) : Inspection := Id.run do
     return {summary := issue.2, issue := some issue}
   let some b := m.schedule | return direct m
   let q := m.target.scene
-  let d := q.space
+  let d := q.space m.screen
   let l : Limit := ⟨q.epoch,m.target.budget⟩
   let mut s := start d l
   let mut rows := #[]
@@ -132,9 +132,12 @@ def inspect (doc : Document) (m : Model) : Inspection := Id.run do
 def inspectView (m : Model) (info : Inspection) : Json :=
   let q := m.target.scene
   let rows := (q.worlds.zip m.population.body.toList).map fun (w,r) =>
-    let test := if !valid w.taps then "invalid calibration" else if possible q.band w.taps then
-      "keep for exact inspection" else "excluded by the error bound"
-    let detail := s!"{w.id} gives {hex w.byte}, ideal {w.taps.u + w.taps.v} +/- 6 eighths, {test}"
+    let test := if !valid w.taps then "invalid calibration"
+      else if m.schedule.isNone then s!"direct check at {rounded w.taps} half codes"
+      else
+        let keep := if possible m.screen q.band w.taps then "retain" else "may exclude"
+        s!"ideal {w.taps.u + w.taps.v} eighths (-{m.screen.down}, +6), {keep}"
+    let detail := s!"{w.id} gives {hex w.byte}, {test}"
     Json.mkObj [("span",location r.span), ("detail",toJson detail)]
   Json.mkObj [("summary",toJson info.summary), ("candidates",toJson rows),
     ("records",Json.arr info.records), ("final",toJson (info.state.map snapshot))]
