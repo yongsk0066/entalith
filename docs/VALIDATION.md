@@ -1,6 +1,6 @@
 # Validation for 0.3.0
 
-2026-12-15 · Development checks · Apple Silicon · Lean 4.36.0
+2026-12-15 · Source release · Apple Silicon · Lean 4.36.0
 
 **0.3 analysis and review.** The [same Lean frontend](ANALYSIS.md) supports the CLI and two experimental clients. A [delivery invariant](../experiments/editor/README.md#what-the-delivery-proof-establishes) excludes revival of invalidated requests in a model. [The editor study](#editor-controls) tests real clients, delayed successful responses and independent audits.
 
@@ -64,7 +64,11 @@ The strict driver reaches the frontend in 140 of the 144 cases. For those cases 
 
 [The protocol tests](../tests/test_lsp.py) use a disposable working directory and the installed server. The navigation adapter also visits 15,456 indexed tokens in 144 contract cases and 19 plans with upstream sources installed. It exercises symbols, diagnostics, range bounds, hover, definitions and completions. Specific expectations check the two references to `call`, branches with different specializations and recovery across malformed lines. Visiting each token is a coverage count. It cannot establish that every offered completion is useful.
 
-The [two-client test](../experiments/editor/README.md#how-the-clients-are-tested) compares all 16 reports per session to 15 distinct fresh CLI references. [Client timings](../experiments/editor/README.md#client-measurements) include editor activity. A separate [warm stdio measurement](../experiments/editor/README.md#warm-server-timings) checks 500 replacements at each of four sizes. The [delivery proof](../experiments/editor/README.md#what-the-delivery-proof-establishes) is supplemented by 22,620 matched transitions across 20,736 histories of length four. Neither test establishes a productivity gain or a refinement theorem for an application scheduler.
+VS Code and Neovim completed [five paired trials](../experiments/editor/README.md#client-measurements). The [two-client test](../experiments/editor/README.md#how-the-clients-are-tested) compares 16 reports per session with 15 distinct fresh CLI references. All 160 comparisons agreed, including 20 audits after shutdown. The clients discarded 40 delayed approvals. None produced an output packet. All ten fresh retries succeeded.
+
+A separate [warm stdio measurement](../experiments/editor/README.md#warm-server-timings) checks 500 replacements at each of four sizes. The [delivery proof](../experiments/editor/README.md#what-the-delivery-proof-establishes) is supplemented by 22,620 matched transitions across 20,736 histories of length four. Neither test establishes a productivity gain or a refinement theorem for an application scheduler.
+
+We also used the command prompts to verify [the repaired reader](../contracts/covered.ent) with CRLF and no final newline. The VS Code and Neovim commands produced identical packets. With network access blocked, the CLI running under Python 3.11 audited the saved copy and refused the LF version as a different source. To repeat, use those line endings for [the repair](EDITOR.md#repair-and-hand-off), then try the same packet with the repository copy.
 
 A separate [ready flag](../experiments/editor/flag/README.md) uses two 73-byte programs assembled outside the checker. The production server withdraws approval after replacing the local image. Each of Node and Bun observes 256 inputs per implementation. With input 42 the marker-first version leaves 1 after the trap, contradicting line 9. A separate packet establishes this counterexample. The payload-first version satisfies the original observations. A fresh Python 3.11 process with network access denied audited both accepted packets against their respective sources, goals and image files. Each proof has one step, 2,269 statement declarations and 2,402 total declarations.
 

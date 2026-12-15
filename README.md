@@ -24,7 +24,7 @@ elan run --install "$(cat lean-toolchain)" lean --version
 bin/entalith explain contracts/parity.ent --expect goals/parity.json
 ```
 
-The commands use the default branch. For the previous release run `git switch --detach v0.2.0` after cloning and before installing Lean. An older bundle needs [its original reviewed checkout](docs/AUDIT.md#upgrade-from-02).
+The commands use the default branch. To reproduce [0.3.0](CHANGELOG.md#030), run `git switch --detach v0.3.0` after cloning and before installing Lean. An older bundle needs [its original reviewed checkout](docs/AUDIT.md#upgrade-from-02).
 
 Each proof review compiles the reviewed modules in a fresh directory. On our test machine this can take tens of seconds before the first result appears. See [audit timings](experiments/authoring/README.md#audit-cost-and-limits).
 

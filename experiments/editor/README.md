@@ -35,7 +35,11 @@ python3 experiments/editor/measure.py "$work/series" --pairs 5 \
   --prepared "$work/frontend" --reference "$work/cli.json"
 ```
 
-[The runner](measure.py) starts the two clients concurrently in each pair and waits for both before starting the next pair. It checks the fixed fields for agreement and writes `results.json` in the series directory. Keep raw logs, profiles, packets and reference files local. The [CI editor job](../../.github/workflows/verification.yml) runs the model, stdio and real Neovim checks on Ubuntu. It installs the VS Code dependencies and checks the JavaScript syntax. The VS Code host run is separate.
+[The runner](measure.py) starts the two clients concurrently in each pair and waits for both before starting the next pair. It checks the fixed fields for agreement and writes `results.json` in the series directory. Keep raw logs, profiles, packets and reference files local.
+
+[Recompute both published tables](report.py) with `python3 -ISB experiments/editor/report.py --check`. To print tables from your own recordings, also run [the stdio measurement](#warm-server-timings), then use `python3 -ISB experiments/editor/report.py --series "$work/series/results.json" --warm "$work/warm.json"`. Both samples must use the same review.
+
+The [CI editor job](../../.github/workflows/verification.yml) runs the model, stdio and real Neovim checks on Ubuntu. It installs the VS Code dependencies and checks the JavaScript syntax. The VS Code host run is separate.
 
 ## How the clients are tested
 
@@ -84,6 +88,24 @@ The model assumes faithful observations and invalidation events. It cannot estab
 Use [the paired procedure](#repeat-the-checks) with a prepared native analyzer. The timed interval for first feedback starts with the request to open the reader in an already running editor and ends with the first matching diagnostic. It includes service startup. The edit interval starts just before replacing the buffer and ends after observing both a fresh hover and cleared diagnostics. Navigation during verification measures a symbol query and a hover together while a verifier is running. Verification intervals include the command request, compilation, replay and delivery. Cancellation starts with the client action on a running process and ends when the client has an error response and the runner has finished cleanup.
 
 Each duration includes the controller polling interval. The times labeled `late_*` also include deliberate delays and are useful only for checking that the scenarios completed. The [audit baseline](../authoring/README.md#audit-cost-and-limits) covers a different workload. Keep the application windows, host scheduling, analysis process and command-line replay costs separate when comparing results.
+
+**Measured** on Apple M2 Max, macOS 27.3, Python 3.15.3 and Lean 4.36.0 under the [current review](../../docs/VALIDATION.md#repeat-the-checks). The [recording](results.json) covers five successive pairs, ten editor sessions in all. Each pair ran concurrently with other work on the machine. The table reports the median and observed range for five sessions of each client.
+
+| Interval | Neovim 0.13.0 (ms) | VS Code 1.150.0 (ms) |
+| --- | ---: | ---: |
+| First reader diagnostic | 2,072.3 (1,059.5–2,512.0) | 1,471.1 (1,177.2–1,718.8) |
+| Repair to clear diagnostics and fresh hover | 90.4 (71.9–151.3) | 83.8 (73.6–141.7) |
+| Symbols and hover during verification | 89.6 (73.1–186.1) | 60.7 (46.2–68.5) |
+| Image change to fresh hover | 25.6 (22.8–29.5) | 27.6 (23.7–31.8) |
+| Verify repaired reader | 19,288.3 (17,114.7–21,926.9) | 19,391.9 (17,016.8–21,545.0) |
+| Verify repaired checksum witness | 18,642.4 (14,141.9–22,960.7) | 18,311.9 (14,278.2–22,855.1) |
+| Reject changed return | 17,629.8 (16,955.0–26,648.4) | 17,422.8 (16,156.2–26,571.2) |
+| Audit trace against a local image | 16,073.6 (14,154.9–19,437.4) | 15,875.6 (14,167.0–19,645.1) |
+| Cancel and finish worker cleanup | 49.5 (47.5–76.4) | 49.1 (44.8–51.2) |
+
+All 160 reports matched their CLI references, including 20 audits after server shutdown. All ten fresh verifications after the delayed responses succeeded. None of the 40 delayed approvals produced a current result or an output packet.
+
+Both clients returned symbols and a hover before the ongoing verification finished in every trial. The image change interval ends when a new hover request rechecks the file and returns. Background polling can take longer. The observations come from one machine under variable load. They cannot establish relative editor speed, user effort or a latency guarantee.
 
 ## Warm server timings
 

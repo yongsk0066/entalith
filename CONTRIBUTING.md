@@ -51,6 +51,8 @@ Keep Core independent of the plan grammar, audit implementation and examples. Pu
 
 Keep [current validation](docs/VALIDATION.md) at the stable path. When replacing a milestone record, preserve the preceding results in a versioned sibling with its source revision. Link both from the [documentation guide](docs/README.md). Report batch decisions separately from public example counts, per-process comparisons and direct kernel controls. State the tested revision or lock digest, host, exclusions and whether any public distribution took place. The replay suite prints and checks the decision and kernel counts for the active suite and each measured public plan row against the current validation page. The [contract suite](tests/test_language.py) checks the three relevant contract rows, the tutorial files and the opening diagnostic. Run [the authoring study](experiments/authoring/README.md) and inspect any change to published figures separately. Investigate a change in dependencies or status before updating a row.
 
+Keep the [paired client and stdio recordings](experiments/editor/README.md#repeat-the-checks) under the same review when publishing new measurements. Recompute both tables with `python3 -ISB experiments/editor/report.py --check`.
+
 For a frontend change, compare analysis with strict elaboration on the [same inputs](docs/VALIDATION.md#analysis-and-replay). For a server or client change, repeat the [delivery model and editor checks](experiments/editor/README.md). Keep both syntax definitions usable offline. Recheck any timing or comparison that changed its inputs. Use disposable directories for transcripts and never commit editor profiles, caches or dependency directories.
 
 ## Review the public tree

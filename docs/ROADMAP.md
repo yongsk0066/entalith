@@ -2,7 +2,7 @@
 
 The first five steps in [a reader proof](../contracts/paused.ent) pass, but `join` still needs evidence for branch B. Where should the author supply it? Now change a [Wasm program](LANGUAGE.md#write-an-execution-trace) without touching its contract. Which observation fails first?
 
-**Available in [0.3](#03--share-language-analysis).** The [shared analysis service](ANALYSIS.md) answers the first question before verification. The saved program and independent goal are needed to answer the second. Follow the [editor walkthrough](EDITOR.md), [current checks](VALIDATION.md) or [earlier milestones](#evidence-through-02).
+**Available in [0.3.0](../CHANGELOG.md#030).** The [shared analysis service](ANALYSIS.md) answers the first question before verification. The saved program and independent goal are needed to answer the second. Follow the [editor walkthrough](EDITOR.md), [current checks](VALIDATION.md) or [earlier milestones](#evidence-through-02).
 
 **Next in [0.4](#04--repair-a-proof-without-changing-the-claim).** Help an author compare repairs while keeping the independent goal fixed. All milestones from 0.4 onward are planned work.
 

@@ -29,6 +29,7 @@ jobs:
         if: matrix.suite == 'editor'
         run: |
           python3 -ISB experiments/editor/check.py
+          python3 -ISB experiments/editor/report.py --check
           bin/entalith-lsp prepare --prepared "$RUNNER_TEMP/frontend"
           python3 -ISB tests/test_lsp.py --prepared "$RUNNER_TEMP/frontend"
           python3 -ISB experiments/editor/latency.py "$RUNNER_TEMP/latency.json" \
