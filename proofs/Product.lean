@@ -1,3 +1,4 @@
+import library.wasm.Mask
 import review.Product
 import proofs.Field
 import proofs.Layout
@@ -38,20 +39,7 @@ theorem installed : Installed := by
     have h : 512 + i.val < 768 := Nat.add_lt_add_left i.isLt 512
     exact (congrArg fresh.data (Nat.add_assoc Layout.expBase 512 i.val)).trans (contents _ h)
 
--- The standard general mask theorem uses choice in this Lean revision.
--- Prove the eight-bit specialization by bit extensionality.
-theorem mask (x : Word) : band x 255 = widen (narrow x) := by
-  apply Fin.ext
-  change x.val &&& 255 = x.val % 2^8
-  apply Nat.eq_of_testBit_eq
-  intro i
-  rw [Nat.testBit_and, Nat.testBit_mod_two_pow]
-  by_cases h : i < 8
-  · have on := Finite.of_below (p := Nat.testBit 255) (n := 8) (by decide) i h
-    simp [h, on]
-  · have lt : 255 < 2^i := Nat.lt_of_lt_of_le (by decide : 255 < 2^8)
-      (Nat.pow_le_pow_right (by decide) (Nat.le_of_not_lt h))
-    simp [h, Nat.testBit_lt_two_pow lt]
+theorem mask (x : Word) : band x 255 = widen (narrow x) := Fin.ext (maskByte x.val)
 
 theorem sum (a b : Byte) : (add (widen a) (widen b)).val = a.val + b.val :=
   Nat.mod_eq_of_lt (Nat.lt_trans (Nat.add_lt_add a.isLt b.isLt) (by decide : 256+256 < 2^32))
