@@ -1,0 +1,16 @@
+{
+  "format": "entalith.sampling/1",
+  "export": "read_pair",
+  "abi": "i32_i32_to_i32",
+  "image_sha256": "f2e889019d9d094ba27cd895fb2eb16d6c7b874a1bfdd8fe46237506e10e2f82",
+  "epoch": 91,
+  "observed": [201, 202],
+  "credits": 7,
+  "decision": {"unique": "a5"},
+  "worlds": [
+    {"id": 43, "taps": [100, 101], "ideal": [400, 404], "byte": "a5"},
+    {"id": 8, "taps": [101, 101], "ideal": [405, 403], "byte": "a5"},
+    {"id": 62, "taps": [101, 102], "ideal": [404, 408], "byte": "7c"},
+    {"id": 5, "taps": [92, 94], "ideal": [369, 375], "byte": "00"}
+  ]
+}

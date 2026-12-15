@@ -12,13 +12,15 @@ from zlib import crc32
 from client import ROOT, neighbor
 
 
-def cli(command: str, source: Path, expect, *, artifact=None, bundle=None) -> dict:
+def cli(command: str, source: Path | None, expect, *, artifact=None, bundle=None) -> dict:
     with tempfile.TemporaryDirectory(prefix="outside-") as tmp:
         args = [sys.executable, "-ISB", ROOT / "bin/entalith", command, "--expect", expect, "--json"]
         if artifact:
             args += ["--artifact", artifact]
         if command == "audit":
-            args += [bundle, "--source", source]
+            args.append(bundle)
+            if source is not None:
+                args += ["--source", source]
         else:
             args.append(source)
             if bundle:

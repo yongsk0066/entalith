@@ -1,4 +1,4 @@
-// Build both programs and obtain an oracle from an independent Wasm engine.
+// Build the programs and obtain an oracle from an independent Wasm engine.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -12,7 +12,7 @@ mkdirSync(out);
 const input = file => new URL(file, import.meta.url);
 const scratch = mkdtempSync(join(tmpdir(), 'mean-'));
 
-function build(label, source) {
+function build(label, source, name = 'pair_mean') {
   writeFileSync(join(scratch, 'pair_mean.rs'), source);
   const target = 'wasm32-unknown-unknown';
   const env = {...process.env};
@@ -25,9 +25,9 @@ function build(label, source) {
   const sha = createHash('sha256').update(image).digest('hex');
   const module = new WebAssembly.Module(image);
   assert.deepEqual(WebAssembly.Module.imports(module), []);
-  const {pair_mean, memory} = new WebAssembly.Instance(module).exports;
+  const {[name]: call, memory} = new WebAssembly.Instance(module).exports;
   console.log(label, image.length, sha);
-  return {call: pair_mean, memory: new Uint8Array(memory.buffer), sha};
+  return {call, memory: new Uint8Array(memory.buffer), sha};
 }
 
 try {
@@ -37,6 +37,16 @@ try {
   const floor = build('floor', source.replace('.wrapping_add(1)', ''));
   const goal = JSON.parse(readFileSync(input('../../goals/sampling/reader.json')));
   assert.equal(original.sha, goal.image_sha256);
+  const sensor = build('sensor', source.replace('fn pair_mean(', 'fn read_pair('), 'read_pair');
+  const external = JSON.parse(readFileSync(input('sensor.json')));
+  assert.equal(sensor.sha, external.image_sha256);
+  const [lo, hi] = external.observed;
+  const feasible = external.worlds.filter(w => {
+    const v = sensor.call(...w.taps);
+    return lo <= v && v <= hi;
+  });
+  assert.deepEqual(feasible.map(w => w.id), [43, 8]);
+  assert(feasible.every(w => w.byte === external.decision.unique));
   const values = [];
   let differences = 0, calibrated = 0, sharp = 0;
   original.memory.fill(0xa5);
@@ -44,6 +54,7 @@ try {
     for (let y = 0; y <= 255; y++) {
       const v = original.call(x, y);
       const changed = floor.call(x, y);
+      assert.equal(v, sensor.call(x, y));
       assert.equal(v, 2 * Math.round((x + y) / 2));
       assert.equal(changed, 2 * Math.floor((x + y) / 2));
       values.push(v);
@@ -52,6 +63,7 @@ try {
         for (let w = Math.max(0, 4*y-1); w <= Math.min(1020, 4*y+1); w++) {
           const distance = Math.abs(u+w-4*v);
           assert(distance <= 6);
+          assert(4*v >= u+w-2 && 4*v <= u+w+6);
           if (distance === 6) sharp++;
           calibrated++;
         }
@@ -61,7 +73,7 @@ try {
   assert(original.memory.every(x => x === 0xa5));
   assert.equal(differences, 32768);
   assert.equal(calibrated, 766 ** 2);
-  assert(sharp > 0);
+  assert.equal(sharp, 32512);
   assert.equal(original.call(1, 2), 4);
   // The two calls agree after masking. Only the second meets the input domain.
   assert.equal(original.call(256, 256), original.call(0, 0));

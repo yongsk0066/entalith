@@ -1,0 +1,255 @@
+"""Replay the application boundary in a clean installation, without an editor."""
+from __future__ import annotations
+
+import argparse
+import asyncio
+from collections import Counter
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sampling_cases import CASES, ROOT, goal, image, source, suite
+import search_oracle
+from evidence import Packet, Snapshot, Submission, _finish, pack, run
+from frontend import Analyzer, Prepared
+from goals import Goal, canonical, decode
+from replay import Review, ReviewError, Workspace, call, digest, installation
+
+ENGINE = None
+
+
+def large_cases(ws):
+    cases = list(suite())
+    names = {c.name: c for c in cases}
+    if len(names) != len(cases):
+        raise ValueError("duplicate test name")
+    reports = []
+    for i in range(0, len(cases), 12):
+        reports.extend(run(ws, [c.item for c in cases[i:i+12]]))
+    print(f"{len(cases)} sampling replays", dict(Counter(r["status"] for r in reports)), flush=True)
+    return names, dict(zip(names, reports, strict=True))
+
+
+class Sampling(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        review = cls.review = Review.load()
+        tmp = tempfile.TemporaryDirectory(prefix="entalith-sampling-")
+        cls.addClassCleanup(tmp.cleanup)
+        cls.ws = Workspace(review, Path(tmp.name), installed=installation(None, review))
+        cls.cases, cls.reports = large_cases(cls.ws)
+
+    def test_results(self):
+        for name, c in self.cases.items():
+            with self.subTest(case=name):
+                r = self.reports[name]
+                self.assertEqual(r["status"], c.status, r.get("reason"))
+                self.assertEqual(len(r.get("typed" if c.item.check else "checked", [])), c.depth)
+                self.assertIs(r["approved"], c.status == "ACCEPTED")
+                self.assertIn(c.reason, r.get("reason", ""))
+                self.assertEqual(r["goal_sha256"], c.item.goal.identity)
+                self.assertEqual(r["artifact_sha256"], digest(c.item.artifact))
+                if not r["approved"]:
+                    with self.assertRaises(ValueError):
+                        pack(c.item, r)
+                    continue
+                self.assertEqual(r["matched_image"], "goal SHA-256")
+                self.assertEqual(set(r["axioms"]), {"propext", "Quot.sound"})
+                self.assertIn("Entalith.Sampling.Contract", r["statement"])
+                self.assertIn("Entalith.Sampling.link", r["dependencies"])
+                self.assertNotIn("Entalith.Search.simulation", r["statement"])
+                self.assertFalse(any(x.startswith(("PairReference.", "Producer.", "SampleTests."))
+                                     for x in r["dependencies"]))
+                self.assertEqual(r["model"]["target"], c.item.goal.expected)
+                self.assertIsNotNone(Packet.read(self.review, c.item.goal, pack(c.item, r)))
+
+    def test_exit(self):
+        reports = self.reports
+        for prop in ("goal_sha256", "statement", "goal", "artifact_sha256", "axioms"):
+            self.assertEqual(reports["early"][prop], reports["complete"][prop])
+            self.assertEqual(reports["early"][prop], reports["direct"][prop])
+            self.assertEqual(reports["loose"][prop], reports["directed"][prop])
+        for name in ("early", "complete"):
+            self.assertIn("Entalith.Search.simulation", reports[name]["dependencies"])
+            self.assertIn("Entalith.Sampling.cover", reports[name]["dependencies"])
+        direct = reports["direct"]
+        self.assertNotIn("Entalith.Search.simulation", direct["dependencies"])
+        self.assertIn("Entalith.Sampling.exclude", direct["dependencies"])
+        self.assertEqual(direct["sampling"]["records"], [])
+        self.assertIsNone(direct["sampling"]["final"])
+        for name, seen, todo, credits in [
+            ("paused", [1], [[2, 3]], 3), ("early", [1], [[2]], 2),
+            ("complete", [2, 1], [], 0), ("conflict", [3, 2, 1], [], 0),
+            ("empty", [], [], 5), ("loose", [1], [[2, 3]], 2), ("directed", [1], [[2]], 2)
+        ]:
+            view = reports[name]["sampling"]
+            end = view["final"]
+            self.assertEqual((end["seen"], end["pending"], end["credits"]), (seen, todo, credits))
+            self.assertEqual(end["upper"], seen + sum(todo, []))
+            self.assertEqual(end["paused"], name == "paused")
+            self.assertIsNone(end["lease"])
+            self.assertEqual(end["credits"] + end["completed"] + end["cancelled"], 6)
+            self.assertEqual(end["cancelled"], 0 if name == "empty" else 1)
+            self.assertEqual(view["records"][-1]["after"], end)
+        for name, line in [("paused", 18), ("loose", 21), ("stale", 25)]:
+            self.assertEqual(reports[name]["span"]["line"], line)
+            self.assertEqual(reports[name]["affected"], ["jobs", "path", "bounds", "decision", "answer"])
+        stale = reports["stale"]["sampling"]
+        self.assertEqual(stale["records"][-1]["before"], stale["final"])
+        self.assertNotIn("after", stale["records"][-1])
+        self.assertIn("expected 18, received 17", stale["records"][-1]["refusal"])
+        self.assertEqual(len(reports["limit"]["sampling"]["records"]), 64)
+
+    def test_wire(self):
+        for update in ({"epoch": True}, {"credits": -1}, {"epoch": 2**32}, {"unknown": []},
+                       {"decision": {"unique": "0A"}}, {"decision": "unknown"},
+                       {"abi": "wrong"}, {"image_sha256": "0"*65}, {"export": "memory"},
+                       {"observed": [1, 1, 1]}, {"worlds": []}, {"worlds": goal().description["worlds"]*6}):
+            with self.assertRaises(ValueError):
+                Goal(dict(goal().description, **update))
+        for key, value in [("id", "1"), ("byte", "000"), ("taps", [1]), ("ideal", [0, False]),
+                           ("epoch", 17)]:
+            obj = goal().description
+            obj["worlds"][0][key] = value
+            with self.assertRaises(ValueError):
+                Goal(obj)
+        for artifact, failure in [(None, ValueError), (b"x"*1025, ValueError), (b"!", ReviewError)]:
+            with self.assertRaises(failure):
+                Submission(goal(), source("early"), artifact).request(self.review)
+        early = self.cases["early"].item
+        snapshot = Snapshot.capture(self.review, early)
+        payload = decode(snapshot.payload)
+        report = self.reports["early"]
+        payload["subject"]["sampling"]["input"]["target"]["budget"] += 1
+        with self.assertRaisesRegex(ReviewError, "elaborated request"):
+            _finish(self.ws, snapshot, {"input": payload, "report": report})
+        for key, value in [("target", goal("wide").expected), ("packed_hex", "100")]:
+            wrong = dict(report, model=dict(report["model"], **{key: value}))
+            with self.assertRaises(ReviewError):
+                _finish(self.ws, snapshot, {"input": decode(snapshot.payload), "report": wrong})
+
+    def test_packet(self):
+        item = self.cases["early"].item
+        data = pack(item, self.reports["early"])
+        read = lambda raw: Packet.read(self.review, item.goal, raw)
+        packet = read(data)
+        fresh, = run(self.ws, [packet.item])
+        self.assertEqual(packet.compare(fresh)["status"], "AUDITED")
+        for key, value in [("source", source("complete")), ("artifact", image()[::-1])]:
+            with self.assertRaises(ReviewError):
+                Packet.read(self.review, item.goal, data, **{key: value})
+        for other in [goal("wide"), Goal(dict(goal().description, credits=7))]:
+            with self.assertRaises(ReviewError):
+                Packet.read(self.review, other, data)
+        for key, value in [("credits", 3), ("seen", []), ("cancelled", True)]:
+            obj = decode(data)
+            obj["report"]["sampling"]["final"][key] = value
+            with self.assertRaises(ReviewError):
+                read(canonical(obj) + b"\n").compare(fresh)
+        obj = decode(data)
+        obj["source"] = self.cases["aba"].item.source
+        tampered = read(canonical(obj) + b"\n")
+        bad, = run(self.ws, [tampered.item])
+        self.assertEqual(tampered.compare(bad)["status"], "REJECTED")
+
+    def test_analysis(self):
+        self.ws.stage("language.Service", main=True)
+
+        async def compare():
+            worker = Analyzer(Prepared(self.ws, []))
+            try:
+                for name, _, _, _ in CASES:
+                    item = self.cases[name].item
+                    result = await worker.query(item.source, item.request(self.review))
+                    self.assertEqual(result["state"], "assembled", name)
+                    self.assertFalse(result["approved"])
+                    self.assertFalse(result["issues"])
+                    r = self.reports[name]
+                    self.assertEqual(canonical(result["sampling"]), canonical(r["sampling"]))
+                    self.assertEqual([a["result"] for a in result["applications"]],
+                                     [a["result"] for a in r["derivation"]])
+                    events = result["events"]
+                    rows = r["sampling"]["records"]
+                    self.assertEqual(len(events), len(rows))
+                    for i, (event, row) in enumerate(zip(events, rows, strict=True)):
+                        self.assertEqual(event["index"], i)
+                        self.assertEqual(event["span"], row["span"])
+                        self.assertEqual(event["event"], row["event"])
+                        self.assertEqual(event["applications"], ["path"])
+                        self.assertIn("answer", event["affected"])
+            finally:
+                await worker.close()
+        asyncio.run(compare())
+
+    def lean(self, name, payload):
+        ws = self.ws
+        flags = [ws.lean, "-DautoImplicit=false", "-DwarningAsError=true"]
+        file = Path("tests", name + ".lean")
+        (ws.work / "tests").mkdir(exist_ok=True)
+        shutil.copyfile(ROOT / file, ws.work / file)
+        (ws.work / "test.json").write_bytes(canonical(payload))
+        return call([*flags, "--run", file, "test.json"], ws.work, ws.env)
+
+    def test_target(self):
+        ws = self.ws
+        for file in map(Path, ["experiments/sampling/Reference.lean", "tests/Sampling.lean"]):
+            (ws.work / file).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / file, ws.work / file)
+            call([ws.lean, "-DautoImplicit=false", "-DwarningAsError=true",
+                  "-o", file.with_suffix(".olean"), file], ws.work, ws.env)
+        targets = []
+
+        def compare(obj, same=False, program=image()):
+            request = Goal(obj).request(self.review, "", program, check=False)
+            targets.append([request, same])
+
+        q = goal().description
+        compare(q, True)
+        # The credit limit identifies a review policy. The statement about
+        # the selected program and world table is independent of the proof route.
+        compare(dict(q, credits=7), True)
+        for update in ({"epoch": 18}, {"export": "other"}, {"observed": [19,20]}, {"observed": [20,21]},
+                       {"decision": {"unique": "01"}}, {"decision": "conflict"}, {"decision": "inconsistent"},
+                       {"worlds": q["worlds"][:2]}, {"worlds": q["worlds"][::-1]}):
+            compare(dict(q, **update))
+        for key, value in [("id", 4), ("byte", "11"), ("taps", [10, 10]), ("ideal", [36, 40])]:
+            obj = goal().description
+            obj["worlds"][1][key] = value
+            compare(obj)
+        for program in (image()[::-1], image()+b"\0"):
+            compare(dict(q, image_sha256=digest(program)), program=program)
+        proof = self.lean("SamplingReplay", targets).decode().strip()
+        self.assertIn(f"{len(targets)} independent goals x 3 derivations", proof)
+        print(proof, flush=True)
+
+    def test_transactions(self):
+        counts = search_oracle.check(lambda g: self.lean("Transactions", g))
+        self.assertEqual(counts, (96, 868, 192, 83136))
+        print("States, commands, accepted, refused", counts, flush=True)
+
+    def test_real_build(self):
+        if ENGINE is None:
+            self.skipTest("supply --engine with the independent Rust builds")
+        self.assertEqual(image(), (ENGINE / "pair_mean.wasm").read_bytes())
+        floor = (ENGINE / "floor.wasm").read_bytes()
+        with self.assertRaises(ReviewError):
+            Submission(goal(), source("early"), floor).request(self.review)
+        different = Goal(dict(goal().description, image_sha256=digest(floor)))
+        check, verify = run(self.ws, [Submission(different, source("early"), floor, b)
+                                     for b in [True, False]])
+        self.assertEqual(check["status"], "TYPED")
+        self.assertFalse(check["approved"])
+        self.assertEqual(verify["status"], "REJECTED")
+        self.assertIn("decoded body", verify["reason"])
+        self.assertFalse(verify["checked"])
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--engine", type=Path)
+    args, rest = p.parse_known_args()
+    ENGINE = args.engine
+    unittest.main(argv=[sys.argv[0], *rest], verbosity=2)
