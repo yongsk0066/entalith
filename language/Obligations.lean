@@ -97,6 +97,12 @@ def signatures (d : Derivation) : Array Json := Id.run do
   return out
 
 def events (d : Derivation) : Array Json := Id.run do
+  if let .sampling m := d.interpretation then
+    let some schedule := m.schedule | return #[]
+    let users := (d.source.steps.filter (·.rule == "dispatch")).map (·.label)
+    return schedule.body.zipIdx.map fun (r, i) =>
+      Json.mkObj [("index", toJson i), ("span", location r.span), ("applications", toJson users),
+                  ("event", toJson m.events[i]?), ("affected", toJson (affected d.source r.span.line))]
   let .wasm model := d.interpretation | return #[]
   let users := d.source.steps.map (·.label)
   return (model.block.body.zipIdx.map fun (r, i) =>

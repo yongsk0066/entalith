@@ -27,6 +27,9 @@ private def preview (catalogue : Catalogue) (doc : Document) : Checked Request :
   | .affine =>
     let model ← readModel doc
     return {review := localProfile, plan := "", subject := .affine model.target}
+  | .sampling =>
+    let model ← SamplingProfile.read doc none
+    return {review := localProfile, plan := "", subject := .sampling ⟨model.target, []⟩}
   | .wasm =>
     let (target, _) ← Invocation.describe doc none
     return {review := localProfile, plan := "", subject := .wasm ⟨target, []⟩}
@@ -38,6 +41,9 @@ private def templates (name : String) : Array Json :=
   | "affine" => #[entry "claim" "factor" "certificate", entry "claim" "contradiction" "certificate",
                    entry "bridge" "observe" "raw claim", entry "compose" "agree" "branch proofs"]
   | "wasm" => #[entry "claim" "execute" "trace"]
+  | "sampling" => #[entry "claim" "calibrate" "candidates", entry "claim" "dispatch" "schedule",
+                     entry "compose" "cover" "calibration and schedule",
+                     entry "compose" "resolve" "coverage", entry "compose" "exclude" "calibration"]
   | _ => #[]
 
 private def base (env : Environment) (catalogue : Catalogue) (h : Index.Header)
@@ -77,8 +83,11 @@ private def contract (env : Environment) (catalogue : Catalogue) (data : Json)
     match d.interpretation with
     | .reviewed =>
       view := view.setObjVal! "focus" (toJson (Obligations.focus env req.review d))
-    | .wasm _ | .affine _ =>
+    | .sampling _ | .wasm _ | .affine _ =>
       view := view.setObjVal! "rules" (Json.arr (Obligations.signatures d))
+      if let .sampling m := d.interpretation then
+        let info := SamplingProfile.inspect doc m
+        view := view.setObjVal! "sampling" (SamplingProfile.inspectView m info)
       if let .affine model := d.interpretation then
         view := view.setObjVal! "model" (modelView model)
     return view.setObjVal! "events" (Json.arr (Obligations.events d))

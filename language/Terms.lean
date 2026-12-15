@@ -2,18 +2,18 @@ import language.Affine
 import language.Invocation
 import audit.Assemble
 
-/- This is the sole mapping from surface values to Lean expressions.
+/- The Terms namespace maps surface values to Lean expressions.
    The set of constructors and proof functions is fixed. No input string
    is elaborated, quoted as host code or turned into a constant name. -/
 namespace Entalith.Language.Terms
 open Lean Audit Observation
 
-private def list (type : Name) (xs : List Expr) : Expr :=
+def list (type : Name) (xs : List Expr) : Expr :=
   let α := mkConst type
   xs.foldr (fun x rest => mkApp3 (mkConst ``List.cons [.zero]) α x rest)
     (mkApp (mkConst ``List.nil [.zero]) α)
 
-private def masks (xs : List Nat) := list ``Nat (xs.map mkRawNatLit)
+def masks (xs : List Nat) := list ``Nat (xs.map mkRawNatLit)
 
 private def view (p : Observation.Map) : Expr :=
   mkApp2 (mkConst ``Observation.Map.mk) (masks p.rows) (mkRawNatLit p.offset)
@@ -32,7 +32,7 @@ private def evidence (w : Witness) : Expr :=
 private def parameters (g : Expectation) : Array Expr :=
   #[mkRawNatLit g.epoch, mkRawNatLit g.width, mkRawNatLit g.answer]
 
-private def reflTrue := mkApp2 (mkConst ``Eq.refl [.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.true)
+def reflTrue := mkApp2 (mkConst ``Eq.refl [.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.true)
 
 def output (width value : Nat) : String :=
   String.ofList ((List.range width).map fun i => if value.testBit i then '1' else '0')
@@ -66,7 +66,7 @@ private def checked (c : Certificate) (rule test : Name) (params : Array Expr)
     premises := []
     conclusion := result
     cost := params.size + 2
-    conditions := #[⟨c.block.header.span.line, failure, mkAppN (mkConst test) params⟩]
+    conditions := #[⟨c.block.header.span.line, failure, mkAppN (mkConst test) params, .denied⟩]
     build := fun _ => mkApp (mkAppN (mkConst rule) params) reflTrue }
 
 def claim (g : Expectation) (c : Certificate) : Application :=
@@ -94,7 +94,7 @@ def observe (g : Expectation) (c : Certificate) (value line : Nat) : Application
     premises := [("raw", raw c value)]
     conclusion := aligned g c.subject
     cost := 9
-    conditions := #[⟨line, failure, check⟩]
+    conditions := #[⟨line, failure, check, .denied⟩]
     build := fun args => mkApp2 (mkAppN (mkConst ``Observation.observe) params) args[0]! reflTrue }
 
 /-- Each slot must prove agreement with a sample or prove impossibility
@@ -154,7 +154,7 @@ def execute (m : Invocation.Model) (line : Nat) : Application :=
     premises := []
     conclusion := invocation m.target m.image
     cost := 6 + 4 * m.target.events.length
-    conditions := #[⟨line, Invocation.failure, test⟩]
+    conditions := #[⟨line, Invocation.failure, test, .denied⟩]
     build := fun _ => mkApp (mkAppN (mkConst rule) args) reflTrue }
 
 end InvocationTerms

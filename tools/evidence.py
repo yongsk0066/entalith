@@ -117,7 +117,7 @@ def _finish(ws: Workspace, snapshot: Snapshot, reply: dict) -> dict:
             raise ReviewError("incomplete derivation from the kernel driver")
     if item.artifact is not None:
         report.update(artifact_sha256=digest(item.artifact), artifact_bytes=len(item.artifact))
-        if item.goal.wasm:
+        if item.goal.uses_image:
             # Cross-check the actual marked integer used by the elaborator.
             # The marker is the highest byte, including for a final zero.
             packed = "1" + item.artifact[::-1].hex()

@@ -172,7 +172,7 @@ class Runner:
         if report.get("artifact_origin") != origin:
             raise ReviewError("different image origin in verifier reply")
         if item.artifact is not None and report["approved"]:
-            match = "goal SHA-256" if goal.wasm else self.review.challenges[goal.target]["image"]
+            match = "goal SHA-256" if goal.uses_image else self.review.challenges[goal.target]["image"]
             if report.get("matched_image") != match:
                 raise ReviewError("missing image comparison in verifier reply")
         if (report.get("inputs_sha256") != expected.identity or report.get("policy") != POLICY

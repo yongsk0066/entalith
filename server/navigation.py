@@ -106,7 +106,7 @@ class View:
 
     def symbols(self) -> list:
         kinds = {"module": 2, "contract": 11, "target": 11, "trace": 18, "branch": 23,
-                 "certificate": 14}
+                 "certificate": 14, "candidates": 18, "schedule": 18}
         return [{"name": s["name"], "kind": kinds.get(s["kind"], 12), "detail": s["kind"],
                  "range": self.bounds(s["declaration"]), "selectionRange": self.bounds(s["span"])}
                 for s in self.index["symbols"]]
@@ -176,7 +176,21 @@ class View:
         for event in self.data["events"]:
             if event["span"]["line"] == line:
                 uses = ", ".join(event["applications"])
-                info.append(f"Event {event['index']+1} of {len(self.data['events'])} → execute ({uses})")
+                rule = "dispatch" if self.data["profile"] == "sampling" else "execute"
+                info.append(f"Event {event['index']+1} of {len(self.data['events'])} → {rule} ({uses})")
+        if study := self.data.get("sampling"):
+            if row["proof"] or row["tokens"][0]["text"] in ("contract", "schedule"):
+                info.append("Preview · " + study["summary"])
+            for candidate in study["candidates"]:
+                if candidate["span"]["line"] == line:
+                    info.append("Calibration · " + candidate["detail"])
+            for state in study["records"]:
+                if state["span"]["line"] == line:
+                    info.append("Before · " + state["before"]["detail"])
+                    if "refusal" in state:
+                        info.append("Refused · " + state["refusal"])
+                    else:
+                        info.append("After · " + state["after"]["detail"])
         for issue in self.data["issues"]:
             if issue["span"]["line"] == line:
                 info.append(issue["reason"])
@@ -216,7 +230,7 @@ class View:
             for r in self.rules_at(line) + self.data["templates"]:
                 if r["form"] == form or form == "derive":
                     offer(r["rule"], signature(r), 3)
-        elif role in ("proof", "branch", "trace", "certificate"):
+        elif role in ("proof", "branch", "trace", "certificate", "schedule", "candidates"):
             premise = next((p for a in self.data["applications"] if a["span"]["line"] == line
                             for p in a["premises"] if p["index"] == slot), None)
             for s in self.index["symbols"]:
@@ -229,7 +243,7 @@ class View:
             for c in self.data["available"]:
                 offer(c, "installed challenge", 9)
         elif role == "profile":
-            for name in ("reviewed", "affine", "wasm"):
+            for name in ("reviewed", "affine", "wasm", "sampling"):
                 offer(name, "contract profile")
         elif row is None or len(row["tokens"]) == 1:
             j = bisect_left(self.numbers, line)
@@ -237,9 +251,13 @@ class View:
             block = ""
             if prev:
                 first = prev["tokens"][0]["text"]
-                block = first if first in ("trace", "certificate", "branch") else prev["block"]
+                block = first if first in ("trace", "certificate", "branch", "candidates", "schedule") else prev["block"]
             if not prev:
                 names = ["module", "target"]
+            elif block == "candidates":
+                names = ["world"]
+            elif block == "schedule":
+                names = ["take", "cancel", "pause", "resume", "split", "witness", "narrow", "prune"]
             elif block == "trace":
                 names = ["call", "trap", "byte", "write", "grow", "pages"]
             elif block == "branch":
@@ -256,6 +274,8 @@ class View:
                 names = ["claim", "compose", "conclude"]
                 if self.data["profile"] == "affine":
                     names += ["branch", "certificate", "bridge"]
+                if self.data["profile"] == "sampling":
+                    names += ["candidates", "schedule"]
                 if self.data["profile"] == "wasm":
                     names = ["trace", "claim", "conclude"]
             for name in names:

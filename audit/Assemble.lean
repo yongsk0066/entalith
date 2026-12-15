@@ -18,6 +18,8 @@ structure Condition where
   line : Nat
   detail : String
   test : Expr
+  /-- An unforced conclusion is open. Either failure stops proof checking. -/
+  failure : Kind
 
 /-- A typed application supplied by a reviewed elaborator. The builder
     receives only the terms for the exact premises in declaration order. -/

@@ -13,6 +13,7 @@ RECORD_LIMIT = 256
 OBSERVATION = "entalith.observation/1"
 REVIEWED = "entalith.reviewed/1"
 WASM = "entalith.wasm/1"
+SAMPLING = "entalith.sampling/1"
 IMAGE_LIMIT = 1024
 
 
@@ -108,11 +109,10 @@ def observation(obj: dict) -> dict:
     return {"epoch": epoch, "width": width, "answer": answer, "branches": branches}
 
 
-def invocation(obj: dict) -> dict:
-    fields(obj, {"format", "abi", "build", "export", "image_sha256", "events"}, "invocation")
-    if obj["format"] != WASM or obj["abi"] != "i32_i32_to_i32":
-        raise ValueError(f"expected {WASM} with ABI i32_i32_to_i32")
-    for field in ("build", "export"):
+def _image(obj: dict, schema: str) -> None:
+    if obj["format"] != schema or obj["abi"] != "i32_i32_to_i32":
+        raise ValueError(f"expected {schema} with ABI i32_i32_to_i32")
+    for field in (("build", "export") if schema == WASM else ("export",)):
         if type(obj[field]) is not str or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,63}", obj[field]):
             raise ValueError(f"{field} needs an ASCII identifier of at most 64 characters")
     if obj["export"] == "memory":
@@ -120,6 +120,11 @@ def invocation(obj: dict) -> dict:
     sha = obj["image_sha256"]
     if type(sha) is not str or not re.fullmatch(r"[0-9a-f]{64}", sha):
         raise ValueError("expected a lowercase SHA-256 for image_sha256")
+
+
+def invocation(obj: dict) -> dict:
+    fields(obj, {"format", "abi", "build", "export", "image_sha256", "events"}, "invocation")
+    _image(obj, WASM)
     if type(obj["events"]) is not list or not 1 <= len(obj["events"]) <= 16:
         raise ValueError("expected 1..16 events")
 
@@ -149,6 +154,47 @@ def invocation(obj: dict) -> dict:
     return {"name": obj["export"], "build": obj["build"], "events": events}
 
 
+def _pair(row, field: str) -> tuple[int, int]:
+    pair = row[field]
+    if type(pair) is not list or len(pair) != 2:
+        raise ValueError(f"{field} requires two entries")
+    return _number(pair[0], field), _number(pair[1], field)
+
+
+def _byte(value) -> int:
+    if type(value) is not str or not re.fullmatch("[0-9a-f]{2}", value):
+        raise ValueError("expected a byte in two lowercase hexadecimal digits")
+    return int(value, 16)
+
+
+def sampling(obj: dict) -> dict:
+    fields(obj, {"format", "abi", "image_sha256", "export", "epoch", "observed",
+                 "worlds", "credits", "decision"}, "sampling")
+    _image(obj, SAMPLING)
+    epoch = _number(obj["epoch"], "epoch")
+    lo, hi = _pair(obj, "observed")
+    budget = _number(obj["credits"], "credits")
+    answer = obj["decision"]
+    if type(answer) is dict:
+        fields(answer, {"unique"}, "decision")
+        answer = {"unique": {"byte": _byte(answer["unique"])}}
+    elif answer not in ("conflict", "inconsistent"):
+        raise ValueError("expected a unique byte, conflict or inconsistent")
+    if type(obj["worlds"]) is not list or not 1 <= len(obj["worlds"]) <= 16:
+        raise ValueError("expected 1..16 candidate worlds")
+    worlds = []
+    # Leave the measurement domain, calibration and ID uniqueness to the
+    # kernel. Out-of-domain candidates must never silently disappear.
+    for i, row in enumerate(obj["worlds"]):
+        fields(row, {"id", "taps", "ideal", "byte"}, f"worlds[{i}]")
+        x, y = _pair(row, "taps")
+        u, v = _pair(row, "ideal")
+        worlds.append({"epoch": epoch, "id": _number(row["id"], "id"), "byte": _byte(row["byte"]),
+                       "taps": {"x": x, "y": y, "u": u, "v": v}})
+    return {"name": obj["export"], "answer": answer, "budget": budget,
+            "scene": {"epoch": epoch, "band": {"lo": lo, "hi": hi}, "worlds": worlds}}
+
+
 @dataclass(frozen=True, slots=True, init=False)
 class Goal:
     """One validated value. Every view, including the Lean model, is disposable."""
@@ -174,6 +220,8 @@ class Goal:
             if not isinstance(obj["challenge"], str):
                 raise ValueError("expected a registered challenge name")
             return None
+        if obj.get("format") == SAMPLING:
+            return sampling(obj)
         return invocation(obj) if obj.get("format") == WASM else observation(obj)
 
     @property
@@ -204,12 +252,26 @@ class Goal:
         return self.description["format"] == WASM
 
     @property
+    def sampling(self) -> bool:
+        return self.description["format"] == SAMPLING
+
+    @property
+    def uses_image(self) -> bool:
+        return self.wasm or self.sampling
+
+    @property
     def target(self) -> str:
-        return "wasm" if self.wasm else self.description.get("challenge", "observation")
+        if self.uses_image:
+            return "wasm" if self.wasm else "sampling"
+        return self.description.get("challenge", "observation")
 
     def scope(self, review: Review) -> str:
         if self.expected is None:
             return review.challenges[self.target]["scope"]
+        if self.sampling:
+            return ("The selected Wasm sampler and declared alternatives at this exposure. "
+                    "Credits count reservations on the scheduled route. Coverage of the "
+                    "physical scene and elapsed time are outside the claim.")
         if self.wasm:
             return ("One finite trace from a fresh instance in the supported Wasm fragment. "
                     "Growth is assumed successful. The build label does not prove provenance.")
@@ -220,15 +282,17 @@ class Goal:
         if self.expected is None:
             req = review.request(self.target, source, artifact)
             req["subject"] = {"reviewed": {"artifact": req.pop("artifact")}}
-        elif self.wasm:
+        elif self.uses_image:
             if artifact is None or not 1 <= len(artifact) <= IMAGE_LIMIT:
-                raise ValueError(f"an invocation requires --artifact with 1..{IMAGE_LIMIT} bytes")
+                raise ValueError(f"{self.target} requires --artifact with 1..{IMAGE_LIMIT} bytes")
             if digest(artifact) != self.description["image_sha256"]:
                 raise ReviewError("artifact differs from the goal SHA-256")
-            req = {"review": {"target": self.target, "moduleName": "library.wasm.Trace",
-                              "goal": "Entalith.Wasm.Trace.Contract", "rules": [], "bindings": []},
-                   "plan": source, "subject": {"wasm": {"input": {
-                       "target": self.expected, "image": list(artifact)}}}}
+            module, root = (("library.wasm.Trace", "Entalith.Wasm.Trace.Contract") if self.wasm else
+                            ("library.sampling.Contract", "Entalith.Sampling.Contract"))
+            data = {"target": self.expected, "image": list(artifact)}
+            req = {"review": {"target": self.target, "moduleName": module,
+                              "goal": root, "rules": [], "bindings": []},
+                   "plan": source, "subject": {self.target: {"input": data}}}
         else:
             if artifact is not None:
                 raise ValueError("observation goals have no executable image")

@@ -1,12 +1,9 @@
 import language.Elaborate
+import language.SamplingReport
 import audit.Replay
 
 namespace Entalith.Language
 open Lean Audit
-
-def location (span : Span) : Json :=
-  Json.mkObj [("line", toJson span.line), ("column", toJson span.column),
-              ("end_column", toJson span.endColumn)]
 
 private def evidenceView (c : Certificate) : Json :=
   let fields := [("name", toJson c.name), ("for", toJson c.subject.name),
@@ -43,7 +40,7 @@ def affected (doc : Document) (line : Nat) : List String := Id.run do
   let mut names : List String := []
   for b in doc.blocks do
     if b.header.span.line == line || b.body.any (·.span.line == line) ||
-        (b.header.words.head? == some "certificate" &&
+        (["certificate", "schedule"].contains (b.header.words.headD "") &&
           (b.header.words[3]?.any (fun n => names.contains n))) then
       names := names ++ b.header.words[1]?.toList
   for l in doc.steps do
@@ -141,6 +138,14 @@ def annotate (env : Environment) (req : Request) (proof : Derivation)
   match proof.interpretation with
   | .reviewed => pure ()
   | .affine m => result := result.setObjVal! "model" (modelView m)
+  | .sampling m =>
+    let packed := String.ofList (Nat.toDigits 16 m.image)
+    let view := Json.mkObj [("target", toJson m.target), ("packed_hex", toJson packed)]
+    result := result.setObjVal! "model" view
+    let count := ((report.getObjValAs? (Array String) "checked").toOption.getD #[]).size
+    if (assembly.steps.extract 0 count).any (·.step.rule == "calibrate") then
+      let info := SamplingProfile.inspect doc m
+      result := result.setObjVal! "sampling" (SamplingProfile.inspectView m info)
   | .wasm m =>
     let packed := String.ofList (Nat.toDigits 16 m.image)
     let view := Json.mkObj [("target", toJson m.target), ("packed_hex", toJson packed)]
@@ -149,6 +154,11 @@ def annotate (env : Environment) (req : Request) (proof : Derivation)
   if line == 0 then return result
   let diagnosis := match proof.interpretation with
     | .affine m => badEvidence m line
+    | .sampling m => do
+      let reason ← (report.getObjValAs? String "reason").toOption
+      let step ← assembly.steps.find? fun (p : Audit.Proof) => p.app.conditions.any fun c =>
+        c.line == line && c.detail == reason
+      return SamplingProfile.diagnose doc m step.step.rule
     | .wasm m =>
       if (report.getObjValAs? String "reason").toOption == some Invocation.failure then
         some (Invocation.diagnose doc m)

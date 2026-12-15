@@ -1,0 +1,15 @@
+{
+  "format": "entalith.sampling/1",
+  "export": "pair_mean",
+  "abi": "i32_i32_to_i32",
+  "image_sha256": "fb9f933088207455fd2eb06945b7c2d2bc11434b248f1cf35e4399a71831666c",
+  "epoch": 17,
+  "observed": [20, 20],
+  "credits": 6,
+  "decision": {"unique": "00"},
+  "worlds": [
+    {"id": 1, "taps": [10, 10], "ideal": [40, 40], "byte": "00"},
+    {"id": 2, "taps": [9, 10], "ideal": [37, 40], "byte": "00"},
+    {"id": 3, "taps": [11, 10], "ideal": [44, 40], "byte": "11"}
+  ]
+}

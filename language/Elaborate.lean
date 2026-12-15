@@ -1,4 +1,4 @@
-import language.Terms
+import language.SamplingTerms
 
 namespace Entalith.Language
 open Lean Audit
@@ -9,6 +9,7 @@ inductive Subject where
   | reviewed (artifact : Option (List Nat))
   | affine (target : Expectation)
   | wasm (input : ImageInput Invocation.Target)
+  | sampling (input : ImageInput SamplingProfile.Target)
   deriving FromJson, ToJson
 
 /-- Only the independent challenge selects a module and a root type. -/
@@ -26,6 +27,7 @@ def Request.artifact (r : Request) : Option (List Nat) :=
 
 def Request.goal (r : Request) : Judgment :=
   match r.subject with
+  | .sampling g => Terms.sampling g.target (Octets.pack g.image)
   | .wasm g => Terms.invocation g.target (Octets.pack g.image)
   | .affine expected => Terms.goal expected
   | .reviewed _ => named r.review.goal.toName
@@ -105,6 +107,7 @@ inductive Interpretation where
   | reviewed
   | affine (model : Model)
   | wasm (model : Invocation.Model)
+  | sampling (model : SamplingProfile.Model)
 
 structure Derivation where
   source : Document
@@ -132,6 +135,11 @@ def elaborate (env : Environment) (req : Request) (doc : Document) : Checked Der
     let plan ← proofPlan doc
     let rule := fun (step : Step) => .ok (Terms.execute model step.line)
     return ⟨doc, assemble req.goal rule plan, .wasm model⟩
+  | .sampling, .sampling input =>
+    let model ← SamplingProfile.read doc (some input)
+    let plan ← proofPlan doc
+    return ⟨doc, assemble req.goal (Terms.sampleRule model) plan, .sampling model⟩
+  | _, .sampling _ => denied doc.header.span "expected import sampling"
   | _, .wasm _ => denied doc.header.span "expected import wasm"
   | _, .affine _ => denied doc.header.span "expected import affine"
   | _, .reviewed _ => denied doc.header.span s!"expected import reviewed {req.review.target}"

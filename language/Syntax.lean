@@ -6,8 +6,26 @@ open Audit
 inductive Profile where
   | affine
   | wasm
+  | sampling
   | reviewed (key : String)
   deriving BEq
+
+def Profile.tag : Profile → String
+  | .reviewed _ => "reviewed"
+  | .affine => "affine"
+  | .wasm => "wasm"
+  | .sampling => "sampling"
+
+def blockForm (word : String) : Bool :=
+  ["branch", "certificate", "trace", "candidates", "schedule"].contains word
+
+/-- The proof reader and navigation index agree on data arguments. -/
+def dataRole : String → String → Option String
+  | "affine", "factor" | "affine", "contradiction" => some "certificate"
+  | "wasm", "execute" => some "trace"
+  | "sampling", "calibrate" => some "candidates"
+  | "sampling", "dispatch" => some "schedule"
+  | _, _ => none
 
 structure Block where
   header : Row
@@ -70,10 +88,11 @@ def parseRows (rows : Array Row) : Checked Document := do
   let profile ← match h.words with
     | ["import", "affine", ";"] => pure Profile.affine
     | ["import", "wasm", ";"] => pure Profile.wasm
+    | ["import", "sampling", ";"] => pure Profile.sampling
     | ["import", "reviewed", key, ";"] => do
       checkName h 2 key
       pure (Profile.reviewed key)
-    | _ => invalid h.span "expected import affine; import wasm; or import reviewed name;"
+    | _ => invalid h.span "expected import affine, wasm, sampling or reviewed name"
   let some contract := rows[2]? | invalid h.span "missing contract"
   let "contract" :: title :: "=" :: _ := contract.words |
     invalid contract.span "expected a contract with an explicit interpretation"
@@ -99,15 +118,18 @@ def parseRows (rows : Array Row) : Checked Document := do
       conclusion := some r
     | "conclude" :: _ => invalid r.span "expected conclude name;"
     | first :: label :: rest =>
-      unless ["branch", "certificate", "trace", "claim", "bridge", "compose"].contains first do
+      unless blockForm first || ["claim", "bridge", "compose"].contains first do
         invalid (r.pos 0) "expected a declaration, proof step or conclusion"
       checkName r 1 label
       if defined.contains label then invalid (r.pos 1) s!"duplicate name {label}"
       defined := label :: defined
-      if first == "branch" || first == "certificate" || first == "trace" then
+      if blockForm first then
         if first == "trace" then
           unless profile == .wasm && steps.isEmpty do
             invalid (r.pos 0) "trace requires import wasm and must precede all steps"
+        else if first == "candidates" || first == "schedule" then
+          unless profile == .sampling && steps.isEmpty do
+            invalid (r.pos 0) s!"{first} requires import sampling and must precede all steps"
         else
           unless profile == .affine && steps.isEmpty do
             invalid (r.pos 0) "affine declarations must precede all steps"
@@ -138,8 +160,7 @@ def proofPlan (d : Document) : Checked Plan := do
   let mut names := []
   let mut steps := #[]
   for l in d.steps do
-    let dataArg := (d.profile == .affine && l.takesCertificate) ||
-      (d.profile == .wasm && l.form == "claim" && l.rule == "execute")
+    let dataArg := l.form == "claim" && (dataRole d.profile.tag l.rule).isSome
     let args := if dataArg then [] else l.args
     for (arg, i) in args.zipIdx do
       unless names.contains arg do

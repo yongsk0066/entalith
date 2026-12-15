@@ -202,6 +202,13 @@ async def analyze(args, review: Review, goal: Goal | None) -> list[dict]:
 def render_analysis(result: dict) -> str:
     lines = [f"{result['state'].upper()}  {result['grammar']}  {result['binding']}",
              "Analysis only. No proof has been checked."]
+    if study := result.get("sampling"):
+        lines.append("preview   " + study["summary"])
+        for row in study["candidates"]:
+            lines.append(f"{row['span']['line']:>3}  {row['detail']}")
+        for record in study["records"]:
+            outcome = record.get("refusal") or record["after"]["detail"]
+            lines.append(f"{record['span']['line']:>3}  {outcome}")
     for node in result["applications"]:
         lines.append(f"{node['span']['line']:>3}  {node['state']:<9}  {node['label']} = "
                      f"{node['rule']}  ->  {node['result']}")

@@ -1,4 +1,5 @@
 import audit.Plan
+import Lean.Data.Json
 
 /- ASCII, one declaration or block delimiter per line. No token sequence is
    ever interpreted as a command in the host language. -/
@@ -10,6 +11,10 @@ structure Span where
   column : Nat
   endColumn : Nat
   deriving Inhabited, Repr
+
+def location (span : Span) : Lean.Json :=
+  Lean.Json.mkObj [("line", Lean.toJson span.line), ("column", Lean.toJson span.column),
+                   ("end_column", Lean.toJson span.endColumn)]
 
 structure Diagnostic where
   kind : Kind

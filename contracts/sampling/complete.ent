@@ -1,0 +1,32 @@
+module SampleComplete;
+import sampling;
+contract answer = unique 00 at 17 sample pair_mean band 20 20 credits 6;
+
+candidates frame {
+  world 1 at 17 taps 10 10 ideal 40 40 byte 00;
+  world 2 at 17 taps 9 10 ideal 37 40 byte 00;
+  world 3 at 17 taps 12 12 ideal 48 48 byte 11;
+}
+
+schedule jobs for frame {
+  take 1 at 17 owner 7 head 1;
+  split 1 at 17 owner 7 head 1 after 1;
+  take 2 at 17 owner 7 head 1;
+  witness 2 at 17 owner 7 head 1 returned 20;
+  take 3 at 17 owner 9 head 2;
+  cancel 3 at 17 owner 9 head 2;
+  pause at 17;
+  resume at 17;
+  take 4 at 17 owner 9 head 2;
+  split 4 at 17 owner 9 head 2 after 1;
+  take 5 at 17 owner 9 head 2;
+  witness 5 at 17 owner 9 head 2 returned 20;
+  take 6 at 17 owner 9 head 3;
+  prune 6 at 17 owner 9 head 3;
+}
+
+claim measured using calibrate(frame);
+claim path using dispatch(jobs);
+compose bounds using cover(measured, path);
+compose decision using resolve(bounds);
+conclude decision;

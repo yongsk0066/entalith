@@ -78,6 +78,8 @@ async def preview(analyzer, runner, data, *, generate: bool) -> Preview:
     image = review.challenges.get(goal.target, {}).get("image")
     if view["grammar"] != "contract":
         notes.append("Repair is available for module contracts. Use plan replay for target plans.")
+    elif goal.sampling:
+        notes.append("Inspect the calibration and schedule in analysis. Edit jobs by hand and verify.")
     elif goal.wasm:
         notes.append("Run verify to check the trace. A different return requires a separate claim.")
     elif view["state"] == "incomplete":

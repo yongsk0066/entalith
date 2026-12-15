@@ -88,7 +88,7 @@ def replay (env : Environment) (goal : Judgment) (statement : Closure)
           let .ok valid := Kernel.isDefEq (Environment.ofKernelEnv kernel) {} condition.test (mkConst `Bool.true) |
             throw (IO.userError "failed to check a Boolean obligation")
           unless valid do
-            return issueReport ⟨.denied, condition.line, condition.detail⟩
+            return issueReport ⟨condition.failure, condition.line, condition.detail⟩
               ((key, toJson done) :: details)
         checkTerm kernel step.app.conclusion.type step.term
       done := done.push step.app.conclusion.label

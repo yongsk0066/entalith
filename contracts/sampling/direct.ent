@@ -1,0 +1,13 @@
+module SampleDirect;
+import sampling;
+contract answer = unique 00 at 17 sample pair_mean band 20 20 credits 6;
+
+candidates frame {
+  world 1 at 17 taps 10 10 ideal 40 40 byte 00;
+  world 2 at 17 taps 9 10 ideal 37 40 byte 00;
+  world 3 at 17 taps 12 12 ideal 48 48 byte 11;
+}
+
+claim measured using calibrate(frame);
+compose decision using exclude(measured);
+conclude decision;

@@ -48,16 +48,14 @@ private def proofForm (h : Header) (s : String) : Bool :=
 
 private def roleFor (h : Header) (row : Row) : String :=
   let rule := row.words[3]?.getD ""
-  if h.profile == "wasm" && rule == "execute" then "trace"
-  else if h.profile == "affine" && ["factor", "contradiction"].contains rule then "certificate"
-  else "proof"
+  if row.words.head? == some "claim" then (dataRole h.profile rule).getD "proof" else "proof"
 
 private def symbol? (h : Header) (row : Row) : Option Symbol := do
   let kind :: name :: _ := row.words | none
   if proofForm h kind then
     if !h.plan then discard (parseInstruction row).toOption
   else if h.plan then guard (kind == "target")
-  else guard (["module", "contract", "branch", "certificate", "trace"].contains kind)
+  else guard (blockForm kind || ["module", "contract"].contains kind)
   guard (ident name)
   return ⟨name, kind, row.pos 1, row.span⟩
 
@@ -78,6 +76,7 @@ private def sites (h : Header) (row : Row) : Array Json := Id.run do
     return #[site row 0 "profile"]
   if kind == "target" && h.plan then return #[site row 0 "challenge"]
   if kind == "certificate" && row.words[2]? == some "for" then return #[site row 2 "branch"]
+  if kind == "schedule" && row.words[2]? == some "for" then return #[site row 2 "candidates"]
   unless proofForm h kind && row.words[2]? == some "using" do return #[]
   let mut out := #[site row 2 "rule"]
   let mut index := 0
@@ -95,7 +94,7 @@ def build (h : Header) (rows : Array Row) : Json := Id.run do
   for row in rows do
     let kind := row.words.headD ""
     let proof := proofForm h kind
-    if proof || ["branch", "certificate", "trace", "conclude", "}"].contains kind then
+    if proof || blockForm kind || ["conclude", "}"].contains kind then
       block := ""
     let tokens := row.tokens.map fun t =>
       Json.mkObj [("text", toJson t.text), ("span", location t.span)]
@@ -111,9 +110,11 @@ def build (h : Header) (rows : Array Row) : Json := Id.run do
       refs := refs.push (reference symbols row 1 "proof")
     else if kind == "certificate" && row.tokens.size > 3 && row.words[2]? == some "for" then
       refs := refs.push (reference symbols row 3 "branch")
+    else if kind == "schedule" && row.tokens.size > 3 && row.words[2]? == some "for" then
+      refs := refs.push (reference symbols row 3 "candidates")
     if let some s := symbol? h row then
       symbols := symbols.push s
-      if ["branch", "certificate", "trace"].contains kind then block := kind
+      if blockForm kind then block := kind
   return Json.mkObj [("symbols", Json.arr (symbols.map describe)), ("references", Json.arr refs),
                      ("records", Json.arr records)]
 
