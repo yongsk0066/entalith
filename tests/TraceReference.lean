@@ -33,7 +33,10 @@ theorem relabeled : Contract [104,97,110,100,95,118,50] [110,101,105,103,104,98,
 -- events that the public source and goal readers already reject.
 open Entalith.Language in
 private def writeIssue (a v : Nat) : String :=
-  let doc : Document := ⟨"Check", .wasm, default, default, #[], #[], none⟩
+  let doc : Document := {
+    moduleRow := default, name := "Check", profile := .wasm
+    header := default, contract := default, blocks := #[], steps := #[], conclusion := none
+  }
   let model : Invocation.Model :=
     ⟨⟨"neighbor", "test", [.write a v]⟩, ⟨default, #[default]⟩, tiny⟩
   (Invocation.diagnose doc model).2
