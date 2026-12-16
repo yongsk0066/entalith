@@ -53,12 +53,12 @@ The runner compiles [the same Lean driver](../../tests/Bands.lean) and the two r
 
 | Route | Source bytes | Charges | Median packet bytes | Median batch seconds | Median fresh CLI seconds |
 | --- | --- | --- | --- | --- | --- |
-| Complete | 951–967 | 6 | 161,656.0 | 12.986 | 12.966 |
-| Direct | 375–377 | No schedule | 137,382.5 | 10.919 | 12.854 |
-| Symmetric | 808–812 | 4 | 158,715.5 | 12.811 | 12.778 |
-| Directed | 807–811 | 4 | 158,713 | 13.050 | 12.867 |
+| Complete | 951–967 | 6 | 161,656.0 | 13.312 | 12.753 |
+| Direct | 375–377 | No schedule | 137,382.5 | 11.026 | 12.996 |
+| Symmetric | 808–812 | 4 | 158,715.5 | 13.265 | 12.873 |
+| Directed | 807–811 | 4 | 158,713 | 13.198 | 13.007 |
 
-**Measurement method.** The [recording](results.json) uses Lean 4.36.0, Python 3.15.3 on Apple Silicon, macOS 27.3. No other Entalith benchmark or test suite ran during these trials. Other desktop work continued under varying load. One temporary workspace staged the reviewed driver in 10.9922 seconds. Each batch then checked 15 submissions of one route, sharing startup and compilation. The order rotated across 15 batches per route. Batch time includes request capture, process startup, kernel replay and reading the reports. It excludes generating test data and serializing completed packets. Source sizes are ranges across all submitted cases. Packet medians include only approved cases. Rejected and open cases have no packet.
+**Measurement method.** The [recording](results.json) uses Lean 4.36.0, Python 3.15.3 on Apple Silicon, macOS 27.3. No other Entalith benchmark or test suite ran during these trials. Other desktop work continued under varying load. One temporary workspace staged the reviewed driver in 11.5191 seconds. Each batch then checked 15 submissions of one route, sharing startup and compilation. The order rotated across 15 batches per route. Batch time includes request capture, process startup, kernel replay and reading the reports. It excludes generating test data and serializing completed packets. Source sizes are ranges across all submitted cases. Packet medians include only approved cases. Rejected and open cases have no packet.
 
 The last column measures a separate experiment on the original [reader goal](../../goals/sampling/reader.json). Four rotations place each route once at each position. Each measurement invokes `verify --json --bundle` for one proof in a fresh process and workspace. It includes module compilation, replay and packet creation. OS caches stay available. The [recording](results.json) also contains the sizes and digests of these four repeatable packets. The direct route uses the fewest source and packet bytes. A smaller reservation count cannot guarantee a faster kernel check or less author effort.
 

@@ -32,7 +32,7 @@ bin/entalith explain contracts/parity.ent --expect goals/parity.json
 
 The commands use the default branch. To reproduce [0.8.0](CHANGELOG.md#080), run `git switch --detach v0.8.0` after cloning and before installing Lean. An older bundle needs [its original reviewed checkout](docs/AUDIT.md#upgrade-from-07).
 
-The first build can take tens of seconds. In a [15-request comparison](experiments/session/README.md#successive-reviews) on one Apple M2 Max, the median total fell from 190.84 seconds with separate commands to 34.56 seconds in a session, including preparation. Later replies in the session took a median of 1.66 seconds. In a [separate single-file comparison](docs/VALIDATION.md#fresh-verification-cost-for-the-same-contract), a fresh check of `reader17` took longer on 0.8 than on 0.7 in seven of eight pairs. The [editor](docs/EDITOR.md) keeps a separate analyzer for navigation. Each editor verification still starts with a clean build.
+The first build can take tens of seconds. In a [15-request comparison](experiments/session/README.md#successive-reviews) on one Apple M2 Max, the median total fell from 188.05 seconds with separate commands to 34.26 seconds in a session, including preparation. Later replies in the session took a median of 1.64 seconds. In a [separate single-file comparison](docs/VALIDATION.md#fresh-verification-cost-for-the-same-contract), a fresh check of `reader17` took longer on 0.8 than on 0.7 in six of eight pairs. The [editor](docs/EDITOR.md) keeps a separate analyzer for navigation. Each editor verification still starts with a clean build.
 
 The [goal](goals/parity.json) fixes the alternatives, equations, interpretation and answer. The [source](contracts/parity.ent) must agree and provide a proof. `ACCEPTED` covers all satisfying binary assignments at epoch 6. The model cannot establish which physical readings are possible.
 
@@ -67,7 +67,7 @@ The author supplies [four source files](contracts/board/project.json). The revie
 
 [Infer the heartbeat locally](contracts/board/Pulse.ent) or [borrow its proof from a provider](docs/PROJECTS.md#export-only-the-projections). The question stays the same. The second version introduces a dependency on the provider. [Six translation theorems](experiments/projects/README.md#check-the-translation-itself) show exactly which data the verifier puts into the Lean propositions.
 
-For repeated changes, a [session](docs/PROJECTS.md#recheck-an-edit) can keep compiled imports. In [seven requests](experiments/projects/README.md#what-paid-for-itself), the median total on the same Mac was 18.84 seconds in one session and 74.10 seconds in separate processes. Both issued six packets and refused the stale proof. Supplying an earlier packet helped explain what changed and reduced total time in three of five pairs.
+For repeated changes, a [session](docs/PROJECTS.md#recheck-an-edit) can keep compiled imports. In [seven requests](experiments/projects/README.md#what-paid-for-itself), the median total on the same Mac was 19.18 seconds in one session and 75.19 seconds in separate processes. Both issued six packets and refused the stale proof. Supplying an earlier packet helped explain what changed and reduced total time in two of five pairs.
 
 See [two fields of a damaged record](experiments/checksum/README.md#recover-two-fields) for a case where one shared proof can fail while a separate answer is still recoverable.
 

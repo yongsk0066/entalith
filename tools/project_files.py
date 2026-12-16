@@ -144,9 +144,7 @@ class Selection:
                     raise ValueError(f"unknown or duplicate root {name}")
                 data = read(name + ".json", GOAL_LIMIT)
                 with reading(name + ".json"):
-                    goal = reader.from_file(data)
-                    if goal.description["format"] != schema:
-                        raise ValueError(f"expected {schema} for {name}")
+                    goal = reader.from_file(data, schema=schema)
                 roots.append(Root(name, identifier(item["contract"]), goal))
         return cls(profile, scope, tuple(roots))
 

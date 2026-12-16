@@ -225,10 +225,15 @@ class DataGoal:
         return self._model()
 
     @classmethod
-    def from_file(cls, data: bytes) -> Self:
+    def from_file(cls, data: bytes, *, schema: str | None = None) -> Self:
         if len(data) > GOAL_LIMIT:
             raise ValueError(f"goal exceeds {GOAL_LIMIT} bytes")
-        goal = cls(decode(data))
+        description = decode(data)
+        # A project fixes the schema before reading the fields of any
+        # root. A single-file caller can instead select it from the file.
+        if schema is not None and description.get("format") != schema:
+            raise ValueError(f"expected goal format {schema} for the selected profile")
+        goal = cls(description)
         object.__setattr__(goal, "raw", bytes(data))
         if goal.expected is None:
             raise ValueError("select a registered challenge by name")

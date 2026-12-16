@@ -61,7 +61,7 @@ The first check reconstructs the two successful submitted proofs and both pairs,
 ## The address and the interrupted join
 
 ```sh
-expected=516be09e711c632564af31fdfcf8c379c9e7cb608cc72808a776bb75a3dc1f71
+expected=427a5bc6ee7d2478e7d101d2cab9895b24dda4f2b367a0a5322b1dbbbdc73fb1
 python3 -ISB experiments/callers/controls.py "$files" "$expected"
 python3 -ISB "$study/connect.py" --replay "$files" --expect "$expected"
 ```

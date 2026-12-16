@@ -39,35 +39,35 @@ Time pairs give median / nearest-rank p95. The first-reply comparison uses the d
 
 | Arm | Total s | First result s | Later results s | Peak parent / children MiB |
 | --- | ---: | ---: | ---: | ---: |
-| clean | 190.84 / 197.58 | 12.71 / 13.20 | 12.83 / 14.10 | 31.2 / 1228.2 |
-| session | 34.56 / 38.20 | 12.86 / 13.19 | 1.66 / 2.18 | 31.0 / 1234.4 |
-| linked | 30.46 / 32.03 | 17.46 / 19.16 | 1.03 / 1.28 | 63.2 / 856.0 |
-| groups | 102.99 / 115.12 | batch | batch | 34.3 / 1236.4 |
-| mixed | 19.24 / 20.56 | batch | batch | 38.9 / 1233.8 |
+| clean | 188.05 / 191.44 | 12.79 / 13.21 | 12.78 / 13.40 | 31.2 / 1234.1 |
+| session | 34.26 / 34.38 | 12.53 / 12.86 | 1.64 / 2.09 | 31.1 / 1230.6 |
+| linked | 30.74 / 31.17 | 17.65 / 18.26 | 1.02 / 1.30 | 61.7 / 856.4 |
+| groups | 101.85 / 111.30 | batch | batch | 34.0 / 1232.1 |
+| mixed | 19.48 / 19.85 | batch | batch | 38.6 / 1232.9 |
 
 | Pair | Wins | Paired median speedup | Break-even by round |
 | --- | ---: | ---: | --- |
-| session vs clean | 5/5 | 5.55× | 1, 2, 2, 1, 1 |
-| linked vs clean | 5/5 | 6.17× | 2, 2, 2, 2, 2 |
-| linked vs session | 5/5 | 1.12× | 10, 9, 11, 12, 9 |
-| mixed vs groups | 5/5 | 5.23× | batch |
+| session vs clean | 5/5 | 5.57× | 1, 1, 1, 2, 1 |
+| linked vs clean | 5/5 | 6.08× | 2, 2, 2, 2, 2 |
+| linked vs session | 5/5 | 1.12× | 9, 11, 11, 10, 11 |
+| mixed vs groups | 5/5 | 5.29× | batch |
 
 | First reply vs clean | Slower starts | Median difference s | Largest delay s |
 | --- | ---: | ---: | ---: |
-| session | 2/5 | -0.02 | 0.73 |
-| linked | 5/5 | +5.06 | 5.96 |
+| session | 1/5 | -0.15 | 0.15 |
+| linked | 5/5 | +4.94 | 5.65 |
 
 - Each session compiled 63 imports and restored 786 out of 849 required across the 15 requests.
-- Session build in a separate run took 11.57 / 12.29 s.
-- Native build and link took 16.17 / 17.61 s.
-- Independent audit of reader took 12.62 / 13.27 s.
-- Independent audit of early took 12.79 / 13.41 s.
+- Session build in a separate run took 11.51 / 12.97 s.
+- Native build and link took 16.38 / 16.96 s.
+- Independent audit of reader took 12.62 / 14.34 s.
+- Independent audit of early took 12.81 / 14.45 s.
 
-**Use a session for successive edits.** Across five pairs on an Apple M2 Max with macOS 27.3, Python 3.15.3 and Lean 4.36.0, the median total fell from 190.84 to 34.56 seconds. The median paired speedup was 5.55×. Cumulative time stayed lower from the first reply in three pairs and from the second reply in the other two. The session starting with the reader built 61 imports. The reverse sequence started with 57 for the early stop and added four for the reader. In both orders parity needed two additional modules for the observation driver and reused 29. There were 15 fresh Lean invocations and no skipped proof checks. A recipient's clean audit still paid for a build.
+**Use a session for successive edits.** Across five pairs on an Apple M2 Max with macOS 27.3, Python 3.15.3 and Lean 4.36.0, the median total fell from 188.05 to 34.26 seconds. The median paired speedup was 5.57×. Cumulative time stayed lower from the first reply in four pairs and from the second reply in the remaining pair. The session starting with the reader built 61 imports. The reverse sequence started with 57 for the early stop and added four for the reader. In both orders parity needed two additional modules for the observation driver and reused 29. There were 15 fresh Lean invocations and no skipped proof checks. A recipient's clean audit still paid for a build.
 
-**Keep the ordinary CLI for one submission.** The first session reply varied from 0.25 seconds earlier to 0.73 seconds later. Both paths built all the imports they needed for that reply. The difference cannot be attributed to reuse. The native control had the lowest total of the three sequential paths. It first achieved a lasting cumulative advantage over the session between replies 9 and 12, depending on the round. Its first reply was slower than clean replay in all five pairs. The 1.12× median paired advantage over the session across the full sequence includes building locally but omits the cost of distributing, maintaining and authenticating another executable. Keep it as a control while measuring longer projects.
+**Keep the ordinary CLI for one submission.** The first session reply varied from 0.68 seconds earlier to 0.15 seconds later. Both paths built all the imports they needed for that reply. The difference cannot be attributed to reuse. The native control had the lowest total of the three sequential paths. It first achieved a lasting cumulative advantage over the session between replies 9 and 11, depending on the round. Its first reply was slower than clean replay in all five pairs. The 1.12× median paired advantage over the session across the full sequence includes building locally but omits the cost of distributing, maintaining and authenticating another executable. Keep it as a control while measuring longer projects.
 
-**Separate batches from editing.** The mixed internal batch had all 15 questions up front. At a median of 19.24 seconds, it returned reports and issued no packets. Today's CLI can check a group of files with one expectation and one image. Use the session if later questions depend on earlier replies or the reviewer needs packets. See the [project study](../projects/README.md#time-the-edit-sequence) for batches of related proofs that include issuance.
+**Separate batches from editing.** The mixed internal batch had all 15 questions up front. At a median of 19.48 seconds, it returned reports and issued no packets. Today's CLI can check a group of files with one expectation and one image. Use the session if later questions depend on earlier replies or the reviewer needs packets. See the [project study](../projects/README.md#time-the-edit-sequence) for batches of related proofs that include issuance.
 
 All five rounds are included. The host retained OS caches and normal desktop activity. The timings describe this workload on this host. They give no general latency bound.
 
@@ -102,17 +102,17 @@ A `Prefix` is indexed by the image, scene, complete schedule and reached state. 
 
 | Events | Proof | Declarations | Collect ms | Replay ms | Root ms | Total ms |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| 10 | full | 3057 | 48.16 / 50.81 | 626.07 / 663.63 | 4.86 / 5.25 | 679.49 / 719.46 |
-| 10 | part | 3069 | 48.57 / 51.37 | 617.55 / 656.17 | 2.56 / 3.05 | 667.91 / 710.59 |
-| 10 | save | 2702 | 40.36 / 41.85 | 474.82 / 488.55 | 3.16 / 3.46 | 518.31 / 533.54 |
-| 64 | full | 3057 | 48.88 / 50.48 | 617.33 / 653.89 | 11.35 / 13.20 | 676.97 / 716.94 |
-| 64 | part | 3069 | 49.67 / 53.86 | 622.49 / 670.83 | 2.44 / 2.70 | 675.19 / 727.40 |
-| 64 | save | 2702 | 39.83 / 41.74 | 468.75 / 496.93 | 9.02 / 10.65 | 517.82 / 549.32 |
-| 124 | full | 3057 | 48.12 / 53.23 | 609.68 / 646.47 | 19.39 / 21.49 | 676.85 / 718.70 |
-| 124 | part | 3069 | 48.42 / 49.70 | 625.69 / 675.31 | 2.52 / 2.87 | 676.81 / 727.88 |
-| 124 | save | 2702 | 40.03 / 41.94 | 466.21 / 497.49 | 15.81 / 16.51 | 522.16 / 553.58 |
+| 10 | full | 3057 | 50.30 / 51.69 | 643.07 / 653.74 | 5.09 / 5.80 | 697.01 / 711.23 |
+| 10 | part | 3069 | 50.13 / 51.01 | 654.66 / 662.21 | 2.89 / 3.53 | 708.54 / 715.23 |
+| 10 | save | 2702 | 42.00 / 42.18 | 491.01 / 501.75 | 3.87 / 4.07 | 537.00 / 547.09 |
+| 64 | full | 3057 | 50.56 / 50.86 | 648.38 / 665.22 | 12.58 / 13.71 | 712.31 / 728.12 |
+| 64 | part | 3069 | 51.07 / 52.16 | 656.17 / 668.64 | 2.76 / 3.51 | 711.11 / 723.76 |
+| 64 | save | 2702 | 41.80 / 44.81 | 495.59 / 552.51 | 10.30 / 10.50 | 546.84 / 604.07 |
+| 124 | full | 3057 | 50.34 / 51.08 | 643.93 / 646.53 | 22.00 / 22.36 | 715.51 / 719.55 |
+| 124 | part | 3069 | 50.29 / 50.91 | 664.15 / 671.27 | 2.95 / 3.10 | 717.18 / 725.12 |
+| 124 | save | 2702 | 41.55 / 42.10 | 490.85 / 498.71 | 17.24 / 18.66 | 548.89 / 559.48 |
 
-At 124 events the median final term check fell from 19.39 ms to 2.52 ms. The continuation added 12 declarations, including evidence of prefix success. Median totals were 676.85 ms for a full proof and 676.81 ms for a continuation. Pair each variant with its own full proof before taking the median difference. At 124 events the continuation cost an extra 3.20 ms on that comparison and won two of five pairs. At 10 and 64 events it won three pairs each and saved a paired median of 8.87 and 5.13 ms, respectively.
+At 124 events the median final term check fell from 22.00 ms to 2.95 ms. The continuation added 12 declarations, including evidence of prefix success. Median totals were 715.51 ms for a full proof and 717.18 ms for a continuation. Pair each variant with its own full proof before taking the median difference. At 124 events the continuation cost an extra 0.96 ms on that comparison and won two of five pairs. At 10 and 64 events the paired median costs rose by 0.68 and 2.51 ms respectively. The continuation won one pair at 10 events and two at 64.
 
 As in the [0.6 trials](https://github.com/yongsk0066/entalith/blob/v0.6.0/experiments/session/README.md#cost-of-checking-a-continuation), no history length showed a saving in four of five pairs. The result varies with the run and history length. This control also excludes transport and storage. Keep full replay until a checkpoint shows repeatable savings with those costs included.
 
@@ -126,15 +126,15 @@ Use the median of each round's six observations when counting faster rounds in t
 
 | Scheduler and frame | Startup ms | Foreground ms | Whole burst ms | Cancellations |
 | --- | ---: | ---: | ---: | ---: |
-| fair-compact | 381.06 / 390.36 | 9.18 / 9.58 | 377.87 / 395.33 | 8/8 |
-| fifo-full | 384.36 / 407.51 | 415.32 / 433.13 | 419.73 / 437.44 | 8/8 |
-| fair-full | 393.72 / 412.27 | 10.77 / 11.30 | 421.02 / 434.64 | 8/8 |
-| fifo-compact | 382.92 / 405.11 | 372.71 / 389.04 | 377.76 / 393.68 | 8/8 |
+| fair-compact | 386.16 / 397.20 | 9.07 / 9.55 | 380.02 / 391.43 | 8/8 |
+| fifo-full | 389.70 / 409.12 | 417.41 / 446.53 | 422.08 / 451.09 | 8/8 |
+| fair-full | 387.10 / 395.94 | 10.72 / 11.48 | 422.94 / 452.06 | 8/8 |
+| fifo-compact | 387.03 / 399.26 | 375.83 / 419.88 | 380.47 / 429.65 | 8/8 |
 
 | Change | Faster foreground rounds | Faster whole rounds |
 | --- | ---: | ---: |
 | fifo-full → fair-compact | 8/8 | 8/8 |
-| fifo-full → fair-full | 8/8 | 4/8 |
+| fifo-full → fair-full | 8/8 | 3/8 |
 | fifo-compact → fair-compact | 8/8 | 5/8 |
 | fair-full → fair-compact | 8/8 | 8/8 |
 | fifo-full → fifo-compact | 8/8 | 8/8 |
@@ -143,7 +143,7 @@ The dense worker reply shrank from 122,080 to 64,310 bytes.
 
 The small worker reply shrank from 14,090 to 11,439 bytes.
 
-On one Apple M2 Max running macOS 27.3, Python 3.15.3 and Lean 4.36.0, moving from FIFO with full frames to promotion with compact frames reduced median foreground time from 415.32 to 9.18 ms. Median whole-burst time fell from 419.73 to 377.87 ms. All 8,288 replies were accounted for. At either frame size, promotion helped the foreground in all eight pairs. It shortened the entire burst in four pairs with full frames and five with compact frames. Compact encoding reduced whole-burst time in all eight pairs under both policies. Promotion lets the foreground start sooner while preserving a turn for older work. These observations give no hard deadline under other edit patterns or loads.
+On one Apple M2 Max running macOS 27.3, Python 3.15.3 and Lean 4.36.0, moving from FIFO with full frames to promotion with compact frames reduced median foreground time from 417.41 to 9.07 ms. Median whole-burst time fell from 422.08 to 380.02 ms. All 8,288 replies were accounted for. At either frame size, promotion helped the foreground in all eight pairs. It shortened the entire burst in three pairs with full frames and five with compact frames. Compact encoding reduced whole-burst time in all eight pairs under both policies. Promotion lets the foreground start sooner while preserving a turn for older work. These observations give no hard deadline under other edit patterns or loads.
 
 ### How long can a pending key wait
 

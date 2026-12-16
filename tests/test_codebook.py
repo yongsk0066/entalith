@@ -11,7 +11,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from codebook import CodebookGoal
-from goals import CODEBOOK, Goal, canonical
+from goals import CODEBOOK, OBSERVATION, Goal, canonical
 from project_files import PROJECT, Project, ReadScope, Root, Selection
 import project_packet as packet
 from projects import Submission, _request, run
@@ -86,6 +86,25 @@ class Goals(unittest.TestCase):
         for raw in (b'{"width":7,' + good.raw[1:], good.raw + b'[]', b'\xff', b" " * 65537):
             with self.assertRaises(ValueError):
                 CodebookGoal.from_file(raw)
+
+    def test_project_profile_precedes_field_decoding(self):
+        # Both ordered and scoped selections identify the offending
+        # question, even when its data describe a different valid profile.
+        cases = (("literals", "observation", "Bank", OBSERVATION),
+                 ("board", "codebook", "Alarm", CODEBOOK))
+        for example, profile, first, schema in cases:
+            with self.subTest(example=example), tempfile.TemporaryDirectory() as tmp:
+                base = ROOT / "goals" / example
+                path = Path(tmp) / "roots.json"
+                spec = json.loads((base / path.name).read_bytes())
+                path.write_bytes(canonical(dict(spec, profile=profile)))
+                for leaf in (first + ".json", "reads.scope.json"):
+                    if (base / leaf).exists():
+                        (path.parent / leaf).write_bytes((base / leaf).read_bytes())
+                with self.assertRaises(ValueError) as error:
+                    Selection.read(path)
+                self.assertEqual(str(error.exception),
+                                 f"{first}.json expected goal format {schema} for the selected profile")
 
     def test_independent_decoders(self):
         goal = synthetic(2).selected.roots[0].goal
@@ -162,9 +181,19 @@ class ProjectRules(unittest.TestCase):
             self.assertEqual(r["report"]["reason"], "missing checked export Original.correct")
 
     def test_no_proposal_language(self):
-        # Try bypassing the host's filter. A submitted table is never a hint.
+        # A submitted table is never a hint.
         row = self.report["modules"][0]
         proposal = dict(label="correct", recipe=row["report"]["model"]["target"])
+        # The public reuse path must filter even a spurious recipe in a
+        # prior report. The fresh result remains independent of that input.
+        prior = packet.envelope(self.data)
+        prior["report"]["modules"][0]["recipes"] = [proposal]
+        changed = replace(self.item, previous=canonical(prior))
+        (again, work), = run(self.ws, [changed])
+        self.assertEqual(again, self.report)
+        self.assertEqual(work["recipes"], [])
+
+        # A malformed internal request still fails closed at the driver.
         request = _request(self.item, {row["name"]: [proposal]}, True, True)
         with self.assertRaisesRegex(RuntimeError, "takes no proposals"):
             self.ws.run_profile("codebook", CODEBOOK, [request], project=True)
