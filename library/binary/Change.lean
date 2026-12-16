@@ -61,35 +61,37 @@ private def sameRows (a b : Matrix m n) : Bool := Finite.all (fun i => same (a i
 private theorem rowsEq {a b : Matrix m n} (h : sameRows a b = true) : a = b :=
   funext fun i => equal (Finite.of_all h i)
 
-/-- Map current inputs back through D. Each old equation after substitution
+/-- Map current inputs back through x ↦ D x + z. Each old equation after substitution
     is a linear combination C of the current equations, including its RHS.
     The public reading must commute with D, including its offset. -/
 def checkMap (old : System m n k) (next : System p q k)
-    (d : Matrix n q) (c : Matrix m p) (x : Vec q) : Bool :=
+    (d : Matrix n q) (c : Matrix m p) (z : Vec n) (x : Vec q) : Bool :=
   same (mul next.a x) next.b &&
   sameRows (compose old.a d) (compose c next.a) &&
-  same old.b (mul c next.b) &&
+  same (plus (mul c next.b) (mul old.a z)) old.b &&
   sameRows (compose old.f d) next.f &&
-  same old.offset next.offset
+  same (plus (mul old.f z) old.offset) next.offset
 
 theorem reuse (old : System m n k) (next : System p q k)
-    (d : Matrix n q) (c : Matrix m p) (x : Vec q) (answer : Vec k)
+    (d : Matrix n q) (c : Matrix m p) (z : Vec n) (x : Vec q) (answer : Vec k)
     (h : Unique old.feasible old.output answer)
-    (ok : checkMap old next d c x = true) :
+    (ok : checkMap old next d c z x = true) :
     Unique next.feasible next.output answer := by
   obtain ⟨abc, shift⟩ := Bool.and_eq_true_iff.mp ok
   obtain ⟨ab, reading⟩ := Bool.and_eq_true_iff.mp abc
   obtain ⟨a, rhs⟩ := Bool.and_eq_true_iff.mp ab
   obtain ⟨live, rows⟩ := Bool.and_eq_true_iff.mp a
-  refine Projection.Change.recode (r := fun i j => j = mul d i) h
+  refine Projection.Change.recode (r := fun i j => j = plus (mul d i) z) h
     ⟨x, equal live⟩ ?_ id rfl ?_
   · intro i hi
-    refine ⟨mul d i, ?_, rfl⟩
+    refine ⟨plus (mul d i) z, ?_, rfl⟩
     change mul next.a i = next.b at hi
-    rw [System.feasible, ← mul_compose, rowsEq rows, mul_compose, hi, equal rhs]
+    rw [System.feasible, mul_plus, ← mul_compose, rowsEq rows, mul_compose, hi, equal rhs]
   · intro i j _ _ related
     subst j
-    change next.output i = old.output (mul d i)
-    rw [System.output, System.output, ← mul_compose, rowsEq reading, equal shift]
+    change next.output i = old.output (plus (mul d i) z)
+    rw [System.output, System.output, mul_plus, ← mul_compose, rowsEq reading, ← equal shift]
+    funext l
+    exact (Bool.xor_assoc _ _ _).symm
 
 end Entalith.Binary.Change

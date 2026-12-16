@@ -48,22 +48,22 @@ theorem single (epoch width answer : Nat) (b : Branch) (stamp : b.source.epoch =
 def rows (m n : Nat) (data : List Nat) : Matrix m n :=
   fun i => bits n (data[i.val]?.getD 0)
 
-def check (before after width : Nat) (old next : Branch) (d c : List Nat) (word : Nat) : Bool :=
+def check (before after width : Nat) (old next : Branch) (d c : List Nat) (shift word : Nat) : Bool :=
   (old.source.epoch == before && next.source.epoch == after) &&
   (old.view.rows.length == width && next.view.rows.length == width) &&
   (d.length == old.source.inputs && c.length == old.source.equations.length) &&
   Binary.Change.checkMap (system old width) (system next width)
-    (rows _ _ d) (rows _ _ c) (bits _ word)
+    (rows _ _ d) (rows _ _ c) (bits _ shift) (bits _ word)
 
 theorem apply (before after width answer : Nat) (old next : Branch)
-    (d c : List Nat) (word : Nat)
+    (d c : List Nat) (shift word : Nat)
     (h : Contract before width answer [old])
-    (ok : check before after width old next d c word = true) :
+    (ok : check before after width old next d c shift word = true) :
     Contract after width answer [next] := by
   obtain ⟨shape, map⟩ := Bool.and_eq_true_iff.mp ok
   have stamps := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp shape).1).1
   obtain ⟨prior, now⟩ := Bool.and_eq_true_iff.mp stamps
   exact (single after width answer next (Nat.eq_of_beq_eq_true now)).mpr
-    (Binary.Change.reuse _ _ _ _ _ _ ((single before width answer old (Nat.eq_of_beq_eq_true prior)).mp h) map)
+    (Binary.Change.reuse _ _ _ _ _ _ _ ((single before width answer old (Nat.eq_of_beq_eq_true prior)).mp h) map)
 
 end Entalith.Observation.Recode
