@@ -1,0 +1,16 @@
+{
+  "format": "entalith.wasm/1",
+  "build": "mask_v1",
+  "export": "retain",
+  "abi": "i32_i32_to_i32",
+  "image_sha256": "60c99a7bcbe4b71b7f8dc949ff1d2a3aaf1fa62cfd08a394579c9b365446a925",
+  "events": [
+    ["write", 1, 39],
+    ["call", 66, 247, 66],
+    ["byte", 1, 39],
+    ["call", 74, 247, 66],
+    ["byte", 1, 39],
+    ["call", 98, 247, 98],
+    ["byte", 1, 39]
+  ]
+}

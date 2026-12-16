@@ -15,7 +15,8 @@ import tomllib
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "tools"), str(HERE.parent)]
+sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "tools"), str(HERE.parent), str(HERE)]
+import components
 from goals import Goal
 from observation_oracle import worlds
 from records import CASES, read
@@ -112,7 +113,11 @@ def build(folder, case):
                    cwd=folder, env=env, check=True)
     image = folder / "target" / TARGET / "release/literal_study.wasm"
     raw = image.read_bytes()
-    require(data == subprocess.check_output(["node", HERE / "run.mjs", image]), "Wasm disagreement")
+    slots = subprocess.check_output(["node", HERE / "run.mjs", image])
+    require(data == slots, "Wasm disagreement")
+    selected = components.run(folder, slots)
+    require(selected == bytes(m["input"] for m in facts["matches"]), "component selection differs")
+    print(case, components.profile(raw), "component-selected", list(selected))
     deny(folder, image, data)
     print(case, len(raw), sha(raw), "2048 returns match, execution profile refused")
     return data, facts

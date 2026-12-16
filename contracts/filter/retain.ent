@@ -1,0 +1,15 @@
+module RetainStep;
+import wasm;
+contract step = invoke retain abi i32_i32_to_i32 build mask_v1;
+
+trace sample {
+  write 1 value 39;
+  call 66 247 returns 66;
+  byte 1 equals 39;
+  call 74 247 returns 66;
+  byte 1 equals 39;
+  call 98 247 returns 98;
+  byte 1 equals 39;
+}
+claim checked using execute(sample);
+conclude checked;
