@@ -1,17 +1,20 @@
-"""Measure actual observation entry points, including their local module sets."""
+"""Measure the standalone and project entry points, including installed module sets."""
 from __future__ import annotations
 
 import argparse
 from collections import Counter
 import json
 from pathlib import Path
+import shutil
 import subprocess
+import tempfile
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cases import HERE, ROOT, canonical, cases, change
 from matrix import Review, Submission, build, publish, require, run
 from goals import OBSERVATION
+from project_files import Project, Selection
 from projects import _request
 from replay import call, dependencies, module_file
 from reviews import alternative, variants
@@ -24,8 +27,15 @@ AGGREGATE = "language.Main"
 FLAGS = ["-DautoImplicit=false", "-DwarningAsError=true"]
 
 
+def selected(review, items):
+    if isinstance(items[0], Submission):
+        target = items[0].selected
+        return review.profiles.select(target.profile, target.schema)
+    return review.profiles.select("observation", OBSERVATION)
+
+
 def arguments(driver, items, review):
-    profile = review.profiles.select("observation", OBSERVATION)
+    profile = selected(review, items)
     if driver == profile.project:
         return [_request(item, {}, True, True) for item in items]
     if driver == profile.verifier:
@@ -34,25 +44,41 @@ def arguments(driver, items, review):
 
 
 def local(names):
-    # The installed Lean/Std toolchain is shared by all three executables.
+    # The installed Lean/Std toolchain is shared by all four executables.
     return {s for s in names if s.split(".")[0] not in {"Init", "Lean", "Std"}}
 
 
 def census(ws, driver, requests, original):
     # Use the exact imports of the staged file, then inspect the two
     # environments in the running program. This copy never issues evidence.
-    src = (ws.work / module_file(driver)).read_text()
-    line, = [s for s in src.splitlines() if s.startswith("  let env ← importModules")]
-    body = change(src, line, line + """
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        env = dict(ws.env, HOME=tmp, TMPDIR=tmp, LEAN_PATH=tmp)
+        for m in ws.built - {driver}:
+            obj = module_file(m).with_suffix(".olean")
+            (root / obj).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ws.work / obj, root / obj)
+        entry = module_file(driver)
+        # Projects initialize their environment in the common runner. Rebuild
+        # that module in the isolated probe, leaving every product used for
+        # linking and the cross-review tests untouched.
+        host = module_file("language.ProjectDriver") if "language.ProjectDriver" in ws.built else entry
+        src = (ws.work / host).read_text()
+        line, = [s for s in src.splitlines() if s.startswith("  let env ← importModules")]
+        body = change(src, line, line + """
   IO.println (toJson (env.header.moduleNames.map Name.toString)).compress""")
-    probe = ws.work / "Census.lean"
-    probe.write_text(body + """
+        if host != entry:
+            (root / host).write_text(body)
+            call([ws.lean, *FLAGS, "-o", host.with_suffix(".olean"), host], root, env)
+            body = (ws.work / entry).read_text()
+        probe = root / "Census.lean"
+        probe.write_text(body + """
 run_meta do
-  IO.println (toJson ((← getEnv).header.moduleNames.map Name.toString)).compress
+  IO.println (Lean.toJson ((← Lean.getEnv).header.moduleNames.map Lean.Name.toString)).compress
 """)
-    path = ws.work / "census.json"
-    path.write_bytes(canonical(requests))
-    rows = call([ws.lean, *FLAGS, "--run", probe.name, path], ws.work, ws.env)
+        path = root / "census.json"
+        path.write_bytes(canonical(requests))
+        rows = call([ws.lean, *FLAGS, "--run", probe.name, path], root, env)
     imports, library, *replies = map(json.loads, rows.splitlines())
     require(canonical(original) == canonical(replies), "instrumentation changed results")
     return local(imports), local(library)
@@ -84,8 +110,12 @@ def rebuild(ws, driver, items, original):
     # the original private build, after comparing the whole source closure.
     # The production session itself ends on any lock change.
     edits = dict(variants(ws.review.sources))
+    file = "library/codebook/Contract.lean"
+    edits["codebook"] = {file: change(ws.review.sources[file].decode(),
+                                      "record t i == key t i + 256 * encoding t i",
+                                      "record t i == key t i + Nat.mul 256 (encoding t i)").encode()}
     rows = {}
-    for label in ("unselected", "addition", "reversed"):
+    for label in ("unselected", "addition", "reversed", "codebook"):
         with alternative(ws.review, edits[label]) as other, build(other) as fresh:
             current = other.resolve(driver)
             affected = {m for m, body in current.items() if ws.review.resolve(m)[m] != body}
@@ -107,14 +137,16 @@ def rebuild(ws, driver, items, original):
             compiled = {str(path.relative_to(fresh.work)) for path in fresh.work.rglob("*.lean")}
             require(compiled == {str(module_file(m)) for m in affected | {driver}}, (label, compiled))
             rows[label] = sorted(fresh.built - before - {driver})
-    require(not rows["addition"] and rows["reversed"] and
+    book = selected(ws.review, items).name == "codebook"
+    require(not rows["addition"] and bool(rows["reversed"]) != book and
+            bool(rows["codebook"]) == book and
             bool(rows["unselected"]) == (driver == AGGREGATE), (driver, rows))
     return rows
 
 
 def observe(driver, items):
     with build() as ws:
-        profile = ws.review.profiles.select("observation", OBSERVATION)
+        profile = selected(ws.review, items)
         ws.stage(driver, emit_c=True)
         requests = arguments(driver, items, ws.review)
         original = ws.invoke(driver, requests, ws.work)
@@ -139,7 +171,7 @@ def check():
     chosen = [c for c in tests if c.submission.goal.description["format"] == profile.schema]
     require(len(chosen) == 63, "missing observation cases")
     inputs = [c.submission for c in chosen]
-    # All three drivers reconstruct their own environments from source.
+    # All drivers reconstruct their own environments from source.
     entries = {}
     entries[profile.verifier], standalone = observe(profile.verifier, inputs)
     entries[AGGREGATE], mixed = observe(AGGREGATE, inputs)
@@ -153,7 +185,14 @@ def check():
     entries[profile.project], results = observe(profile.project, [Submission(c.selected, c.project) for c in board])
     for c, result in zip(board, results, strict=True):
         require("".join(str(m["report"]["code"]) for m in result["modules"]) == c.codes, c.label)
-    for driver in (profile.verifier, profile.project):
+    choice = Selection.read(ROOT / "goals/literals/roots.json")
+    book = review.profiles.select(choice.profile, choice.schema)
+    item = Submission(choice, Project.read(ROOT / "contracts/literals/project.json", choice))
+    entries[book.project], [report] = observe(book.project, [item])
+    require(report["approved"] and len(report["roots"]) == 4, "codebook project")
+    require(not any("binary." in m or "Affine" in m or "Observation" in m
+                    for m in entries[book.project]["staged"]), "observation dependency")
+    for driver in (profile.verifier, profile.project, book.project):
         require(not any("Sampling" in m or "Wasm" in m or "Invocation" in m
                         for m in entries[driver]["staged"]), "profile leak")
     return dict(review=review.identity, entries=entries, compared=dict(verdicts))

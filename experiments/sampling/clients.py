@@ -16,6 +16,10 @@ from reference import cli
 from run import Study, canonical, require
 
 
+def bad_keep():
+    return source("early").replace("keep 2;", "keep 2 3;")
+
+
 def reference(output):
     reports = {}
     with tempfile.TemporaryDirectory(prefix="sampling-") as tmp:
@@ -28,6 +32,13 @@ def reference(output):
             require(report["status"] == status and len(report["checked"]) == prefix, name)
             reports[name] = report
             print("CLI", name, status, prefix, flush=True)
+        broken = Path(tmp) / "keep.ent"
+        broken.write_text(bad_keep())
+        for name, status in (("before-edit", "REJECTED"), ("after-edit", "ACCEPTED")):
+            report = cli("verify", broken, GOALS / "reader.json", artifact=artifact)
+            require(report["status"] == status, name)
+            reports[name] = report
+            broken.write_text(source("early"))
         artifact.write_bytes(image()[:-1])
         denied = cli("verify", CONTRACTS / "early.ent", GOALS / "reader.json", artifact=artifact)
         require(denied["status"] == "REJECTED" and "goal SHA-256" in denied["reason"], "digest")
@@ -113,6 +124,31 @@ def visit(s, program, packet):
         q("close")
 
 
+def repair(s, program):
+    e, q = s.e, s.q
+    path = e.cases / "sample-keep.ent"
+    path.write_text(bad_keep())
+    q("open", name="sample-keep")
+    inputs = {"expect": str(e.cases / "sample-reader.json"), "artifact": str(program)}
+    before = s.review("before-edit", "REJECTED", **inputs)
+    require("keep exactly" in before["reason"], before["reason"])
+    preview = e.result(e.request_edit("preview", selection=dict(inputs, generate=False)))["result"]
+    report = preview["report"]
+    option, = report["proposals"]
+    require(report["approved"] is False and option["route"] == "Repair the keep list",
+            "unexpected schedule proposal")
+    require(q("text") == bad_keep(), "preview applied a change")
+    result = e.result(e.request_edit("apply", offer=preview["offer"], proposal=option["id"]))
+    require(result.get("result") == option["proposed_sha256"], result)
+    s.unapproved(20, 3)
+    require(q("text") == source("early") and path.read_text() == bad_keep(), "edit scope")
+    require(q("save") and path.read_text() == source("early"), "save repair")
+    after = s.review("after-edit", "ACCEPTED", **inputs)
+    require(before["goal_sha256"] == report["goal_sha256"] == after["goal_sha256"], "new question")
+    require(before["artifact_sha256"] == after["artifact_sha256"], "new image")
+    require(q("close"), "close repair")
+
+
 def client(args):
     full = json.loads(args.reference.read_bytes())
     e = Editor(args.mode, args.output.resolve(), args.prepared.resolve())
@@ -120,6 +156,7 @@ def client(args):
     program, packet = e.cases / "sample.wasm", e.home / "early.vproof"
     try:
         visit(s, program, packet)
+        repair(s, program)
     finally:
         e.stop()
     require((e.home / "stopped").exists(), "server did not stop before audit")

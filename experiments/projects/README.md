@@ -1,6 +1,6 @@
 # Follow a proof through an edit
 
-A board reports two internal flags. Two files read those flags differently. If the board changes, can a reviewer tell which answer needs new evidence? [Try it with the public commands](../../docs/PROJECTS.md). The [predictions](PROTOCOL.md) and [procedure for the next application](AUTHORING.md) precede the implementation.
+A board reports two internal flags. Two files read those flags differently. If the board changes, can a reviewer tell which answer needs new evidence? [Try it with the public commands](../../docs/PROJECTS.md). The [predictions](PROTOCOL.md) and [procedure for the independent trial](AUTHORING.md) preceded their respective studies. See [the handoffs](../application/README.md) for the completed trial.
 
 **Result.** Both consumers use the same checked projection. The heartbeat is independent. In 31 comparisons every affected set matched its prediction. The checker still inspected all 124 module instances, including **71 unchanged instances**. An independent reconstruction without saved calculations returned the same decisions, first failures, reports and successful packets. A failed root never issued a project packet.
 
@@ -31,7 +31,19 @@ The reports give a readable goal and list reachable declarations. Both can stay 
 - Reading `Terms.raw` or the conclusion of `Terms.projection` returns the original source and projected value. The source includes the epoch, branch identifier, width, equations, right side, projection rows and offset.
 - `edge_iff` characterizes equality of the producer and consumer expressions by equality of the source and value. The producer can choose different evidence or local names.
 
-[Replay](Replay.lean) checks this proof separately in an empty kernel with 1,011 declarations and `propext` as the only axiom. It concerns the expression constructors. The parser, compiler, expression comparison and display still need independent tests. The [review changes](#change-the-review) include a case that breaks the round trip.
+[The table reader](TableReadback.lean) shares the [ground literal and list decoder](Ground.lean). It inspects the actual `Conforms` and `Contract` applications. The result of `certify` is exactly the sole required premise of either reader rule if and only if the tables coincide. It covers different line numbers, every possible witness argument, the epoch and all entries of each table. Reading back the result recovers the full question, including the difference between `some 0` and `none`.
+
+[The evidence argument](Decisions.lean) asks whether the checks can express the mathematical guarantee. It proves the converse to the rules in the [library](../../library/codebook/Contract.lean). Every true table property passes the provider check. Every true reader contract admits either a fitting witness or a conflicting pair within the one-byte bounds of the grammar. An empty set of matching inputs makes a proposed common value vacuous unless a witness is required. [The reader tests](../../tests/test_codebook.py) check such a case with a zero projection. They also try opposite claims on seven filters against an independent enumeration of the return bytes.
+
+[Replay](Replay.lean) checks the three groups independently in fresh kernels. Each uses only `propext`. Counts are separate because their dependencies overlap.
+
+| Group | Theorem roots | Reachable declarations |
+| --- | ---: | ---: |
+| Observation expressions | 6 | 1,014 |
+| Table and query expressions | 5 | 972 |
+| Evidence and contract equivalence | 3 | 732 |
+
+The arguments start from typed data. The parser, compiler, executable expression comparison and display still need independent tests. The [review changes](#change-the-review) include two cases that break the round trip.
 
 ## When do the answers recover the shared fact?
 
@@ -93,21 +105,26 @@ On a repeat, `--reuse` validates both `Board.reading` and `Pulse.tick` and avoid
 
 The translation control adds one to the branch identifier in both the source argument and the witness after decoding. The deliberately altered verifier can prove the resulting four propositions. Their displayed goals and dependency lists are unchanged. All four expression identifiers change. Three independent readback proofs fail to compile at the equality with the actual translator. A verifier with this edit would fail the release checks. The kernel alone cannot tell which branch the reviewer meant.
 
+An additional [codebook control](reviews.py) shifts the epoch in the table expression by one, for both providers and readers. The row arithmetic is independent of that field. All seven modules still succeed at the new types, with unchanged displayed goals, declaration lists and axioms. The earlier packet is refused. All seven type identifiers change and both the provider and reader inverse proofs fail at the actual proposition constructors.
+
 The addition extends the [trusted profile list](../../review/profiles.toml) with a [number check](SpareMain.lean) in a temporary installation. It uses the same name and schema lookup as the observation driver. A separate challenge exercises the [new theorem](Spare.lean) through `import reviewed`. The addition changes two registrations and adds two Lean modules. It needs no change to Core or the launcher. It supplies no general source syntax for the new judgment. [Other controls](../../tests/test_projects.py) reject an unregistered name, an incompatible schema or a mismatch with the actual library or goal declaration.
 
 For the runnable cases, copy the new inventory over the previous recipes too. Even when the proposal passes the numeric checks, fresh evidence under the altered definitions or policy still fails where required. Separately [interleave edits](boundaries.py) in the other interpretations between two project checks. The [25 controls](boundaries.json) compare against cold aggregate results and refuse earlier evidence on all 22 changed bindings. They earn no cross-profile proof reuse.
 
+[The read scope test](SCOPE.md) holds the questions fixed across seven helper layouts. Both modes reconstructed the same individual proofs and inspected the same files. The separate grant reduced the number of permission edits and allowed one dormant name on a merge. Changing even that unused permission invalidated the earlier handoff.
+
 ## Measure the entry points
 
-[The census](entries.py) compares actual module sets in a private build. The aggregate and isolated observation drivers agree on 63 reports, including 10 approvals with identical packets, 2 type checks, 9 open proofs, 29 refusals and 13 invalid submissions. The project census uses five graphs including a replacement proof and a broken relay. The [full lists](entries.json) preserve the module names.
+[The census](entries.py) compares actual module sets in a private build. The aggregate and isolated observation drivers agree on 63 reports, including 10 approvals with identical packets, 2 type checks, 9 open proofs, 29 refusals and 13 invalid submissions. The observation project census uses five graphs including a replacement proof and a broken relay. A separate entry point checks the [encoder and four readers](../../docs/CODEBOOK.md). The [full lists](entries.json) preserve the module names.
 
-| Driver | Staged | Loaded imports | Semantic environment | Linked | Sampling edit | Disjoint addition | Shared edit |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `language.Main` | 53 | 52 | 12 | 53 | 5 | 0 | 11 |
-| `language.ObservationMain` | 27 | 26 | 12 | 27 | 0 | 0 | 8 |
-| `language.ProjectMain` | 30 | 29 | 12 | 30 | 0 | 0 | 10 |
+| Driver | Staged | Loaded imports | Semantic environment | Linked | Sampling edit | Disjoint addition | Observation edit | Codebook edit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `language.Main` | 58 | 57 | 12 | 58 | 5 | 0 | 11 | 0 |
+| `language.ObservationMain` | 32 | 31 | 12 | 32 | 0 | 0 | 8 | 0 |
+| `language.ProjectMain` | 35 | 34 | 12 | 35 | 0 | 0 | 10 | 0 |
+| `language.CodebookMain` | 19 | 18 | 1 | 19 | 0 | 0 | 0 | 4 |
 
-Staged sources and linked initialization symbols include the driver. Imported modules exclude it. The semantic environment is the separately imported mathematical library. All columns exclude Lean's own toolchain. The last three columns count imports actually rebuilt when unchanged products from a known private build are available. The driver always runs from source in that control. A production session closes on a lock change. The linked executables and cross-review product transfers are experiments. The [standalone decoder](../session/README.md#independent-goal-bytes) and [reference types](../../tests/Reference.lean) give separate checks of goal interpretation.
+Staged sources and linked initialization symbols include the driver. Imported modules exclude it. The semantic environment is the separately imported mathematical library. All columns exclude Lean's own toolchain. The last four columns count imports actually rebuilt when unchanged products from a known private build are available. The driver always runs from source in that control. A production session closes on a lock change. The linked executables and cross-review product transfers are experiments. The [standalone decoder](../session/README.md#independent-goal-bytes) and [reference types](../../tests/Reference.lean) give separate checks of goal interpretation.
 
 ## Time the edit sequence
 
@@ -117,36 +134,38 @@ Use the [paired protocol](PROTOCOL.md) on one Apple M2 Max with macOS 27.3 and P
 - `inline` uses a fresh kernel per file. `declarations` shares only replayed declarations. `terms` shares proved expressions too. These three controls use the same internal session API, without a previous packet. Their `batch-` counterparts know the entire sequence at the outset and use a single invocation. No graph inherits another's terms.
 - `recipient` measures one public audit of the original, including a source build and comparison against the independently supplied project. It has no session or proposed calculations. It is a single audit, outside the seven-request ranking.
 
+The desktop also ran unrelated work. One-minute load averages sampled during the sequence ranged from about 35 to over 290. This is a busy-host comparison with changing load. All rounds are included. Compare within pairs and use the raw spread before drawing conclusions about small differences. Do not compare absolute times across releases to infer a regression.
+
 Start the clock after preparing fixture files and reference bytes. Include file capture, verification, issuance, storage and comparison. Public commands include command startup. For internal controls, preparation runs from entry to the control through request capture and staging until driver invocation. It is a subset of total time. For public commands it remains included in the totals. [Raw records](performance.jsonl) include every cumulative reply time. Each pair of values below is median / nearest-rank p95 across five trials. Here p95 is the largest observed value. Peak resident sizes are separate OS high-water marks for the trial parent and waited-for children. They are neither a sum nor a measure of simultaneous whole-system usage.
 
 ### Totals and memory
 
 | Path | Total s | Prepare s | Parent MiB | Children MiB |
 | --- | ---: | ---: | ---: | ---: |
-| fresh | 66.23 / 69.01 | included | 33.92 / 34.12 | 1224.62 / 1225.27 |
-| session | 17.66 / 18.40 | included | 33.89 / 34.30 | 1225.52 / 1228.50 |
-| previous | 18.12 / 18.29 | included | 33.66 / 34.27 | 1221.12 / 1221.34 |
-| inline | 21.33 / 22.84 | 7.95 / 8.88 | 46.89 / 47.52 | 1224.88 / 1227.70 |
-| declarations | 18.09 / 18.67 | 8.14 / 8.33 | 46.27 / 47.42 | 1223.42 / 1228.28 |
-| terms | 17.51 / 18.39 | 7.90 / 8.37 | 46.72 / 47.67 | 1225.52 / 1228.31 |
-| batch-inline | 15.38 / 16.09 | 7.96 / 8.38 | 43.91 / 45.31 | 1222.00 / 1222.77 |
-| batch-declarations | 11.79 / 12.23 | 7.86 / 8.25 | 44.78 / 45.23 | 1217.89 / 1221.75 |
-| batch-terms | 11.45 / 11.78 | 7.79 / 8.04 | 44.02 / 44.86 | 1221.67 / 1221.95 |
-| recipient | 9.99 / 10.23 | included | 31.80 / 32.06 | 1221.09 / 1221.25 |
+| fresh | 121.02 / 148.89 | included | 33.97 / 35.03 | 1210.12 / 1213.02 |
+| session | 27.50 / 35.77 | included | 34.56 / 35.61 | 1210.80 / 1212.84 |
+| previous | 30.08 / 40.07 | included | 34.86 / 35.75 | 1211.05 / 1212.27 |
+| inline | 38.12 / 46.88 | 15.37 / 17.90 | 49.61 / 50.64 | 1209.59 / 1212.27 |
+| declarations | 31.07 / 37.21 | 16.12 / 17.71 | 50.00 / 50.98 | 1211.89 / 1211.95 |
+| terms | 28.19 / 38.26 | 14.99 / 18.31 | 50.38 / 50.66 | 1211.83 / 1212.92 |
+| batch-inline | 29.46 / 37.95 | 14.71 / 17.99 | 44.89 / 46.67 | 1206.81 / 1211.41 |
+| batch-declarations | 25.96 / 28.17 | 17.54 / 18.40 | 44.56 / 45.84 | 1206.05 / 1209.72 |
+| batch-terms | 26.04 / 31.22 | 17.40 / 22.03 | 45.30 / 47.58 | 1207.30 / 1210.25 |
+| recipient | 21.60 / 26.16 | included | 32.67 / 33.31 | 1205.44 / 1208.94 |
 
 ### Cumulative seconds
 
 | Path | original | format | alarm | stale | replace | advance | restore |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| fresh | 9.45 / 10.22 | 19.07 / 20.05 | 28.48 / 30.06 | 38.01 / 39.85 | 47.16 / 49.86 | 56.78 / 59.73 | 66.23 / 69.01 |
-| session | 9.27 / 9.83 | 10.68 / 11.29 | 12.11 / 12.74 | 13.41 / 14.09 | 14.81 / 15.52 | 16.24 / 16.95 | 17.65 / 18.39 |
-| previous | 9.55 / 9.65 | 11.00 / 11.10 | 12.45 / 12.57 | 13.80 / 13.93 | 15.23 / 15.38 | 16.65 / 16.85 | 18.11 / 18.28 |
-| inline | 9.82 / 10.73 | 11.81 / 12.87 | 13.81 / 14.99 | 15.31 / 16.58 | 17.31 / 18.65 | 19.33 / 20.74 | 21.32 / 22.82 |
-| declarations | 9.45 / 9.65 | 10.90 / 11.13 | 12.33 / 12.59 | 13.65 / 13.97 | 15.13 / 15.45 | 16.58 / 17.10 | 18.08 / 18.66 |
-| terms | 9.16 / 9.71 | 10.56 / 11.12 | 11.96 / 12.60 | 13.27 / 13.96 | 14.69 / 15.45 | 16.09 / 16.92 | 17.49 / 18.38 |
-| batch-inline | 15.37 / 16.08 | 15.37 / 16.08 | 15.37 / 16.08 | 15.37 / 16.08 | 15.37 / 16.08 | 15.38 / 16.09 | 15.38 / 16.09 |
-| batch-declarations | 11.77 / 12.21 | 11.78 / 12.22 | 11.78 / 12.22 | 11.78 / 12.22 | 11.78 / 12.22 | 11.78 / 12.22 | 11.78 / 12.22 |
-| batch-terms | 11.44 / 11.76 | 11.44 / 11.77 | 11.44 / 11.77 | 11.44 / 11.77 | 11.44 / 11.77 | 11.45 / 11.77 | 11.45 / 11.77 |
+| fresh | 17.47 / 20.27 | 35.85 / 41.53 | 56.39 / 63.23 | 71.89 / 83.53 | 87.90 / 103.14 | 104.87 / 122.85 | 121.02 / 148.89 |
+| session | 16.52 / 20.96 | 18.35 / 23.16 | 20.16 / 25.83 | 21.76 / 28.13 | 23.54 / 30.82 | 25.42 / 33.37 | 27.49 / 35.76 |
+| previous | 17.87 / 21.62 | 19.99 / 25.04 | 22.02 / 28.52 | 23.77 / 31.28 | 25.92 / 34.20 | 27.96 / 37.24 | 30.06 / 40.03 |
+| inline | 18.43 / 21.82 | 21.95 / 25.58 | 25.27 / 30.01 | 27.75 / 33.25 | 30.92 / 37.98 | 35.07 / 42.84 | 38.08 / 46.85 |
+| declarations | 18.23 / 20.24 | 20.29 / 23.18 | 22.34 / 26.48 | 24.27 / 28.84 | 26.43 / 31.90 | 28.79 / 34.52 | 31.05 / 37.20 |
+| terms | 16.99 / 20.84 | 18.91 / 23.81 | 20.64 / 26.63 | 22.49 / 29.16 | 24.34 / 32.29 | 26.50 / 35.50 | 28.17 / 38.24 |
+| batch-inline | 29.44 / 37.94 | 29.44 / 37.94 | 29.44 / 37.94 | 29.44 / 37.94 | 29.45 / 37.94 | 29.45 / 37.94 | 29.45 / 37.95 |
+| batch-declarations | 25.94 / 28.16 | 25.94 / 28.16 | 25.94 / 28.16 | 25.94 / 28.16 | 25.94 / 28.16 | 25.95 / 28.16 | 25.95 / 28.17 |
+| batch-terms | 26.02 / 31.20 | 26.02 / 31.21 | 26.03 / 31.21 | 26.03 / 31.21 | 26.03 / 31.21 | 26.03 / 31.21 | 26.03 / 31.22 |
 
 Ticks include verification of the reply against the baseline. The batch paths can only deliver results after processing all the inputs. The totals also charge finalization.
 
@@ -154,29 +173,29 @@ Ticks include verification of the reply against the baseline. The batch paths ca
 
 | Baseline | Candidate | Faster pairs | Paired saving s | Median ratio | Meets rule |
 | --- | --- | ---: | ---: | ---: | --- |
-| fresh | session | 5/5 | +48.021 | 3.751× | yes |
-| session | previous | 1/5 | -0.256 | 0.986× | no |
-| inline | declarations | 5/5 | +3.539 | 1.199× | yes |
-| declarations | terms | 5/5 | +0.287 | 1.016× | yes |
-| inline | terms | 5/5 | +3.826 | 1.219× | yes |
-| batch-inline | batch-declarations | 5/5 | +3.620 | 1.312× | yes |
-| batch-declarations | batch-terms | 5/5 | +0.339 | 1.030× | yes |
-| batch-inline | batch-terms | 5/5 | +3.939 | 1.341× | yes |
-| terms | batch-terms | 5/5 | +6.125 | 1.538× | yes |
+| fresh | session | 5/5 | +93.516 | 4.162× | yes |
+| session | previous | 1/5 | -4.299 | 0.893× | no |
+| inline | declarations | 5/5 | +7.708 | 1.227× | yes |
+| declarations | terms | 3/5 | +2.973 | 1.122× | no |
+| inline | terms | 5/5 | +10.815 | 1.354× | yes |
+| batch-inline | batch-declarations | 5/5 | +5.736 | 1.204× | yes |
+| batch-declarations | batch-terms | 2/5 | -0.014 | 0.999× | no |
+| batch-inline | batch-terms | 5/5 | +6.730 | 1.216× | yes |
+| terms | batch-terms | 5/5 | +7.036 | 1.274× | yes |
 
 A positive saving means the candidate took less time. The ratio is baseline time divided by candidate time within a pair. The advance rule requires a positive median paired saving and at least four faster pairs out of five. It addresses this workload only. It cannot establish a reduction in independent authoring effort.
 
 ### What paid for itself
 
-**Use a session for successive edits.** The seven public requests took a median of 66.23 s in separate processes and 17.66 s in a session. Cumulative time stayed lower from replies 1, 1, 1, 2 and 1 in the five rounds. The first reply ranged from 0.95 s earlier to 0.41 s later. Both paths built the same imports on that first request. The six successful replies wrote 1,946,711 bytes per run. An independent audit of the initial packet alone took a median of 9.99 s.
+**Use a session for successive edits.** The seven public requests took a median of 121.02 s in separate processes and 27.50 s in a session. Cumulative time stayed lower from replies 2, 2, 1, 2 and 1 in the five rounds. The first reply ranged from 5.24 s earlier to 3.49 s later. Both paths built the same imports on that first request. The six successful replies wrote 1,950,041 bytes per run. An independent audit of the initial packet alone took a median of 21.60 s.
 
-**Share dependencies inside a graph.** Hold compiler reuse fixed in the internal controls. Each sequence of seven graphs requested 41,340 declarations and replayed 11,130 with sharing. The six successful graphs each replayed 1,590 declarations for four modules. In the failed graph only Board and Pulse reached replay. Sharing declarations saved a paired median of 3.539 s against separate kernels. Sharing declarations and terms together saved 3.826 s. Both comparisons won five pairs.
+**Share dependencies inside a graph.** Hold compiler reuse fixed in the internal controls. Each sequence of seven graphs requested 41,340 declarations and replayed 11,130 with sharing. The six successful graphs each replayed 1,590 declarations for four modules. In the failed graph only Board and Pulse reached replay. Sharing declarations saved a paired median of 7.708 s against separate kernels. Sharing declarations and terms together saved 10.815 s. Both comparisons won five pairs.
 
-**Term references saved less than declaration sharing.** The seven graphs stored 64 step terms and used 14 repeated steps by reference. Each use still had a type check. Compared with sharing declarations alone, adding these references saved a paired median of 0.287 s in the sequential runs and 0.339 s in the batch. Both won five pairs. The batch needed all inputs before it could start. It delivered the first response after a median of 11.44 s.
+**The marginal cost of a reference varied.** The seven graphs stored 64 step terms and used 14 repeated steps by reference. Each use still had a type check. Compared with sharing declarations alone, references saved a paired median of 2.973 s on successive requests. They took 0.014 s longer in the batch at the paired median. They won three and two pairs respectively. Neither result meets the four-win rule. The batch needed all inputs before starting and delivered its first response after a median of 26.02 s.
 
-The [earlier implementation](https://github.com/yongsk0066/entalith/blob/2eea07e2cf270a3987363659ac6d3cb42aa439e0/experiments/projects/README.md#what-paid-for-itself) won only three sequential pairs for this last change. It used a different verifier and produced smaller packets. Keep those trials separate. The benefit of sharing declarations was more consistent across the two builds.
+The [0.7 trials](https://github.com/yongsk0066/entalith/blob/v0.7.0/experiments/projects/README.md#what-paid-for-itself) found an additional saving from references in both comparisons. Only the effect of sharing declarations met the same rule in both releases. We keep the combined graph implementation and its separate controls. This comparison cannot establish a recurring gain from term references alone.
 
-**Use the old packet for comparison.** The `previous` path validated nine proposals per sequence. Reading the packet, calculating changes and checking proposals together cost a paired median of 0.256 s extra. Only one pair was faster. The first reply had no packet to reuse. As a secondary check, subtract its cumulative time from each total and compare the six remaining requests. With the previous packet they took longer in all five pairs, by a paired median of 0.083 s. Keep `--reuse` optional. The `session` command needs no old packet to share compiler products.
+**Use the old packet for comparison.** The `previous` path validated nine proposals per sequence. Reading the packet, calculating changes and checking proposals together cost a paired median of 4.299 s extra. Only one pair was faster. The first reply had no packet to reuse. As a secondary check, subtract its cumulative time from each total. With the previous packet the six remaining requests took longer in four of five pairs, by a paired median of 3.072 s. Keep `--reuse` optional. The `session` command needs no old packet to share compiler products.
 
 The timing rule applies to total paired times. A paired median need not equal the difference of two column medians. All trials finished. OS caches and ordinary desktop activity remained. Neither these tiny equations nor this host establishes how much time a different project will save.
 
@@ -186,7 +205,8 @@ Use [the installed toolchain](../../docs/AUDIT.md#prepare-once) and run from the
 
 ```sh
 python3 -ISB tests/test_projects.py
-for study in matrix proofs reviews entries boundaries; do
+python3 -ISB tests/test_codebook.py
+for study in matrix proofs reviews entries boundaries scope; do
   python3 -ISB "experiments/projects/$study.py"
 done
 python3 -ISB experiments/projects/report.py --check --replay

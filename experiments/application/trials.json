@@ -1,0 +1,610 @@
+[
+  {
+    "assisted": false,
+    "attempts": [
+      {
+        "code": 0,
+        "elapsed_ms": 11123,
+        "end": "2026-12-16T02:44:24.485+00:00",
+        "goal": "9eb2e992f333bf6d2a8829628ed78eff439eb14940aacc32294426a8282a2a81",
+        "issued": "865c815542baa5fb05aa6939a6502cba72ea3f1af820969c962ba822f58cbc3f",
+        "mode": "verify",
+        "role": "author",
+        "source": "cb363dcc65576791e5b320e480d529838512ef5d166dac7e4b6a5c0fd9734c46",
+        "start": "2026-12-16T02:44:13.362+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 503
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 7805,
+        "end": "2026-12-16T02:44:32.347+00:00",
+        "goal": "9eb2e992f333bf6d2a8829628ed78eff439eb14940aacc32294426a8282a2a81",
+        "mode": "audit",
+        "packet": "865c815542baa5fb05aa6939a6502cba72ea3f1af820969c962ba822f58cbc3f",
+        "packet_bytes": 80084,
+        "role": "author",
+        "source": "cb363dcc65576791e5b320e480d529838512ef5d166dac7e4b6a5c0fd9734c46",
+        "start": "2026-12-16T02:44:24.541+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 502
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 10867,
+        "end": "2026-12-16T02:46:46.875+00:00",
+        "goal": "9eb2e992f333bf6d2a8829628ed78eff439eb14940aacc32294426a8282a2a81",
+        "mode": "audit",
+        "packet": "865c815542baa5fb05aa6939a6502cba72ea3f1af820969c962ba822f58cbc3f",
+        "packet_bytes": 80084,
+        "role": "recipient",
+        "source": "cb363dcc65576791e5b320e480d529838512ef5d166dac7e4b6a5c0fd9734c46",
+        "start": "2026-12-16T02:46:36.008+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 502
+      }
+    ],
+    "case": "join-ent-base",
+    "correct": true,
+    "decided": "2026-12-16T02:47:08.063+00:00",
+    "decision": "verified",
+    "delivered": "2026-12-16T02:45:44.540+00:00",
+    "notes": "The two stored bytes cancel the common mask. Each participant measured 16 matching inputs with the same suffix and rejected the negative. First encounter with this domain.",
+    "released": "2026-12-16T02:42:38.707+00:00",
+    "submitted": "2026-12-16T02:45:15.641+00:00"
+  },
+  {
+    "assisted": false,
+    "attempts": [
+      {
+        "code": 1,
+        "elapsed_ms": 10571,
+        "end": "2026-12-16T02:48:45.055+00:00",
+        "goal": "ae498dfecb7832512ce6b5ac756282cf7258d6f4049c2caf19936f0e2f8fe7ab",
+        "mode": "verify",
+        "role": "author",
+        "source": "cb363dcc65576791e5b320e480d529838512ef5d166dac7e4b6a5c0fd9734c46",
+        "start": "2026-12-16T02:48:34.484+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 420
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 8847,
+        "end": "2026-12-16T02:49:20.774+00:00",
+        "goal": "ae498dfecb7832512ce6b5ac756282cf7258d6f4049c2caf19936f0e2f8fe7ab",
+        "issued": "5c0803e94f4d64ccd9864da529729435291994be848c3e7c1dcca3406e5d560d",
+        "mode": "verify",
+        "role": "author",
+        "source": "24e54e092fbc1050f48c6fa5e00d1e8fbe66c18b5f07aa32d27696a2b4cab29c",
+        "start": "2026-12-16T02:49:11.927+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 503
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 8815,
+        "end": "2026-12-16T02:49:29.646+00:00",
+        "goal": "ae498dfecb7832512ce6b5ac756282cf7258d6f4049c2caf19936f0e2f8fe7ab",
+        "mode": "audit",
+        "packet": "5c0803e94f4d64ccd9864da529729435291994be848c3e7c1dcca3406e5d560d",
+        "packet_bytes": 80084,
+        "role": "author",
+        "source": "24e54e092fbc1050f48c6fa5e00d1e8fbe66c18b5f07aa32d27696a2b4cab29c",
+        "start": "2026-12-16T02:49:20.831+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 502
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 11674,
+        "end": "2026-12-16T02:51:28.391+00:00",
+        "goal": "ae498dfecb7832512ce6b5ac756282cf7258d6f4049c2caf19936f0e2f8fe7ab",
+        "mode": "audit",
+        "packet": "5c0803e94f4d64ccd9864da529729435291994be848c3e7c1dcca3406e5d560d",
+        "packet_bytes": 80084,
+        "role": "recipient",
+        "source": "24e54e092fbc1050f48c6fa5e00d1e8fbe66c18b5f07aa32d27696a2b4cab29c",
+        "start": "2026-12-16T02:51:16.717+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 502
+      }
+    ],
+    "case": "join-ent-one",
+    "correct": true,
+    "decided": "2026-12-16T02:51:46.270+00:00",
+    "decision": "verified",
+    "delivered": "2026-12-16T02:50:32.934+00:00",
+    "notes": "Matching the second byte one position later undoes the rotation. Same-index XOR would give 8. Both participants recovered 1 for all 16 inputs and excluded the negative.",
+    "released": "2026-12-16T02:47:59.610+00:00",
+    "submitted": "2026-12-16T02:50:01.095+00:00"
+  },
+  {
+    "assisted": false,
+    "attempts": [
+      {
+        "code": 1,
+        "elapsed_ms": 10014,
+        "end": "2026-12-16T02:52:55.754+00:00",
+        "goal": "a2631ff7fad64179b79e7f4d707391bea57ea185223d83b40aaa53ebed8a801f",
+        "mode": "verify",
+        "role": "author",
+        "source": "cb363dcc65576791e5b320e480d529838512ef5d166dac7e4b6a5c0fd9734c46",
+        "start": "2026-12-16T02:52:45.740+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 420
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 72,
+        "end": "2026-12-16T02:53:20.096+00:00",
+        "goal": "a2631ff7fad64179b79e7f4d707391bea57ea185223d83b40aaa53ebed8a801f",
+        "mode": "conflict",
+        "role": "author",
+        "source": "08e8f6bd885996b29133d97fb2520a5e93015a8f866b7c41279ca36bf8329215",
+        "start": "2026-12-16T02:53:20.024+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 91
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 74,
+        "end": "2026-12-16T02:55:06.583+00:00",
+        "goal": "a2631ff7fad64179b79e7f4d707391bea57ea185223d83b40aaa53ebed8a801f",
+        "mode": "conflict",
+        "role": "recipient",
+        "source": "08e8f6bd885996b29133d97fb2520a5e93015a8f866b7c41279ca36bf8329215",
+        "start": "2026-12-16T02:55:06.510+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 91
+      }
+    ],
+    "case": "join-ent-two",
+    "correct": true,
+    "decided": "2026-12-16T02:55:48.664+00:00",
+    "decision": "conflict",
+    "delivered": "2026-12-16T02:54:20.805+00:00",
+    "notes": "Clearing mask bit 2 leaves 32 matching assignments. Inputs 3729 and 3797 both produce (6, 3) with suffixes 1 and 5. Both were exercised separately. The second need not be a valid QR decode.",
+    "released": "2026-12-16T02:52:20.130+00:00",
+    "submitted": "2026-12-16T02:53:40.067+00:00"
+  },
+  {
+    "assisted": false,
+    "attempts": [
+      {
+        "code": 0,
+        "elapsed_ms": 11713,
+        "end": "2026-12-16T02:58:16.508+00:00",
+        "goal": "9eb2e992f333bf6d2a8829628ed78eff439eb14940aacc32294426a8282a2a81",
+        "mode": "direct",
+        "role": "author",
+        "source": "8f003e75011ec9a3372d5ecf9c2672596ca66ad03e0991cb7b16099b1e64e34b",
+        "start": "2026-12-16T02:58:04.795+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 203
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 12162,
+        "end": "2026-12-16T03:01:01.200+00:00",
+        "goal": "9eb2e992f333bf6d2a8829628ed78eff439eb14940aacc32294426a8282a2a81",
+        "mode": "direct",
+        "role": "recipient",
+        "source": "8f003e75011ec9a3372d5ecf9c2672596ca66ad03e0991cb7b16099b1e64e34b",
+        "start": "2026-12-16T03:00:49.038+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 203
+      }
+    ],
+    "case": "join-lean-base",
+    "correct": true,
+    "decided": "2026-12-16T03:01:31.673+00:00",
+    "decision": "verified",
+    "delivered": "2026-12-16T02:59:57.475+00:00",
+    "notes": "Repeat exposure to the join domain. Independent replay checked the direct existence and agreement theorem. Both records and all 16 matches reproduced, with the common mask cancelled.",
+    "released": "2026-12-16T02:56:47.870+00:00",
+    "submitted": "2026-12-16T02:59:07.036+00:00"
+  },
+  {
+    "assisted": false,
+    "attempts": [
+      {
+        "code": 1,
+        "elapsed_ms": 14614,
+        "end": "2026-12-16T03:03:19.466+00:00",
+        "goal": "a2631ff7fad64179b79e7f4d707391bea57ea185223d83b40aaa53ebed8a801f",
+        "mode": "direct",
+        "role": "author",
+        "source": "8f003e75011ec9a3372d5ecf9c2672596ca66ad03e0991cb7b16099b1e64e34b",
+        "start": "2026-12-16T03:03:04.852+00:00",
+        "stderr_bytes": 713,
+        "stdout_bytes": 0
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 109,
+        "end": "2026-12-16T03:03:28.220+00:00",
+        "goal": "a2631ff7fad64179b79e7f4d707391bea57ea185223d83b40aaa53ebed8a801f",
+        "mode": "conflict",
+        "role": "author",
+        "source": "054ca2a22ec5c6e4f52f16d375689bdbd7efe39a4ca9f07c9ea3e22697e49c6a",
+        "start": "2026-12-16T03:03:28.112+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 91
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 75,
+        "end": "2026-12-16T03:05:18.414+00:00",
+        "goal": "a2631ff7fad64179b79e7f4d707391bea57ea185223d83b40aaa53ebed8a801f",
+        "mode": "conflict",
+        "role": "recipient",
+        "source": "054ca2a22ec5c6e4f52f16d375689bdbd7efe39a4ca9f07c9ea3e22697e49c6a",
+        "start": "2026-12-16T03:05:18.338+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 91
+      }
+    ],
+    "case": "join-lean-two",
+    "correct": true,
+    "decided": "2026-12-16T03:05:55.530+00:00",
+    "decision": "conflict",
+    "delivered": "2026-12-16T03:04:28.384+00:00",
+    "notes": "The second route supplied different assignments. Both 1793 and 773 gave (6, 3) after bit 2 was suppressed. Corresponding suffixes are 1 and 5.",
+    "released": "2026-12-16T03:02:23.172+00:00",
+    "submitted": "2026-12-16T03:03:58.891+00:00"
+  },
+  {
+    "assisted": false,
+    "attempts": [
+      {
+        "code": 1,
+        "elapsed_ms": 12908,
+        "end": "2026-12-16T03:07:01.877+00:00",
+        "goal": "ae498dfecb7832512ce6b5ac756282cf7258d6f4049c2caf19936f0e2f8fe7ab",
+        "mode": "direct",
+        "role": "author",
+        "source": "8f003e75011ec9a3372d5ecf9c2672596ca66ad03e0991cb7b16099b1e64e34b",
+        "start": "2026-12-16T03:06:48.969+00:00",
+        "stderr_bytes": 761,
+        "stdout_bytes": 0
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 10888,
+        "end": "2026-12-16T03:07:27.966+00:00",
+        "goal": "ae498dfecb7832512ce6b5ac756282cf7258d6f4049c2caf19936f0e2f8fe7ab",
+        "mode": "direct",
+        "role": "author",
+        "source": "55e0f5bb0097165199f7b518ab02b767ab4b91e9f3bdcb0848136b894f96483b",
+        "start": "2026-12-16T03:07:17.078+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 203
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 11595,
+        "end": "2026-12-16T03:09:02.575+00:00",
+        "goal": "ae498dfecb7832512ce6b5ac756282cf7258d6f4049c2caf19936f0e2f8fe7ab",
+        "mode": "direct",
+        "role": "recipient",
+        "source": "55e0f5bb0097165199f7b518ab02b767ab4b91e9f3bdcb0848136b894f96483b",
+        "start": "2026-12-16T03:08:50.980+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 203
+      }
+    ],
+    "case": "join-lean-one",
+    "correct": true,
+    "decided": "2026-12-16T03:09:20.223+00:00",
+    "decision": "verified",
+    "delivered": "2026-12-16T03:08:13.728+00:00",
+    "notes": "Direct repair changes the equation pairs to (0,5), (1,6), (2,7) and (3,4) after rotation. All 16 matches give 1. The original theorem no longer checked.",
+    "released": "2026-12-16T03:06:20.757+00:00",
+    "submitted": "2026-12-16T03:07:45.438+00:00"
+  },
+  {
+    "assisted": false,
+    "attempts": [
+      {
+        "code": 0,
+        "elapsed_ms": 12189,
+        "end": "2026-12-16T03:10:52.874+00:00",
+        "goal": "39331b2fe0794cf6d93bba2ba9cad933c21c7edd14ae8dbd2455dbd3a7aa813a",
+        "mode": "direct",
+        "role": "author",
+        "source": "b372df1e4a070d08696c91a4c60e949dbc18d614dc69871928f7a01611d2bd5c",
+        "start": "2026-12-16T03:10:40.685+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 203
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 17184,
+        "end": "2026-12-16T03:12:40.170+00:00",
+        "goal": "39331b2fe0794cf6d93bba2ba9cad933c21c7edd14ae8dbd2455dbd3a7aa813a",
+        "mode": "direct",
+        "role": "recipient",
+        "source": "b372df1e4a070d08696c91a4c60e949dbc18d614dc69871928f7a01611d2bd5c",
+        "start": "2026-12-16T03:12:22.986+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 203
+      }
+    ],
+    "case": "registry-lean-base",
+    "correct": true,
+    "decided": "2026-12-16T03:13:08.953+00:00",
+    "decision": "verified",
+    "delivered": "2026-12-16T03:11:43.638+00:00",
+    "notes": "Direct Lean was first on this task. Both builds admit 0x42 and 0x4a only, fixing input bits 5 through 7. The newline failed the filter. Both participants compared all 256 records.",
+    "released": "2026-12-16T03:09:40.466+00:00",
+    "submitted": "2026-12-16T03:11:24.183+00:00"
+  },
+  {
+    "assisted": false,
+    "attempts": [
+      {
+        "code": 1,
+        "elapsed_ms": 14290,
+        "end": "2026-12-16T03:13:58.134+00:00",
+        "goal": "4f8ff8193ad99c0aaeab19caf96feafe3e2c2a7bff066e39db451ad754da0484",
+        "mode": "direct",
+        "role": "author",
+        "source": "b372df1e4a070d08696c91a4c60e949dbc18d614dc69871928f7a01611d2bd5c",
+        "start": "2026-12-16T03:13:43.844+00:00",
+        "stderr_bytes": 653,
+        "stdout_bytes": 0
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 71,
+        "end": "2026-12-16T03:14:06.759+00:00",
+        "goal": "4f8ff8193ad99c0aaeab19caf96feafe3e2c2a7bff066e39db451ad754da0484",
+        "mode": "conflict",
+        "role": "author",
+        "source": "606a6194cfc138bf3f684f030533a0bf851635ae493512a241c3592135cf2ce7",
+        "start": "2026-12-16T03:14:06.688+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 89
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 65,
+        "end": "2026-12-16T03:15:29.708+00:00",
+        "goal": "4f8ff8193ad99c0aaeab19caf96feafe3e2c2a7bff066e39db451ad754da0484",
+        "mode": "conflict",
+        "role": "recipient",
+        "source": "606a6194cfc138bf3f684f030533a0bf851635ae493512a241c3592135cf2ce7",
+        "start": "2026-12-16T03:15:29.643+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 89
+      }
+    ],
+    "case": "registry-lean-two",
+    "correct": true,
+    "decided": "2026-12-16T03:15:54.240+00:00",
+    "decision": "conflict",
+    "delivered": "2026-12-16T03:14:47.301+00:00",
+    "notes": "Case folding erases original bit 5 for the selected letters. The entire records for 0x42 and 0x62 coincide while their banks differ. The newline stayed out.",
+    "released": "2026-12-16T03:13:25.439+00:00",
+    "submitted": "2026-12-16T03:14:33.229+00:00"
+  },
+  {
+    "assisted": false,
+    "attempts": [
+      {
+        "code": 1,
+        "elapsed_ms": 11344,
+        "end": "2026-12-16T03:16:45.084+00:00",
+        "goal": "8f834738f6139a356b627c49a22a783d9f3623527f3e2b62595554018ef05ef1",
+        "mode": "direct",
+        "role": "author",
+        "source": "b372df1e4a070d08696c91a4c60e949dbc18d614dc69871928f7a01611d2bd5c",
+        "start": "2026-12-16T03:16:33.741+00:00",
+        "stderr_bytes": 667,
+        "stdout_bytes": 0
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 10781,
+        "end": "2026-12-16T03:17:06.987+00:00",
+        "goal": "8f834738f6139a356b627c49a22a783d9f3623527f3e2b62595554018ef05ef1",
+        "mode": "direct",
+        "role": "author",
+        "source": "5b27db1d4b51ffeedfc0f3f1680758eddb316ec2a7e4992525bd87d763d70f60",
+        "start": "2026-12-16T03:16:56.207+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 203
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 12404,
+        "end": "2026-12-16T03:18:35.984+00:00",
+        "goal": "8f834738f6139a356b627c49a22a783d9f3623527f3e2b62595554018ef05ef1",
+        "mode": "direct",
+        "role": "recipient",
+        "source": "5b27db1d4b51ffeedfc0f3f1680758eddb316ec2a7e4992525bd87d763d70f60",
+        "start": "2026-12-16T03:18:23.580+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 203
+      }
+    ],
+    "case": "registry-lean-one",
+    "correct": true,
+    "decided": "2026-12-16T03:18:49.080+00:00",
+    "decision": "verified",
+    "delivered": "2026-12-16T03:17:51.112+00:00",
+    "notes": "Reversal hides input bit 4. Witness 0x42 still works but rows 2, 1, 0 are needed. The other match is now 0x52. The negative renders P and fails the filter.",
+    "released": "2026-12-16T03:16:13.118+00:00",
+    "submitted": "2026-12-16T03:17:30.852+00:00"
+  },
+  {
+    "assisted": false,
+    "attempts": [
+      {
+        "code": 0,
+        "elapsed_ms": 11202,
+        "end": "2026-12-16T03:19:52.619+00:00",
+        "goal": "39331b2fe0794cf6d93bba2ba9cad933c21c7edd14ae8dbd2455dbd3a7aa813a",
+        "issued": "d60f9911882505c40cef1b72594d923552f9823199b9cd7c0f5661a983730e5e",
+        "mode": "verify",
+        "role": "author",
+        "source": "ec621bc6774210fa85de1726bec700259323b42cc64eb3a49140ada167ada6a3",
+        "start": "2026-12-16T03:19:41.417+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 502
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 9169,
+        "end": "2026-12-16T03:20:01.842+00:00",
+        "goal": "39331b2fe0794cf6d93bba2ba9cad933c21c7edd14ae8dbd2455dbd3a7aa813a",
+        "mode": "audit",
+        "packet": "d60f9911882505c40cef1b72594d923552f9823199b9cd7c0f5661a983730e5e",
+        "packet_bytes": 79811,
+        "role": "author",
+        "source": "ec621bc6774210fa85de1726bec700259323b42cc64eb3a49140ada167ada6a3",
+        "start": "2026-12-16T03:19:52.673+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 501
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 10642,
+        "end": "2026-12-16T03:21:24.453+00:00",
+        "goal": "39331b2fe0794cf6d93bba2ba9cad933c21c7edd14ae8dbd2455dbd3a7aa813a",
+        "mode": "audit",
+        "packet": "d60f9911882505c40cef1b72594d923552f9823199b9cd7c0f5661a983730e5e",
+        "packet_bytes": 79811,
+        "role": "recipient",
+        "source": "ec621bc6774210fa85de1726bec700259323b42cc64eb3a49140ada167ada6a3",
+        "start": "2026-12-16T03:21:13.812+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 501
+      }
+    ],
+    "case": "registry-ent-base",
+    "correct": true,
+    "decided": "2026-12-16T03:21:34.377+00:00",
+    "decision": "verified",
+    "delivered": "2026-12-16T03:20:32.823+00:00",
+    "notes": "The repeated task used witness 0x4a. Only bit 3 was free, and both matching inputs gave the same bank. The audit and all 256 comparisons passed.",
+    "released": "2026-12-16T03:19:09.081+00:00",
+    "submitted": "2026-12-16T03:20:17.704+00:00"
+  },
+  {
+    "assisted": false,
+    "attempts": [
+      {
+        "code": 1,
+        "elapsed_ms": 8593,
+        "end": "2026-12-16T03:22:30.644+00:00",
+        "goal": "8f834738f6139a356b627c49a22a783d9f3623527f3e2b62595554018ef05ef1",
+        "mode": "verify",
+        "role": "author",
+        "source": "ec621bc6774210fa85de1726bec700259323b42cc64eb3a49140ada167ada6a3",
+        "start": "2026-12-16T03:22:22.051+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 456
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 8712,
+        "end": "2026-12-16T03:22:54.269+00:00",
+        "goal": "8f834738f6139a356b627c49a22a783d9f3623527f3e2b62595554018ef05ef1",
+        "issued": "984e8db67a0a31db802a59e71960785c21faee46b919ee4239e2b8abf1e634b3",
+        "mode": "verify",
+        "role": "author",
+        "source": "a65c40deab9afb45001881f20d9789e09a6bd99abda30a0cf18d8440bd14f8db",
+        "start": "2026-12-16T03:22:45.557+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 502
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 9691,
+        "end": "2026-12-16T03:23:04.025+00:00",
+        "goal": "8f834738f6139a356b627c49a22a783d9f3623527f3e2b62595554018ef05ef1",
+        "mode": "audit",
+        "packet": "984e8db67a0a31db802a59e71960785c21faee46b919ee4239e2b8abf1e634b3",
+        "packet_bytes": 79807,
+        "role": "author",
+        "source": "a65c40deab9afb45001881f20d9789e09a6bd99abda30a0cf18d8440bd14f8db",
+        "start": "2026-12-16T03:22:54.334+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 501
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 8036,
+        "end": "2026-12-16T03:24:49.474+00:00",
+        "goal": "8f834738f6139a356b627c49a22a783d9f3623527f3e2b62595554018ef05ef1",
+        "mode": "audit",
+        "packet": "984e8db67a0a31db802a59e71960785c21faee46b919ee4239e2b8abf1e634b3",
+        "packet_bytes": 79807,
+        "role": "recipient",
+        "source": "a65c40deab9afb45001881f20d9789e09a6bd99abda30a0cf18d8440bd14f8db",
+        "start": "2026-12-16T03:24:41.438+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 501
+      }
+    ],
+    "case": "registry-ent-one",
+    "correct": true,
+    "decided": "2026-12-16T03:25:08.084+00:00",
+    "decision": "verified",
+    "delivered": "2026-12-16T03:23:49.728+00:00",
+    "notes": "Reversal hides bit 4. Input 0x4a now emits R, outside the filter. The replacement 0x52 emits J. The packet reorders the equation selectors and proves the same bank.",
+    "released": "2026-12-16T03:21:57.063+00:00",
+    "submitted": "2026-12-16T03:23:21.618+00:00"
+  },
+  {
+    "assisted": false,
+    "attempts": [
+      {
+        "code": 1,
+        "elapsed_ms": 7723,
+        "end": "2026-12-16T03:26:06.392+00:00",
+        "goal": "4f8ff8193ad99c0aaeab19caf96feafe3e2c2a7bff066e39db451ad754da0484",
+        "mode": "verify",
+        "role": "author",
+        "source": "ec621bc6774210fa85de1726bec700259323b42cc64eb3a49140ada167ada6a3",
+        "start": "2026-12-16T03:25:58.668+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 459
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 61,
+        "end": "2026-12-16T03:26:23.227+00:00",
+        "goal": "4f8ff8193ad99c0aaeab19caf96feafe3e2c2a7bff066e39db451ad754da0484",
+        "mode": "conflict",
+        "role": "author",
+        "source": "5cfbca51adc2c53ce2338ab3ab24d912300bc50f692f7c5511ce5d790356fb55",
+        "start": "2026-12-16T03:26:23.166+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 89
+      },
+      {
+        "code": 0,
+        "elapsed_ms": 64,
+        "end": "2026-12-16T03:28:02.685+00:00",
+        "goal": "4f8ff8193ad99c0aaeab19caf96feafe3e2c2a7bff066e39db451ad754da0484",
+        "mode": "conflict",
+        "role": "recipient",
+        "source": "5cfbca51adc2c53ce2338ab3ab24d912300bc50f692f7c5511ce5d790356fb55",
+        "start": "2026-12-16T03:28:02.622+00:00",
+        "stderr_bytes": 0,
+        "stdout_bytes": 89
+      }
+    ],
+    "case": "registry-ent-two",
+    "correct": true,
+    "decided": "2026-12-16T03:28:27.790+00:00",
+    "decision": "conflict",
+    "delivered": "2026-12-16T03:27:18.578+00:00",
+    "notes": "Uppercasing removes bit 5 for the selected inputs. The second route gave 0x4a and 0x6a. Both produce the same eight-byte record with different original banks. Each build covered every input.",
+    "released": "2026-12-16T03:25:32.501+00:00",
+    "submitted": "2026-12-16T03:26:50.404+00:00"
+  }
+]

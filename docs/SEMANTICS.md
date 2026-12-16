@@ -134,6 +134,20 @@ A branch with inconsistent equations can supply a different kind of evidence. Th
 
 This contract quantifies over mathematical assignments. A proof that a hardware reading, a parser implementation or a search covers the declared alternatives remains a separate obligation. Changing an epoch or a view changes the requested type, even when the active observations happen to agree.
 
+## Table observations
+
+An [encoder](CODEBOOK.md) can mix arbitrary byte substitution with a nonlinear spelling rule. A table `T` gives 256 mapped bytes, 256 fixed-width spellings and 256 measured returns. For every original input `i` let `j` be its mapped byte. The [provider proof](../library/codebook/Contract.lean) requires the first returned byte to equal `j` and all remaining bytes to equal spelling `j`. It covers even the inputs that a particular consumer never sees.
+
+A query retains some bits of the spelling and asks about a bit mask on the **original** input. Under the provider proof, testing the returned bytes is equivalent to testing the spelling after substitution. The mask may be chosen after certification. There are three possibilities.
+
+- Some input matches and every matching input has projection `v`. A `unique` proof supplies a matching witness and checks the common value over the full domain.
+- Two matching inputs have different projections. A `conflict` proof supplies both and rules out every candidate common value.
+- No input matches. Neither form can succeed. Deriving a universal statement on an empty set would miss the existence requirement.
+
+The [evidence equivalence](../experiments/projects/Decisions.lean) states this for the actual Boolean checks. For any typed table and query, a successful provider check and suitable octet witnesses for the requested route exist exactly when the contract holds. A separate [expression proof](../experiments/projects/TableReadback.lean) checks the ordering and identity of the data passed to the proposition.
+
+An [ordinary observation contract](../experiments/application/README.md#from-a-finite-table-to-the-contract) can suffice for a particular masked observation. The separate transfer requires that the set of matching inputs is exactly the solution set of the supplied equations and that the projected answers agree. It gives an equivalence for each proposed answer. It need not make the encoder affine. The full table obligation is additional. Both claims assume an independently selected table. The [build and collection checks](../experiments/application/registry/README.md#rebuild-and-compare) test that assumption on fixed executions.
+
 ## Publication safety
 
 A report for the right job arrives late, after the exposure changed from 17 to 18. The left job already reported 00 for 18. Accepting the earlier right report would incorrectly allow 00. The [protocol](../review/Protocol.lean) discards that report. The [mutated transition](../tests/Protocol.lean) accepts it and reaches an unsafe state in four events.

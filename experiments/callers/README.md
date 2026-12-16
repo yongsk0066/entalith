@@ -25,6 +25,10 @@ The Rust recheck shares the sampler and parser with Qristal. [A separate proof](
 
 This is a positive witness for each specific return with prescribed geometry, exact layout and no correction. It gives no uniqueness theorem, general QR parser theorem, error-correction guarantee or proof that the search would make the same choices on another image.
 
+### What can be recovered from the hit
+
+[`Joined.suffix_eq`](Chart.lean) proves that for every hit satisfying this version-3 layout, the high nibble of zero-based data byte 16 equals the low nibble of the final payload byte. There are 27 later bytes and four terminator bits. The driver applies this statement to both actual returns and rejects both wrong nibbles. [A separate storage question](../application/join/TASK.md) asks whether a downstream reader can recover these four bits when other bytes are uncertain. The `recover` lemma needs a separate guarantee about compatible words and evidence that the observed record includes the actual words. It cannot establish either condition by itself.
+
 ### A miss under a cap
 
 [Six separate codec controls](caps.rs) use the upstream synthetic option tables. All produced 81 strict matches, a feasible status, no budget or ledger stop and an incomplete report. The accepting pair, if found, was `[8,8]`. Each hit decoded again from the returned grid.
@@ -64,7 +68,25 @@ The grid above tests the explicit-flow API. The [four-vertex call](axis.rs) also
 
 [The concrete certificate](Pinned.lean) matches the recorded rows in order, reconstructs signed flow, proves feasibility and balance and proves minimality for each axis. It supplies both directions for every marked vertex, including the bridge with two contributions of three. The first three positions relative to the root must therefore stay `(0,0)`, `(1,0)` and `(0,1)` for **every** pair of assignments within the two budgets. At the tip an explicit second-axis move costs exactly five and changes its address. The counterexample justifies that particular clear bit. Other clear bits can result from a quota alone.
 
-[The address driver](AddressMain.lean) checks 96 refusals including a change to each numeric field, row order, revision and build identity. [The kernel checks](Audit.lean) traverse 1,840 declarations for eight address roots and 1,612 for five join roots. The only reported axioms are `propext` and `Quot.sound`. They do not certify the compiler, unrestricted row enumeration, machine arithmetic, graph reduction code, cancellation behavior or all possible returns.
+[The address driver](AddressMain.lean) checks 96 refusals on this four-vertex case, including a change to each numeric field, row order, revision and build identity.
+
+### Trace the chart through graph reduction
+
+[Enter the chart](seam.rs) at `Proposal::Cut` with 25 vertices, 27 rows, a flat 222 by 222 image and an anchored point at pixel `[66,66]`. The solver chooses integer labels on both axes. The chart asks for positions that remain fixed relative to vertex zero within excess five, with quota 64. It uses the intersection of the two masks to choose cells for a possible erasure. Two rows have identical endpoints, jumps and weights. An endpoint pair cannot identify which occurrence paid for a cut.
+
+| Run | Fixed on first axis | Fixed on second | Fixed on both | Reduced arcs by axis | Cell indices marked |
+| --- | ---: | ---: | ---: | --- | --- |
+| Original | 25 | 24 | 24 | 6 and 8 | 210, 211, 239, 240 |
+| Reverse all rows | 25 | 24 | 24 | 6 and 8 | 210, 211, 239, 240 |
+| Keep the reversal and raise one tip weight from 6 to 7 | 25 | 25 | 25 | 6 and 6 | None |
+
+**Observed.** The harness tags each row before reversing it. The solver sees the edges in that order. It never receives the tags. Record the [first enumeration](first.rs), [backward fill](second.rs), [incidences and reduced graph](network.rs), [origin of every arc when appended](inserted.rs), [two masks](intersection.rs) and [caller's vertex selection](selection.rs). The six axis runs supplied 162 rows in each pass, 324 directed incidences and 40 appends. Every append matched its position in the final reduced network. The chart returned the indicated cells. The synthetic image and entry point bypass earlier optical stages.
+
+**Proved for general graphs.** The [reduction proof](Reduction.lean) distinguishes the two directions of row `i` by `2i` and `2i+1`. Permuting rows preserves the integer objective. Contract groups certified by paths in both directions and drop internal arcs, zero prices and nonzero residual lengths. Cap each remaining price at a nonnegative threshold. For a cut on the groups, the smaller of its cost and the threshold equals the same quantity for the lifted cut. A cheaper original cut must be constant inside each certified group. A permutation of the reduced arcs preserves every cut cost. With a feasible, balanced witness, lower bounds in both directions imply stability of the coordinate difference for all assignments below the threshold.
+
+**Proved for these returns.** [The instance](Seam.lean) checks all occurrence labels in both directions through the two orders, proves optimality and inspects all eight colorings of three group labels. The [receipt](SeamTrace.lean) binds those calculations to the six recorded networks, masks, vertex order and erasure indices. The combined bit is set exactly when every pair of assignments within the two budgets preserves both relative coordinates. In each of the first two runs, moving vertex 3 changes its second coordinate for exactly five extra units. The same move costs six in the last run. A clear bit on another call can still reflect an interruption or a quota.
+
+**Challenge the binding.** Change each of the 5,939 numbers separately. For each run also remove the last row, append an empty row, drop or duplicate an occurrence, alter the revision or executable identity and exchange the tags on the two otherwise identical rows. The kernel rejected all 5,960 changed statements. [Closure replay](Audit.lean) covers 1,840 declarations for eight four-vertex roots, 2,235 for nine reduction and chart roots and 1,700 for seven join roots. The sets overlap. The only reported axioms are `propext` and `Quot.sound`. These checks do not prove unrestricted Rust enumeration, machine arithmetic, compilation, cancellation behavior or the correspondence of other invocations to the model.
 
 ## Repeat the checks
 
@@ -81,9 +103,19 @@ python3 -ISB experiments/callers/check.py --qristal "$q"
 
 We built the two crates separately on macOS and on Ubuntu 24.04 in a container on the same Arm machine. Each host replayed the other capture against an independently supplied manifest digest. Both rejected all 13 changed bindings. The two pairs of test executables had different hashes.
 
-For these captures, all 93 numeric address fields matched. Across the two chart calls, nine arrays per chart and 841 slots per array gave 15,138 comparisons. All matched down to the last `f32` bit. This count includes repeated values in different views and the returned grid. It exceeds the sign check in the portable summary. A different compiler or target may produce other magnitudes.
+For these captures, all 93 numeric address fields in the small case and 5,939 fields in the three larger traces matched. These counts exclude the build identities. Across the two chart calls, nine arrays per chart and 841 slots per array gave 15,138 comparisons. All matched down to the last `f32` bit. This count includes repeated values in different views and the returned grid. It exceeds the sign check in the portable summary. A different compiler or target may produce other magnitudes.
+
+After independently replaying both captures, [compare their fields](compare.py). Supply the two manifest digests in the same order as the directories.
+
+```sh
+python3 -ISB experiments/callers/compare.py "$first" "$second" --expect "$first_sha" "$second_sha"
+```
+
+A low-bit change raises the count of differing values. A sign change or a changed seam field fails the comparison. These [controls](controls.py) check the comparison itself. The kernel still checks the full magnitudes within each run.
 
 ### Send the numbers to a reviewer
+
+[The release handoff](../application/HANDOFF.md#the-address-and-the-interrupted-join) supplies an example capture with independently recorded digests. To make a new one, start with a fresh directory.
 
 ```sh
 work=$(mktemp -d)

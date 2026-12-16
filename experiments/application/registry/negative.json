@@ -1,0 +1,6 @@
+{
+  "input": 10,
+  "mask": "fffff7ffffffff",
+  "retained": "62274227000000",
+  "answer": "010"
+}

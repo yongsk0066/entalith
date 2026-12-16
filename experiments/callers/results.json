@@ -201,8 +201,62 @@
       "unverified": 0
     }
   ],
-  "review": "76d4b9ea9ade9154ed36d14ae4ea0305545da815b5cd2a75cf14d3781525c6fd",
-  "study": "9ac19b4eaa74eb213465f8ca4d0e7d04ba8c404e7fad2f1e8ea66f2bf321d57c",
+  "seams": [
+    {
+      "values": 1985,
+      "pinned": [
+        25,
+        24,
+        24
+      ],
+      "kept": [
+        6,
+        8
+      ],
+      "erasures": [
+        210,
+        211,
+        239,
+        240
+      ],
+      "digest": "b3a053de5f0ae622b5e0e6cc96a666a670d068eef0b513f414ecb484d8f30bb9"
+    },
+    {
+      "values": 1985,
+      "pinned": [
+        25,
+        24,
+        24
+      ],
+      "kept": [
+        6,
+        8
+      ],
+      "erasures": [
+        210,
+        211,
+        239,
+        240
+      ],
+      "digest": "f8ed2e1cbc95ab8b2e3fc5b1e05d8005f4469cd3d96b86e3d4fdf78037f60da1"
+    },
+    {
+      "values": 1969,
+      "pinned": [
+        25,
+        25,
+        25
+      ],
+      "kept": [
+        6,
+        6
+      ],
+      "erasures": [],
+      "digest": "1aae3ec83e63ae08e4cba6a304de93564f3c2a148ffaf522ba307779e1590d02"
+    }
+  ],
+  "review": "4e22f36d3d3d0d5980933bb6b4d11b28cc13f67033550748a155ca774d1abc42",
+  "study": "f53178129f53be67877939e0998217644ff681ea64a451504125bffb6ee553bf",
   "address": [
     [
       0,
@@ -350,6 +404,7 @@
       0
     ]
   ],
+  "seams_sha256": "3062f7f9badd81037f758cec0ad758f3efd6aada32e0eb960ccfbc2e206fc915",
   "joins_sha256": "a24d28818efba16a5d26cccfe95dca1cc9ce410a3dbd5ee3775ef74955418d55",
   "kernel": {
     "address": {
@@ -368,7 +423,26 @@
         "Pinned.cuts",
         "Pinned.recorded",
         "Pinned.notEverywhere"
-      ]
+      ],
+      "seams": {
+        "axioms": [
+          "propext",
+          "Quot.sound"
+        ],
+        "changed": 5960,
+        "dependencies": 2235,
+        "roots": [
+          "Reduction.unique",
+          "Reduction.preserves",
+          "Reduction.liftCuts",
+          "Seam.unchanged",
+          "Seam.alignment",
+          "Seam.threshold",
+          "Seam.exactMask",
+          "Seam.boundary",
+          "Seam.recorded"
+        ]
+      }
     },
     "joins": {
       "axioms": [
@@ -379,14 +453,17 @@
       "capChecks": 8,
       "chartChanges": 24,
       "coordinated": 6,
-      "dependencies": 1612,
+      "dependencies": 1700,
       "roots": [
         "Words.divisors",
         "Words.formats",
         "Words.pointwise",
         "Chart.certified",
+        "Chart.Joined.suffix_eq",
+        "Chart.recover",
         "Clipped.counterexample"
       ],
+      "suffixes": 2,
       "swaps": 2,
       "wordChecks": 9
     }

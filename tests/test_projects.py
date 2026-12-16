@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import evidence
 from goals import Goal, canonical, decode
 from profiles import Registry
-from project_files import MANIFEST_LIMIT, Project, Selection
+from project_files import MANIFEST_LIMIT, Project, ReadScope, Selection
 import project_packet as packet
 from project_report import finish
 from projects import Submission, _request, run
@@ -83,6 +83,59 @@ class Capture(unittest.TestCase):
         goal.unlink()
         with self.assertRaises(FileNotFoundError):
             Selection.read(self.goals)
+
+    def test_explicit_scope(self):
+        path = self.goals.with_name("scoped.json")
+        permission = path.with_name("reads.scope.json")
+        selected = Selection.read(path)
+        self.assertEqual(selected.roots, self.selection.roots)
+        self.assertEqual(selected.questions(), self.selection.questions())
+        self.assertNotEqual(selected.identity, self.selection.identity)
+        self.assertEqual(Project.read(self.source, selected), self.original)
+        modules = list(selected.scope.modules)
+        permission.write_bytes(canonical(dict(format="entalith.reads/1", modules=modules[::-1])))
+        self.assertEqual(Selection.read(path), selected)
+        for names in [[], modules + ["clock"], modules + ["Clock"], modules + ["*.ent"],
+                      modules + ["../Hidden"], modules + ["Z" * 65], modules + [None],
+                      modules + [f"X{i}" for i in range(12)], modules[1:]]:
+            permission.write_bytes(canonical(dict(format="entalith.reads/1", modules=names)))
+            with self.subTest(names=names), self.assertRaises(ValueError):
+                Selection.read(path)
+        grant = dict(format="entalith.reads/1", modules=list(self.original.order))
+        for value in [dict(grant, format="entalith.reads/2"), dict(grant, file="alt"),
+                      dict(grant, roots=["Clock"])]:
+            permission.write_bytes(canonical(value))
+            with self.assertRaises(ValueError):
+                Selection.read(path)
+        permission.write_bytes(canonical(grant))
+        supplied = decode(path.read_bytes())
+        for value in [dict(supplied, scope=grant), dict(supplied, modules=modules),
+                      dict(supplied, format="entalith.roots/1")]:
+            path.write_bytes(canonical(value))
+            with self.assertRaises(ValueError):
+                Selection.read(path)
+        path.write_bytes(canonical(supplied))
+        permission.unlink()
+        with self.assertRaises(FileNotFoundError):
+            Selection.read(path)
+        permission.symlink_to(self.goals)
+        with self.assertRaises(OSError):
+            Selection.read(path)
+        self.assertEqual(Selection.read(self.goals), self.selection)
+
+    def test_scope_in_embedded_project(self):
+        selected = Selection.read(self.goals.with_name("scoped.json"))
+        payload = self.original.description()
+        manifest = decode(self.original.manifest)
+        rows = manifest["modules"]
+        for changed in (rows[:-1], rows + [rows[0]], [dict(rows[0], name="Extra"), *rows[1:]]):
+            data = canonical(dict(manifest, modules=changed)).decode()
+            with self.assertRaises(ReviewError):
+                Project.unpack(dict(payload, manifest=data), selected)
+        # Missing an authorized root is fatal even for a direct submission.
+        missing = replace(self.original, order=self.original.order[:-1])
+        with self.assertRaisesRegex(ReviewError, "omits selected root"):
+            _request(Submission(selected, missing), {}, True, True)
 
     def test_capture_files(self):
         for path, operation in [(self.source.with_name("Service.ent"), self.read),
@@ -174,6 +227,46 @@ class Capture(unittest.TestCase):
         self.assertIn("offset 3", bad["reason"])
         self.assertEqual(bad["sources_sha256"][1], digest(src.read_bytes()))
         self.assertNotIn("project_sha256", bad)
+
+    def test_scoped_handoff(self):
+        path = self.goals.with_name("scoped.json")
+        scope = self.goals.with_name("reads.scope.json")
+        grant = decode(scope.read_bytes())
+        issuer = self.root / "board.vproof"
+        args = ["project", self.source, "--expect", path, "--bundle", issuer]
+        accepted, = self.cli(0, *args)
+        selected = Selection.read(path)
+        self.assertEqual(accepted["selection_sha256"], selected.identity)
+        self.assertEqual(accepted["roots_sha256"], digest(canonical(self.selection.questions())))
+        self.assertEqual(accepted["reads_sha256"], digest(canonical(selected.scope.description())))
+        audit = ["audit-project", issuer, "--expect", path]
+        grant["modules"].reverse()
+        scope.write_bytes(canonical(grant))
+        checked, = self.cli(0, *audit, "--source", self.source)
+        self.assertEqual(checked["status"], "AUDITED")
+        self.assertEqual(checked["bundle_sha256"], accepted["bundle_sha256"])
+        for key in ("roots_sha256", "reads_sha256", "selection_sha256", "modules"):
+            self.assertEqual(checked[key], accepted[key])
+        split = ROOT / "contracts/split/project.json"
+        changed, = self.cli(0, "project", split, "--expect", path, "--reuse", issuer)
+        self.assertEqual(changed["selection_sha256"], accepted["selection_sha256"])
+        self.assertNotEqual(changed["project_sha256"], accepted["project_sha256"])
+        self.assertIn("Clock", [m["name"] for m in changed["modules"]])
+        self.cli(1, *audit, "--source", split)
+        self.cli(1, "audit-project", issuer, "--expect", self.goals)
+        grant["modules"].remove("Clock")
+        scope.write_bytes(canonical(grant))
+        self.cli(1, *audit)
+        # Even if the helper is absent, refuse based on the grant before
+        # reporting missing files or attempting to use an older proposal.
+        grant["modules"].remove("Board")
+        scope.write_bytes(canonical(grant))
+        self.source.with_name("Board.ent").unlink()
+        failed = self.root / "unexpected.vproof"
+        refusal, = self.cli(1, *args[:-1], failed, "--reuse", issuer)
+        self.assertIn("outside the independent read scope", refusal["reason"])
+        self.assertNotIn("sources_sha256", refusal)
+        self.assertFalse(failed.exists())
 
     def test_handoff(self):
         # A project and a standalone contract can share a session. Each
@@ -328,6 +421,7 @@ class Proposals(unittest.TestCase):
         out = call([self.ws.lean, "-DautoImplicit=false", "-DwarningAsError=true",
                     "--run", "tests/Graph.lean"], ROOT, self.ws.env)
         self.assertEqual(out.decode().splitlines(), [
+            "atomic publication replayed under strict policy",
             "graph share=false intern=false passed", "graph share=true intern=false passed",
             "graph share=true intern=true passed"])
 
@@ -402,7 +496,7 @@ class Proposals(unittest.TestCase):
     @staticmethod
     def graph(selection, bodies, exports):
         files = [dict(name=name, exports=labels) for name, labels in
-                 zip(selection.order, exports, strict=True)]
+                 zip(selection.scope.modules, exports, strict=True)]
         manifest = canonical(dict(format="entalith.project/1", modules=files))
         value = dict(manifest=manifest.decode("ascii"), sources=bodies)
         return Submission(selection, Project.unpack(value, selection))
@@ -467,7 +561,7 @@ class Proposals(unittest.TestCase):
         self.assertEqual(hints["recipes"], ["Board.reading", "Board.heartbeat"])
 
     def test_group_size(self):
-        selected = replace(self.selected, order=("Board", "Alarm"), roots=self.selected.roots[:1])
+        selected = replace(self.selected, scope=ReadScope(("Board", "Alarm")), roots=self.selected.roots[:1])
         provider, alarm = self.project.sources[:2]
         head = provider.split("contract")[0] + "contract readings = projections;\n"
         first = "branch pair id 3 inputs 4 at 42 {" + provider.split("{", 1)[1].split("  observe")[0] + "}\n"
@@ -495,7 +589,7 @@ class Proposals(unittest.TestCase):
         # A long backward chain must survive inlining, then give a trace
         # all the way to the first break. No failed export survives.
         names = ("Board", *(f"Relay{i}" for i in range(14)), "Alarm")
-        chosen = replace(self.selected, order=names, roots=self.selected.roots[:1])
+        chosen = replace(self.selected, scope=ReadScope(names), roots=self.selected.roots[:1])
         board, alarm = self.project.sources[:2]
         bodies = [board]
         for i, name in enumerate(names[1:]):
@@ -540,7 +634,7 @@ class Proposals(unittest.TestCase):
             dict(id=i, inputs=1, equations=["1"], rhs="1", project=["1"], offset="0",
                  observe=["1"], bias="0") for i in range(8)]))
         root = replace(self.selected.roots[0], goal=goal)
-        chosen = replace(self.selected, order=("Source", "Alarm"), roots=(root,))
+        chosen = replace(self.selected, scope=ReadScope(("Source", "Alarm")), roots=(root,))
         a, b = source("Source", False), source("Alarm", True)
         exports = [[f"p{i}" for i in reversed(range(8))], []]
         base = self.graph(chosen, [a, b], exports)
@@ -587,7 +681,7 @@ class Proposals(unittest.TestCase):
             choices = [dict(b, observe=[mask], bias=str(bias)) for b in branches]
             goal = Goal(dict(format="entalith.observation/1", epoch=5, answer=str(answer), branches=choices))
             root = replace(self.selected.roots[0], goal=goal)
-            chosen = replace(self.selected, order=("East", "West", "Alarm"), roots=(root,))
+            chosen = replace(self.selected, scope=ReadScope(("East", "West", "Alarm")), roots=(root,))
             lines = ["module Alarm;", "import affine;", f"contract alarm = unique bits {answer} at 5;"]
             for i, (_, width, parity) in enumerate(providers):
                 lines += branch(f"b{i}", i, width, parity, [f"  observe {mask} xor {bias};"])
@@ -625,13 +719,13 @@ class Proposals(unittest.TestCase):
             previous = copy.deepcopy(self.report)
             previous["modules"][0]["recipes"][0]["recipe"].update(bad)
             with self.assertRaisesRegex(ValueError, "projection recipe"):
-                packet.suggestions(previous, self.selected, self.scope)
+                packet.suggestions(previous, self.project, self.scope)
         for duplicate in ("modules", "recipes"):
             previous = copy.deepcopy(self.report)
             items = previous["modules"] if duplicate == "modules" else previous["modules"][0]["recipes"]
             items.append(items[0])
             with self.assertRaises(ValueError):
-                packet.suggestions(previous, self.selected, self.scope)
+                packet.suggestions(previous, self.project, self.scope)
 
     def test_noncanonical_and_false_proposals(self):
         requests = []

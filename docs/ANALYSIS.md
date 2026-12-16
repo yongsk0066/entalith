@@ -23,6 +23,8 @@ Every `entalith.analysis/1` object has `approved: false`. Exit 0 means assembly 
 
 For `infer` and `borrow`, [the shared argument roles](../language/Syntax.lean) distinguish a local branch from an external provider or export. The [same elaborator](../language/AffineProof.lean) constructs a local projection witness for standalone analysis and verification. A preview can expose the calculated input and row combinations in `model.certificates`. It grants no approval. An import or a projection group needs the [project verifier](PROJECTS.md) and its selected module order. The editor never resolves an external reference as a local proof.
 
+With `import codebook;` the reader indexes the local table in `certify` and filter in `borrow`. [The project](CODEBOOK.md) supplies the authorized files and independent table. A single buffer cannot determine them. A complete source file with this import gives `incomplete`, code 3, and no approval from standalone analysis.
+
 **Recovery in 0.6.** A valid UTF-8 edit containing a non-ASCII character gets the same source diagnostic with and without a valid independent selection. Surviving names can still be navigated. Invalid UTF-8 fails before analysis. Proof submissions still require ASCII. In an unfinished block such as `schedule` without a name, the next line can already offer `take` and `pause`. The menu is advisory.
 
 | Field | Question it answers |

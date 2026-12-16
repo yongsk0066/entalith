@@ -2,6 +2,10 @@
 
 Run from the Entalith root. The [measurement record](../docs/MEASUREMENTS.md) gives tool versions, expected counts and exclusions. These commands reproduce research fixtures. For contract and Core checks, start with [audit](../docs/AUDIT.md) and [validation](../docs/VALIDATION.md). The [authoring study](authoring/README.md) includes the first paired comparison, a separate candidate generator and a repeatable timing harness.
 
+## Reproduce a handoff
+
+[Audit the release files](application/HANDOFF.md) or [reissue a result](application/README.md). Compare direct Lean and ordinary Entalith on an interrupted join and a non-QR crate. Follow the [held-out changes](application/EFFORT.md) from disclosure to the recipient's decision. Separately check the [encoder](../docs/CODEBOOK.md) and [helper split](projects/SCOPE.md).
+
 ## Review a change
 
 [Change a shared proof](projects/README.md) and compare every result to a recipient's fresh reconstruction. Examine transitive dependencies, costs and the [protocol for independent authors](projects/AUTHORING.md). Check [caller returns](callers/README.md) at their captured values.

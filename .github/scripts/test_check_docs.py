@@ -94,6 +94,8 @@ class DocumentationTests(unittest.TestCase):
             "experiments/projects/proofs.json": sample,
             "experiments/projects/entries.json": sample,
             "experiments/projects/performance.jsonl": sample,
+            "experiments/projects/scope.json": sample,
+            "experiments/application/comparison.json": sample,
             "experiments/callers/results.json": dict(sample, commit="selected"),
         }
         files = {name: json.dumps(data) + ("\n{}\n" if name.endswith(".jsonl") else "")
@@ -106,6 +108,25 @@ class DocumentationTests(unittest.TestCase):
         for name in records:
             with self.subTest(name=name), self.assertRaisesRegex(SystemExit, name):
                 docs.check_measurements({**files, name: files[name].replace(sample["review"], "stale")})
+
+    def test_public_handoffs(self):
+        folder = "experiments/application/"
+        tags = ("registry-base", "registry-one", "join-base", "join-one")
+        digests = {t: sha256(t.encode()).hexdigest() for t in tags}
+        study = {"cases": {t: {"proof": {"packet": h}} for t, h in digests.items()}}
+        lines = [f"{h}  {t}.vproof" for t, h in digests.items()]
+        lines += ["0" * 64 + "  " + name for name in
+                  ("manifest.json", "AddressMain.json", "JoinMain.json", "literals.vproof")]
+
+        def check(rows):
+            docs.check_handoffs({folder + "comparison.json": json.dumps(study),
+                                 folder + "SHA256SUMS": "\n".join(rows)})
+
+        check(lines)
+        for invalid in (lines[:-1], lines + lines[:1], lines[1:] + [lines[0].upper()],
+                        [digests[tags[1]] + lines[0][64:]] + lines[1:]):
+            with self.assertRaises(SystemExit):
+                check(invalid)
 
     def test_lock_and_record_must_agree_with_inputs(self):
         files = {"a.lean": "import Init\n", "review/challenges.toml": "[x]\n[y]\n"}

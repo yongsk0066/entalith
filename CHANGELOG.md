@@ -1,8 +1,19 @@
 # Changes
 
+## 0.8.0
+
+2026-12-16 · [Validation](docs/VALIDATION.md) · [Upgrade from 0.7](docs/AUDIT.md#upgrade-from-07)
+
+- Check how [two applications](experiments/application/README.md) respond to a reversible change and to loss of information. Replay the submitted contracts, direct Lean proofs and counterexamples. The [independent AI trial](experiments/application/EFFORT.md) found higher median change times with Entalith in both domains. Human effort is unmeasured.
+- [Prove properties of a table](docs/CODEBOOK.md) once and reuse them to certify either a recovered byte field or a conflict. The new project profile runs separately from ordinary observations. The [transfer proof](experiments/application/README.md#from-a-finite-table-to-the-contract) links the original study contracts to the measured tables. Build and collection remain separate checks.
+- [Authorize helper files](docs/PROJECTS.md#allow-a-helper-to-move) independently of public roots. The ordered selection remains available. Modules now publish their checked exports together.
+- [Trace a returned hit](experiments/application/README.md#follow-the-hit-to-the-returned-bits) and [check graph reduction](experiments/callers/README.md#trace-the-chart-through-graph-reduction) on two recorded axes, including repeated rows, a permutation and a weight change that makes a vertex stable.
+- [Repair an interrupted schedule](docs/REPAIR.md#repair-one-narrowing-step) without changing the selected goal or search route. Inspect the list of retained candidates, save the edit and recheck the entire proof.
+- Reissue evidence under the new review. Single files still use packet format 1 and projects use format 2. Keep the original installation for earlier packets.
+
 ## 0.7.0
 
-2026-12-16 · [Validation](docs/VALIDATION.md) · [Upgrade from 0.6](docs/AUDIT.md#upgrade-from-06)
+2026-12-16 · [Validation](docs/VALIDATION-070.md) · [Upgrade from 0.6](docs/AUDIT.md#upgrade-from-06)
 
 - [Export and reuse a checked observation](docs/PROJECTS.md) in a multi-file project. Hand the sources and proofs to an offline reviewer and locate the first changed premise.
 - [Infer a projection](docs/LANGUAGE.md#combine-branches) in a single file or [publish several](docs/PROJECTS.md#export-only-the-projections) from different epochs. The [translation proof](experiments/projects/Readback.lean) recovers every field of the input observation from its Lean proposition.

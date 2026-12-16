@@ -137,6 +137,20 @@ class Study:
         require("b" in self.q("symbols"), "recovery across invalid Unicode")
         self.q("close")
 
+    def project_names(self):
+        for source_name, label, line, col in (("Original", "samples", 55, 28), ("Bank", "archive", 8, 47)):
+            self.q("open", name=source_name)
+            self.diagnostic(source_name, "requires a project and an independent root", "analysis", 2, 1, 17)
+            require(self.q("definition", line=line, col=col) == [4], label)
+            require(label in self.q("completion", line=line, col=col), label)
+            self.unapproved(line, col)
+            if source_name == "Bank":
+                # Both examples exist on disk. Seeing the provider in an
+                # earlier buffer must not give its names local definitions.
+                for other in (28, 38):
+                    require(not self.q("definition", line=line, col=other), "unexpected cross-file lookup")
+            self.q("close")
+
     def checksum(self):
         path = self.e.cases / "crc.ent"
         goal = self.e.cases / "crc.json"
@@ -265,6 +279,17 @@ class Study:
         gate = dict(self.q("syntax", name="gate"))
         require(gate["impossible"] == gate["observes"]
                 and gate["impossible"].endswith(("entModifier", "storage.modifier.entalith")), gate)
+        for name, groups in (
+            ("Original", {"table": "declaration", "map code read": "control", "codebook encoding": "modifier"}),
+            ("Bank", {"filter": "declaration", "under mask": "modifier"}),
+        ):
+            path = self.e.cases / f"{name}.ent"
+            path.write_bytes((ROOT / "contracts/literals" / path.name).read_bytes())
+            wanted = {token: kind for words, kind in groups.items() for token in words.split()}
+            styles = dict(self.q("syntax", name=name, tokens=list(wanted)))
+            for token, kind in wanted.items():
+                vim_group = {"declaration": "entDeclaration", "control": "entKeyword", "modifier": "entModifier"}
+                require(styles[token].endswith((vim_group[kind], f".{kind}.entalith")), (token, styles))
         require(not (self.home / "launched").exists(), "server started during offline highlighting")
         labels = [[v for token, v in tokens if token == "call"] for tokens in (repeat, trace)]
         require(all(len(row) == 3 for row in labels) and set(labels[0]).isdisjoint(labels[1]), labels)
@@ -307,6 +332,7 @@ def main():
         study.syntax()
         study.reader()
         study.navigate()
+        study.project_names()
         study.checksum()
         study.trace()
         study.late()

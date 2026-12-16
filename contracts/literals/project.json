@@ -1,0 +1,39 @@
+{
+  "format": "entalith.project/1",
+  "modules": [
+    {
+      "name": "Original",
+      "exports": [
+        "correct"
+      ]
+    },
+    {
+      "name": "Bank",
+      "exports": []
+    },
+    {
+      "name": "Exact",
+      "exports": []
+    },
+    {
+      "name": "Reverse",
+      "exports": [
+        "correct"
+      ]
+    },
+    {
+      "name": "BitOrder",
+      "exports": []
+    },
+    {
+      "name": "Fold",
+      "exports": [
+        "correct"
+      ]
+    },
+    {
+      "name": "CaseLoss",
+      "exports": []
+    }
+  ]
+}

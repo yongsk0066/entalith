@@ -59,7 +59,7 @@ def check(case, report, work):
         require(report["approved"] and report["code"] == 0 and "first" not in report, case.label)
     else:
         require(not report["approved"] and report["code"] == int(case.codes[first]), case.label)
-        require(report["first"]["module"] == case.selected.order[first]
+        require(report["first"]["module"] == case.project.order[first]
                 and case.reason in report["first"]["reason"], report["first"])
     modules = report["modules"]
     counts = work["kernel"]

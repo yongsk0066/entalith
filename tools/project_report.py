@@ -47,7 +47,7 @@ def _bind_types(row: dict, types) -> None:
 def _identify(row: dict, earlier: dict, scope: dict) -> None:
     """Identify typed objects separately from presentation, locations and the decision.
 
-    Each public projection records only the part its clients consume. A change
+    Each public fact records only the part its clients consume. A change
     to the exporter's final display does not change its internal projection.
     """
     report = row["report"]
@@ -129,7 +129,7 @@ def _validate_success(row: dict, expected: dict, earlier: dict) -> None:
         if label in published and canonical(proposal["recipe"]) != canonical(published[label]["recipe"]):
             raise ReviewError("export differs from inferred projection")
     uses = [(s["label"], s["arguments"]) for s in steps if s["rule"] == "borrow"]
-    if uses != [(e["label"], [e["provider"], e["exported"], e["branch"]]) for e in row["edges"]]:
+    if uses != [(e["label"], [e["provider"], e["exported"], e["subject"]]) for e in row["edges"]]:
         raise ReviewError("unreported proof edge")
     for edge in row["edges"]:
         provider = earlier.get(edge["provider"])
@@ -141,7 +141,7 @@ def _validate_success(row: dict, expected: dict, earlier: dict) -> None:
         if (source["theorem"] != by_label[label]["theorem"] or
                 source_step["type_sha256"] != by_label[label]["type_sha256"] or
                 label in published and canonical(dict(source, label=label)) != canonical(published[label])):
-            raise ReviewError("changed imported projection")
+            raise ReviewError("changed imported judgment")
 
 
 def finish(review: Review, selected: Selection, project: Project, scope: dict,
@@ -157,7 +157,7 @@ def finish(review: Review, selected: Selection, project: Project, scope: dict,
         if row["name"] != name:
             raise ReviewError("unexpected module order")
         if name in roots:
-            roots[name].goal.match_observation(row)
+            roots[name].goal.match(scope["schema"], row)
             row["goal_sha256"] = roots[name].goal.identity
         elif row["target"] is not None or row["canonical"] is not None:
             raise ReviewError("a local proof acquired an independent goal")
@@ -190,6 +190,9 @@ def finish(review: Review, selected: Selection, project: Project, scope: dict,
                   roots=list(roots), selection_sha256=selected.identity, project_sha256=project.identity,
                   policy=POLICY, lean=review.lock["lean_commit"], review_sha256=review.identity,
                   environment=scope, modules=modules)
+    if not selected.scope.exact:
+        report.update(roots_sha256=digest(canonical(selected.questions())),
+                      reads_sha256=digest(canonical(selected.scope.description())))
     if first:
         report.update(reason=first["report"]["reason"], first=first["failure"])
     elif unrelated:

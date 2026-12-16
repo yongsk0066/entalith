@@ -31,6 +31,8 @@ private def preview (catalogue : Catalogue) (doc : Document) : Checked Request :
   | .sampling =>
     let model ← SamplingProfile.read doc none
     return {review := localProfile, plan := "", subject := .sampling ⟨model.target, []⟩}
+  | .codebook =>
+    invalid doc.header.span "import codebook requires a project and an independent root"
   | .wasm =>
     let (target, _) ← Invocation.describe doc none
     return {review := localProfile, plan := "", subject := .wasm ⟨target, []⟩}
@@ -90,6 +92,9 @@ private def contract (env : Environment) (catalogue : Catalogue) (data : Json)
       if let .sampling m := d.interpretation then
         let info := SamplingProfile.inspect doc m
         view := view.setObjVal! "sampling" (SamplingProfile.inspectView m info)
+        if selected.isSome && d.assembly.root.isOk then
+          if let some edit := SamplingProfile.retention? m info then
+            view := view.setObjVal! "retention" edit
       if let .affine model := d.interpretation then
         view := view.setObjVal! "model" (modelView model)
     return view.setObjVal! "events" (Json.arr (Obligations.events d))

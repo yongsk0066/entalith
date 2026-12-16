@@ -26,7 +26,8 @@ async function perform(input) {
   }
   if (op === 'syntax') {
     const tokens = await command('_workbench.captureSyntaxTokens', file(name))
-    return tokens.filter(t => ['call', 'impossible', 'observes', 'symmetric', 'take', 'narrow'].includes(t.c.trim()))
+    return tokens.filter(t => ['call', 'impossible', 'observes', 'symmetric', 'take', 'narrow',
+                              ...(input.tokens || [])].includes(t.c.trim()))
                  .map(t => [t.c.trim(), t.t])
   }
   const doc = editor.document

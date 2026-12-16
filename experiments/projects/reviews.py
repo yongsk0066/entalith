@@ -10,8 +10,8 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cases import HERE, canonical, cases, change
-from matrix import (Review, Submission, build, changed, codes, digest, issue, packet, publish,
-                    refused, require)
+from matrix import (Project, Review, ROOT, Selection, Submission, build, changed, codes, digest,
+                    issue, packet, publish, refused, require)
 import evidence
 from goals import Goal
 
@@ -123,19 +123,19 @@ conclude fits;
         return dict(driver=codes, registered=[r["code"] for r in reports])
 
 
-def refuse_translation(ws):
-    """The shifted source and witness agree with each other. Require the
-    independent inverse proofs to catch the drift at all three interfaces."""
-    script = ws.work / "Readback.lean"
+def refuse_translation(ws, filename, interfaces):
+    """The writer and reader agree. Test the independent inverse at each interface."""
+    ws.compile({"experiments.projects.Ground": (HERE / "Ground.lean").read_bytes()}, main=None)
+    script = ws.work / filename
     script.write_bytes((HERE / script.name).read_bytes())
     run = subprocess.run([ws.lean, "-DautoImplicit=false", "-DwarningAsError=true", script.name],
                          cwd=ws.work, env=ws.env, capture_output=True, timeout=180)
     output = (run.stdout + run.stderr).decode()
-    require(run.returncode == 1 and output.count("error:") == 3 and
-            output.count("is not definitionally equal to target") == 3, output[:1500])
-    for key in ("Terms.goal", "Terms.raw", "Terms.projection"):
+    require(run.returncode == 1 and output.count("error:") == len(interfaces) and
+            output.count("is not definitionally equal to target") == len(interfaces), output[:1500])
+    for key in interfaces:
         require(key in output, key)
-    return 3
+    return len(interfaces)
 
 
 def compare(label, current, item, previous, initial):
@@ -170,7 +170,8 @@ def compare(label, current, item, previous, initial):
         require(canonical(retry) == canonical(fresh) and reissued == independent, label)
         first = report["modules"][0]["report"]
         expected = initial["modules"][0]["report"]
-        failures = refuse_translation(ws) if label == "translated" else 0
+        interfaces = ("Terms.goal", "Terms.raw", "Terms.projection")
+        failures = refuse_translation(ws, "Readback.lean", interfaces) if label == "translated" else 0
         if label == "selected":
             require(report["environment"]["driver"] == "language.OtherMain", label)
         if unaffected or label in ("reversed", "selected", "inference", "translated"):
@@ -211,6 +212,28 @@ def compare(label, current, item, previous, initial):
                                  if data else None))
 
 
+def codebook_drift(review):
+    """One field can be wrong in every generated term without affecting any byte calculation."""
+    selected = Selection.read(ROOT / "goals/literals/roots.json")
+    item = Submission(selected, Project.read(ROOT / "contracts/literals/project.json", selected))
+    with build(review) as ws:
+        original, _, data = issue(ws, item)
+        require(data is not None, "expected a complete table proof")
+    file = "language/CodebookTerms.lean"
+    edit = change(review.sources[file].decode(), "mkRawNatLit t.epoch", "mkRawNatLit (t.epoch + 1)")
+    with alternative(review, {file: edit.encode()}) as other, build(other) as ws:
+        refused(packet.for_audit, "different review", data, other, selected, None)
+        altered, _, modified = issue(ws, item)
+        require(modified and modified != data, "shifted terms must type check under a different review")
+        for a, b in zip(original["modules"], altered["modules"], strict=True):
+            require(a["type_sha256"] != b["type_sha256"], a["name"])
+            for key in ("goal", "statement", "dependencies", "axioms"):
+                require(a["report"][key] == b["report"][key], (a["name"], key))
+        failures = refuse_translation(ws, "TableReadback.lean", ("Book.premise", "Book.goal"))
+    return dict(modules=len(original["modules"]), old_packet_refused=True,
+                translation_proofs_refused=failures)
+
+
 def matrix():
     base = next(cases())
     item = Submission(base.selected, base.project)
@@ -224,7 +247,8 @@ def matrix():
             if label == "addition":
                 results[label]["controls"] = exercise(current)
             print(label, results[label])
-    return dict(review=review.identity, old_packets_refused=len(results), changes=results)
+    return dict(review=review.identity, old_packets_refused=len(results), changes=results,
+                codebook_drift=codebook_drift(review))
 
 
 if __name__ == "__main__":

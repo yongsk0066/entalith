@@ -121,8 +121,10 @@ structure CheckedModule where
   private mk ::
   private steps : Array Proof
 
+/-- Use decidable equality on names so the publication theorem replays
+    without relying on the general string comparison implementation. -/
 def CheckedModule.find? (checked : CheckedModule) (label : String) : Option CheckedStep :=
-  (checked.steps.find? (·.step.label == label)).map CheckedStep.mk
+  (checked.steps.find? (fun p => decide (p.step.label = label))).map CheckedStep.mk
 
 structure ReplayResult where
   report : Json

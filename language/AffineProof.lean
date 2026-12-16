@@ -1,5 +1,6 @@
 import language.Terms
 import language.Infer
+import language.Linking
 
 namespace Entalith.Language
 open Lean Audit Infer
@@ -73,10 +74,7 @@ structure AffinePlan where
   source : Document
   assembly : Assembly
 
-structure Suggestion where
-  label : String
-  recipe : Recipe
-  deriving FromJson, ToJson
+abbrev Suggestion := Offer Recipe
 
 structure ResolvedClaim where
   label : String
@@ -87,17 +85,6 @@ structure Resolution where
   provided : Array ResolvedClaim := #[]
   recipes : Array Suggestion := #[]
   reused : Array String := #[]
-
-/-- A source line alone cannot explain which import failed. Local errors
-    can occupy the same span as a valid borrow. -/
-structure LinkIssue where
-  issue : Diagnostic
-  blocked : Option String := none
-
-abbrev Linking := Except LinkIssue
-
-def localCheck {α : Type} (check : Checked α) : Linking α :=
-  check.mapError fun issue => {issue}
 
 def claimSubject (model : Model) (l : Line) (slot : Nat) (name : String) :
     Checked Alternative := do

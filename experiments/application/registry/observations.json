@@ -1,0 +1,107 @@
+{
+  "base": {
+    "lengths": {
+      "4": 93,
+      "5": 6,
+      "7": 157
+    },
+    "matches": [
+      {
+        "bank": "010",
+        "input": 66,
+        "token": "b'B'",
+        "value": 66
+      },
+      {
+        "bank": "010",
+        "input": 74,
+        "token": "b'J'",
+        "value": 74
+      }
+    ],
+    "negative": {
+      "bank": "000",
+      "input": 10,
+      "token": "b'\\n'",
+      "value": 10
+    },
+    "records": 256,
+    "sha256": "38c49d9d971a763b23e6e83b62040a5413762563c51c4aec23e02593a64f03a3",
+    "tokens": 256,
+    "values": 256
+  },
+  "one": {
+    "lengths": {
+      "4": 93,
+      "5": 6,
+      "7": 157
+    },
+    "matches": [
+      {
+        "bank": "010",
+        "input": 66,
+        "token": "b'B'",
+        "value": 66
+      },
+      {
+        "bank": "010",
+        "input": 82,
+        "token": "b'J'",
+        "value": 74
+      }
+    ],
+    "negative": {
+      "bank": "000",
+      "input": 10,
+      "token": "b'P'",
+      "value": 80
+    },
+    "records": 256,
+    "sha256": "275ae835df7ddff3c5316d27bce2ca2797bbe1a5623a28d75b2cf2ce1b1b42f7",
+    "tokens": 256,
+    "values": 256
+  },
+  "two": {
+    "lengths": {
+      "4": 93,
+      "5": 6,
+      "7": 157
+    },
+    "matches": [
+      {
+        "bank": "010",
+        "input": 66,
+        "token": "b'B'",
+        "value": 66
+      },
+      {
+        "bank": "010",
+        "input": 74,
+        "token": "b'J'",
+        "value": 74
+      },
+      {
+        "bank": "110",
+        "input": 98,
+        "token": "b'B'",
+        "value": 66
+      },
+      {
+        "bank": "110",
+        "input": 106,
+        "token": "b'J'",
+        "value": 74
+      }
+    ],
+    "negative": {
+      "bank": "000",
+      "input": 10,
+      "token": "b'\\n'",
+      "value": 10
+    },
+    "records": 256,
+    "sha256": "96691a40e5681cfe61f4156d3b428fa00cf412a64e66493323b2193d669e8ab5",
+    "tokens": 230,
+    "values": 230
+  }
+}

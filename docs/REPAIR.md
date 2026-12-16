@@ -2,7 +2,7 @@
 
 The [reader](../contracts/paused.ent) establishes that one reading is feasible. Its last step uses a split into two regions. At line 11, column 52, evidence for region B is missing. The reviewer still wants `Reader.GlobalBytes` at exposure 17. You can finish the split or prove that no feasible reading has a different public byte.
 
-For [sampled decisions](SAMPLING.md), inspect the failing event or unresolved rival. The repair command does not offer edits to a candidate table, scheduled job or observed return. Use [the optional producer](SAMPLING.md#ask-for-a-draft) for a new source or resume an existing pause. A draft needs ordinary verification.
+For [sampled decisions](SAMPLING.md), [repair a rejected list of survivors](#repair-one-narrowing-step) under the original schedule. Use [the optional producer](SAMPLING.md#ask-for-a-draft) for a new source or to resume a pause. Both paths require ordinary verification.
 
 ## See both routes
 
@@ -54,6 +54,38 @@ bin/entalith audit "$work/fixed.vproof" --expect reader17 --source "$work/fixed.
 Check for `ACCEPTED` and `AUDITED`. Coverage checks seven steps. Exclusion checks five. Both have the same `goal_sha256`. Their sources, derivations and packet digests differ. A reviewer can discard the analyzer, editor and producer and [repeat the audit offline](AUDIT.md#hand-off-a-proof).
 
 The repair CLI always reports `approved: false`. Exit 0 means it found a preview or wrote the chosen copy. Exit 2 means no complete edit was offered. Exit 3 indicates an invalid request, stale selection or setup error. No repair command creates a proof packet or overwrites an existing file.
+
+## Repair one narrowing step
+
+The reader has already measured candidate 1. Its last job should discard candidate 3. Try recording both 2 and 3 at line 21. Use the directory and analyzer from above.
+
+```sh
+python3 -ISB experiments/sampling/fixtures.py "$work/pair.wasm"
+goal=goals/sampling/reader.json
+sed 's/keep 2;/keep 2 3;/' contracts/sampling/early.ent > "$work/screen.ent"
+bin/entalith-repair "$work/screen.ent" --prepared "$work/frontend" \
+  --expect "$goal" --artifact "$work/pair.wasm" --json > "$work/screen.json"
+python3 -m json.tool "$work/screen.json"
+```
+
+The [screen](SAMPLING.md#change-the-evidence-or-the-question) keeps exactly `[2]`. The proposal changes only the list between `keep` and `;`. Ticket 4, owner 9, the six-credit limit, the measured result and every proof step stay fixed. After inspecting the diff, select this edit and verify the new file.
+
+```sh
+choice=$(python3 -c '
+import json, sys
+p, = json.load(open(sys.argv[1]))["proposals"]
+print(p["id"])
+' "$work/screen.json")
+bin/entalith-repair "$work/screen.ent" --prepared "$work/frontend" \
+  --expect "$goal" --artifact "$work/pair.wasm" \
+  --choose "$choice" --out "$work/retained.ent"
+bin/entalith verify "$work/retained.ent" --expect "$goal" \
+  --artifact "$work/pair.wasm" --bundle "$work/retained.vproof"
+bin/entalith audit "$work/retained.vproof" --expect "$goal" \
+  --source "$work/retained.ent" --artifact "$work/pair.wasm"
+```
+
+[Two generic theorems](../library/search/Retention.lean) give the unique successful list after a retention error and show that finishing that reservation preserves the issued count and search invariant. They concern one transition. The [analyzer](../language/SamplingReport.lean) checks the program and runs the entire edited schedule against the original question. The [editor service](../repair/sampling.py) checks the text boundary, earlier events and the new transition. A wrong owner, a failing later event or a rival that would leave the decision open blocks the suggestion. The [loose screen](../contracts/sampling/loose.ent) illustrates why removing a rival to force the answer would be unsound.
 
 ## Fix a certificate
 

@@ -1,0 +1,64 @@
+{
+  "base": {
+    "captured": {
+      "compatible": 16,
+      "output": "0607",
+      "possible": [
+        1
+      ],
+      "suffix": 1,
+      "table": "3bbeee908c4adb00d5d4bafc7634fd3e2aada08a234248ba59779f79a5462132"
+    },
+    "negative": {
+      "compatible": 16,
+      "output": "0507",
+      "possible": [
+        2
+      ],
+      "suffix": 2,
+      "table": "3bbeee908c4adb00d5d4bafc7634fd3e2aada08a234248ba59779f79a5462132"
+    }
+  },
+  "one": {
+    "captured": {
+      "compatible": 16,
+      "output": "060e",
+      "possible": [
+        1
+      ],
+      "suffix": 1,
+      "table": "b30dd17f5dc4f7af3d375dca75084f76fa871228afdaa159bf9de2bbca3d9050"
+    },
+    "negative": {
+      "compatible": 16,
+      "output": "050e",
+      "possible": [
+        2
+      ],
+      "suffix": 2,
+      "table": "b30dd17f5dc4f7af3d375dca75084f76fa871228afdaa159bf9de2bbca3d9050"
+    }
+  },
+  "two": {
+    "captured": {
+      "compatible": 32,
+      "output": "0603",
+      "possible": [
+        1,
+        5
+      ],
+      "suffix": 1,
+      "table": "4beddfec1dae252bedcf29c65797442eb09bcccb9ce5d6c254cad47f0f590d4a"
+    },
+    "negative": {
+      "compatible": 32,
+      "output": "0503",
+      "possible": [
+        2,
+        6
+      ],
+      "suffix": 2,
+      "table": "4beddfec1dae252bedcf29c65797442eb09bcccb9ce5d6c254cad47f0f590d4a"
+    }
+  }
+}

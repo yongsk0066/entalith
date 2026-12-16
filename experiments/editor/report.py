@@ -41,6 +41,7 @@ def clients(data):
     require(session["identical_reports"] == len(outcomes) == 16
             and outcomes["covered"] == outcomes["recovered"] == "ACCEPTED"
             and outcomes["reader-audit"] == outcomes["checksum-audit"] == "AUDITED"
+            and all(session["locations"].get(case) == [2, 1, 17] for case in ("Original", "Bank"))
             and session["stale_approvals"] == 0
             and session["late"] == ["cancel", "worker", "reopen", "undo"], "incomplete client controls")
     columns = []

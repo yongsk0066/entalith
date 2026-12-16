@@ -1,7 +1,7 @@
 """Evidence for an ordered proof graph. A packet can suggest work or face audit."""
 from __future__ import annotations
 
-from goals import OBSERVATION, canonical, decode, fields
+from goals import canonical, decode, fields
 from project_files import MAX_EXPORTS, Project, Selection, identifier, sequence
 from replay import POLICY, Review, ReviewError, digest, module_file
 
@@ -14,13 +14,13 @@ LIMIT = 8_388_608
 # are separate from comparing a derivation or proposing a calculation.
 HOST = frozenset(f"tools/{m}.py" for m in (
     "projects", "project_files", "project_packet", "project_report", "evidence", "goals",
-    "profiles", "replay",
+    "profiles", "replay", "codebook",
 ))
 
 
 def dependencies(review: Review, selection: Selection) -> dict:
     """Conservative build slice for a recipe candidate. Never replaces the full lock."""
-    profile = review.profiles.select(selection.profile, OBSERVATION)
+    profile = review.profiles.select(selection.profile, selection.schema)
     driver = profile.driver(project=True)
     files = {str(module_file(m)) for m in review.resolve(driver, profile.library)}
     files.update(HOST)
@@ -93,16 +93,16 @@ def _recipe(r):
             and _nat(p["offset"]))
 
 
-def suggestions(previous: dict, selection: Selection, scope: dict) -> dict[str, list]:
+def suggestions(previous: dict, project: Project, scope: dict) -> dict[str, list]:
     """Read bounded data only. A matching inventory authorizes no declaration."""
-    if canonical(previous.get("environment")) != canonical(scope):
+    if scope["profile"] != "observation" or canonical(previous.get("environment")) != canonical(scope):
         return {}
     hints = {}
     for record in sequence(previous.get("modules")):
         if not isinstance(record, dict):
             raise ValueError("expected a previous module")
         name = identifier(record.get("name"))
-        if name not in selection.order:
+        if name not in project.order:
             continue
         if name in hints:
             raise ValueError("ambiguous previous module")

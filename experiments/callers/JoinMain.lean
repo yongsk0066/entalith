@@ -1,29 +1,10 @@
+import experiments.callers.ChartInput
 import experiments.callers.Audit
 import experiments.callers.Clipped
 
 /- Only numbers are imported from the instrumented caller. The kernel
    receives literal arguments and separately assembled conclusion types. -/
-open Lean Entalith.Audit CallerAudit
-
-private def expect (ok : Bool) (what : String) : IO Unit :=
-  unless ok do throw (IO.userError what)
-
-private def encode (width : Nat) (xs : List Nat) : IO Nat := do
-  expect (xs.all (· < 1 <<< width)) "field exceeds width"
-  return xs.reverse.foldl (fun n x => (n <<< width) + x) 1
-
-private def bytes (xs : List Nat) := encode 8 xs.reverse
-
-private def literal (name : Name) (fields : Array Nat) : Expr :=
-  mkAppN (mkConst name) (fields.map mkRawNatLit)
-
-private def refl (b : Bool) :=
-  mkApp2 (mkConst ``Eq.refl [.succ .zero]) (mkConst ``Bool) (mkConst (if b then ``Bool.true else ``Bool.false))
-
-private def computes (k : Kernel.Environment) (expected : Bool) (term : Expr) : IO Unit := do
-  let value := mkConst (if expected then ``Bool.true else ``Bool.false)
-  let goal := mkApp3 (mkConst ``Eq [.succ .zero]) (mkConst ``Bool) term value
-  checkTerm k goal (refl expected)
+open Lean Entalith.Audit CallerAudit ChartInput
 
 /-- Flip a format bit, one remainder bit and the last parity bit. For
     parity change the grid AND the byte stream. The layout succeeds,
@@ -38,42 +19,18 @@ private def wordControls (k : Kernel.Environment) (n plane stream words payload 
   for (p, s) in changes do computes k false (literal accept #[p, s, words, payload])
   return changes.size
 
-private def viewExpr (v : Chart.View) := literal ``Chart.View.mk #[v.xy, v.grid]
-
-private def inputExpr (s : Chart.Input) :=
-  mkAppN (literal ``Chart.Input.mk #[s.revision, s.build, s.raster, s.config, s.facets])
-    (#[s.base, s.zero, s.east, s.west, s.south, s.north].map viewExpr)
-
-private def hitExpr (h : Chart.Hit) :=
-  mkApp3 (literal ``Chart.Hit.mk #[h.build, h.report, h.choices, h.shifts])
-    (viewExpr h.final) (mkRawNatLit h.words) (mkRawNatLit h.payload)
-
-private def evidenceExpr (w : Chart.Evidence) :=
-  literal ``Chart.Evidence.mk #[w.picked, w.words, w.payload, w.measured, w.decoded, w.bytes, w.plane, w.stream]
-
-private def chart (data : List (List Nat)) : IO (Chart.Input × Chart.Hit × Chart.Evidence) := do
-  let [pin, build, raster, config, facets, base, bg, zero, zg, east, eg, west, wg, south, sg, north, ng,
-       status, choices, shifts, xy, grid, words, raw, picked, pw, pp, measured, decoded, again] := data |
-    throw (IO.userError "chart fields")
-  let view := fun (a b : List Nat) => do
-    return (⟨← encode 8 a, ← encode 32 b⟩ : Chart.View)
-  let s : Chart.Input := ⟨← bytes pin, ← bytes build, ← encode 8 raster, ← encode 16 config,
-    ← encode 8 facets, ← view base bg, ← view zero zg, ← view east eg, ← view west wg,
-    ← view south sg, ← view north ng⟩
-  let h : Chart.Hit := ⟨← bytes build, ← encode 16 status, ← encode 16 choices, ← encode 16 shifts,
-    ← view xy grid, ← bytes words, ← bytes raw⟩
-  let plane ← encode 1 (grid.map (· >>> 31))
-  let w : Chart.Evidence := ⟨← encode 32 picked, ← bytes pw, ← bytes pp, ← encode 32 measured,
-    ← bytes decoded, ← bytes again, plane, Words.scan 29 plane >>> 7⟩
-  return (s, h, w)
-
-private def joined (s : Chart.Input) (h : Chart.Hit) :=
-  mkApp2 (mkConst ``Chart.Joined) (inputExpr s) (hitExpr h)
-
 private def checkChart (k : Kernel.Environment) (s : Chart.Input) (h : Chart.Hit)
     (w : Chart.Evidence) : IO (Kernel.Environment × Nat × Nat × Nat) := do
-  let proof := mkApp4 (mkConst ``Chart.certified) (inputExpr s) (hitExpr h) (evidenceExpr w) (refl true)
+  let proof := certified s h w
   let stored ← prove k `Entalith.Checked.joined (joined s h) proof
+  -- Instantiate the layout bridge at the exact hit and independently
+  -- supplied suffix. A different nibble rejects the same proof.
+  let suffix := fun n => mkApp3 (mkConst ``Eq [.succ .zero]) (mkConst ``Nat)
+    (mkApp (mkConst ``Chart.suffix) (mkRawNatLit h.words)) (mkRawNatLit n)
+  let layout := mkApp3 (mkConst ``Chart.Joined.suffix_eq) (inputExpr s) (hitExpr h)
+    (mkConst `Entalith.Checked.joined)
+  checkTerm stored (suffix (h.payload % 16)) layout
+  reject stored (suffix ((h.payload % 16) ^^^ 1)) layout
   -- Two independent checks for each change. The old theorem has the wrong
   -- type. The original evidence also computes to false on that new input.
   let changes := #[
@@ -155,7 +112,8 @@ def main (args : List String) : IO Unit := do
   let [first, second, missed, found, late] := fields | throw (IO.userError "expected five captures")
   initSearchPath (← findSysroot)
   let (k, report) ← kernel #[`experiments.callers.Clipped]
-    #[`Words.divisors, `Words.formats, `Words.pointwise, `Chart.certified, `Clipped.counterexample]
+    #[`Words.divisors, `Words.formats, `Words.pointwise, `Chart.certified,
+      `Chart.Joined.suffix_eq, `Chart.recover, `Clipped.counterexample]
   let (a, h, p) ← chart first
   let (b, u, q) ← chart second
   let (ka, ca, da, wa) ← checkChart k a h p
@@ -165,6 +123,6 @@ def main (args : List String) : IO Unit := do
   let (s, m) ← clipped missed
   let (t, r) ← clipped found
   let (negative, values, wc) ← checkClipped k late s m t r
-  let counters := [("chartChanges", ca+cb), ("swaps", 2), ("capChanges", negative),
+  let counters := [("chartChanges", ca+cb), ("swaps", 2), ("suffixes", 2), ("capChanges", negative),
     ("capChecks", values), ("coordinated", da+db), ("wordChecks", wa+wb+wc)]
   IO.println (counters.foldl (fun j (name, n) => j.setObjVal! name (toJson n)) report).compress

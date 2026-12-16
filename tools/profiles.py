@@ -12,7 +12,7 @@ class Profile:
     schema: str
     library: str
     goal: str
-    verifier: str
+    verifier: str | None = None
     project: str | None = None
 
     def interpretation(self) -> dict:
@@ -24,6 +24,8 @@ class Profile:
             if self.project is None:
                 raise ValueError(f"profile {self.name} does not support projects")
             return self.project
+        if self.verifier is None:
+            raise ValueError(f"profile {self.name} requires a project")
         return self.verifier
 
 
@@ -34,11 +36,12 @@ class Registry:
     @classmethod
     def read(cls, sources: dict[str, bytes]) -> Registry:
         raw = tomllib.loads(sources["review/profiles.toml"].decode())
-        required = {"schema", "library", "goal", "verifier"}
+        required = {"schema", "library", "goal"}
         entries = []
         for name, spec in raw.items():
             if (not re.fullmatch("[a-z][a-z0-9_]*", name) or not isinstance(spec, dict)
-                    or set(spec) not in (required, required | {"project"})
+                    or set(spec) - {"project", "verifier"} != required
+                    or not ({"project", "verifier"} & set(spec))
                     or not all(isinstance(s, str) for s in spec.values())
                     or not re.fullmatch(r"[a-z][a-z0-9_.]*/[1-9][0-9]*", spec["schema"])
                     or any(p.schema == spec["schema"] for p in entries)):

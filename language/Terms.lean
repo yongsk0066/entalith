@@ -1,3 +1,4 @@
+import language.Ground
 import language.Affine
 import audit.Assemble
 
@@ -6,13 +7,6 @@ import audit.Assemble
    is elaborated, quoted as host code or turned into a constant name. -/
 namespace Entalith.Language.Terms
 open Lean Audit Observation
-
-def list (type : Name) (xs : List Expr) : Expr :=
-  let α := mkConst type
-  xs.foldr (fun x rest => mkApp3 (mkConst ``List.cons [.zero]) α x rest)
-    (mkApp (mkConst ``List.nil [.zero]) α)
-
-def masks (xs : List Nat) := list ``Nat (xs.map mkRawNatLit)
 
 private def view (p : Observation.Map) : Expr :=
   mkApp2 (mkConst ``Observation.Map.mk) (masks p.rows) (mkRawNatLit p.offset)
@@ -30,8 +24,6 @@ private def evidence (w : Witness) : Expr :=
 
 private def parameters (g : Expectation) : Array Expr :=
   #[mkRawNatLit g.epoch, mkRawNatLit g.width, mkRawNatLit g.answer]
-
-def reflTrue := mkApp2 (mkConst ``Eq.refl [.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.true)
 
 def output (width value : Nat) : String :=
   String.ofList ((List.range width).map fun i => if value.testBit i then '1' else '0')

@@ -1,0 +1,368 @@
+{
+  "snapshot": {
+    "metadata": {
+      "timestamp": "2026-12-16T02:00:21.360802031Z",
+      "crates_io_commit": "3a9897e1c1faddcffb19ce864eff67661a7f1dfa"
+    },
+    "url": "https://static.crates.io/db-dump.tar.gz",
+    "sha256": "55f3cb67db8d51f36e45003eff339f8a82cc6f47e4786858515d2291bb2a43b3",
+    "size": 2523284964
+  },
+  "eligible": 18219,
+  "population_sha256": "a76ba774e5b16fa7c3d895f6acd06ce78a41a0c7d416c1f6ec7509090f74bb89",
+  "decisions": [
+    {
+      "rank": 1,
+      "name": "syn",
+      "version": "3.0.10",
+      "downloads": 3530430916,
+      "repository": "https://github.com/dtolnay/syn",
+      "decision": "Selected"
+    },
+    {
+      "rank": 2,
+      "name": "base64",
+      "version": "0.23.1",
+      "downloads": 2267163447,
+      "repository": "https://github.com/marshallpierce/rust-base64",
+      "decision": "Outside stopping rule"
+    },
+    {
+      "rank": 3,
+      "name": "serde",
+      "version": "1.0.230",
+      "downloads": 1936718012,
+      "repository": "https://github.com/serde-rs/serde",
+      "decision": "Outside stopping rule"
+    },
+    {
+      "rank": 4,
+      "name": "serde_json",
+      "version": "1.0.157",
+      "downloads": 1844884067,
+      "repository": "https://github.com/serde-rs/json",
+      "decision": "Outside stopping rule"
+    },
+    {
+      "rank": 5,
+      "name": "zerocopy",
+      "version": "0.8.66",
+      "downloads": 1317473924,
+      "repository": "https://github.com/google/zerocopy",
+      "decision": "Outside stopping rule"
+    },
+    {
+      "rank": 6,
+      "name": "toml",
+      "version": "1.2.3+spec-1.1.0",
+      "downloads": 1301807658,
+      "repository": "https://github.com/toml-rs/toml",
+      "decision": "Outside stopping rule"
+    },
+    {
+      "rank": 7,
+      "name": "shlex",
+      "version": "2.0.1",
+      "downloads": 1293845129,
+      "repository": "https://github.com/comex/rust-shlex",
+      "decision": "Outside stopping rule"
+    },
+    {
+      "rank": 8,
+      "name": "miniz_oxide",
+      "version": "0.9.1",
+      "downloads": 1288314372,
+      "repository": "https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide",
+      "decision": "Outside stopping rule"
+    },
+    {
+      "rank": 9,
+      "name": "toml_datetime",
+      "version": "1.1.3+spec-1.1.0",
+      "downloads": 1221783274,
+      "repository": "https://github.com/toml-rs/toml",
+      "decision": "Outside stopping rule"
+    },
+    {
+      "rank": 10,
+      "name": "url",
+      "version": "2.5.9",
+      "downloads": 1213090406,
+      "repository": "https://github.com/servo/rust-url",
+      "decision": "Outside stopping rule"
+    },
+    {
+      "rank": 11,
+      "name": "time",
+      "version": "0.3.55",
+      "downloads": 1204546389,
+      "repository": "https://github.com/time-rs/time",
+      "decision": "Outside stopping rule"
+    },
+    {
+      "rank": 12,
+      "name": "toml_edit",
+      "version": "0.25.21+spec-1.1.0",
+      "downloads": 1174834730,
+      "repository": "https://github.com/toml-rs/toml",
+      "decision": "Outside stopping rule"
+    },
+    {
+      "rank": 13,
+      "name": "uuid",
+      "version": "1.29.3",
+      "downloads": 1127563941,
+      "repository": "https://github.com/uuid-rs/uuid",
+      "decision": "Outside stopping rule"
+    },
+    {
+      "rank": 14,
+      "name": "serde_core",
+      "version": "1.0.230",
+      "downloads": 1071119241,
+      "repository": "https://github.com/serde-rs/serde",
+      "decision": "Outside stopping rule"
+    },
+    {
+      "rank": 15,
+      "name": "byteorder",
+      "version": "1.5.1",
+      "downloads": 1066097131,
+      "repository": "https://github.com/BurntSushi/byteorder",
+      "decision": "Outside stopping rule"
+    },
+    {
+      "rank": 16,
+      "name": "httparse",
+      "version": "1.10.1",
+      "downloads": 1027982639,
+      "repository": "https://github.com/seanmonstar/httparse",
+      "decision": "Outside stopping rule"
+    },
+    {
+      "rank": 17,
+      "name": "flate2",
+      "version": "1.1.11",
+      "downloads": 981069076,
+      "repository": "https://github.com/rust-lang/flate2-rs",
+      "decision": "Outside stopping rule"
+    },
+    {
+      "rank": 18,
+      "name": "hex",
+      "version": "0.4.3",
+      "downloads": 916123122,
+      "repository": "https://github.com/KokaKiwi/rust-hex",
+      "decision": "Outside stopping rule"
+    },
+    {
+      "rank": 19,
+      "name": "serde_spanned",
+      "version": "1.1.3",
+      "downloads": 889340163,
+      "repository": "https://github.com/toml-rs/toml",
+      "decision": "Outside stopping rule"
+    },
+    {
+      "rank": 20,
+      "name": "utf8_iter",
+      "version": "1.1.0",
+      "downloads": 819233787,
+      "repository": "https://github.com/hsivonen/utf8_iter",
+      "decision": "Outside stopping rule"
+    }
+  ],
+  "selection": {
+    "archive": "https://static.crates.io/crates/syn/syn-3.0.10.crate",
+    "sha256": "4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79",
+    "tag": "3.0.10",
+    "object": "70e68a7383c1b8424815bc6a5fc353879f8cbffd",
+    "commit": "97ec37dda8a893a460066da694fd1eb7cb30538a",
+    "matching_src_files": 56,
+    "license": "MIT OR Apache-2.0",
+    "independent": "No known earlier attempt, authorship, relation to the verifier, Qristal or training task. Author reports general familiarity with Syn.",
+    "toolchain": "1.100.0",
+    "target": "aarch64-apple-darwin",
+    "upstream_lock_sha256": "a520598f761ea734d76b2f256a5a44d5116018c3b5ea86ee6aee8f6c00e83b77",
+    "features": "default",
+    "build": "Offline locked library build passed. Rustdoc issued ten unresolved link warnings.",
+    "root_functions": {
+      "parse": "proc_macro token stream",
+      "parse2": "proc_macro2 token stream",
+      "parse_str": "UTF-8 text"
+    },
+    "earlier_types": [
+      {
+        "no_public_inherent_methods": [
+          "Abi",
+          "AngleBracketedGenericArguments",
+          "AssocConst",
+          "AssocType"
+        ]
+      },
+      {
+        "type": "Attribute",
+        "methods": [
+          "path",
+          "parse_args",
+          "parse_args_with",
+          "parse_nested_meta",
+          "parse_outer",
+          "parse_inner"
+        ],
+        "reason": "Syntax paths, parsing streams or callbacks"
+      },
+      {
+        "no_public_inherent_methods": [
+          "BoundLifetimes",
+          "ConstParam",
+          "Constraint",
+          "DataEnum",
+          "DataStruct",
+          "DataUnion",
+          "DeriveInput"
+        ]
+      },
+      {
+        "type": "Error",
+        "methods": [
+          "new",
+          "new_spanned",
+          "new_range",
+          "span",
+          "to_compile_error",
+          "into_compile_error",
+          "combine"
+        ],
+        "reason": "Diagnostic messages, tokenizable syntax, spans, cursors and errors. Formatting a u8 as a message does not give the API a byte or byte-slice contract."
+      },
+      {
+        "no_public_inherent_methods": [
+          "ExprArray",
+          "ExprAssign",
+          "ExprAsync",
+          "ExprAwait",
+          "ExprBinary",
+          "ExprBlock",
+          "ExprBreak",
+          "ExprCall",
+          "ExprCast",
+          "ExprClosure",
+          "ExprConst",
+          "ExprContinue",
+          "ExprField",
+          "ExprForLoop",
+          "ExprGroup",
+          "ExprIf",
+          "ExprIndex",
+          "ExprInfer",
+          "ExprLet",
+          "ExprLit",
+          "ExprLoop",
+          "ExprMacro",
+          "ExprMatch",
+          "ExprMethodCall",
+          "ExprParen",
+          "ExprPath",
+          "ExprRange",
+          "ExprRawAddr",
+          "ExprReference",
+          "ExprRepeat",
+          "ExprReturn",
+          "ExprStruct",
+          "ExprTry",
+          "ExprTryBlock",
+          "ExprTuple",
+          "ExprUnary",
+          "ExprUnsafe",
+          "ExprWhile",
+          "ExprYield"
+        ]
+      },
+      {
+        "type": "Field",
+        "methods": [
+          "parse_named",
+          "parse_unnamed"
+        ],
+        "reason": "Parsing streams"
+      },
+      {
+        "type": "FieldModifiers",
+        "methods": [
+          "require_empty"
+        ],
+        "reason": "Checks the given modifiers"
+      },
+      {
+        "no_public_inherent_methods": [
+          "FieldValue",
+          "FieldsNamed",
+          "FieldsUnnamed",
+          "FnPtrVariadic"
+        ]
+      },
+      {
+        "type": "Generics",
+        "methods": [
+          "lifetimes",
+          "lifetimes_mut",
+          "type_params",
+          "type_params_mut",
+          "const_params",
+          "const_params_mut",
+          "make_where_clause",
+          "split_for_impl"
+        ],
+        "reason": "Reads or edits syntax"
+      },
+      {
+        "type": "Ident",
+        "methods": [
+          "new",
+          "new_raw",
+          "span",
+          "set_span"
+        ],
+        "reason": "Text, identifiers and spans"
+      },
+      {
+        "no_public_inherent_methods": [
+          "ImplGenerics",
+          "Index"
+        ]
+      },
+      {
+        "type": "Lifetime",
+        "methods": [
+          "new",
+          "span",
+          "set_span",
+          "parse_any"
+        ],
+        "reason": "Text, lifetime syntax, spans or a parsing stream"
+      },
+      {
+        "type": "LifetimeParam",
+        "methods": [
+          "new"
+        ],
+        "reason": "A lifetime"
+      },
+      {
+        "type": "LitBool",
+        "methods": [
+          "new",
+          "value",
+          "span",
+          "set_span",
+          "token"
+        ],
+        "reason": "Boolean literals and spans"
+      }
+    ],
+    "entry": "syn::LitByte::new(value: u8, span: proc_macro2::Span) -> syn::LitByte",
+    "basis": "First inherent method on the documented byte literal type. Rustdoc lists the signature. No separate prose on this method. It returns an immediately observable literal.",
+    "agreement": "Same first crate and method independently selected by the coordinator and author."
+  }
+}

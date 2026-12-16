@@ -61,7 +61,7 @@ def materialize(home):
         out = home / label
         out.mkdir(parents=True)
         (out / "project.json").write_bytes(c.project.manifest)
-        for name, text in zip(c.selected.order, c.project.sources, strict=True):
+        for name, text in zip(c.project.order, c.project.sources, strict=True):
             (out / f"{name}.ent").write_bytes(text.encode("ascii"))
         roots = c.selected.description()
         for item in roots["roots"]:

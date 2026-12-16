@@ -42,7 +42,9 @@ The table records what a caller can reuse from the pinned revision. Each row has
 
 **Proved for one captured return in 0.7.** The [four-vertex case](../experiments/callers/README.md#prove-a-two-axis-return) enters the canonical solver and calls `pinned`. Its five ordered rows and both signed flows have a kernel-checked certificate. Feasibility, balance and two directed transfers establish the minimum on each axis and preserve both coordinates relative to the root for the three marked vertices. A permitted move of the last vertex changes one coordinate.
 
-**Open.** Relate arbitrary row enumeration and both passes through the implementation to those mathematical rows. Check valid indexing, safe arithmetic, graph reduction, caller selection, cancellation and allocation failures. The [mathematical transfer](#theorem-reuse-in-001) and the captured instance do not establish general implementation correctness.
+**0.8 chart captures.** [Trace the chart through graph reduction](../experiments/callers/README.md#trace-the-chart-through-graph-reduction). The kernel checks both passes and each reduced network for three calls at `Proposal::Cut`. Two equal rows retain distinct identities through a reversal. A weight edit changes the two-axis intersection from 24 to 25 fixed vertices and the erasure proposal from four cells to none. A general theorem accounts for the cost of each reduced cut up to its threshold.
+
+**Open.** Relate arbitrary Rust enumerations to the mathematical rows. Prove the implementation respects indexing, arithmetic bounds, caller selection, cancellation and allocation failures in general. The traces use fixed successful executions and trusted instrumentation.
 
 [Two parallel rows](../experiments/callers/README.md#which-address-stays-fixed) admit an exact threshold proof. On a finite grid the explicit-flow entry point agreed in all 11,466 full-quota queries. At excess five, checking one direction alone can be wrong. With quota zero the test missed 18 fixed cases at that bound.
 
@@ -55,6 +57,8 @@ The [chart caller](https://github.com/yongsk0066/qristal/blob/32a1f7aeb52f8fdc42
 **Target B.** Fix the raster, chart at the join proposal, options, build, parser, budget and trace of one invocation. For a `Joined` return, exhibit choices that reconstruct the returned grid, coordinates, codewords and payload through the selected views and acceptance checks. Require independent exclusions for all other possible payloads before asserting uniqueness. A clipped miss with unchecked candidates leaves absence open.
 
 **Proved for captured returns in 0.7.** Two [chart calls](../experiments/callers/README.md#prove-the-selected-join) use prescribed geometry. For each, check the chosen views and all 841 coordinates and likelihood bit patterns. Repaint the synthetic image and check the format, data, parity and payload of a narrow, error-free layout. The final grid and bytes are the actual recorded return. For a [clipped miss](../experiments/callers/README.md#a-miss-under-a-cap) a second invocation with larger caps selects a permitted pair in the same option space. Its witness rules out absence.
+
+**0.8 downstream question.** [The layout proof](../experiments/callers/README.md#what-can-be-recovered-from-the-hit) connects a data nibble to the final payload byte. The [storage task](../experiments/application/join/TASK.md) changes the downstream implementation while keeping the question fixed. It tests what a reader can recover from one hit.
 
 **Open.** Derive the captured likelihoods and intermediate views from the sampler, connect the limited recognition rule to general parser behavior and account for every competing answer before claiming uniqueness. The tests do not exercise detection or fitting from an unprepared image.
 

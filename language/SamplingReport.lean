@@ -1,4 +1,5 @@
 import language.Sampling
+import library.search.Retention
 
 /- Advisory explanations. The only way to approve a result is to check the
    applications from SamplingTerms at the independently selected root. -/
@@ -62,7 +63,7 @@ private def failure (d : Space World) (l : Limit) (s : State World)
   | .noRegion => (r.span, "no region to complete")
   | .splitPoint => (r.pos 9, s!"both pieces must be nonempty, region size {region.length}")
   | .retention =>
-    (r.pos 8, s!"keep exactly {ids (region.filter d.screen)}, every discarded candidate needs exclusion")
+    (r.pos 8, s!"keep exactly {survivors d s}, every discarded candidate needs exclusion")
   | .feasible =>
     (r.pos 0, s!"prune would discard feasible candidates {ids (region.filter d.hit)}")
   | .singleton => (r.pos 0, "a witness requires a singleton region, split it first")
@@ -130,6 +131,25 @@ def inspect (doc : Document) (m : Model) : Inspection := Id.run do
       rows := rows.push (Json.mkObj (("after",snapshot m.target.answer next) :: common))
       s := next
   return {summary := describe s m.target.answer, state := some s, records := rows}
+
+/-- An advisory edit for a refused survivor list. Replay the entire schedule
+    under the same image, screen, owner, credits and requested answer. Never
+    issue an edit for a different failure at the same source position. -/
+def retention? (m : Model) (info : Inspection) : Option Json := do
+  guard (info.issue.isSome && !info.records.isEmpty)
+  let s ← info.state
+  let i := info.records.size - 1
+  let r ← (← m.schedule).body[i]?
+  let e ← m.events[i]?
+  let .submit ticket (.narrow _) := e | none
+  let g := m.target
+  let space := g.scene.space m.screen
+  let .error .retention := step space ⟨g.scene.epoch, g.budget⟩ s e | none
+  let kept := survivors space s
+  let events := m.events.set i (.submit ticket (.narrow kept))
+  guard (accepts ⟨ascii g.name, m.image⟩ g.scene)
+  guard (matchesAnswer g.scene ⟨g.budget, m.screen, events⟩ g.answer)
+  return Json.mkObj [("line", toJson r.span.line), ("keep", toJson kept)]
 
 def inspectView (m : Model) (info : Inspection) : Json :=
   let q := m.target.scene

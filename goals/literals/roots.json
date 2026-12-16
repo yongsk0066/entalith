@@ -1,0 +1,22 @@
+{
+  "format": "entalith.roots/2",
+  "profile": "codebook",
+  "roots": [
+    {
+      "module": "Bank",
+      "contract": "bank"
+    },
+    {
+      "module": "Exact",
+      "contract": "letter"
+    },
+    {
+      "module": "BitOrder",
+      "contract": "bank"
+    },
+    {
+      "module": "CaseLoss",
+      "contract": "bank"
+    }
+  ]
+}

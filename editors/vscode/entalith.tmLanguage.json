@@ -12,16 +12,16 @@
       }
     },
     {
-      "match": "^\\s*(module|contract|target|branch|certificate|trace|candidates|schedule)\\s+([A-Za-z][A-Za-z0-9_]*)",
+      "match": "^\\s*(module|contract|target|branch|certificate|trace|candidates|schedule|table|filter)\\s+([A-Za-z][A-Za-z0-9_]*)",
       "captures": {
         "1": { "name": "keyword.declaration.entalith" },
         "2": { "name": "entity.name.type.entalith" }
       }
     },
-    { "name": "keyword.control.entalith", "match": "^\\s*(world|take|cancel|split|prune|narrow|pause|resume|call|trap|grow|pages|write|byte|mix|witness|observe|project|equation|conclude|import)\\b" },
+    { "name": "keyword.control.entalith", "match": "^\\s*(map|code|read|world|take|cancel|split|prune|narrow|pause|resume|call|trap|grow|pages|write|byte|mix|witness|observe|project|equation|conclude|import)\\b" },
     { "name": "keyword.control.entalith", "match": "\\busing\\b" },
     { "name": "constant.numeric.entalith", "match": "\\b[0-9]+\\b" },
-    { "name": "storage.modifier.entalith", "match": "\\b(reviewed|affine|wasm|sampling|symmetric|directed|sample|band|credits|taps|ideal|owner|head|after|keep|returned|conflict|inconsistent|id|inputs|for|at|gives|observes|impossible|unique|bits|build|abi|invoke|returns|value|equals|over|branches|xor)\\b" },
+    { "name": "storage.modifier.entalith", "match": "\\b(reviewed|affine|wasm|sampling|codebook|encoding|mask|under|symmetric|directed|sample|band|credits|taps|ideal|owner|head|after|keep|returned|conflict|inconsistent|id|inputs|for|at|gives|observes|impossible|unique|bits|build|abi|invoke|returns|value|equals|over|branches|xor)\\b" },
     { "name": "keyword.operator.entalith", "match": "=" },
     { "name": "punctuation.separator.entalith", "match": "[{}(),;]" },
     { "name": "variable.other.entalith", "match": "[A-Za-z][A-Za-z0-9_.]*" }

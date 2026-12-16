@@ -10,9 +10,9 @@ bin/entalith session <<'REQUESTS'
 REQUESTS
 ```
 
-The first request builds 56 modules and leaves the root `OPEN`. The next two each restore 56 modules and return `ACCEPTED`. The [second and third proofs](../contracts/exclude.ent) take different routes to the same goal. Use `--json` to inspect the work for each request. The process exits with code 2 because one proof stayed open.
+The first request builds 61 modules and leaves the root `OPEN`. The next two each restore 61 modules and return `ACCEPTED`. The [second and third proofs](../contracts/exclude.ent) take different routes to the same goal. Use `--json` to inspect the work for each request. The process exits with code 2 because one proof stayed open.
 
-The counts depend on which entry point and library a request needs. In the [15-request comparison](../experiments/session/README.md#successive-reviews), the first reader compiled 56 imports. The later parity contract restored 25 imports and compiled one for its [observation driver](../language/ObservationMain.lean). Reversing the order started with 52 imports for the sampler. The store compiled four more for the reader and one more for parity. A smaller count can mean a request selected a narrower driver.
+The counts depend on which entry point and library a request needs. In the [15-request comparison](../experiments/session/README.md#successive-reviews), the first reader compiled 61 imports. The later parity contract restored 29 imports and compiled two for its [observation driver](../language/ObservationMain.lean). Reversing the order started with 57 imports for the sampler. The store compiled four more for the reader and two more for parity. A smaller count can mean a request selected a narrower driver.
 
 **Choose the command by the work you have.** For one file or one bundle, use [verify or audit](AUDIT.md). If you already have several files with one expected goal and image, [verify them together](AUDIT.md#identify-a-submission). For edits arriving one by one, start a session. See the [paired comparison](../experiments/session/README.md#successive-reviews) for preparation, first use and later requests.
 
@@ -37,7 +37,7 @@ PY
 bin/entalith audit "$work/reader.vproof" --source contracts/covered.ent --expect reader17
 ```
 
-The summary reads `1 TYPED False 56 0` and `2 ACCEPTED True 0 56`. By the time the auditor runs, the compiler products are gone. Expect `AUDITED`. The packet uses the same [format and checks](AUDIT.md#what-a-reviewer-can-inspect) as one-shot verification. The recipient chooses the reviewed checkout, expected goal, source and any local image independently. See the [transfer test](VALIDATION.md#session-controls) for audits on macOS and offline Linux.
+The summary reads `1 TYPED False 61 0` and `2 ACCEPTED True 0 61`. By the time the auditor runs, the compiler products are gone. Expect `AUDITED`. The packet uses the same [format and checks](AUDIT.md#what-a-reviewer-can-inspect) as one-shot verification. The recipient chooses the reviewed checkout, expected goal, source and any local image independently. See the [transfer test](VALIDATION.md#session-controls) for audits on macOS and offline Linux.
 
 ## Send a request
 
@@ -57,10 +57,11 @@ Use this local interface only with trusted commands. Whoever supplies the paths 
 
 Spelling and line endings in the source matter. Each request captures its inputs again. The command size bound is independent of the [file limits](LANGUAGE.md). To switch to sampling, create the [reference image](SAMPLING.md) and send, for example, `{"source":"contracts/sampling/early.ent","expect":"goals/sampling/reader.json","artifact":"pair.wasm"}`.
 
-For [a project](PROJECTS.md#recheck-an-edit), use a separate command shape. Supply `project` and `expect` with the two manifest paths. Only `bundle` and `reuse` are optional. Project commands verify the graph and may propose recipes from a prior packet. The issuer starts with an empty kernel for each graph. No proof terms or decisions survive to the next request.
+For [a project](PROJECTS.md#recheck-an-edit), use a separate command shape. Supply `project` and `expect` with the two manifest paths. Only `bundle` and `reuse` are optional. Project commands verify the graph. An observation project may propose recipes from a prior packet. The [codebook profile](CODEBOOK.md) has no reusable recipe. The issuer starts with an empty kernel for each graph. No proof terms or decisions survive to the next request.
 
-```json
+```jsonl
 {"project":"contracts/board/project.json","expect":"goals/board/roots.json"}
+{"project":"contracts/literals/project.json","expect":"goals/literals/roots.json"}
 ```
 
 ## Interpret a reply

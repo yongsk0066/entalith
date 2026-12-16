@@ -107,6 +107,8 @@ bin/entalith explain contracts/sampling/directed.ent --expect goals/sampling/loo
 
 Try widening the observation in a copy of `directed.ent` from `band 20 20` to `band 19 21`. In a copy of `loose.json` select `"observed": [19, 21]`. The only even return inside either band is 20. The same `keep 2;` succeeds. Adding 3 to the list fails. With `using symmetric` the retained list must include 3 and the decision stays open. The [return spacing study](../experiments/sampling/README.md#what-if-only-the-endpoints-change) explains the difference.
 
+If an existing `narrow` event names the wrong survivors, try [repairing that list in place](REPAIR.md#repair-one-narrowing-step). The preview keeps the selected screen, credits and reservations and checks all later events.
+
 ## Ask for a draft
 
 The [optional producer](../bin/entalith-search) can run a search for a new goal. Its output is ordinary source. Stop after two reservations, inspect the new file, then pass it to another invocation. Use a new output path each time.

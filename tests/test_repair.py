@@ -23,7 +23,7 @@ from goals import Goal
 from observation_oracle import heterogeneous, outcomes, pairs, tiny
 from repair import affine
 from repair.service import preview
-from repair.surface import Edit, apply
+from repair.surface import Draft, Edit, apply
 from replay import Review, ReviewError, Workspace, digest, installation
 from server.submission import Runner, Selection
 
@@ -316,6 +316,68 @@ class Repairs(unittest.TestCase):
                 items.append(Submission(found.goal, found.proposals[0].text))
             return items
         self.replay(self.exercise(check))
+
+    def test_schedule(self):
+        image = samples.image()
+
+        async def check(offer):
+            items = []
+            for name, expected in (("early", "reader"), ("directed", "loose")):
+                good = samples.source(name)
+                for kept, ending, generate in (("keep", "\n", False), ("keep 3", "\r\n", True),
+                                               ("keep\t2 3", "\n", False), ("keep 2 2", "\n", False)):
+                    before = good.replace("keep 2", kept).replace("\n", ending)
+                    result = await offer(before, f"sampling/{expected}", image=image, generate=generate)
+                    self.assertEqual(len(result.proposals), 1, (kept, result.notes))
+                    proposal, = result.proposals
+                    self.assertEqual(proposal.draft.route, "Repair the keep list")
+                    self.assertEqual(len(proposal.draft.edits), 1)
+                    self.assertEqual(proposal.text, good.replace("\n", ending))
+                    items.append(Submission(result.goal, proposal.text, image))
+            # The selected screen can prove an empty region. A later
+            # reservation can consume a singleton surviving the edit.
+            empty = samples.source("empty").replace("prune 1", "narrow 1").replace("head 1;\n}",
+                                                                              "head 1 keep;\n}")
+            tail = samples.source("early").replace(
+                "keep 2;", "keep 2;\n  take 5 at 17 owner 9 head 2;\n"
+                           "  witness 5 at 17 owner 9 head 2 returned 20;")
+            for good, key in ((empty, "empty"), (tail, "reader")):
+                wrong = good.replace("keep", "keep 3")
+                result = await offer(wrong, f"sampling/{key}", image=image)
+                proposal, = result.proposals
+                self.assertEqual(proposal.text, good)
+                items.append(Submission(result.goal, proposal.text, image))
+            return items
+        self.replay(self.exercise(check))
+
+    def test_schedule_limits(self):
+        image = samples.image()
+        wrong = samples.source("early").replace("keep 2", "keep 3")
+        loose = samples.source("loose").replace("keep 2 3", "keep 2")
+
+        async def check(offer):
+            for a, b in (("narrow 4", "narrow 3"), ("owner 9 head 2 keep", "owner 8 head 2 keep"),
+                         ("head 2 keep", "head 1 keep"), ("narrow 4 at 17", "narrow 4 at 18"),
+                         ("returned 20", "returned 22"), ("credits 6", "credits 3"),
+                         ("keep 3;", "keep 3;\n  resume at 17;")):
+                refused = await offer(wrong.replace(a, b), "sampling/reader", image=image)
+                self.assertFalse(refused.proposals, (a, b))
+            for text, expected in ((loose, "loose"), (wrong, "wide"), (samples.source("early"), "reader")):
+                result = await offer(text, "sampling/" + expected, image=image)
+                self.assertFalse(result.proposals, (text, expected))
+                self.assertIn("No keep-list edit offered", " ".join(result.notes))
+            with self.assertRaisesRegex(ReviewError, "goal SHA-256"):
+                await offer(wrong, "sampling/reader", image=image[:-1])
+            altered = json.loads((samples.GOALS / "reader.json").read_bytes())
+            altered["image_sha256"] = digest(image[:-1])
+            self.assertFalse((await offer(wrong, altered, image=image[:-1])).proposals)
+            # Neither an unrelated equivalent source edit nor a change of route is a repair.
+            for text in (samples.source("early") + "\n", samples.source("direct")):
+                fake = Draft("broader rewrite", "test", (Edit(0, wrong, text),))
+                with patch("repair.sampling.suggest", return_value=[fake]):
+                    invalid = await offer(wrong, "sampling/reader", image=image)
+                    self.assertFalse(invalid.proposals)
+        self.exercise(check)
 
     def test_bad_producers_and_unsupported_inputs(self):
         async def check(offer):

@@ -1,0 +1,31 @@
+module JoinSuffix;
+import affine;
+contract suffix = unique bits 1000 at 801;
+branch hit id 3 inputs 12 {
+  equation 100010001000 = 0;
+  equation 010001000100 = 1;
+  equation 001000100010 = 1;
+  equation 000100010001 = 0;
+  equation 000010001000 = 1;
+  equation 000001000100 = 1;
+  equation 000000100010 = 1;
+  equation 000000010001 = 0;
+  project 100000000000 xor 0;
+  project 010000000000 xor 0;
+  project 001000000000 xor 0;
+  project 000100000000 xor 0;
+  observe 1000 xor 0;
+  observe 0100 xor 0;
+  observe 0010 xor 0;
+  observe 0001 xor 0;
+}
+certificate cancel for hit at 801 observes 1000 {
+  witness 100010010111;
+  mix 10001000;
+  mix 01000100;
+  mix 00100010;
+  mix 00010001;
+}
+claim fixed using factor(cancel);
+compose recovered using agree(fixed);
+conclude recovered;

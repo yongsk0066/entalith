@@ -1,24 +1,11 @@
 import language.Terms
+import experiments.projects.Ground
 
 /- A left inverse to the observation translation. Inspect the actual expression
    constructors, including list order, universes and all numeric arguments.
    Neither display names nor the JSON printed by the frontend enter the proof. -/
 namespace Readback
 open Lean Entalith.Language Entalith.Observation
-
-private def vector {α : Type} (ty : Name) (read : Expr → Option α) : Expr → Option (List α)
-  | .app (.const n [.zero]) (.const t []) =>
-    if n = ``List.nil ∧ t = ty then some [] else none
-  | .app (.app (.app (.const n [.zero]) (.const t [])) x) xs => do
-    guard (n = ``List.cons ∧ t = ty)
-    return (← read x) :: (← vector ty read xs)
-  | _ => none
-
-private def number : Expr → Option Nat
-  | .lit (.natVal n) => some n
-  | _ => none
-
-private def rows := vector ``Nat number
 
 private def projection : Expr → Option Entalith.Observation.Map
   | .app (.app (.const n []) a) b => do
@@ -49,20 +36,6 @@ def raw : Expr → Option (Entalith.Observation.Source × Nat)
     guard (n = ``Entalith.Observation.Raw)
     return (← source s, ← number v)
   | _ => none
-
-private theorem series {α : Type} (ty : Name) (read : Expr → Option α) (write : α → Expr)
-    (round : ∀ a, read (write a) = some a) (xs : List α) :
-    vector ty read (Terms.list ty (xs.map write)) = some xs := by
-  induction xs with
-  | nil => simp [Terms.list, mkApp, mkConst, vector]
-  | cons x xs ih =>
-    change vector ty read (.app (.app (.app (.const ``List.cons [.zero]) (.const ty []))
-      (write x)) (Terms.list ty (xs.map write))) = _
-    rw [vector, round x, ih]
-    simp [guard]
-
-private theorem mask (xs : List Nat) : rows (Terms.masks xs) = some xs :=
-  series ``Nat number mkRawNatLit (fun _ => rfl) xs
 
 -- Independent spelling of the expected shape. Definitional equality with
 -- the actual private constructors is checked at the two public interfaces.

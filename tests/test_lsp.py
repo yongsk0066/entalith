@@ -43,6 +43,16 @@ def contract(name):
     return (ROOT / f"contracts/{name}.ent").read_text()
 
 
+def preview_inputs():
+    # A plan or one module of a project is opened without an independent
+    # target. Keep names distinct for files shared by several projects.
+    for path in sorted((ROOT / "examples").glob("*.ent")):
+        yield path.name, path.read_text()
+    for project in sorted((ROOT / "contracts").glob("*/project.json")):
+        for path in sorted(project.parent.glob("*.ent")):
+            yield str(path.relative_to(ROOT)), path.read_text()
+
+
 def server_args():
     return ["--prepared", PREPARED, *(["--imports", IMPORTS] if IMPORTS else [])]
 
@@ -225,6 +235,25 @@ class Protocol(unittest.TestCase):
         self.assertIn("projection row 0 is not determined", problem["message"])
         self.assertEqual(problem["range"]["start"], {"line": 13, "character": 26})
 
+        self.change(contract("literals/Original"))
+        problem, = self.errors()
+        self.assertIn("import codebook requires a project and an independent root", problem["message"])
+        self.assertIn("codebook", [item["label"] for item in self.query("completion", 1, 8)])
+        self.assertEqual(self.query("definition", 55, 28)["range"]["start"],
+                         {"line": 4, "character": 6})
+        self.assertEqual([x["label"] for x in self.query("completion", 55, 28)], ["samples"])
+        self.change("module Sample;\nimport codebook;\ncontract generator = encoding 7 at 811;\ntable data {\n  ")
+        self.assertEqual([x["label"] for x in self.query("completion", 4, 2)], ["map", "code", "read"])
+        bank = contract("literals/Bank")
+        for text in (bank, bank.replace("Original, correct", "archive, archive")):
+            self.change(text)
+            for col in (28, 38):
+                self.assertIsNone(self.query("definition", 8, col))
+                self.assertEqual(self.query("completion", 8, col), [])
+            self.assertEqual(self.query("definition", 8, 47)["range"]["start"],
+                             {"line": 4, "character": 7})
+            self.assertEqual([x["label"] for x in self.query("completion", 8, 47)], ["archive"])
+
     def test_recovery_and_roles(self):
         self.open(contract("repeat"))
         for col, slot in ((27, 0), (41, 2)):
@@ -264,13 +293,18 @@ class Protocol(unittest.TestCase):
             ("family", {"branch", "certificate"}, {"claim", "bridge", "compose"}),
             ("neighbor", {"trace"}, {"claim"}),
             ("sampling/early", {"candidates", "schedule"}, {"claim", "compose"}),
+            ("literals/Bank", {"table", "filter"}, {"claim", "compose"}),
         ):
             with self.subTest(name=name):
                 lines = contract(name).splitlines()
                 i = next(i for i, line in enumerate(lines) if line.startswith(("claim ", "compose ")))
                 lines[i:i+1] = ["", lines[i], ""]
                 self.change("\n".join(lines) + "\n")
-                self.assertEqual(self.errors(), [])
+                if name == "literals/Bank":
+                    problem, = self.errors()
+                    self.assertIn("requires a project", problem["message"])
+                else:
+                    self.assertEqual(self.errors(), [])
                 for line, expected in ((i, blocks | steps | {"conclude"}),
                                        (i+2, steps | {"conclude"}), (len(lines), set())):
                     self.assertEqual({x["label"] for x in self.query("completion", line, 0)}, expected)
@@ -429,6 +463,13 @@ class Navigation(unittest.TestCase):
             self.assertEqual(a["issues"], b["issues"])
             self.assertEqual(a["index"], b["index"])
             self.assertFalse(a["approved"] or b["approved"])
+            directory = ROOT / "contracts/literals"
+            views = json.loads(analyze(work, 3, directory / "Original.ent", directory / "Bank.ent", "--json"))
+            self.assertEqual(len(views), 2)
+            for view in views:
+                self.assertEqual((view["code"], view["state"], view["binding"]), (3, "incomplete", "preview"))
+                self.assertIn("requires a project", view["issues"][0]["reason"])
+                self.assertFalse(view["approved"])
 
     def test_native_matches_interpreter(self):
         review = Review.load()
@@ -443,7 +484,7 @@ class Navigation(unittest.TestCase):
         for name, item in analysis_inputs(review):
             requests.append((name, item.source, None))
             requests.append((name, item.source, item.request(review)))
-        requests.extend((p.name, p.read_text(), None) for p in sorted((ROOT / "examples").glob("*.ent")))
+        requests.extend((name, text, None) for name, text in preview_inputs())
 
         async def compare():
             try:
@@ -464,7 +505,7 @@ class Navigation(unittest.TestCase):
     def test_preview_at_every_indexed_token(self):
         review = Review.load()
         sources = [(name, item.source) for name, item in analysis_inputs(review)]
-        sources += [(p.name, p.read_text()) for p in sorted((ROOT / "examples").glob("*.ent"))]
+        sources.extend(preview_inputs())
         worker = Analyzer(Prepared.load(review, PREPARED, installation(None, review)))
 
         async def inspect():

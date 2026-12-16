@@ -123,7 +123,9 @@ def check_measurements(files):
         ("experiments/projects/proofs.json", None),
         ("experiments/projects/entries.json", None),
         ("experiments/projects/performance.jsonl", None),
+        ("experiments/projects/scope.json", None),
         ("experiments/callers/results.json", None),
+        ("experiments/application/comparison.json", None),
     ):
         require(name in files, f"Missing {name}")
         data = json.loads(files[name].partition("\n")[0] if name.endswith(".jsonl") else files[name])
@@ -134,6 +136,23 @@ def check_measurements(files):
     pin = tomllib.loads(files["review/inputs.toml"])["qristal"]["commit"]
     require(name in files and json.loads(files[name]).get("commit") == pin,
             f"{name} requires caller results for the pinned Qristal commit")
+
+
+def check_handoffs(files):
+    """Bind the public digest list to the same four reissued single-file proofs."""
+    folder = "experiments/application/"
+    cases = json.loads(files[folder + "comparison.json"])["cases"]
+    packets = {f"{app}-{step}.vproof": cases[f"{app}-{step}"]["proof"]["packet"]
+               for app in ("join", "registry") for step in ("base", "one")}
+    expected = set(packets) | {"literals.vproof", "manifest.json", "AddressMain.json", "JoinMain.json"}
+    for line in files[folder + "SHA256SUMS"].splitlines():
+        value, _, name = line.partition("  ")
+        require(name in expected and re.fullmatch(r"[0-9a-f]{64}", value),
+                f"Malformed or duplicate handoff digest {name}")
+        expected.remove(name)
+        if name in packets:
+            require(packets[name] == value, f"Stale handoff digest {name}")
+    require(not expected, f"Missing handoff entries {sorted(expected)}")
 
 
 def check_text(name, body):
@@ -166,6 +185,16 @@ def check(files):
         "docs/SAMPLING.md",
         "docs/SESSION.md",
         "docs/PROJECTS.md",
+        "docs/CODEBOOK.md",
+        "experiments/projects/SCOPE.md",
+        "experiments/application/README.md",
+        "experiments/application/HANDOFF.md",
+        "experiments/application/SHA256SUMS",
+        "experiments/application/SELECTION.md",
+        "experiments/application/COMMITMENTS.sha256",
+        "experiments/application/TRIAL.md",
+        "experiments/application/EFFORT.md",
+        "experiments/application/registry/README.md",
         "experiments/projects/PROTOCOL.md",
         "experiments/projects/AUTHORING.md",
         "experiments/projects/README.md",
@@ -204,6 +233,7 @@ def check(files):
     check_review(files)
     check_milestones(files)
     check_measurements(files)
+    check_handoffs(files)
     check_client(files, package)
     check_links(files)
 

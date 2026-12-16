@@ -75,9 +75,21 @@ private def checkGraph (env : Environment) (share intern : Bool) : IO Unit := do
       throw (IO.userError "unexpected number of imported proof references")
   IO.println s!"graph share={share} intern={intern} passed"
 
+private def checkPublication : IO Unit := do
+  let env ← importModules #[{module := `audit.Modules}] {}
+  let .ok deps := dependencies env #[``ModuleTable.atomic] |
+    throw (IO.userError "publication theorem is not closed")
+  if let some n := (forbiddenAxioms deps)[0]? then
+    throw (IO.userError s!"unexpected publication axiom {explainAxiom deps #[``ModuleTable.atomic] n}")
+  let fresh ← replayClosure deps
+  unless (fresh.find? ``ModuleTable.atomic).isSome do
+    throw (IO.userError "publication theorem missing after replay")
+  IO.println "atomic publication replayed under strict policy"
+
 def main : IO Unit := do
   initSearchPath (← findSysroot)
   let env ← importModules #[{module := `Init}] {}
+  checkPublication
   checkGraph env false false
   checkGraph env true false
   checkGraph env true true

@@ -61,10 +61,19 @@ def collect(tmp, repo):
                                        "Cargo.toml", "Cargo.lock", "crates"])
     with tarfile.open(fileobj=io.BytesIO(archive)) as files:
         files.extractall(tmp, filter="data")
-    attach(tmp, "axis", "qristal-vision/src/lattice_transport/optimal_face.rs")
-    attach(tmp, "chart", "qristal-vision/src/chart_atlas.rs", "mod tests {\n")
+    chart = "qristal-vision/src/chart_atlas.rs"
+    axis = "qristal-vision/src/lattice_transport/optimal_face.rs"
+    attach(tmp, "axis", axis)
+    attach(tmp, "chart", chart, "mod tests {\n")
+    attach(tmp, "seam", chart, "mod tests {\n")
+    attach(tmp, "selection", chart, before="        let mut low_slack_mask = vec![0u8; n * n];")
+    attach(tmp, "first", axis, before="            if i >= n\n")
+    attach(tmp, "second", axis, before="            for (from, to, dir) in [(i, j, 0), (j, i, 1)] {")
+    attach(tmp, "inserted", axis, before="                        outgoing[from] = outgoing[from].saturating_add(cap);")
+    attach(tmp, "network", axis, before="            let mut tested = vec![false; k];")
+    attach(tmp, "intersection", axis, before="        Some(u.into_iter().zip(v).map(|(a, b)| a && b).collect())")
     attach(tmp, "caps", "qristal-codec/src/quotient_join/caps.rs")
-    attach(tmp, "selected", "qristal-vision/src/chart_atlas.rs", before="            use qristal_codec::JoinStatus;")
+    attach(tmp, "selected", chart, before="            use qristal_codec::JoinStatus;")
     attach(tmp, "table", "qristal-codec/src/quotient_join/caps.rs", before="    (report, hit, expected)")
     env = dict(os.environ, CARGO_TARGET_DIR=str(tmp / "target"))
     for key in ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS"):
@@ -88,6 +97,7 @@ def collect(tmp, repo):
         for line in log.splitlines():
             key, _, body = line.lstrip(".").partition(" ")
             if key in {"RASTER", "GRID", "CODEWORDS", "CHART", "AXIS", "CAP", "PINNED", "ARCS",
+                       "SEAM", "CORNERS", "AXES", "NETWORK", "INSERTED", "FORWARD", "REVERSE",
                        "OPTIONS", "JOININPUT", "SHIFT", "JOINCHOICE", "RETURN", "TABLE", "LATE"}:
                 values = []
                 while body:
@@ -110,7 +120,7 @@ def prove(tmp, repo, review, records):
     base = Path("experiments/callers")
     (folder / base).mkdir(parents=True)
     flags = ["-DautoImplicit=false", "-DwarningAsError=true"]
-    for name in ("Audit", "Directed", "Pinned", "Words", "Chart", "Clipped"):
+    for name in ("Audit", "Directed", "Pinned", "Reduction", "Seam", "SeamTrace", "Words", "Chart", "ChartInput", "Clipped"):
         source = base / f"{name}.lean"
         (folder / source).write_bytes((ROOT / source).read_bytes())
         call([ws.lean, *flags, "-o", source.with_suffix(".olean"), source], folder, ws.env)
@@ -125,12 +135,15 @@ def prove(tmp, repo, review, records):
     address, joins = records
     first = run("AddressMain", address)
     second = run("JoinMain", joins)
-    require(first["changed"] == 96 and second["chartChanges"] == 24 and second["swaps"] == 2
+    require(first["changed"] == 96 and first["seams"]["changed"] == 5960
+            and second["chartChanges"] == 24 and second["swaps"] == 2 and second["suffixes"] == 2
             and second["capChanges"] == 6 and second["coordinated"] == 6
             and second["capChecks"] == 8 and second["wordChecks"] == 9, "missing controls")
-    require(first["axioms"] == second["axioms"] == ["propext", "Quot.sound"], "unexpected assumptions")
+    require(first["axioms"] == first["seams"]["axioms"] == second["axioms"] == ["propext", "Quot.sound"],
+            "unexpected assumptions")
     return dict(review=review.identity, study=sha256(receipt.encode(receipt.experiment())).hexdigest(),
-                address=address["rows"], joins_sha256=receipt.portable(records),
+                address=address["rows"], seams_sha256=sha256(receipt.encode(address["seams"])).hexdigest(),
+                joins_sha256=receipt.portable(records),
                 kernel=dict(address=first, joins=second))
 
 
@@ -139,6 +152,13 @@ def summarize(data):
     result = dict(commit=PIN, queries=dict(zip(
         ["total", "at_five", "fixed", "asymmetric", "missed_zero_quota", "at_five_or_six"],
         axis, strict=True)), chart=[], caps=[])
+    result["seams"] = []
+    for i, rows in enumerate(receipt.seams(data)):
+        masks = data["AXES"][i][1:]
+        combined = data["CORNERS"][i][-1]
+        result["seams"].append(dict(values=sum(map(len, rows)), pinned=[sum(m) for m in [*masks, combined]],
+                                    kept=[len(data["NETWORK"][j][-1]) for j in (2*i, 2*i+1)],
+                                    erasures=rows[-1], digest=sha256(receipt.encode(rows)).hexdigest()))
     for index, (chart, raster, grid, code) in enumerate(zip(
             data["CHART"], data["RASTER"], data["GRID"], data["CODEWORDS"], strict=True)):
         status, complete, clipped, budget, ledger, counts, shifts, payload = chart
@@ -191,7 +211,7 @@ def main(args):
                     print(json.dumps(data, indent=2), file=out)
             else:
                 require(data == json.loads((HERE / "results.json").read_bytes()), "caller trace changed")
-            print(data["queries"], "two chart hits, six cap controls")
+            print(data["queries"], "three seam calls, two chart hits, six cap controls")
             if args.capture:
                 print("Caller manifest SHA-256", receipt.write(args.capture, review, records, builds))
 

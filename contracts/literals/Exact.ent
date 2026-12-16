@@ -1,0 +1,11 @@
+module Exact;
+import codebook;
+contract letter = unique 66 under 255 at 811;
+
+filter archive mask ffffffffffffff value 62274227000000 {
+  witness 66;
+}
+
+claim spelling using borrow(Original, correct, archive);
+compose result using recover(spelling);
+conclude result;

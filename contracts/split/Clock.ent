@@ -1,0 +1,10 @@
+module Clock;
+import affine;
+contract time = projections;
+
+branch clock id 20 inputs 2 at 6 {
+  equation 11 = 1;
+  project 11 xor 0;
+}
+
+claim heartbeat using infer(clock);

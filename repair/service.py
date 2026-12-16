@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from evidence import Submission
 from goals import Goal, canonical
 from replay import POLICY, ReviewError, digest
-from repair import affine, reviewed
+from repair import affine, reviewed, sampling
 from repair.surface import Draft, Source, apply, difference, providers
 
 
@@ -79,7 +79,9 @@ async def preview(analyzer, runner, data, *, generate: bool) -> Preview:
     if view["grammar"] != "contract":
         notes.append("Repair is available for module contracts. Use plan replay for target plans.")
     elif goal.sampling:
-        notes.append("Inspect the calibration and schedule in analysis. Edit jobs by hand and verify.")
+        drafts = sampling.suggest(src)
+        if not drafts:
+            notes.append("No keep-list edit offered for this schedule. Verify to check the requested answer.")
     elif goal.wasm:
         notes.append("Run verify to check the trace. A different return requires a separate claim.")
     elif view["state"] == "incomplete":
@@ -107,7 +109,10 @@ async def preview(analyzer, runner, data, *, generate: bool) -> Preview:
                     or after.data["profile"] != view["profile"]):
                 why = [i["reason"] for i in after.data["issues"]]
                 raise ValueError(why[0] if why else "unrelated records would change")
-            if goal.expected is not None:
+            if goal.sampling:
+                if not sampling.preserves(src, after):
+                    raise ValueError("the change would alter more than one verified survivor list")
+            elif goal.expected is not None:
                 if not affine.preserves(src, after):
                     raise ValueError("unrelated records would change")
                 if not affine.complete(after, goal.description):

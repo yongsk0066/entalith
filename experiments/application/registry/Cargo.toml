@@ -1,0 +1,25 @@
+[package]
+name = "literal-study"
+version = "0.0.0"
+publish = false
+edition = "2024"
+license = "Apache-2.0 OR MIT"
+
+[workspace]
+
+[lib]
+path = "lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "probe"
+path = "probe.rs"
+
+[dependencies]
+proc-macro2 = "=1.0.107"
+syn = "=3.0.10"
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+strip = "symbols"

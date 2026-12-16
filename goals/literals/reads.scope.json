@@ -1,0 +1,12 @@
+{
+  "format": "entalith.reads/1",
+  "modules": [
+    "Original",
+    "Bank",
+    "Exact",
+    "Reverse",
+    "BitOrder",
+    "Fold",
+    "CaseLoss"
+  ]
+}

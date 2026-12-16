@@ -19,10 +19,11 @@ class Submission:
 
 
 def _request(item: Submission, hints: dict, share: bool, intern: bool):
+    item.selected.authorize(item.project.order)
     roots = {r.module: dict(contractName=r.contract, raw=r.goal.raw.decode("ascii"))
              for r in item.selected.roots}
     files = [dict(moduleName=n, plan=src, exports=exports, root=roots.get(n), proposals=hints.get(n, []))
-             for n, src, exports in zip(item.selected.order, item.project.sources,
+             for n, src, exports in zip(item.project.order, item.project.sources,
                                         item.project.exports, strict=True)]
     return dict(files=files, share=share, intern=intern)
 
@@ -40,7 +41,7 @@ def _prepare(review: Review, items: list[Submission], share: bool, intern: bool)
         if item.previous is not None:
             with reading("--reuse input"):
                 previous = packet.envelope(item.previous)["report"]
-                hints = packet.suggestions(previous, item.selected, scope)
+                hints = packet.suggestions(previous, item.project, scope)
         priors.append(previous)
         inputs.append(_request(item, hints, share, intern))
     return scope, inputs, priors
@@ -53,7 +54,7 @@ def _verify(ws: Workspace, items: list[Submission], scope: dict, inputs: list, p
     results = []
     for item, request, previous, reply in zip(items, inputs, priors, replies, strict=True):
         report = finish(ws.review, item.selected, item.project, scope, request, reply)
-        reused = [f"{name}.{label}" for name, labels in zip(item.selected.order, reply["reused"], strict=True)
+        reused = [f"{name}.{label}" for name, labels in zip(item.project.order, reply["reused"], strict=True)
                   for label in labels]
         work = dict(kernel=reply["work"], recipes=reused)
         if previous is not None:

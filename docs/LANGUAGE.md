@@ -225,7 +225,16 @@ One record per nonblank, noncomment line. A brace ending a block occupies its ow
 
 ```text
 file      = "module" name ";" ( contract | group )
-contract  = ( affine | wasm | sampling | reviewed ) "conclude" name ";"
+contract  = ( affine | wasm | sampling | reviewed | codebook ) "conclude" name ";"
+codebook  = "import" "codebook" ";" "contract" name "=" ( encoder | reader )
+encoder   = "encoding" nat "at" nat ";" "table" name "{" chunk+ "}"
+            "claim" name "using" "certify" "(" name ")" ";"
+chunk     = ( "map" | "code" | "read" ) nat hexbyte+ ";"
+reader    = ( "unique" nat | "conflict" ) "under" nat "at" nat ";"
+            "filter" name "mask" hexbyte+ "value" hexbyte+ "{"
+            "witness" nat nat? ";" "}"
+            "claim" name "using" "borrow" "(" name "," name "," name ")" ";"
+            "compose" name "using" ( "recover" | "refute" ) "(" name ")" ";"
 group     = "import" "affine" ";" "contract" name "=" "projections" ";"
             subject+ inference+
 subject   = "branch" name "id" nat "inputs" nat "at" nat "{" equation+ projection+ "}"
@@ -272,7 +281,9 @@ bits      = bit+
 bit       = "0" | "1"
 ```
 
-`registeredGoal` is the literal dotted name from the selected registry entry. The grammar describes complete sources. The driver also diagnoses incomplete proofs. Contract, block and step names share one namespace. The module name labels the document. Arguments refer to earlier proof steps, except for the certificate of `factor` or `contradiction`, the trace of `execute`, the candidates of `calibrate`, the schedule of `dispatch`, the local branch of `infer` and the three names supplied to `borrow`. The single-file affine forms are `claim` with `factor`, `infer` or `contradiction`, `bridge` with `observe` on a raw claim, and `compose` with `agree`. Every step must contribute to the conclusion. A missing final premise can leave a proof open. A forward reference is invalid.
+`registeredGoal` is the literal dotted name from the selected registry entry. The grammar describes complete sources. The driver also diagnoses incomplete proofs. Contract, block and step names share one namespace. The module name labels the document. Arguments refer to earlier proof steps, except for the certificate of `factor` or `contradiction`, the trace of `execute`, the candidates of `calibrate`, the schedule of `dispatch`, the local branch of `infer`, the table of `certify` and the three names supplied to `borrow`. The single-file affine forms are `claim` with `factor`, `infer` or `contradiction`, `bridge` with `observe` on a raw claim, and `compose` with `agree`. Every step must contribute to the conclusion. A missing final premise can leave a proof open. A forward reference is invalid.
+
+[Codebook modules](CODEBOOK.md) require project mode. Each `hexbyte+` is a single lowercase hex token. A provider has 16 consecutive chunks of each kind in the order shown, each numbered from 0. Use a width of 1–7 bytes. Each chunk holds sixteen entries. Mapping entries are one byte, codes have the declared width and records have one additional leading byte. Use a single input and `recover` for `unique`, two inputs and `refute` for `conflict`. Witnesses, the numeric answer and the projection after `under` are unsigned bytes. Both filter tokens have exactly the code width. The epoch must fit an unsigned 32-bit integer and agree with the borrowed table.
 
 | Input | Limit |
 | --- | --- |

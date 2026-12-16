@@ -9,14 +9,21 @@ import os
 from pathlib import Path
 import re
 
-from goals import GOAL_LIMIT, OBSERVATION, Goal, canonical, decode, fields
+from codebook import CodebookGoal
+from goals import CODEBOOK, GOAL_LIMIT, OBSERVATION, DataGoal, Goal, canonical, decode, fields
 from replay import PLAN_LIMIT, ReviewError, digest, regular_bytes
 
 PROJECT = "entalith.project/1"
 ROOTS = "entalith.roots/1"
+SCOPED = "entalith.roots/2"
+READS = "entalith.reads/1"
+SCOPE_FILE = "reads.scope.json"
 MAX_FILES = 16
 MAX_EXPORTS = 8
 MANIFEST_LIMIT = 16_384
+
+# The reviewer may choose a known decoder. No name is a path or host import.
+PROJECT_GOALS = {"observation": (OBSERVATION, Goal), "codebook": (CODEBOOK, CodebookGoal)}
 
 
 def identifier(value) -> str:
@@ -68,13 +75,38 @@ def directory(path: Path):
 class Root:
     module: str
     contract: str
-    goal: Goal
+    goal: DataGoal
+
+
+@dataclass(frozen=True, slots=True)
+class ReadScope:
+    """The exact order is mandatory in roots/1. A set grants possible reads in roots/2."""
+
+    modules: tuple[str, ...]
+    exact: bool = True
+
+    @classmethod
+    def parse(cls, names, *, exact: bool) -> ReadScope:
+        modules = tuple(identifier(v) for v in sequence(names))
+        if len({n.lower() for n in modules}) != len(modules):
+            raise ValueError("duplicate or ambiguous module in selection")
+        return cls(modules if exact else tuple(sorted(modules)), exact)
+
+    def description(self):
+        return dict(format=ROOTS if self.exact else READS, modules=list(self.modules))
+
+    def check(self, order: tuple[str, ...]) -> None:
+        if self.exact:
+            if order != self.modules:
+                raise ReviewError("module names or order differ from the independent selection")
+        elif len(set(order)) != len(order) or not set(order) <= set(self.modules):
+            raise ReviewError("duplicate module or name outside the independent read scope")
 
 
 @dataclass(frozen=True, slots=True)
 class Selection:
     profile: str
-    order: tuple[str, ...]
+    scope: ReadScope
     roots: tuple[Root, ...]
 
     @classmethod
@@ -83,32 +115,62 @@ class Selection:
             data = read(path.name, MANIFEST_LIMIT)
             with reading(ascii(path.name)):
                 spec = decode(data)
-                fields(spec, {"format", "profile", "modules", "roots"}, "independent selection")
-            if spec["format"] != ROOTS:
-                raise ValueError(f"expected {ROOTS}")
-            profile = spec["profile"]
-            if profile != "observation":
-                raise ValueError("unsupported project profile")
-            order = tuple(identifier(v) for v in sequence(spec["modules"]))
-            if len({n.lower() for n in order}) != len(order):
-                raise ValueError("duplicate or ambiguous module in selection")
+                version = spec.get("format")
+                if version not in (ROOTS, SCOPED):
+                    raise ValueError(f"expected {ROOTS} or {SCOPED}")
+                allowed = {"format", "profile", "roots"}
+                fields(spec, allowed | ({"modules"} if version == ROOTS else set()), "independent selection")
+                profile = spec["profile"]
+                if type(profile) is not str or profile not in PROJECT_GOALS:
+                    raise ValueError("unsupported project profile")
+                schema, reader = PROJECT_GOALS[profile]
+            if version == ROOTS:
+                scope = ReadScope.parse(spec["modules"], exact=True)
+            else:
+                raw = read(SCOPE_FILE, MANIFEST_LIMIT)
+                with reading(SCOPE_FILE):
+                    permission = decode(raw)
+                    fields(permission, {"format", "modules"}, "read scope")
+                    if permission["format"] != READS:
+                        raise ValueError(f"expected {READS}")
+                    scope = ReadScope.parse(permission["modules"], exact=False)
             roots = []
             for item in sequence(spec["roots"]):
                 fields(item, {"module", "contract"}, "root")
                 name = identifier(item["module"])
-                if name not in order or any(r.module == name for r in roots):
+                if name not in scope.modules or any(r.module == name for r in roots):
                     raise ValueError(f"unknown or duplicate root {name}")
                 data = read(name + ".json", GOAL_LIMIT)
                 with reading(name + ".json"):
-                    goal = Goal.from_file(data)
-                    if goal.description["format"] != OBSERVATION:
-                        raise ValueError(f"expected {OBSERVATION} for {name}")
+                    goal = reader.from_file(data)
+                    if goal.description["format"] != schema:
+                        raise ValueError(f"expected {schema} for {name}")
                 roots.append(Root(name, identifier(item["contract"]), goal))
-        return cls(profile, order, tuple(roots))
+        return cls(profile, scope, tuple(roots))
+
+    @property
+    def schema(self) -> str:
+        if self.profile not in PROJECT_GOALS:
+            raise ValueError("unsupported project profile")
+        schema = PROJECT_GOALS[self.profile][0]
+        if not self.roots or any(r.goal.description["format"] != schema for r in self.roots):
+            raise ValueError("inconsistent project goals")
+        return schema
+
+    def authorize(self, order: tuple[str, ...]) -> None:
+        self.scope.check(order)
+        for root in self.roots:
+            if root.module not in order:
+                raise ReviewError(f"project omits selected root {root.module}")
+
+    def questions(self):
+        return dict(format=SCOPED, profile=self.profile, roots=[
+            dict(module=r.module, contract=r.contract, goal=r.goal.description) for r in self.roots])
 
     def description(self):
-        return dict(format=ROOTS, profile=self.profile, modules=list(self.order), roots=[
-            dict(module=r.module, contract=r.contract, goal=r.goal.description) for r in self.roots])
+        if self.scope.exact:
+            return dict(self.questions(), format=ROOTS, modules=list(self.scope.modules))
+        return dict(self.questions(), scope=self.scope.description())
 
     @property
     def identity(self) -> str:
@@ -118,11 +180,12 @@ class Selection:
 @dataclass(frozen=True, slots=True)
 class Project:
     manifest: bytes
+    order: tuple[str, ...]
     exports: tuple[tuple[str, ...], ...]
     sources: tuple[str, ...]
 
     @staticmethod
-    def _manifest(manifest: bytes, selected: Selection) -> tuple[tuple[str, ...], ...]:
+    def _manifest(manifest: bytes, selected: Selection) -> tuple[tuple[str, ...], tuple[tuple[str, ...], ...]]:
         if len(manifest) > MANIFEST_LIMIT:
             raise ValueError("oversized project manifest")
         spec = decode(manifest)
@@ -137,9 +200,9 @@ class Project:
             if len(names) != len(set(names)):
                 raise ValueError("duplicate export")
             exports.append(names)
-        if tuple(order) != selected.order:
-            raise ReviewError("module names or order differ from the independent selection")
-        return tuple(exports)
+        names = tuple(order)
+        selected.authorize(names)
+        return names, tuple(exports)
 
     @classmethod
     def read(cls, path: Path, selected: Selection) -> Project:
@@ -151,12 +214,12 @@ class Project:
         if not isinstance(value["manifest"], str):
             raise ValueError("expected bundled manifest text")
         manifest = value["manifest"].encode("ascii")
-        exports = cls._manifest(manifest, selected)
+        order, exports = cls._manifest(manifest, selected)
         sources = sequence(value["sources"])
-        if len(sources) != len(selected.order) or any(
+        if len(sources) != len(order) or any(
                 type(s) is not str or not s.isascii() or len(s) > PLAN_LIMIT for s in sources):
             raise ValueError("missing or invalid embedded source")
-        return cls(manifest, exports, tuple(sources))
+        return cls(manifest, order, exports, tuple(sources))
 
     def description(self):
         return dict(manifest=self.manifest.decode("ascii"), sources=list(self.sources))
@@ -177,13 +240,13 @@ class SourceCapture:
         with directory(path) as read:
             self.manifest = read(path.name, MANIFEST_LIMIT)
             with reading(ascii(path.name)):
-                exports = Project._manifest(self.manifest, selected)
-            self.sources = tuple(read(name + ".ent", PLAN_LIMIT) for name in selected.order)
+                order, exports = Project._manifest(self.manifest, selected)
+            self.sources = tuple(read(name + ".ent", PLAN_LIMIT) for name in order)
         text = []
-        for name, raw in zip(selected.order, self.sources, strict=True):
+        for name, raw in zip(order, self.sources, strict=True):
             with reading(name + ".ent"):
                 text.append(raw.decode("ascii"))
-        return Project(self.manifest, exports, tuple(text))
+        return Project(self.manifest, order, exports, tuple(text))
 
     def hashes(self) -> dict:
         result = {}

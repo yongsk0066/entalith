@@ -1,0 +1,102 @@
+{
+  "audited": 7,
+  "denied": [
+    "unapproved",
+    "missing root",
+    "duplicate",
+    "ambiguous",
+    "forward",
+    "unreachable",
+    "failed helper"
+  ],
+  "edits": [
+    {
+      "extra_permitted": [],
+      "goal_hashes": [
+        "0577f381b765a2f2b97af660da9785622fb523312f261f0ff2dda56bc00e8561",
+        "cd3f7f63246b8c69ce608d4102ffb119cfa1e8c76005a84441b0c561bdb4cd7f",
+        "1b91ef4b750d12e81dbc87a8c08d438a040fc5a88b90ebd1edbb28f80538eee1"
+      ],
+      "layout": "group",
+      "ordered_edit": 0,
+      "set_edit": 0,
+      "sources": 4
+    },
+    {
+      "extra_permitted": [],
+      "goal_hashes": [
+        "0577f381b765a2f2b97af660da9785622fb523312f261f0ff2dda56bc00e8561",
+        "cd3f7f63246b8c69ce608d4102ffb119cfa1e8c76005a84441b0c561bdb4cd7f",
+        "1b91ef4b750d12e81dbc87a8c08d438a040fc5a88b90ebd1edbb28f80538eee1"
+      ],
+      "layout": "split",
+      "ordered_edit": 1,
+      "set_edit": 1,
+      "sources": 5
+    },
+    {
+      "extra_permitted": [],
+      "goal_hashes": [
+        "0577f381b765a2f2b97af660da9785622fb523312f261f0ff2dda56bc00e8561",
+        "cd3f7f63246b8c69ce608d4102ffb119cfa1e8c76005a84441b0c561bdb4cd7f",
+        "1b91ef4b750d12e81dbc87a8c08d438a040fc5a88b90ebd1edbb28f80538eee1"
+      ],
+      "layout": "move",
+      "ordered_edit": 1,
+      "set_edit": 0,
+      "sources": 5
+    },
+    {
+      "extra_permitted": [],
+      "goal_hashes": [
+        "0577f381b765a2f2b97af660da9785622fb523312f261f0ff2dda56bc00e8561",
+        "cd3f7f63246b8c69ce608d4102ffb119cfa1e8c76005a84441b0c561bdb4cd7f",
+        "1b91ef4b750d12e81dbc87a8c08d438a040fc5a88b90ebd1edbb28f80538eee1"
+      ],
+      "layout": "independent",
+      "ordered_edit": 1,
+      "set_edit": 0,
+      "sources": 5
+    },
+    {
+      "extra_permitted": [
+        "Clock"
+      ],
+      "goal_hashes": [
+        "0577f381b765a2f2b97af660da9785622fb523312f261f0ff2dda56bc00e8561",
+        "cd3f7f63246b8c69ce608d4102ffb119cfa1e8c76005a84441b0c561bdb4cd7f",
+        "1b91ef4b750d12e81dbc87a8c08d438a040fc5a88b90ebd1edbb28f80538eee1"
+      ],
+      "layout": "merge",
+      "ordered_edit": 1,
+      "set_edit": 0,
+      "sources": 4
+    },
+    {
+      "extra_permitted": [],
+      "goal_hashes": [
+        "0577f381b765a2f2b97af660da9785622fb523312f261f0ff2dda56bc00e8561",
+        "cd3f7f63246b8c69ce608d4102ffb119cfa1e8c76005a84441b0c561bdb4cd7f",
+        "1b91ef4b750d12e81dbc87a8c08d438a040fc5a88b90ebd1edbb28f80538eee1"
+      ],
+      "layout": "again",
+      "ordered_edit": 1,
+      "set_edit": 0,
+      "sources": 5
+    },
+    {
+      "extra_permitted": [],
+      "goal_hashes": [
+        "0577f381b765a2f2b97af660da9785622fb523312f261f0ff2dda56bc00e8561",
+        "cd3f7f63246b8c69ce608d4102ffb119cfa1e8c76005a84441b0c561bdb4cd7f",
+        "1b91ef4b750d12e81dbc87a8c08d438a040fc5a88b90ebd1edbb28f80538eee1"
+      ],
+      "layout": "rename",
+      "ordered_edit": 1,
+      "set_edit": 1,
+      "sources": 5
+    }
+  ],
+  "pilot": true,
+  "review": "76d4b9ea9ade9154ed36d14ae4ea0305545da815b5cd2a75cf14d3781525c6fd"
+}

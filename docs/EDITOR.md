@@ -21,7 +21,9 @@ The first command builds the fixed analysis environment under `~/.cache/entalith
 
 Preparation refuses to overwrite an existing directory, including one left by an interrupted older installer. To recover, use `bin/entalith-lsp prepare --prepared "$work/frontend"` with a new absolute directory and select it in the client. Use `--interpreted` during preparation if native linking is unavailable. Both modes require Lean. A damaged or outdated installation needs a new preparation and a client restart.
 
-The default installation provides 13 registered challenges and three data-driven profiles (`affine`, `wasm` and `sampling`). To include all 16 challenges, first [install the reviewed upstream sources](AUDIT.md#optional-reviewed-imports). Use `bin/entalith-lsp prepare --imports "$imports" --prepared "$work/full"` and set **both** the imports and prepared paths in the client. Use the same installed Lean prefix for preparation and serving.
+The default installation provides 13 registered challenges and three standalone data-driven profiles (`affine`, `wasm` and `sampling`). To include all 16 challenges, first [install the reviewed upstream sources](AUDIT.md#optional-reviewed-imports). Use `bin/entalith-lsp prepare --imports "$imports" --prepared "$work/full"` and set **both** the imports and prepared paths in the client. Use the same installed Lean prefix for preparation and serving.
+
+Both editors highlight [codebook](CODEBOOK.md) tables, filters and proof steps offline. The server offers local definitions and completions for the table in `certify` and the filter in `borrow`. It leaves the provider and export unresolved even when their names coincide with a local declaration. An individual module does not supply the public questions or the authorized sibling files. Use [project verification](PROJECTS.md) and `audit-project` for those results. The server cannot issue a project decision from the open buffer.
 
 ### VS Code
 

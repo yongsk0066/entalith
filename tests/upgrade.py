@@ -1,4 +1,4 @@
-"""Exercise the format-1 handoff across two independently approved installations."""
+"""Exercise single-file and project handoffs across two independently approved installations."""
 from __future__ import annotations
 
 import argparse
@@ -15,17 +15,18 @@ from fixtures import image
 from images import measured, neighbor
 from reference import checksum_source
 
-OLD = "67efe9e8730540f6ed794f36737031a1bf0abe81e6671e4f105aaad830f36e96"
+OLD = "76d4b9ea9ade9154ed36d14ae4ea0305545da815b5cd2a75cf14d3781525c6fd"
 # Regenerated from the released sources. Keep the previous bytes fixed even
 # if the current producer and auditor both change.
 PACKETS = {
-    "reader": "152c56f1eb69e7e9a3bd0a5ef77e2dce9f9fab3acd9c14c211f46659e533dedb",
-    "flag": "03cfcb5b24b838ca5b96ca7603c8d898b1cf336a0c90625899508b737c78c292",
-    "neighbor": "1dff0a52f9fbff3a6da57514903525d8ce5d6743f776b76fdf1e98d6a8ad8ca7",
-    "product": "529d8d946c11381f76e4cff160da74577d8f02b949b187a10f582f359d443522",
-    "session": "0fec58c442ee4ddd4539d90093bf334db3e3d676a08d66e32daecbf2f1a22c75",
-    "sampling": "4b1be47f7b69b73c23b4635582565bbfe9784cdfa53c1895d6442319d3d577ec",
+    "reader": "e7a56f605f9969067c179a9ff0603e26964a016fc22d7bf14e086f10cac8e881",
+    "flag": "0cff7804a3aee78f454c942223303892370db1318e0b47eef4689d17db9c4dac",
+    "neighbor": "a250e1339deb8d2019b407fa8de6c5c4ce73289acb9648cd753998a5eaceef77",
+    "product": "25fec81f5b25cf529a89b2a8eeb53bfe5abf34fbf3b79b61f5a3e8123ce79604",
+    "session": "c9a8a2d82883d85c6f7e4b797070e80f1baff9588e01049abcd992a9a172de4e",
+    "sampling": "b722030d894917a8e2bf8956fb5efc111569a946b55a687e97355f5eeee40356",
 }
+BOARD = "60340c636b5ce3db09a5ef9b7d8179401dd8ba03e40c16e6b61dc39729e39a3f"
 DRIFT = {"review_sha256", "inputs_sha256", "bundle_sha256"}
 
 
@@ -94,7 +95,7 @@ def check(work, previous, name, source, goal, artifact):
         return audited
 
     before = issue(previous, work / f"{name}-old.vproof", ROOT)
-    require(before["bundle_sha256"] == PACKETS[name], (name, "0.6.0 packet changed"))
+    require(before["bundle_sha256"] == PACKETS[name], (name, "0.7.0 packet changed"))
     after = issue(ROOT, work / f"{name}-new.vproof", previous)
     require(before.keys() == after.keys(), (name, "different report shape"))
     changed = {k for k in before if canonical(before[k]) != canonical(after[k])}
@@ -102,11 +103,57 @@ def check(work, previous, name, source, goal, artifact):
     print(name, before["bundle_sha256"], after["bundle_sha256"], flush=True)
 
 
+def project(work, previous):
+    source = ROOT / "contracts/board/project.json"
+    selected = ROOT / "goals/board/roots.json"
+
+    def invoke(root, mode, path, expected):
+        args = [sys.executable, "-ISB", root / "bin/entalith", mode, "--json", "--expect", selected]
+        args += [source, "--bundle", path] if mode == "project" else [path, "--source", source]
+        result = subprocess.run(args, cwd=work, capture_output=True, stdin=subprocess.DEVNULL, timeout=480)
+        accepted = expected != "REJECTED"
+        row = json.loads(result.stdout)
+        require(result.returncode == int(not accepted) == row["code"]
+                and row["mode"] == mode and row["approved"] is accepted and row["status"] == expected
+                and row["bundle_sha256"] == digest(path)
+                and row["review_sha256"] == digest(root / "review/inputs.toml"), ("board", mode, expected))
+        if not accepted:
+            require("different review, policy or toolchain" in row["reason"] and "modules" not in row,
+                    "wrong project refusal")
+        return row
+
+    def issue(root, path, other):
+        issued = invoke(root, "project", path, "ACCEPTED")
+        audited = invoke(root, "audit-project", path, "AUDITED")
+        require(audited["work"] == {"kernel": None, "recipes": []}, "unexpected audit reuse")
+        require(canonical(dict(issued, mode="audit-project", status="AUDITED", work=audited["work"]))
+                == canonical(audited), "board audit differs")
+        denied = invoke(other, "audit-project", path, "REJECTED")
+        for field in ("project_sha256", "selection_sha256"):
+            require(audited[field] == denied[field], ("board", field))
+        return audited
+
+    before = issue(previous, work / "board-old.vproof", ROOT)
+    require(before["bundle_sha256"] == BOARD, "0.7.0 board packet changed")
+    after = issue(ROOT, work / "board-new.vproof", previous)
+    print("board", before["bundle_sha256"], after["bundle_sha256"], flush=True)
+    # Changing the project host changes proof identities even for an
+    # unchanged statement. Compare all underlying reports and edges.
+    for key in ("review_sha256", "bundle_sha256"):
+        require(before.pop(key) != after.pop(key), ("unchanged", key))
+    require(before["environment"].pop("files") != after["environment"].pop("files"), "same host")
+    for left, right in zip(before["modules"], after["modules"], strict=True):
+        require(left.pop("proof_sha256") != right.pop("proof_sha256"), "reused proof identity")
+        a, b = left.pop("export_sha256"), right.pop("export_sha256")
+        require(a.keys() == b.keys() and all(a[k] != b[k] for k in a), "reused export identity")
+    require(canonical(before) == canonical(after), "board proof or interpretation changed")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("previous", type=Path, help="trusted Entalith 0.6.0 checkout")
+    parser.add_argument("previous", type=Path, help="trusted Entalith 0.7.0 checkout")
     previous = parser.parse_args().previous.resolve()
-    require(digest(previous / "review/inputs.toml") == OLD, "expected the 0.6.0 review")
+    require(digest(previous / "review/inputs.toml") == OLD, "expected the 0.7.0 review")
     require(digest(ROOT / "review/inputs.toml") != OLD, "expected a new review")
     with tempfile.TemporaryDirectory(prefix="upgrade-") as tmp:
         work = Path(tmp)
@@ -114,7 +161,8 @@ def main():
         require([name for name, *_ in cases] == list(PACKETS), "different upgrade cases")
         for example in cases:
             check(work, previous, *example)
-    print("Six packet pairs matched. Both reviews refused every packet from the other.")
+        project(work, previous)
+    print("Seven packet pairs matched. Both reviews refused every packet from the other.")
 
 
 if __name__ == "__main__":

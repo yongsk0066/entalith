@@ -106,7 +106,8 @@ class View:
 
     def symbols(self) -> list:
         kinds = {"module": 2, "contract": 11, "target": 11, "trace": 18, "branch": 23,
-                 "certificate": 14, "candidates": 18, "schedule": 18}
+                 "certificate": 14, "candidates": 18, "schedule": 18,
+                 "table": 18, "filter": 23}
         return [{"name": s["name"], "kind": kinds.get(s["kind"], 12), "detail": s["kind"],
                  "range": self.bounds(s["declaration"]), "selectionRange": self.bounds(s["span"])}
                 for s in self.index["symbols"]]
@@ -234,7 +235,15 @@ class View:
             for r in self.rules_at(line) + self.data["templates"]:
                 if r["form"] == form or form == "derive":
                     offer(r["rule"], signature(r), 3)
-        elif role in ("proof", "branch", "trace", "certificate", "schedule", "candidates"):
+        elif role == "challenge":
+            for c in self.data["available"]:
+                offer(c, "installed challenge", 9)
+        elif role == "profile":
+            for name in self.index["keywords"]["profile"]:
+                offer(name, "contract profile")
+        elif role:
+            # The Lean index names local data roles after their declaration
+            # kinds. Project providers and exports have no local declaration.
             premise = next((p for a in self.data["applications"] if a["span"]["line"] == line
                             for p in a["premises"] if p["index"] == slot), None)
             for s in self.index["symbols"]:
@@ -243,12 +252,6 @@ class View:
                         continue
                     detail = premise["required"] if premise else s["kind"]
                     offer(s["name"], f"{detail} · line {s['span']['line']}", 6)
-        elif role == "challenge":
-            for c in self.data["available"]:
-                offer(c, "installed challenge", 9)
-        elif role == "profile":
-            for name in self.index["keywords"]["profile"]:
-                offer(name, "contract profile")
         elif row is None or len(row["tokens"]) == 1:
             j = bisect_left(self.numbers, line)
             prev = self.records[self.numbers[j-1]] if j else None

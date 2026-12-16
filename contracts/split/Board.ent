@@ -1,0 +1,12 @@
+module Board;
+import affine;
+contract measurements = projections;
+
+branch pair id 3 inputs 4 at 42 {
+  equation 1100 = 1;
+  equation 0011 = 0;
+  project 1111 xor 0;
+  project 0011 xor 1;
+}
+
+claim reading using infer(pair);

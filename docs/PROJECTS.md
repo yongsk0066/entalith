@@ -102,19 +102,37 @@ A group has one to eight branches. Each needs a distinct epoch and branch ID pai
 
 | Who supplies it | Format and interpretation |
 | --- | --- |
-| Reviewer | [`entalith.roots/1`](../goals/board/roots.json) fixes `profile`, an ordered `modules` list and nonempty `roots` of `module` and `contract`. Each root reads a sibling `Module.json` in the [observation schema](LANGUAGE.md#write-a-contract). |
-| Author | [`entalith.project/1`](../contracts/board/project.json) lists the same modules in the same order. Each has `name` and `exports`. A module reads one sibling `Module.ent`. |
+| Reviewer | [`entalith.roots/1`](../goals/board/roots.json) fixes `profile`, an ordered `modules` list and nonempty `roots` of `module` and `contract`. Each root reads a sibling `Module.json` in the selected schema. |
+| Reviewer, alternative | [`entalith.roots/2`](../goals/board/scoped.json) fixes the profile and public roots. A separate sibling [`reads.scope.json`](../goals/board/reads.scope.json) grants permission to read a finite set of modules. |
+| Author | [`entalith.project/1`](../contracts/board/project.json) lists the modules in verification order. Each has `name` and `exports`. A module reads one sibling `Module.ent`. |
 | Reviewer installation | The [complete lock](../review/inputs.toml), policy and installed Lean revision are independent of both sets of files. |
 | Issuer | [`entalith.proof/2`](#hand-off-a-project) binds the selected roots and the full evidence graph. |
 
-Only `observation` projects are available. Choose a directory for each manifest. File references are derived from the reviewer's names. There are no path fields, search paths, plugins or project-provided commands. Keep the two sets separate when they come from different people. Use regular files for sources, goals and manifests, as well as packets passed to `audit-project` or `--reuse`. The reader refuses a symlink at the final component. The reviewer chooses and protects the parent directories. A capture reads each file once. Use an immutable checkout if simultaneous changes are possible.
+Choose one profile per project. This page uses [`observation`](LANGUAGE.md#write-a-contract). For a graph of encoder and reader proofs use [`codebook`](CODEBOOK.md). Choose a directory for each manifest. File references are derived from the reviewer's names. There are no path fields, search paths, plugins or project-provided commands. Keep the two sets separate when they come from different people. Use regular files for sources, goals and manifests, as well as packets passed to `audit-project` or `--reuse`. The reader refuses a symlink at the final component. The reviewer chooses and protects the parent directories. A capture reads each file once. Use an immutable checkout if simultaneous changes are possible.
 
 - Use ASCII JSON with exactly the fields shown. Duplicate keys and unknown formats fail. Use one to sixteen modules, each named by an ASCII letter followed by letters, digits or underscores, at most 64 characters total. Names that differ only in case cannot designate distinct modules. List each root once. Match the header and the selected contract name exactly.
-- Renaming, splitting or reordering helper modules requires the reviewer to agree to a new file list. This changes the selection identifier even when every individual goal stays fixed. The list bounds what the reader can open. Files outside the list play no role.
-- Each module exports zero to eight distinct, explicitly named projection claims. It can export an earlier proof again under its own claim name. Every module must be reachable from a selected root. Each import must point backward. The rule prohibits cycles and forward references.
+- With `roots/1` the manifest must match the entire reviewer list in order. Renaming, splitting or reordering helpers requires a new list. With `roots/2` the manifest must use a subset of the permitted names and include every root. Both checks precede any sibling source read.
+- In an observation project each module exports zero to eight distinct, explicitly named projection claims. It can export an earlier proof again under its own claim name. Every module must be reachable from a selected root. Each import must point backward. The rule prohibits cycles and forward references.
 - Each manifest and each source has a 16,384-byte limit. Each goal has a 65,536-byte limit. The existing [contract limits](LANGUAGE.md#contract-grammar) also apply per module. The packet limit is 8,388,608 bytes. Use a new file for `--bundle`.
 - `claim name using infer(branch);` asks for a feasible input and row combinations for **every** projection bit. A fixed pivot order chooses one representation. Contradictory equations or an undetermined row leave this inference open. Explicit certificates and impossibility proofs remain available.
 - `claim name using borrow(Module, export, branch);` requires a checked projection from that module for this branch. Use `bridge` and `compose` as usual. Only a project can resolve an import. A standalone [contract](LANGUAGE.md#write-a-contract) can use `infer` on its own branches.
+
+## Allow a helper to move
+
+The [grouped implementation](../contracts/group/project.json) keeps two proofs in `Board`. The [split version](../contracts/split/project.json) also uses `Clock`. A reviewer who accepts either layout can authorize five names once, leaving the same three questions in [scoped.json](../goals/board/scoped.json). To try both in the work directory above, run
+
+```sh
+for layout in group split; do
+  bin/entalith project "contracts/$layout/project.json" --expect goals/board/scoped.json \
+    --bundle "$work/$layout-scope.vproof"
+  bin/entalith audit-project "$work/$layout-scope.vproof" --expect goals/board/scoped.json \
+    --source "contracts/$layout/project.json"
+done
+```
+
+A `roots/2` selection always reads `reads.scope.json` from the reviewer's directory. The file contains `format` set to `entalith.reads/1` and `modules` with one to sixteen explicit names. No wildcards or path fields are allowed. Each permitted name allows the author to request the corresponding sibling source, even if the current layout leaves that permission unused. Protect the directory accordingly. Use `roots/1` to pin the exact list and order.
+
+In the `roots/2` report with `--json`, `roots_sha256` identifies the ordered questions including their goals. `reads_sha256` identifies the sorted permission set. `selection_sha256` commits to both and `project_sha256` identifies the actual ordered manifest and sources. Permuting a grant leaves the permission set intact. Adding or removing even one unused name invalidates a handoff under that selection. Both layouts require a fresh check. In [seven layouts](../experiments/projects/SCOPE.md) we made six changes to the ordered list or two to the set. One layout retained permission for a helper it no longer needed.
 
 ## Hand off a project
 
@@ -125,7 +143,7 @@ bin/entalith audit-project "$work/board.vproof" --expect goals/board/roots.json 
   --source contracts/board/project.json --json > "$work/audit.json"
 ```
 
-The packet contains the original manifest, the ordered source text, canonical selection, profile dependencies, complete review identifier, compiler revision, policy and module reports. Each report includes the checked steps, named imports, exported projections, inferred witnesses, assumptions, dependency names and source spans. Work counters and hints are outside the evidence. The packet contains no executable module. Its contents can disclose your source and questions.
+The packet contains the original manifest, the ordered source text, canonical selection, profile dependencies, complete review identifier, compiler revision, policy and module reports. Each report includes the checked steps, named imports, exported facts, supplied or inferred witnesses, assumptions, dependency names and source spans. Work counters and hints are outside the evidence. The packet contains no executable module. Its contents can disclose your source and questions.
 
 The auditor reconstructs the goal and every proof from the approved files and embedded sources. It expands imports, starts a new kernel per module and compares the entire canonical packet, including the root list and evidence graph. A missing edge, a different review or any changed byte fails. A digest identifies data. Authenticate the goal and the installation separately. See the [trust boundary](../SECURITY.md).
 
@@ -139,7 +157,7 @@ If two answers can survive different losses, sharing a stronger lemma can hide a
 
 For repeated edits, start a session. On the [seven-request sequence](../experiments/projects/README.md#what-paid-for-itself) a session beat separate commands in all five pairs. Pass `reuse` when you want a comparison with earlier evidence. This extra input saved time in one of five pairs. The auditor always starts from scratch.
 
-`--reuse` is an optional proposal from a prior format-2 envelope. It can supply a feasible input and a row combination for each output, subject to [fresh checks](REUSE.md#recheck-a-project). Its claimed change summary is advisory. Audit the original separately if its provenance matters. An incompatible inventory is a miss. Malformed envelopes and ill-shaped candidate data can be refused. Omit the option to start without hints.
+`--reuse` is an optional proposal from a prior format-2 envelope. For observations it can supply a feasible input and a row combination for each output, subject to [fresh checks](REUSE.md#recheck-a-project). Its claimed change summary is advisory. Codebooks have no projection recipe. Audit the original separately if its provenance matters. An incompatible inventory is a miss. Malformed envelopes and ill-shaped candidate data can be refused. Omit the option to start without hints.
 
 ```sh
 bin/entalith session --json > "$work/edits.jsonl" <<REQUESTS

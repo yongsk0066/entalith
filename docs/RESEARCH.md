@@ -40,6 +40,8 @@ The [checksum exercise](../experiments/checksum/README.md) applies the same rule
 
 **0.7.0.** [Change a shared proof](../experiments/projects/README.md), compare fresh reconstruction against predicted effects and time variants that share different parts of the work. Include transfer in the edit totals and time a fresh audit separately. A [converse for separating views](../experiments/projects/README.md#when-do-the-answers-recover-the-shared-fact) explains when independent answers suffice for a shared claim. [Losing one checksum bit](../experiments/checksum/README.md#recover-two-fields) can leave just one field determined. [Two actual caller returns](../experiments/callers/README.md) now have mathematical checks tied to captured values. [The independent application procedure](../experiments/projects/AUTHORING.md) fixes the selection, allowed assistance, stopping rules and primary metric before the next study. No external-author result has been collected here.
 
+**0.8.0.** The [first independent comparison](../experiments/application/EFFORT.md) measured the interval from change disclosure to a correct decision with the recipient. The held-out changes took longer at the median in both domains through Entalith. The same author used both routes and had seen one version of a task on the second route. A separate [extension](CODEBOOK.md) checks a stronger claim without changing Core. Keep these results distinct.
+
 ## Prior work and what to reuse
 
 | Question | Reference | Consequence for this study |
@@ -84,7 +86,9 @@ Compare recurring effort only for equivalent conclusions and accepted assumption
 
 ## Authoring and repair
 
-Before evaluating the contract language, freeze two repositories or fixtures, a finite oracle, a list of edits, the intended propositions and the accepted assumptions. Start with the interrupted decoder. Select a second independent crate before tuning the abstractions. Preserve failed attempts.
+The [first study](../experiments/application/README.md) used the interrupted decoder and a registry crate selected before the author saw the changes. For repetitions, freeze the cases, oracle, intended propositions, edits and assumptions before authoring. Retain failures and unsupported binaries. The [original protocol](../experiments/projects/AUTHORING.md) fixes wall time through independent reproduction as the primary recurring metric.
+
+For the next trial, use fresh tasks and counterbalance the order across authors. Collect a human cohort separately. Record whether the issuer repeats an audit before transfer on each route, which process prepares the environment and whether the recipient needs to compile trusted auxiliary proofs. Report the all-in interval first. Use the breakdown only to study causes. The contribution of the extra audit on one route remains unmeasured.
 
 1. Author the same result directly in Lean and through Entalith with the same library lemmas. Include both the partition proof and the rival-exclusion proof where applicable. Keep the two factors separate when attributing savings to the language.
 2. Add a second branch, replace a parser with one equivalent on the active domain, then change its behavior on one valid input. Change an unrelated lemma, a proof tactic, the artifact and the observation epoch independently. Run the [full change matrix](ARCHITECTURE.md#what-can-change-independently).

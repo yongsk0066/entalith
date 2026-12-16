@@ -20,18 +20,22 @@ private structure Example where
 
 private def classify (s : String) : File := Id.run do
   let rows := (s.splitOn "\n").toArray
+  let schedule := rows.any fun r => r.trimAscii.toString == "import sampling;"
   let mut inCert := false
   let mut out := #[]
   for i in [:rows.size] do
     let row := rows[i]!
     let word := ((row.replace "\t" " ").trimAscii.toString.splitOn " ").headD ""
-    let editable := ["claim", "compose", "bridge", "certificate"].contains word ||
-      (inCert && ["mix", "witness", "}"].contains word)
+    let editable := !schedule && (["claim", "compose", "bridge", "certificate"].contains word ||
+      (inCert && ["mix", "witness", "}"].contains word))
+    let beginList := ((row.splitOn "keep").headD "").length + 4
+    let endList := ((row.splitOn ";").headD "").length
     if word == "certificate" then inCert := true
     if word == "}" then inCert := false
     let bytes := if i+1 < rows.size then row ++ "\n" else row
-    for c in bytes.toList do
-      out := out.push (if editable then Byte.evidence c.toNat else Byte.fixed c.toNat)
+    for (c, j) in bytes.toList.zipIdx do
+      let retained := schedule && word == "narrow" && beginList ≤ j && j < endList
+      out := out.push (if editable || retained then Byte.evidence c.toNat else Byte.fixed c.toNat)
   return out.toList
 
 private def agrees (e : Example) : Bool := Id.run do

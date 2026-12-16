@@ -1,0 +1,1084 @@
+=== join-ent-base author observe.py b02d1d3eaecf25538a03cf835f38b7aa23ee0de06b649e1a9cb09feba5194901
+"""Compare actual probe records and answers to the supplied finite model."""
+import json
+from pathlib import Path
+import subprocess
+
+work = Path(__file__).resolve().parent
+def read(name):
+    return json.loads((work / "question" / (name + ".json")).read_text())
+def bits(i, n):
+    return ''.join(str((i >> k) & 1) for k in range(n))
+def affine(rows, shift, x):
+    assert len(rows) == len(shift)
+    return ''.join(str((int(flag) + sum(int(a) * int(b) for a, b in zip(row, x, strict=True))) % 2)
+                   for row, flag in zip(rows, shift))
+
+goal = read("goal")
+branch, = goal["branches"]
+assert branch["inputs"] == 12
+known = {}
+for label in ("captured", "negative"):
+    chart = read(label)["chart"]
+    words = bytes.fromhex(chart["codewords"])
+    payload = bytes.fromhex(chart["payload"])
+    assert len(words) == 44 and len(payload) == 15
+    assert payload == bytes((words[i] & 15) * 16 + (words[i+1] >> 4) for i in range(1,16))
+    out = subprocess.run([work / "probe"], input=words, capture_output=True, check=True).stdout
+    (work / (label + ".out")).write_bytes(out)
+    assert len(out) == 8194
+    n = sum((words[ix] >> 4) << (4*k) for k, ix in enumerate([16,13,14]))
+    record = out[:2]
+    pairs = [out[i:i+2] for i in range(2, len(out), 2)]
+    assert pairs[n] == record
+    known[label] = (words, n, record, pairs)
+    print(label, "suffix", payload[-1] & 15, "assignment", n, "record", list(record))
+words, pos, target, pairs = known["captured"]
+negative, neg, other, negpairs = known["negative"]
+assert [i for i in range(44) if words[i]!=negative[i]] == [16]
+assert (words[16] & 15) == (negative[16] & 15)
+assert pairs == negpairs and other != target
+outputs = set()
+matches = []
+for i, rec in enumerate(pairs):
+    suffix, a, b = (i >> (4*j) & 15 for j in range(3))
+    assert rec == bytes([suffix ^ a ^ b, a ^ b])
+    x = bits(i, 12)
+    lhs = affine(branch["equations"], '0' * len(branch["rhs"]), x)
+    assert lhs == bits(rec[0],4) + bits(rec[1],4)
+    assert (lhs == branch["rhs"]) == (rec == target)
+    proj = affine(branch["project"], branch["offset"], x)
+    public = affine(branch["observe"], branch["bias"], proj)
+    assert public == bits(suffix, 4)
+    if rec == target:
+        matches.append(i)
+        outputs.add(public)
+print("all",len(pairs),"ordered rows matched on both inputs")
+print("compatible",len(matches),"outputs",sorted(outputs))
+assert pos in matches and neg not in matches
+assert outputs == {goal["answer"]} and len(matches) == 16
+=== join-ent-base recipient compare.py c07cf5e7d9aeb409dfa28dbc05219b5ae9f5fbe4d185228db6825000084e6af0
+import json
+from pathlib import Path
+import subprocess
+def load(name):
+    return json.loads(Path("question",name+".json").read_bytes())
+def col(n,width):
+    return format(n, "0%db"%width)[::-1]
+def linear(rows,x):
+    return "".join(str((x & int(row[::-1],2)).bit_count()%2) for row in rows)
+def affine(rows,x,offset):
+    return int(linear(rows,x)[::-1],2)^int(offset[::-1],2)
+g=load("goal")
+b,=g["branches"]
+assert b["id"]==3 and b["inputs"]==12 and len(b["equations"])==8
+assert g["epoch"]==801 and g["answer"]=="1000"
+def probe(name):
+    c=load(name)["chart"]
+    raw=bytes.fromhex(c["codewords"])
+    payload=bytes.fromhex(c["payload"])
+    assert len(raw)==44 and len(payload)==15
+    assert bytes(((raw[i+1]&15)<<4)+(raw[i+2]>>4) for i in range(15))==payload
+    i=sum((raw[j]>>4)<<(4*k) for k,j in enumerate((16,13,14)))
+    data=subprocess.run(["./probe"],input=raw,capture_output=True,check=True)
+    Path(name+".bin").write_bytes(data.stdout)
+    Path(name+".stderr").write_bytes(data.stderr)
+    assert len(data.stdout)==8194
+    first=data.stdout[:2]
+    seq=list(zip(data.stdout[2::2],data.stdout[3::2],strict=True))
+    assert seq[i]==tuple(first)
+    print(name, i, first.hex(), "suffix", payload[-1]&15)
+    return i,tuple(first),seq
+ip,record,p=probe("captured")
+ineg,negative,n=probe("negative")
+assert record==(6,7) and negative==(5,7) and p==n
+good=[]
+for i,(a,m) in enumerate(p):
+    s,u,v=i&15,(i>>4)&15,i>>8
+    assert (a,m)==(s^u^v,u^v)
+    actual=col(a,4)+col(m,4)
+    model=linear(b["equations"],i)
+    assert actual==model
+    assert ((a,m)==record)==(model==b["rhs"])
+    projected=affine(b["project"],i,b["offset"])
+    observed=affine(b["observe"],projected,b["bias"])
+    assert observed==s
+    if (a,m)==record:
+        good.append(i)
+        assert col(observed,4)==g["answer"]
+assert len(good)==16 and ip in good and ineg not in good
+print("matched all 4096 pairs for both probes and the full filter and projection",good)
+=== join-ent-one author observe.py f0b83026dec38db064dba0bf3235b495221dc2e14ba4892f6ef63839a5db7e2e
+"""Compare actual probe records and answers to the supplied finite model."""
+import json
+from pathlib import Path
+import subprocess
+
+work = Path(__file__).resolve().parent
+def read(name):
+    return json.loads((work / "question" / (name + ".json")).read_text())
+def bits(i, n):
+    return ''.join(str((i >> k) & 1) for k in range(n))
+def affine(rows, shift, x):
+    assert len(rows) == len(shift)
+    return ''.join(str((int(flag) + sum(int(a) * int(b) for a, b in zip(row, x, strict=True))) % 2)
+                   for row, flag in zip(rows, shift))
+
+goal = read("goal")
+branch, = goal["branches"]
+assert branch["inputs"] == 12
+known = {}
+for label in ("captured", "negative"):
+    chart = read(label)["chart"]
+    words = bytes.fromhex(chart["codewords"])
+    payload = bytes.fromhex(chart["payload"])
+    assert len(words) == 44 and len(payload) == 15
+    assert payload == bytes((words[i] & 15) * 16 + (words[i+1] >> 4) for i in range(1,16))
+    out = subprocess.run([work / "probe"], input=words, capture_output=True, check=True).stdout
+    (work / (label + ".out")).write_bytes(out)
+    assert len(out) == 8194
+    n = sum((words[ix] >> 4) << (4*k) for k, ix in enumerate([16,13,14]))
+    record = out[:2]
+    pairs = [out[i:i+2] for i in range(2, len(out), 2)]
+    assert pairs[n] == record
+    known[label] = (words, n, record, pairs)
+    print(label, "suffix", payload[-1] & 15, "assignment", n, "record", list(record))
+words, pos, target, pairs = known["captured"]
+negative, neg, other, negpairs = known["negative"]
+assert [i for i in range(44) if words[i]!=negative[i]] == [16]
+assert (words[16] & 15) == (negative[16] & 15)
+assert pairs == negpairs and other != target
+outputs = set()
+matches = []
+for i, rec in enumerate(pairs):
+    suffix, a, b = (i >> (4*j) & 15 for j in range(3))
+    assert rec == bytes([suffix ^ a ^ b, ((a ^ b) % 8) * 2 + ((a ^ b) // 8)])
+    x = bits(i, 12)
+    lhs = affine(branch["equations"], '0' * len(branch["rhs"]), x)
+    assert lhs == bits(rec[0],4) + bits(rec[1],4)
+    assert (lhs == branch["rhs"]) == (rec == target)
+    proj = affine(branch["project"], branch["offset"], x)
+    public = affine(branch["observe"], branch["bias"], proj)
+    assert public == bits(suffix, 4)
+    if rec == target:
+        matches.append(i)
+        outputs.add(public)
+print("all",len(pairs),"ordered rows matched on both inputs")
+print("compatible",len(matches),"outputs",sorted(outputs))
+assert pos in matches and neg not in matches
+assert outputs == {goal["answer"]} and len(matches) == 16
+=== join-ent-one recipient compare.py 7652e9243b93bd5aac8dbffae26a46b3178e29e604c0b9a28cda14e6edea6ab9
+from pathlib import Path
+import json, subprocess
+def load(name):
+    return json.loads(Path('question',name+'.json').read_bytes())
+def bits(n):
+    return f'{n:04b}'[::-1]
+def apply(rows,n):
+    return ''.join(str((n&int(row[::-1],2)).bit_count()%2) for row in rows)
+g=load("goal")
+b,=g['branches']
+assert (b['id'],g['epoch'],b['inputs'])==(3,802,12)
+for name,expect in [('captured', (6,14)), ('negative',(5,14))]:
+    chart=load(name)['chart']
+    x=bytes.fromhex(chart['codewords'])
+    assert len(x)==44
+    assert bytes((x[i]&15)*16+(x[i+1]>>4) for i in range(1,16)).hex()==chart['payload']
+    index=sum((x[j]>>4)<<(4*k) for k,j in enumerate([16,13,14]))
+    result=subprocess.run(['./probe'],input=x,stdout=subprocess.PIPE,check=True).stdout
+    Path(name+'.bin').write_bytes(result)
+    assert len(result)==8194 and tuple(result[:2])==expect
+    assert result[2+2*index:4+2*index]==result[:2]
+    matches=[]
+    for i,(a,z) in enumerate(zip(result[2::2],result[3::2],strict=True)):
+        m=((i>>4)^(i>>8))&15
+        assert a==((i&15)^m) and z==((m*2)%16+(m>>3))
+        rows=apply(b['equations'],i)
+        assert bits(a)+bits(z)==rows
+        assert ((a,z)==(6,14))==(rows==b['rhs'])
+        p=int(apply(b['project'],i)[::-1],2)^int(b['offset'][::-1],2)
+        o=int(apply(b['observe'],p)[::-1],2)^int(b['bias'][::-1],2)
+        assert o==i&15
+        if rows==b['rhs']:
+            matches.append(i)
+            assert bits(o)==g['answer']=='1000'
+    print(name,index,expect,matches)
+    assert len(matches)==16 and (index in matches)==(name=='captured')
+=== join-ent-two author observe.py a9c4dddcc2782c91d0b689b301f981d096b4e367b08641386354fcdc2a0b02be
+"""Compare actual probe records and answers to the supplied finite model."""
+import json
+from pathlib import Path
+import subprocess
+
+work = Path(__file__).resolve().parent
+def read(name):
+    return json.loads((work / "question" / (name + ".json")).read_text())
+def bits(i, n):
+    return ''.join(str((i >> k) & 1) for k in range(n))
+def affine(rows, shift, x):
+    assert len(rows) == len(shift)
+    return ''.join(str((int(flag) + sum(int(a) * int(b) for a, b in zip(row, x, strict=True))) % 2)
+                   for row, flag in zip(rows, shift))
+
+goal = read("goal")
+branch, = goal["branches"]
+assert branch["inputs"] == 12
+known = {}
+for label in ("captured", "negative"):
+    chart = read(label)["chart"]
+    words = bytes.fromhex(chart["codewords"])
+    payload = bytes.fromhex(chart["payload"])
+    assert len(words) == 44 and len(payload) == 15
+    assert payload == bytes((words[i] & 15) * 16 + (words[i+1] >> 4) for i in range(1,16))
+    out = subprocess.run([work / "probe"], input=words, capture_output=True, check=True).stdout
+    (work / (label + ".out")).write_bytes(out)
+    assert len(out) == 8194
+    n = sum((words[ix] >> 4) << (4*k) for k, ix in enumerate([16,13,14]))
+    record = out[:2]
+    pairs = [out[i:i+2] for i in range(2, len(out), 2)]
+    assert pairs[n] == record
+    known[label] = (words, n, record, pairs)
+    print(label, "suffix", payload[-1] & 15, "assignment", n, "record", list(record))
+words, pos, target, pairs = known["captured"]
+negative, neg, other, negpairs = known["negative"]
+assert [i for i in range(44) if words[i]!=negative[i]] == [16]
+assert (words[16] & 15) == (negative[16] & 15)
+assert pairs == negpairs and other != target
+outputs = set()
+matches = []
+for i, rec in enumerate(pairs):
+    suffix, a, b = (i >> (4*j) & 15 for j in range(3))
+    assert rec == bytes([suffix ^ a ^ b, (a ^ b) & 11])
+    x = bits(i, 12)
+    lhs = affine(branch["equations"], '0' * len(branch["rhs"]), x)
+    assert lhs == bits(rec[0],4) + bits(rec[1],4)[:2] + bits(rec[1],4)[3]
+    assert (lhs == branch["rhs"]) == (rec == target)
+    proj = affine(branch["project"], branch["offset"], x)
+    public = affine(branch["observe"], branch["bias"], proj)
+    assert public == bits(suffix, 4)
+    if rec == target:
+        matches.append(i)
+        outputs.add(public)
+print("all",len(pairs),"ordered rows matched on both inputs")
+print("compatible",len(matches),"outputs",sorted(outputs))
+assert pos in matches and neg not in matches
+assert outputs == {goal["answer"], "1010"} and len(matches) == 32
+pair = json.loads((work / "answer" / "pair.json").read_text())
+for name, reading in (("left", "1000"), ("right", "1010")):
+    x = pair[name]["bits"]
+    i = int(x[::-1], 2)
+    test = bytearray(words)
+    for slot, index in enumerate([16,13,14]):
+        test[index] = (test[index] & 15) | int(x[4*slot:4*slot+4][::-1], 2) << 4
+    result = subprocess.run([work / "probe"], input=test, capture_output=True, check=True).stdout
+    (work / (name + ".input")).write_bytes(test)
+    (work / (name + ".out")).write_bytes(result)
+    assert result[:2] == target == pairs[i] and i in matches
+    assert bits(test[16] >> 4, 4) == reading
+    print(name, "index", i, "record", list(result[:2]), "suffix", reading)
+=== join-ent-two recipient compare.py 940a7f56709612ccf5655d33fca39d65b71d4e59e4a54f622a6918e6154c678d
+import json,subprocess
+from pathlib import Path
+load=lambda f:json.loads(Path(f+'.json').read_bytes())
+g=load("question/goal")
+b,=g['branches']
+assert b['id']==3 and g['epoch']==803 and b['inputs']==12
+bits=lambda n:f'{n:04b}'[::-1]
+def apply(rows,n):
+    return ''.join(str((int(r[::-1],2)&n).bit_count()%2) for r in rows)
+def probe(tag,x):
+    d=subprocess.run(['./probe'],input=x,stdout=subprocess.PIPE,check=True).stdout
+    Path(tag+'.bin').write_bytes(d)
+    i=sum((x[j]>>4)<<(4*k) for k,j in enumerate((16,13,14)))
+    assert len(d)==8194 and d[:2]==d[2+2*i:4+2*i]
+    print(tag,i,tuple(d[:2]),bits(i&15))
+    return d
+for tag,expected in [('captured',(6,3)),('negative',(5,3))]:
+    c=load('question/'+tag)['chart']
+    x=bytes.fromhex(c['codewords'])
+    assert len(x)==44 and bytes((x[i]&15)*16+x[i+1]//16 for i in range(1,16)).hex()==c['payload']
+    if tag=='captured': saved=x
+    d=probe(tag,x)
+    assert tuple(d[:2])==expected
+    ok={}
+    for i,(a,m) in enumerate(zip(d[2::2],d[3::2],strict=True)):
+        mask=((i>>4)^(i>>8))&15
+        assert a==((i&15)^mask) and m==mask&11
+        rows=apply(b['equations'],i)
+        assert rows==bits(a)+bits(m)[:2]+bits(m)[3:]
+        assert ((a,m)==(6,3))==(rows==b['rhs'])
+        p=int(apply(b['project'],i)[::-1],2)^int(b['offset'][::-1],2)
+        o=int(apply(b['observe'],p)[::-1],2)^int(b['bias'][::-1],2)
+        assert o==i&15
+        if rows==b['rhs']: ok[i]=bits(o)
+    print(len(ok),set(ok.values()))
+    assert len(ok)==32 and set(ok.values())=={g['answer'],'1010'}
+pair=load('answer/pair')
+answers=set()
+for side in ('left','right'):
+    t=pair[side]
+    assert t['id']==3
+    i=int(t['bits'][::-1],2)
+    answers.add(ok[i])
+    x=bytearray(saved)
+    for j,k in enumerate((16,13,14)): x[k]=(x[k]&15)|(((i>>(4*j))&15)<<4)
+    assert tuple(probe(side,x)[:2])==(6,3)
+assert answers=={'1000','1010'}
+=== join-lean-base author measure.py bb69443010791f0d2c05c910b329c0c43a62be029d53b59b744c3b61b1ba04ca
+"""Measure both captures and independently evaluate the public model."""
+from pathlib import Path
+import json, subprocess
+root = Path(__file__).parent
+def load(key):
+    return json.loads((root / 'question' / (key + '.json')).read_text())
+def number(lowfirst):
+    return int(lowfirst[::-1], 2)
+def rows(masks, n):
+    return sum(((number(mask) & n).bit_count() % 2) << i for i,mask in enumerate(masks))
+def call(name, data):
+    assert len(data) == 44
+    run = subprocess.run([root / 'probe'], input=data, check=True, capture_output=True)
+    out = run.stdout
+    (root / (name + '.bin')).write_bytes(out)
+    assert len(out) == 2 + 2*4096
+    return out[:2], list(zip(out[2::2], out[3::2], strict=True))
+goal = load('goal')
+b, = goal['branches']
+assert b['inputs'] == 12 and b['id'] == 3
+observed = []
+for name in ['captured', 'negative']:
+    chart = load(name)['chart']
+    payload = chart['payload']
+    assert len(payload) == 30 and chart['codewords'][3:33] == payload
+    data = bytes.fromhex(chart['codewords'])
+    idx = (data[16] >> 4) + (data[13] & 240) + ((data[14] & 240) << 4)
+    real, table = call(name, data)
+    assert tuple(real) == table[idx] and int(payload[-1], 16) == idx % 16
+    print(name, idx, tuple(real), 'suffix', idx % 16)
+    observed.append((data, idx, tuple(real), table))
+data, hit, target, table = observed[0]
+other, control, rejected, second = observed[1]
+assert [k for k in range(44) if data[k] != other[k]] == [16]
+assert data[16] % 16 == other[16] % 16 and table == second and rejected != target
+allowed = set()
+readings = {}
+for n,(x,y) in enumerate(table):
+    suffix = n % 16
+    mix = (n // 16 % 16) ^ (n // 256)
+    assert (x,y) == (suffix ^ mix, mix)
+    lhs = rows(b['equations'], n)
+    assert lhs == x + 16*y
+    selected = lhs == number(b['rhs'])
+    assert selected == ((x,y) == target)
+    p = rows(b['project'], n) ^ number(b['offset'])
+    v = rows(b['observe'], p) ^ number(b['bias'])
+    assert v == suffix
+    if selected:
+        allowed.add(n)
+        readings[v] = readings.get(v,0) + 1
+print('ordered rows per capture',len(table),'compatible',len(allowed),'readings',readings)
+assert hit in allowed and control not in allowed
+assert readings == {number(goal['answer']):16}
+=== join-lean-base recipient compare.py a765c2e79d7314fb380ab3722b3291fcc6bf3ccc59468ce2e42e2fb545cb6678
+import json,subprocess
+from pathlib import Path
+def read(k): return json.loads(Path('question',k+'.json').read_text())
+def little(s): return int(s[::-1],2)
+def value(rows,i): return sum(((little(row)&i).bit_count()&1)<<j for j,row in enumerate(rows))
+goal=read('goal')
+b,=goal['branches']
+assert (goal['epoch'],b['id'],b['inputs'])==(801,3,12)
+for tag,record in [('captured',b'\6\7'),('negative',b'\5\7')]:
+    c=read(tag)['chart']
+    d=bytes.fromhex(c['codewords'])
+    assert len(d)==44 and d.hex()[3:33]==c['payload']
+    idx=(d[16]>>4)+(d[13]&240)+((d[14]&240)<<4)
+    out=subprocess.check_output(['./probe'],input=d)
+    Path(tag+'.bin').write_bytes(out)
+    assert len(out)==8194 and out[:2]==record==out[2+idx*2:4+idx*2]
+    match=[]
+    for i in range(4096):
+        a,m=out[2+2*i:4+2*i]
+        assert m==((i>>4)^(i>>8))&15 and a==((i&15)^m)
+        y=value(b['equations'],i)
+        assert y==a+16*m and (y==little(b['rhs']))==((a,m)==(6,7))
+        p=value(b['project'],i)^little(b['offset'])
+        z=value(b['observe'],p)^little(b['bias'])
+        assert z==i%16
+        if y==little(b['rhs']):
+            assert z==little(goal['answer'])==1
+            match.append(i)
+    assert len(match)==16 and 0xe91 in match and 3730 not in match
+    print(tag,idx,tuple(record),match)
+=== join-lean-two author measure.py bf9b66916c66bd18f284823df02eed1564efbd8557883705b6e70bd9dac098b1
+"""Measure both captures and independently evaluate the public model."""
+from pathlib import Path
+import json, subprocess
+root = Path(__file__).parent
+def load(key):
+    return json.loads((root / 'question' / (key + '.json')).read_text())
+def number(lowfirst):
+    return int(lowfirst[::-1], 2)
+def rows(masks, n):
+    return sum(((number(mask) & n).bit_count() % 2) << i for i,mask in enumerate(masks))
+def call(name, data):
+    assert len(data) == 44
+    run = subprocess.run([root / 'probe'], input=data, check=True, capture_output=True)
+    out = run.stdout
+    (root / (name + '.bin')).write_bytes(out)
+    assert len(out) == 2 + 2*4096
+    return out[:2], list(zip(out[2::2], out[3::2], strict=True))
+goal = load('goal')
+b, = goal['branches']
+assert b['inputs'] == 12 and b['id'] == 3
+observed = []
+for name in ['captured', 'negative']:
+    chart = load(name)['chart']
+    payload = chart['payload']
+    assert len(payload) == 30 and chart['codewords'][3:33] == payload
+    data = bytes.fromhex(chart['codewords'])
+    idx = (data[16] >> 4) + (data[13] & 240) + ((data[14] & 240) << 4)
+    real, table = call(name, data)
+    assert tuple(real) == table[idx] and int(payload[-1], 16) == idx % 16
+    print(name, idx, tuple(real), 'suffix', idx % 16)
+    observed.append((data, idx, tuple(real), table))
+data, hit, target, table = observed[0]
+other, control, rejected, second = observed[1]
+assert [k for k in range(44) if data[k] != other[k]] == [16]
+assert data[16] % 16 == other[16] % 16 and table == second and rejected != target
+allowed = set()
+readings = {}
+for n,(x,y) in enumerate(table):
+    suffix = n % 16
+    mix = (n // 16 % 16) ^ (n // 256)
+    assert (x,y) == (suffix ^ mix, mix & 11)
+    lhs = rows(b['equations'], n)
+    assert lhs == x + 16*(y % 4) + 64*(y >> 3)
+    selected = lhs == number(b['rhs'])
+    assert selected == ((x,y) == target)
+    p = rows(b['project'], n) ^ number(b['offset'])
+    v = rows(b['observe'], p) ^ number(b['bias'])
+    assert v == suffix
+    if selected:
+        allowed.add(n)
+        readings[v] = readings.get(v,0) + 1
+print('ordered rows per capture',len(table),'compatible',len(allowed),'readings',readings)
+assert hit in allowed and control not in allowed
+assert readings == {number(goal['answer']):16, 5:16}
+pair = json.loads((root / 'answer' / 'pair.json').read_text())
+for key,expect in [('left',1), ('right',5)]:
+    n = number(pair[key]['bits'])
+    test = bytearray(data)
+    for k,j in enumerate([16,13,14]):
+        test[j] = (test[j] % 16) + 16 * (n >> (4*k) & 15)
+    (root / (key + '.input')).write_bytes(test)
+    rec, again = call(key, test)
+    assert table == again and tuple(rec) == target == table[n]
+    assert n in allowed and (test[16] >> 4) == expect
+    print(key, n, tuple(rec), 'suffix', test[16] >> 4)
+=== join-lean-two recipient compare.py 151276fc58caafa2689f524973080a0223894e62b69c191c900f76321f09a56d
+from pathlib import Path
+import json, subprocess, collections
+read=lambda name:json.loads(Path(name+'.json').read_bytes())
+toint=lambda s:int(s[::-1],2)
+def binary(rows,n):
+    return sum(((toint(row)&n).bit_count()%2)<<j for j,row in enumerate(rows))
+goal=read('question/goal')
+b,=goal['branches']
+assert (goal['epoch'],b['id'],b['inputs'],goal['answer'])==(803,3,12,'1000')
+def run(k,x):
+    result=subprocess.check_output(['./probe'],input=x)
+    Path(k+'.bin').write_bytes(result)
+    idx=(x[16]>>4)+(x[13]&240)+((x[14]&240)<<4)
+    assert len(result)==8194 and result[:2]==result[2*idx+2:2*idx+4]
+    print(k,idx,tuple(result[:2]),idx%16)
+    return result
+for name,expect in [('captured',(6,3)),('negative',(5,3))]:
+    c=read('question/'+name)['chart']
+    raw=bytes.fromhex(c['codewords'])
+    if name=='captured': original=raw
+    assert len(raw)==44 and raw.hex()[3:33]==c['payload']
+    result=run(name,raw)
+    assert tuple(result[:2])==expect
+    good={}
+    for i,(u,v) in enumerate(zip(result[2::2],result[3::2],strict=True)):
+        mask=((i>>4)^(i>>8))&15
+        assert (u,v)==((i&15)^mask,mask&11)
+        m=binary(b['equations'],i)
+        assert m==u+16*(v&3)+8*(v&8)
+        assert (m==toint(b['rhs']))==((u,v)==(6,3))
+        p=binary(b['project'],i)^toint(b['offset'])
+        obs=binary(b['observe'],p)^toint(b['bias'])
+        assert obs==i%16
+        if (u,v)==(6,3): good[i]=obs
+    print(collections.Counter(good.values()))
+    assert collections.Counter(good.values())=={1:16,5:16}
+for side,item in read('answer/pair').items():
+    i=toint(item['bits'])
+    x=bytearray(original)
+    for j,k in enumerate((16,13,14)): x[k]=(x[k]&15)+(((i>>(j*4))&15)<<4)
+    assert item['id']==3 and good[i]=={'left':1,'right':5}[side]
+    assert tuple(run(side,x)[:2])==(6,3)
+=== join-lean-one author measure.py 877aa35feacb6ebe84b269ab188c8685e3f3973c0aebb33e7d3869f54e25b501
+"""Measure both captures and independently evaluate the public model."""
+from pathlib import Path
+import json, subprocess
+root = Path(__file__).parent
+def load(key):
+    return json.loads((root / 'question' / (key + '.json')).read_text())
+def number(lowfirst):
+    return int(lowfirst[::-1], 2)
+def rows(masks, n):
+    return sum(((number(mask) & n).bit_count() % 2) << i for i,mask in enumerate(masks))
+def call(name, data):
+    assert len(data) == 44
+    run = subprocess.run([root / 'probe'], input=data, check=True, capture_output=True)
+    out = run.stdout
+    (root / (name + '.bin')).write_bytes(out)
+    assert len(out) == 2 + 2*4096
+    return out[:2], list(zip(out[2::2], out[3::2], strict=True))
+goal = load('goal')
+b, = goal['branches']
+assert b['inputs'] == 12 and b['id'] == 3
+observed = []
+for name in ['captured', 'negative']:
+    chart = load(name)['chart']
+    payload = chart['payload']
+    assert len(payload) == 30 and chart['codewords'][3:33] == payload
+    data = bytes.fromhex(chart['codewords'])
+    idx = (data[16] >> 4) + (data[13] & 240) + ((data[14] & 240) << 4)
+    real, table = call(name, data)
+    assert tuple(real) == table[idx] and int(payload[-1], 16) == idx % 16
+    print(name, idx, tuple(real), 'suffix', idx % 16)
+    observed.append((data, idx, tuple(real), table))
+data, hit, target, table = observed[0]
+other, control, rejected, second = observed[1]
+assert [k for k in range(44) if data[k] != other[k]] == [16]
+assert data[16] % 16 == other[16] % 16 and table == second and rejected != target
+allowed = set()
+readings = {}
+for n,(x,y) in enumerate(table):
+    suffix = n % 16
+    mix = (n // 16 % 16) ^ (n // 256)
+    assert (x,y) == (suffix ^ mix, 2 * (mix % 8) + mix // 8)
+    lhs = rows(b['equations'], n)
+    assert lhs == x + 16*y
+    selected = lhs == number(b['rhs'])
+    assert selected == ((x,y) == target)
+    p = rows(b['project'], n) ^ number(b['offset'])
+    v = rows(b['observe'], p) ^ number(b['bias'])
+    assert v == suffix
+    if selected:
+        allowed.add(n)
+        readings[v] = readings.get(v,0) + 1
+print('ordered rows per capture',len(table),'compatible',len(allowed),'readings',readings)
+assert hit in allowed and control not in allowed
+assert readings == {number(goal['answer']):16}
+=== join-lean-one recipient compare.py 9441b152663348497f9f477488ca338b5660e353bc2b8e5cb6d3ae319927deb2
+from pathlib import Path
+import json,subprocess
+read=lambda k:json.loads(Path('question',k+'.json').read_text())
+integer=lambda bits:int(bits[::-1],2)
+def calc(rows,i):
+    return sum(((integer(r)&i).bit_count()%2)<<j for j,r in enumerate(rows))
+g=read('goal')
+b,=g['branches']
+assert (g['epoch'],b['id'],b['inputs'])==(802,3,12)
+for tag,expect in [('captured',(6,14)),('negative',(5,14))]:
+    c=read(tag)['chart']
+    raw=bytes.fromhex(c['codewords'])
+    assert len(raw)==44 and raw.hex()[3:33]==c['payload']
+    idx=(raw[16]>>4)+(raw[13]&240)+((raw[14]&240)<<4)
+    out=subprocess.check_output(['./probe'],input=raw)
+    Path(tag+'.bin').write_bytes(out)
+    assert len(out)==8194 and out[2+idx*2:4+idx*2]==out[:2] and tuple(out[:2])==expect
+    good=[]
+    for i in range(4096):
+        a,r=out[2+2*i:4+2*i]
+        m=((i>>4)^(i>>8))&15
+        assert a==((i%16)^m) and r==(2*m)%16+m//8
+        q=calc(b['equations'],i)
+        assert a+16*r==q and (q==integer(b['rhs']))==((a,r)==(6,14))
+        p=calc(b['project'],i)^integer(b['offset'])
+        z=calc(b['observe'],p)^integer(b['bias'])
+        assert z==i%16
+        if (a,r)==(6,14):
+            assert z==integer(g['answer'])==1
+            good.append(i)
+    print(tag,idx,expect,good)
+    assert len(good)==16 and 3729 in good and 3730 not in good
+=== registry-lean-base author measure.py 4d7d18e087789732a9626a097f516b519397ea74daf25292edcf476e8cf745fb
+"""Check the actual table independently of the submitted theorem."""
+from pathlib import Path
+import ast, json, hashlib
+root = Path(__file__).parent
+def load(name):
+    return json.loads((root / 'question' / (name + '.json')).read_text())
+def vector(n, width):
+    return format(n, '0%db' % width)[::-1]
+def affine(rows, shift, bits):
+    assert len(rows) == len(shift)
+    return ''.join(str((sum(int(a) * int(b) for a,b in zip(row,bits,strict=True)) + int(c)) % 2)
+                   for row,c in zip(rows, shift))
+goal = load('goal')
+branch, = goal['branches']
+control = load('negative')
+mask, retained = (bytes.fromhex(control[k]) for k in ('mask','retained'))
+assert control['answer'] == goal['answer']
+data = (root / 'build' / 'table.bin').read_bytes()
+assert len(data) == 256*8 and branch['inputs'] == 8
+print('table', hashlib.sha256(data).hexdigest())
+matches = {}
+for n in range(256):
+    record = data[8*n:8*n+8]
+    value, slots = record[0],record[1:]
+    token = slots.rstrip(b'\0')
+    assert value == n and token.startswith(b"b'") and token.endswith(b"'")
+    assert ast.literal_eval(token.decode('ascii')) == bytes([value])
+    observed = bytes(a & b for a,b in zip(slots,mask,strict=True)) == retained
+    bits = vector(n,8)
+    model = affine(branch['equations'], '0'*len(branch['rhs']), bits) == branch['rhs']
+    assert observed == model
+    projection = affine(branch['project'],branch['offset'],bits)
+    bank = affine(branch['observe'],branch['bias'],projection)
+    assert bank == bits[5:]
+    if observed or n == control['input']:
+        print(hex(n), record.hex(), repr(token), bank, observed)
+    if observed:
+        matches[n] = bank
+assert control['input'] not in matches
+assert matches == {0x42: '010', 0x4a: '010'}
+print('256 matching filter decisions, bank observations and value/token returns')
+=== registry-lean-base recipient compare.py 85a01e478f7669d9a753f61d42216fdabed4e2e0539f1b1e31bcffcc8f95e577
+import ast,json
+from pathlib import Path
+read=lambda name:json.loads(Path('question',name+'.json').read_text())
+integer=lambda s:int(s[::-1],2)
+def rows(rs,x):
+    return sum(((integer(r)&x).bit_count()&1)<<k for k,r in enumerate(rs))
+g=read("goal")
+b,=g["branches"]
+n=read("negative")
+assert (g['epoch'],b['id'],b['inputs'])==(811,8,8)
+mask=bytes.fromhex(n['mask'])
+target=bytes.fromhex(n['retained'])
+assert (n['input'],mask.hex(),target.hex(),n['answer'])==(10,'fffff7ffffffff','62274227000000','010')
+d=Path("build/table.bin").read_bytes()
+assert len(d)==2048
+good=[]
+for i in range(256):
+    rec=d[8*i:8*i+8]
+    tok=rec[1:].rstrip(b'\0')
+    assert rec[0]==i and b'\0' not in tok
+    assert ast.literal_eval(tok.decode("ascii"))==bytes([i])
+    ok=bytes(x&m for x,m in zip(rec[1:],mask,strict=True))==target
+    assert ok==(rows(b['equations'],i)==integer(b['rhs']))
+    p=rows(b['project'],i)^integer(b['offset'])
+    ans=rows(b['observe'],p)^integer(b['bias'])
+    assert ans==i>>5
+    if i==10 or ok: print(i,rec.hex(),tok,ok,ans)
+    if ok:
+        assert ans==integer(g['answer'])==2
+        good.append(i)
+assert good==[0x42,0x4a]
+print("256 records, token values, filter and projected answers checked")
+=== registry-lean-two author measure.py c11a81465b2e2c88ed5065b7fa589b2112529a9d031b7e02254d928d4b1d8d07
+"""Check the actual table independently of the submitted theorem."""
+from pathlib import Path
+import ast, json, hashlib
+root = Path(__file__).parent
+def load(name):
+    return json.loads((root / 'question' / (name + '.json')).read_text())
+def vector(n, width):
+    return format(n, '0%db' % width)[::-1]
+def affine(rows, shift, bits):
+    assert len(rows) == len(shift)
+    return ''.join(str((sum(int(a) * int(b) for a,b in zip(row,bits,strict=True)) + int(c)) % 2)
+                   for row,c in zip(rows, shift))
+goal = load('goal')
+branch, = goal['branches']
+control = load('negative')
+mask, retained = (bytes.fromhex(control[k]) for k in ('mask','retained'))
+assert control['answer'] == goal['answer']
+data = (root / 'build' / 'table.bin').read_bytes()
+assert len(data) == 256*8 and branch['inputs'] == 8
+print('table', hashlib.sha256(data).hexdigest())
+matches = {}
+for n in range(256):
+    record = data[8*n:8*n+8]
+    value, slots = record[0],record[1:]
+    token = slots.rstrip(b'\0')
+    assert value == (n-32 if 97 <= n <= 122 else n) and token.startswith(b"b'") and token.endswith(b"'")
+    assert ast.literal_eval(token.decode('ascii')) == bytes([value])
+    observed = bytes(a & b for a,b in zip(slots,mask,strict=True)) == retained
+    bits = vector(n,8)
+    model = affine(branch['equations'], '0'*len(branch['rhs']), bits) == branch['rhs']
+    assert observed == model
+    projection = affine(branch['project'],branch['offset'],bits)
+    bank = affine(branch['observe'],branch['bias'],projection)
+    assert bank == bits[5:]
+    if observed or n == control['input']:
+        print(hex(n), record.hex(), repr(token), bank, observed)
+    if observed:
+        matches[n] = bank
+assert control['input'] not in matches
+assert matches == {0x42: '010', 0x4a: '010', 0x62: '110', 0x6a: '110'}
+print('256 matching filter decisions, bank observations and value/token returns')
+pair = json.loads((root / 'answer' / 'pair.json').read_text())
+records = []
+for side in ['left','right']:
+    index = int(pair[side]['bits'][::-1], 2)
+    records.append(data[8*index:8*index+8])
+    print(side, hex(index), records[-1].hex(), matches[index])
+assert records[0] == records[1]
+=== registry-lean-two recipient compare.py cab609a9cdb5a62109584c03eae8e0fa744d088c24fe48714cdd85f7e91e1b89
+import ast,json
+from pathlib import Path
+read=lambda file:json.loads(Path(file+'.json').read_bytes())
+asint=lambda s:int(s[::-1],2)
+def apply(rows,i):
+    return sum(((asint(row)&i).bit_count()%2)<<n for n,row in enumerate(rows))
+g=read('question/goal')
+b,=g['branches']
+n=read('question/negative')
+assert (g['epoch'],b['id'],b['inputs'],g['answer'])==(811,8,8,'010')
+assert (n['mask'],n['retained'],n['input'])==('fffff7ffffffff','62274227000000',10)
+blob=Path('build/table.bin').read_bytes()
+assert len(blob)==2048
+hits={}
+for x in range(256):
+    rec=blob[8*x:8*x+8]
+    val=x-32 if 97<=x<=122 else x
+    token=rec[1:].rstrip(b'\0')
+    assert rec[0]==val and b'\0' not in token and ast.literal_eval(token.decode('ascii'))==bytes([val])
+    ok=bytes(a&m for a,m in zip(rec[1:],bytes.fromhex(n['mask']),strict=True)).hex()==n['retained']
+    assert ok==(apply(b['equations'],x)==asint(b['rhs']))
+    p=apply(b['project'],x)^asint(b['offset'])
+    z=apply(b['observe'],p)^asint(b['bias'])
+    assert z==x>>5
+    if ok: hits[x]=(rec.hex(),z)
+    if ok or x==10: print(hex(x),rec.hex(),ok,z)
+assert set(hits)=={66,74,98,106}
+pair=read('answer/pair')
+left,right=(pair[t] for t in ('left','right'))
+assert left['id']==right['id']==8
+l,r=(hits[asint(t['bits'])] for t in (left,right))
+assert l[0]==r[0] and l[1]!=r[1]
+print('verified submitted pair',l,r)
+=== registry-lean-one author measure.py 840c812696a420d7a40f52b787671fde3c6c2cd8c8cc39e1a7fd5fe932d6db33
+"""Check the actual table independently of the submitted theorem."""
+from pathlib import Path
+import ast, json, hashlib
+root = Path(__file__).parent
+def load(name):
+    return json.loads((root / 'question' / (name + '.json')).read_text())
+def vector(n, width):
+    return format(n, '0%db' % width)[::-1]
+def affine(rows, shift, bits):
+    assert len(rows) == len(shift)
+    return ''.join(str((sum(int(a) * int(b) for a,b in zip(row,bits,strict=True)) + int(c)) % 2)
+                   for row,c in zip(rows, shift))
+goal = load('goal')
+branch, = goal['branches']
+control = load('negative')
+mask, retained = (bytes.fromhex(control[k]) for k in ('mask','retained'))
+assert control['answer'] == goal['answer']
+data = (root / 'build' / 'table.bin').read_bytes()
+assert len(data) == 256*8 and branch['inputs'] == 8
+print('table', hashlib.sha256(data).hexdigest())
+matches = {}
+for n in range(256):
+    record = data[8*n:8*n+8]
+    value, slots = record[0],record[1:]
+    token = slots.rstrip(b'\0')
+    assert value == int(vector(n,8),2) and token.startswith(b"b'") and token.endswith(b"'")
+    assert ast.literal_eval(token.decode('ascii')) == bytes([value])
+    observed = bytes(a & b for a,b in zip(slots,mask,strict=True)) == retained
+    bits = vector(n,8)
+    model = affine(branch['equations'], '0'*len(branch['rhs']), bits) == branch['rhs']
+    assert observed == model
+    projection = affine(branch['project'],branch['offset'],bits)
+    bank = affine(branch['observe'],branch['bias'],projection)
+    assert bank == bits[5:]
+    if observed or n == control['input']:
+        print(hex(n), record.hex(), repr(token), bank, observed)
+    if observed:
+        matches[n] = bank
+assert control['input'] not in matches
+assert matches == {0x42: '010', 0x52: '010'}
+print('256 matching filter decisions, bank observations and value/token returns')
+=== registry-lean-one recipient compare.py 7dc378477803ddf02c13bb987cc74cbc9b098a4e75f91232776aca2ab8287942
+import json,ast
+from pathlib import Path
+load=lambda k:json.loads(Path('question',k+'.json').read_bytes())
+le=lambda s:int(s[::-1],2)
+def linear(rows,x):
+    return sum(((le(r)&x).bit_count()&1)<<i for i,r in enumerate(rows))
+g=load('goal')
+b,=g['branches']
+n=load('negative')
+assert (g['epoch'],b['id'],b['inputs'],g['answer'])==(811,8,8,'010')
+assert (n['input'],n['mask'],n['retained'])==(10,'fffff7ffffffff','62274227000000')
+data=Path('build/table.bin').read_bytes()
+assert len(data)==2048
+matched=[]
+for x in range(256):
+    record=data[8*x:8*x+8]
+    token=record[1:].rstrip(b'\0')
+    assert b'\0' not in token and record[0]==le(f'{x:08b}')
+    assert ast.literal_eval(token.decode('ascii'))==record[:1]
+    ok=bytes(a&m for a,m in zip(record[1:],bytes.fromhex(n['mask']),strict=True)).hex()==n['retained']
+    assert ok==(linear(b['equations'],x)==le(b['rhs']))
+    p=linear(b['project'],x)^le(b['offset'])
+    bank=linear(b['observe'],p)^le(b['bias'])
+    assert bank==x>>5
+    if ok or x==10: print(hex(x),record.hex(),token,ok,bank)
+    if ok:
+        assert bank==le(g['answer'])
+        matched.append(x)
+assert matched==[0x42,0x52]
+print('256 values, token renderings, filter decisions and banks checked')
+=== registry-ent-base author inspect_table.py 3ca2505d67b0aa7850a632209db1bf8884f0a1a7ff0918e1feae15d5ae29d672
+"""Compare measured values and masked tokens against the independent question."""
+import codecs
+import json
+import hashlib
+from pathlib import Path
+
+here = Path(__file__).parent
+q = here / 'question'
+goal = json.loads((q/'goal.json').read_bytes())
+negative = json.loads((q/'negative.json').read_bytes())
+archive = int(negative['retained'],16)
+mask = int(negative['mask'],16)
+assert mask == 0xfffff7ffffffff and archive == 0x62274227000000
+table = (here/'build'/'table.bin').read_bytes()
+print(hashlib.sha256(table).hexdigest())
+branch, = goal['branches']
+assert len(table) == 2048 and branch['inputs'] == 8
+
+def pack(digits):
+    return int(digits[::-1],2)
+def evaluate(raw, rows, xor_value):
+    acc = 0
+    for pos, row in enumerate(rows):
+        acc |= ((raw & pack(row)).bit_count() & 1) << pos
+    return acc ^ xor_value
+
+passing = {}
+for raw in range(256):
+    record = table[raw*8:(raw+1)*8]
+    token = record[1:].rstrip(bytes([0]))
+    assert token[:2] == b"b'" and token[-1:] == b"'"
+    decoded, consumed = codecs.escape_decode(token[2:-1])
+    assert consumed == len(token)-3
+    assert decoded == record[:1] == bytes([raw])
+    keep = int.from_bytes(record[1:],'big') & mask == archive
+    lhs = evaluate(raw,branch['equations'],0)
+    assert keep == (lhs == pack(branch['rhs']))
+    projected = evaluate(raw,branch['project'],pack(branch['offset']))
+    bank = evaluate(projected,branch['observe'],pack(branch['bias']))
+    assert bank == raw >> 5
+    if keep or raw == negative['input']:
+        print(hex(raw),record.hex(),token,keep,format(bank,'03b')[::-1])
+    if keep:
+        passing[raw] = bank
+assert negative['input'] not in passing
+assert passing == {0x42:2, 0x4a:2}
+print('All 256 token, value, filter and bank comparisons passed')
+=== registry-ent-base recipient compare.py 7a8b99929857f172e23b95366ccc28ceb6c2eba0d3ab245d161529b9a961f1f4
+import json,ast
+from pathlib import Path
+def read(name):return json.loads(Path('question',name+'.json').read_bytes())
+def n(bits):return int(bits[::-1],2)
+def affine(rows,x,bias=0):
+    return sum(((n(mask)&x).bit_count()%2)<<j for j,mask in enumerate(rows))^bias
+g=read('goal')
+b,=g['branches']
+neg=read('negative')
+assert (g['epoch'],b['id'],b['inputs'],g['answer'])==(811,8,8,'010')
+assert (neg['input'],neg['mask'],neg['retained'])==(10,'fffff7ffffffff','62274227000000')
+data=Path('build/table.bin').read_bytes()
+assert len(data)==2048
+good=[]
+for i in range(256):
+    record=data[8*i:8*i+8]
+    token=record[1:].rstrip(b'\0')
+    assert record[0]==i and b'\0' not in token and ast.literal_eval(token.decode('ascii'))==bytes([i])
+    stripped=bytes(a&m for a,m in zip(record[1:],bytes.fromhex(neg['mask']),strict=True))
+    ok=stripped.hex()==neg['retained']
+    assert ok==(affine(b['equations'],i)==n(b['rhs']))
+    p=affine(b['project'],i,n(b['offset']))
+    answer=affine(b['observe'],p,n(b['bias']))
+    assert answer==i>>5
+    if ok or i==10:print(hex(i),record.hex(),token,ok,answer)
+    if ok:
+        good.append(i)
+        assert answer==n(g['answer'])
+assert good==[0x42,0x4a] and n('01010010') in good
+print('checked 256 records and witness')
+=== registry-ent-one author inspect_table.py 1b656acbb6c2702f9797861d7aa13db09b0fe805ead13ab320c1c63b667354a0
+"""Compare measured values and masked tokens against the independent question."""
+import codecs
+import json
+import hashlib
+from pathlib import Path
+
+here = Path(__file__).parent
+q = here / 'question'
+goal = json.loads((q/'goal.json').read_bytes())
+negative = json.loads((q/'negative.json').read_bytes())
+archive = int(negative['retained'],16)
+mask = int(negative['mask'],16)
+assert mask == 0xfffff7ffffffff and archive == 0x62274227000000
+table = (here/'build'/'table.bin').read_bytes()
+print(hashlib.sha256(table).hexdigest())
+branch, = goal['branches']
+assert len(table) == 2048 and branch['inputs'] == 8
+
+def pack(digits):
+    return int(digits[::-1],2)
+def evaluate(raw, rows, xor_value):
+    acc = 0
+    for pos, row in enumerate(rows):
+        acc |= ((raw & pack(row)).bit_count() & 1) << pos
+    return acc ^ xor_value
+
+passing = {}
+for raw in range(256):
+    record = table[raw*8:(raw+1)*8]
+    token = record[1:].rstrip(bytes([0]))
+    assert token[:2] == b"b'" and token[-1:] == b"'"
+    decoded, consumed = codecs.escape_decode(token[2:-1])
+    assert consumed == len(token)-3
+    assert decoded == record[:1] == bytes([pack(format(raw,'08b'))])
+    keep = int.from_bytes(record[1:],'big') & mask == archive
+    lhs = evaluate(raw,branch['equations'],0)
+    assert keep == (lhs == pack(branch['rhs']))
+    projected = evaluate(raw,branch['project'],pack(branch['offset']))
+    bank = evaluate(projected,branch['observe'],pack(branch['bias']))
+    assert bank == raw >> 5
+    if keep or raw in (negative['input'],0x4a):
+        print(hex(raw),record.hex(),token,keep,format(bank,'03b')[::-1])
+    if keep:
+        passing[raw] = bank
+assert negative['input'] not in passing
+assert passing == {0x42:2, 0x52:2}
+print('All 256 token, value, filter and bank comparisons passed')
+=== registry-ent-one recipient compare.py e37318b050aa0b84f57bf7d1e951bcb7ebc3f171f21aa4b27858935dbecb53b6
+from pathlib import Path
+import ast,json
+read=lambda k:json.loads(Path('question',k+'.json').read_bytes())
+num=lambda s:int(s[::-1],2)
+def apply(rs,x):
+    return sum(((num(m)&x).bit_count()%2)<<k for k,m in enumerate(rs))
+g=read('goal')
+b,=g['branches']
+n=read('negative')
+assert (g['epoch'],b['id'],b['inputs'],g['answer'])==(811,8,8,'010')
+assert (n['input'],n['mask'],n['retained'])==(10,'fffff7ffffffff','62274227000000')
+d=Path('build/table.bin').read_bytes()
+assert len(d)==2048
+matched=[]
+for i in range(256):
+    r=d[8*i:8*i+8]
+    t=r[1:].rstrip(b'\0')
+    assert b'\0' not in t and ast.literal_eval(t.decode('ascii'))==r[:1]
+    assert r[0]==num(format(i,'08b'))
+    yes=bytes(a&m for a,m in zip(r[1:],bytes.fromhex(n['mask']),strict=True)).hex()==n['retained']
+    assert yes==(apply(b['equations'],i)==num(b['rhs']))
+    p=apply(b['project'],i)^num(b['offset'])
+    bank=apply(b['observe'],p)^num(b['bias'])
+    assert bank==i>>5
+    if yes or i in (10,74): print(hex(i),r.hex(),t,yes,bank)
+    if yes:
+        assert bank==num(g['answer'])
+        matched.append(i)
+assert matched==[0x42,0x52] and num('01001010') in matched
+print('verified 256 records, conditions, projections and submitted witness')
+=== registry-ent-two author inspect_table.py a80225b1869ded763987a8ccf80a9e26a266a8e8471e247623f175976c5c56d0
+"""Compare measured values and masked tokens against the independent question."""
+import codecs
+import json
+import hashlib
+from pathlib import Path
+
+here = Path(__file__).parent
+q = here / 'question'
+goal = json.loads((q/'goal.json').read_bytes())
+negative = json.loads((q/'negative.json').read_bytes())
+archive = int(negative['retained'],16)
+mask = int(negative['mask'],16)
+assert mask == 0xfffff7ffffffff and archive == 0x62274227000000
+table = (here/'build'/'table.bin').read_bytes()
+print(hashlib.sha256(table).hexdigest())
+branch, = goal['branches']
+assert len(table) == 2048 and branch['inputs'] == 8
+
+def pack(digits):
+    return int(digits[::-1],2)
+def evaluate(raw, rows, xor_value):
+    acc = 0
+    for pos, row in enumerate(rows):
+        acc |= ((raw & pack(row)).bit_count() & 1) << pos
+    return acc ^ xor_value
+
+passing = {}
+for raw in range(256):
+    record = table[raw*8:(raw+1)*8]
+    token = record[1:].rstrip(bytes([0]))
+    assert token[:2] == b"b'" and token[-1:] == b"'"
+    decoded, consumed = codecs.escape_decode(token[2:-1])
+    assert consumed == len(token)-3
+    assert decoded == record[:1] == bytes([raw]).upper()
+    keep = int.from_bytes(record[1:],'big') & mask == archive
+    lhs = evaluate(raw,branch['equations'],0)
+    assert keep == (lhs == pack(branch['rhs']))
+    projected = evaluate(raw,branch['project'],pack(branch['offset']))
+    bank = evaluate(projected,branch['observe'],pack(branch['bias']))
+    assert bank == raw >> 5
+    if keep or raw == negative['input']:
+        print(hex(raw),record.hex(),token,keep,format(bank,'03b')[::-1])
+    if keep:
+        passing[raw] = bank
+assert negative['input'] not in passing
+assert passing == {0x42:2, 0x4a:2, 0x62:3, 0x6a:3}
+print('All 256 token, value, filter and bank comparisons passed')
+submitted = json.loads((here/'answer'/'pair.json').read_bytes())
+x,y = [pack(submitted[k]['bits']) for k in ('left','right')]
+assert passing[x] != passing[y]
+assert table[8*x:8*x+8] == table[8*y:8*y+8]
+print('pair',hex(x),hex(y),'same full record',table[8*x:8*x+8].hex())
+=== registry-ent-two recipient compare.py 82db67e25651b18253dd6fb3007f612afc22e521643d786b314719ccc4d984bb
+import json,ast
+from pathlib import Path
+read=lambda k:json.loads(Path(k+'.json').read_bytes())
+num=lambda s:int(s[::-1],2)
+def apply(rows,x):
+    return sum(((num(row)&x).bit_count()%2)<<j for j,row in enumerate(rows))
+g=read('question/goal')
+b,=g['branches']
+n=read('question/negative')
+assert (g['epoch'],b['id'],b['inputs'],g['answer'])==(811,8,8,'010')
+assert (n['input'],n['mask'],n['retained'])==(10,'fffff7ffffffff','62274227000000')
+table=Path('build/table.bin').read_bytes()
+assert len(table)==2048
+hits={}
+for i in range(256):
+    r=table[8*i:8*i+8]
+    token=r[1:].rstrip(b'\0')
+    assert b'\0' not in token and ast.literal_eval(token.decode('ascii'))==r[:1]==bytes([i]).upper()
+    good=bytes(x&m for x,m in zip(r[1:],bytes.fromhex(n['mask']),strict=True)).hex()==n['retained']
+    assert good==(apply(b['equations'],i)==num(b['rhs']))
+    p=apply(b['project'],i)^num(b['offset'])
+    z=apply(b['observe'],p)^num(b['bias'])
+    assert z==i>>5
+    if good: hits[i]=(r.hex(),z)
+    if good or i==10: print(hex(i),r.hex(),token,good,z)
+assert set(hits)=={66,74,98,106}
+pair=read('answer/pair')
+left,right=pair['left'],pair['right']
+assert left['id']==right['id']==8
+a,b=hits[num(left['bits'])],hits[num(right['bits'])]
+assert a[0]==b[0] and a[1]!=b[1]
+print("confirmed pair",a,b)

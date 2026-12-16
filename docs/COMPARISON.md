@@ -83,6 +83,12 @@ The [Lean comparison](../experiments/comparison/BoundedLoom.lean) imports the sa
 
 The adequacy, local rule, positive and negative theorems all report `propext`, `Classical.choice` and `Quot.sound`. The local rule therefore stays outside strict replay. Keep state updates and error interpretation explicit in future execution rules. A backend needs both a correspondence proof and admissible dependencies.
 
+## Recurring work against direct Lean
+
+[The independent trial](../experiments/application/EFFORT.md) used the same library from an ordinary contract and from a theorem submitted as Lean. The reviewer supplied the required type. Both passed four positive questions and produced two disagreements. The two changes in each domain took longer at the median through Entalith. The [assumption comparison](../experiments/application/README.md#compare-the-two-routes) includes policy and dependencies. The workflows differ in who compiles the proof source and when the issuer audits a packet.
+
+A recipient can inspect and audit an Entalith packet as data without importing a submitter's definitions. This is a useful distinction for handoff. The study did not price the risk of compiling unknown Lean sources. It used reviewed examples. No participant in this trial used Why3 or Loom. Their earlier comparisons answer different questions.
+
 ## Architecture choice
 
 | Alternative | What it would buy | What remains for Entalith | When to reconsider |

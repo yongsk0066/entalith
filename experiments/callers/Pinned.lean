@@ -113,14 +113,14 @@ theorem notEverywhere :
 
 /-- Include the raw row inputs, returned positions, encoded dual, exact
     signed rows and all three masks. Order and multiplicity are observed. -/
-def slack (e : Edge V) : Int := e.weight - if e.flow < 0 then -e.flow else e.flow
-def flag (e : Edge V) : Int := if e.flow < 0 then 1 else 0
+def slack {α : Type} (e : Edge α) : Int := e.weight - if e.flow < 0 then -e.flow else e.flow
+def flag {α : Type} (e : Edge α) : Int := if e.flow < 0 then 1 else 0
 
 theorem aligned :
     (rows false).map (fun e => (e.src, e.dst, e.weight)) =
     (rows true).map (fun e => (e.src, e.dst, e.weight)) := rfl
 
-theorem restore (e : Edge V) :
+theorem restore {α : Type} (e : Edge α) :
     (if flag e = 1 then -(e.weight - slack e) else e.weight - slack e) = e.flow := by
   unfold flag slack
   split <;> split <;> omega

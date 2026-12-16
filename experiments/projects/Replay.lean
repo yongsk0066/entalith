@@ -14,11 +14,9 @@ private def reject (k : Kernel.Environment) (goal : Expr) (proof : Name) : IO Un
   | .error (.declTypeMismatch ..) => pure ()
   | _ => throw (IO.userError s!"expected type mismatch for {proof}")
 
-private def readback : IO Json := do
-  let env ← importModules #[{module := `experiments.projects.Readback}] {}
-  let roots := #[`Readback.contract_round, `Readback.raw_round, `Readback.projection_round,
-    `Readback.contract_injective, `Readback.raw_injective, `Readback.edge_iff]
-  let .ok deps := dependencies env roots | throw (IO.userError "missing translation proof")
+private def replay (mod : Name) (roots : Array Name) : IO Json := do
+  let env ← importModules #[{module := mod}] {}
+  let .ok deps := dependencies env roots | throw (IO.userError "missing independent proof")
   if let some n := (forbiddenAxioms deps)[0]? then
     throw (IO.userError s!"unexpected axiom {explainAxiom deps roots n}")
   let k ← replayClosure deps
@@ -49,6 +47,15 @@ def main (args : List String) : IO Unit := do
       else
         reject k goal n
         rejected := rejected + 1
-  IO.println (Json.mkObj [("translation", ← readback), ("theorems", toJson roots.size), ("goals", toJson args.length),
+  let affine ← replay `experiments.projects.Readback
+    #[`Readback.contract_round, `Readback.raw_round, `Readback.projection_round,
+      `Readback.contract_injective, `Readback.raw_injective, `Readback.edge_iff]
+  let code ← replay `experiments.projects.TableReadback
+    #[`TableReadback.provider_round, `TableReadback.reader_round, `TableReadback.reading_round,
+      `TableReadback.reader_injective, `TableReadback.edge_iff]
+  let evidence ← replay `experiments.projects.Decisions
+    #[`Decisions.byte_iff, `Decisions.table_iff, `Decisions.evidence_iff]
+  IO.println (Json.mkObj [("translation", affine), ("codebook", code), ("evidence", evidence),
+    ("theorems", toJson roots.size), ("goals", toJson args.length),
     ("refused", toJson rejected), ("dependencies", toJson deps.size),
     ("axioms", toJson (axiomNames deps).toList)]).compress

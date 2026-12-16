@@ -16,3 +16,9 @@ schema = "entalith.sampling/1"
 library = "library.sampling.Contract"
 goal = "Entalith.Sampling.Contract"
 verifier = "language.Main"
+
+[codebook]
+schema = "entalith.codebook/1"
+library = "library.codebook.Contract"
+goal = "Entalith.Codebook.Contract"
+project = "language.CodebookMain"

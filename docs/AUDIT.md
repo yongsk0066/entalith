@@ -26,11 +26,17 @@ An audit reconstructs the same proof inputs as verification. The command, bundle
 
 For successive edits, [start a review session](SESSION.md). Each line selects its own source, mode, independent goal and optional image. A session can issue a packet, and a new process always performs `audit`. The build inventory and command sequence stay outside the canonical receipt.
 
-For [projects](PROJECTS.md#hand-off-a-project), the independent input is an ordered selection and a goal per public root. `selection_sha256` binds the profile, module order, root names, contract names and canonical questions. `project_sha256` binds the precise manifest and ordered source texts. Compare these separately from the complete review, module-level derivations, source spans and `bundle_sha256`. Only `audit-project` accepts project evidence. Neither command treats the other format as a fallback.
+For [projects](PROJECTS.md#hand-off-a-project), select a goal per public root independently. `selection_sha256` binds the profile, ordered root and contract names, canonical questions and permission to read modules. With `roots/1` that permission fixes the full module order. A [`roots/2` selection](PROJECTS.md#allow-a-helper-to-move) binds a finite permission set and separately reports `roots_sha256` and `reads_sha256`. `project_sha256` binds the precise manifest and ordered source texts. Compare these separately from the complete review, module-level derivations, source spans and `bundle_sha256`. Only `audit-project` accepts project evidence. Neither command treats the other format as a fallback.
+
+### Upgrade from 0.7
+
+The [previous review](VALIDATION-070.md) remains necessary for 0.7 packets. For a fresh decision, approve this checkout and its lock, keep the intended goal and source, run `verify` or `project` and audit the newly issued packet. Prepare a new analysis installation for the matching client. The [two-way check](VALIDATION.md#reproduce-seven-migrations) covers both evidence formats.
+
+An ordered `entalith.roots/1` selection retains its meaning. To let a helper move, choose [a separate read scope](PROJECTS.md#allow-a-helper-to-move) explicitly. Distribute the independent questions and `reads.scope.json` to the recipient. Reordering this set alone preserves the selection. Changing permissions requires another review.
 
 ### Upgrade from 0.6
 
-Keep the approved 0.6 installation for its packets. Version 0.7 has a [new review](VALIDATION.md#compare-with-06), a separate observation entry point and a new project format. It retains the meaning of the earlier single-file goals, policies and `entalith.proof/1` packets. Review each independent goal again, run `verify` with the intended source and any image, then `audit` the new packet. Prepare a new analyzer directory for the matching clients. [Reproduce six migrations](VALIDATION.md#reproduce-six-migrations) to see which fields change.
+Keep the approved 0.6 installation for its packets. Version 0.7 has a [new review](VALIDATION-070.md#compare-with-06), a separate observation entry point and a new project format. It retains the meaning of the earlier single-file goals, policies and `entalith.proof/1` packets. Review each independent goal again, run `verify` with the intended source and any image, then `audit` the new packet. Prepare a new analyzer directory for the matching clients. [Reproduce six migrations](VALIDATION-070.md#reproduce-six-migrations) to see which fields change.
 
 Choose a [root list](PROJECTS.md#choose-the-files) before combining files. Approve each question and the module order. Issue a new `entalith.proof/2` packet with `project` and check it with `audit-project`. A format-1 packet cannot stand in for an exported lemma. A previous project can suggest a calculation through `--reuse`. It cannot attest to the new decision.
 

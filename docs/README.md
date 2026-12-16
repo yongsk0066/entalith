@@ -13,6 +13,9 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 
 | Document | Purpose |
 | --- | --- |
+| [Audit the release handoffs](../experiments/application/HANDOFF.md) | Check five packets and a numeric capture, then challenge a stale result |
+| [Study a program change](../experiments/application/README.md) | Reproduce the initial guarantee, repair and counterexample in each application |
+| [Check an encoder](CODEBOOK.md) | Share a complete table proof across readers with different filters and questions |
 | [Prove a project](PROJECTS.md) | Use a lemma twice, diagnose a broken dependency, repair one result and hand it off |
 | [Review successive edits](SESSION.md) | Check two proof routes, inspect module reuse and independently audit a session packet |
 | [Stop a search early](SAMPLING.md) | Prove a byte from actual returns, resume a paused schedule and compare direct exclusion |
@@ -25,6 +28,7 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 | [Editor setup](EDITOR.md) | Use VS Code or Neovim to find a missing premise, verify a repair and hand it off |
 | [Analysis](ANALYSIS.md) | Inspect required types, argument positions, source locations and blocked roots |
 | [Current validation](VALIDATION.md) | Repeat the checks and compare statements and dependencies |
+| [Validation for 0.7.0](VALIDATION-070.md) | Cross-file projects, projection sharing and two caller certificates |
 | [Validation for 0.6.0](VALIDATION-060.md) | Successive reviews, continuation evidence, scheduling and packet migration |
 | [Validation for 0.5.0](VALIDATION-050.md) | Sampled programs, interrupted controllers, precision and packet migration |
 | [Validation for 0.4.0](VALIDATION-040.md) | Matched proof repair, generation, stale controls and packet migration |

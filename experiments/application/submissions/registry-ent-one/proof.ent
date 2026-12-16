@@ -1,0 +1,27 @@
+module LiteralBank;
+import affine;
+contract recover = unique bits 010 at 811;
+branch token id 8 inputs 8 {
+  equation 00000001 = 0;
+  equation 00000010 = 1;
+  equation 00000100 = 0;
+  equation 00010000 = 0;
+  equation 00100000 = 0;
+  equation 01000000 = 1;
+  equation 10000000 = 0;
+  project 00000100 xor 0;
+  project 00000010 xor 0;
+  project 00000001 xor 0;
+  observe 100 xor 0;
+  observe 010 xor 0;
+  observe 001 xor 0;
+}
+certificate bank for token at 811 observes 010 {
+  witness 01001010;
+  mix 0010000;
+  mix 0100000;
+  mix 1000000;
+}
+claim fixed using factor(bank);
+compose full using agree(fixed);
+conclude full;

@@ -244,6 +244,11 @@
       "translation_proofs_refused": 0
     }
   },
+  "codebook_drift": {
+    "modules": 7,
+    "old_packet_refused": true,
+    "translation_proofs_refused": 2
+  },
   "old_packets_refused": 12,
-  "review": "76d4b9ea9ade9154ed36d14ae4ea0305545da815b5cd2a75cf14d3781525c6fd"
+  "review": "4e22f36d3d3d0d5980933bb6b4d11b28cc13f67033550748a155ca774d1abc42"
 }

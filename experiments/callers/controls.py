@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -12,12 +13,30 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[1] / "tools")]
 from replay import Review
-from receipt import FILES, encode, read, require
+from receipt import FILES, compare, encode, read, require
 
 
 def probes(folder, digest):
     review = Review.load()
     first, second = read(folder, review, digest)
+    control = deepcopy((first, second))
+    control[1][0][6][0] ^= 1
+    require(compare((first, second), control)["different_f32"] == 1, "missed a low bit")
+    control[1][0][6][0] ^= 1 << 31
+    try:
+        compare((first, second), control)
+    except AssertionError as exc:
+        require("signs" in str(exc), str(exc))
+    else:
+        raise AssertionError("missed a sign")
+    control = deepcopy((first, second))
+    control[0]["seams"][0][0][0] ^= 1
+    try:
+        compare((first, second), control)
+    except AssertionError as exc:
+        require("different address seams" in str(exc), str(exc))
+    else:
+        raise AssertionError("missed a seam change")
     manifest = folder / "manifest.json"
     original = manifest.read_bytes()
 

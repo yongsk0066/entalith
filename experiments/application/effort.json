@@ -1,0 +1,454 @@
+{
+  "pairs": {
+    "join": {
+      "ent_minus_lean_ms": [
+        -14447,
+        47194,
+        -3824
+      ],
+      "matched": true,
+      "median_change_ms": {
+        "ent": 217597.0,
+        "lean": 195912.0
+      },
+      "median_paired_delta_ms": 21685.0,
+      "pairs_to_recover_initial_gap": null
+    },
+    "registry": {
+      "ent_minus_lean_ms": [
+        -63191,
+        35059,
+        26488
+      ],
+      "matched": true,
+      "median_change_ms": {
+        "ent": 183155.0,
+        "lean": 152381.5
+      },
+      "median_paired_delta_ms": 30773.5,
+      "pairs_to_recover_initial_gap": null
+    }
+  },
+  "rounds": {
+    "join-ent-base": {
+      "attempt_ms": {
+        "author": 18928,
+        "recipient": 10867
+      },
+      "attempts": {
+        "author": 2,
+        "recipient": 1
+      },
+      "author_ms": 156934,
+      "charged_ms": 269356,
+      "counterexample_bytes": 0,
+      "counterexample_lines": 0,
+      "edits": {
+        "attempted": {
+          "all": 31,
+          "proof": 10
+        },
+        "final": {
+          "all": 31,
+          "bytes": 779,
+          "including_witness": 10,
+          "lines": 31,
+          "proof": 10,
+          "proof_lines": 10
+        }
+      },
+      "handoff_ms": 28899,
+      "matched": true,
+      "packet": "865c815542baa5fb05aa6939a6502cba72ea3f1af820969c962ba822f58cbc3f",
+      "recipient_ms": 83523,
+      "stale": false,
+      "timeout": false,
+      "wall_ms": 269356
+    },
+    "join-ent-one": {
+      "attempt_ms": {
+        "author": 28233,
+        "recipient": 11674
+      },
+      "attempts": {
+        "author": 3,
+        "recipient": 1
+      },
+      "author_ms": 121485,
+      "charged_ms": 226660,
+      "counterexample_bytes": 0,
+      "counterexample_lines": 0,
+      "edits": {
+        "attempted": {
+          "all": 8,
+          "proof": 5
+        },
+        "final": {
+          "all": 8,
+          "bytes": 779,
+          "including_witness": 5,
+          "lines": 31,
+          "proof": 5,
+          "proof_lines": 10
+        }
+      },
+      "handoff_ms": 31839,
+      "matched": true,
+      "packet": "5c0803e94f4d64ccd9864da529729435291994be848c3e7c1dcca3406e5d560d",
+      "recipient_ms": 73336,
+      "stale": true,
+      "timeout": false,
+      "wall_ms": 226660
+    },
+    "join-ent-two": {
+      "attempt_ms": {
+        "author": 10086,
+        "recipient": 74
+      },
+      "attempts": {
+        "author": 2,
+        "recipient": 1
+      },
+      "author_ms": 79937,
+      "charged_ms": 208534,
+      "counterexample_bytes": 94,
+      "counterexample_lines": 4,
+      "edits": {
+        "attempted": {
+          "all": 0,
+          "proof": 0
+        },
+        "final": {
+          "all": 0,
+          "bytes": 779,
+          "including_witness": 0,
+          "lines": 31,
+          "proof": 0,
+          "proof_lines": 10
+        }
+      },
+      "handoff_ms": 40738,
+      "matched": true,
+      "packet": null,
+      "recipient_ms": 87859,
+      "stale": true,
+      "timeout": false,
+      "wall_ms": 208534
+    },
+    "join-lean-base": {
+      "attempt_ms": {
+        "author": 11713,
+        "recipient": 12162
+      },
+      "attempts": {
+        "author": 1,
+        "recipient": 1
+      },
+      "author_ms": 139166,
+      "charged_ms": 283803,
+      "counterexample_bytes": 0,
+      "counterexample_lines": 0,
+      "edits": {
+        "attempted": {
+          "all": 15,
+          "proof": 5
+        },
+        "final": {
+          "all": 15,
+          "bytes": 492,
+          "including_witness": 7,
+          "lines": 15,
+          "proof": 5,
+          "proof_lines": 5
+        }
+      },
+      "handoff_ms": 50439,
+      "matched": true,
+      "packet": null,
+      "recipient_ms": 94198,
+      "stale": false,
+      "timeout": false,
+      "wall_ms": 283803
+    },
+    "join-lean-one": {
+      "attempt_ms": {
+        "author": 23796,
+        "recipient": 11595
+      },
+      "attempts": {
+        "author": 2,
+        "recipient": 1
+      },
+      "author_ms": 84681,
+      "charged_ms": 179466,
+      "counterexample_bytes": 0,
+      "counterexample_lines": 0,
+      "edits": {
+        "attempted": {
+          "all": 8,
+          "proof": 5
+        },
+        "final": {
+          "all": 8,
+          "bytes": 492,
+          "including_witness": 6,
+          "lines": 15,
+          "proof": 5,
+          "proof_lines": 5
+        }
+      },
+      "handoff_ms": 28290,
+      "matched": true,
+      "packet": null,
+      "recipient_ms": 66495,
+      "stale": true,
+      "timeout": false,
+      "wall_ms": 179466
+    },
+    "join-lean-two": {
+      "attempt_ms": {
+        "author": 14723,
+        "recipient": 75
+      },
+      "attempts": {
+        "author": 2,
+        "recipient": 1
+      },
+      "author_ms": 95719,
+      "charged_ms": 212358,
+      "counterexample_bytes": 94,
+      "counterexample_lines": 4,
+      "edits": {
+        "attempted": {
+          "all": 0,
+          "proof": 0
+        },
+        "final": {
+          "all": 0,
+          "bytes": 492,
+          "including_witness": 0,
+          "lines": 15,
+          "proof": 0,
+          "proof_lines": 5
+        }
+      },
+      "handoff_ms": 29493,
+      "matched": true,
+      "packet": null,
+      "recipient_ms": 87146,
+      "stale": true,
+      "timeout": false,
+      "wall_ms": 212358
+    },
+    "registry-ent-base": {
+      "attempt_ms": {
+        "author": 20371,
+        "recipient": 10642
+      },
+      "attempts": {
+        "author": 2,
+        "recipient": 1
+      },
+      "author_ms": 68623,
+      "charged_ms": 145296,
+      "counterexample_bytes": 0,
+      "counterexample_lines": 0,
+      "edits": {
+        "attempted": {
+          "all": 27,
+          "proof": 9
+        },
+        "final": {
+          "all": 27,
+          "bytes": 621,
+          "including_witness": 9,
+          "lines": 27,
+          "proof": 9,
+          "proof_lines": 9
+        }
+      },
+      "handoff_ms": 15119,
+      "matched": true,
+      "packet": "d60f9911882505c40cef1b72594d923552f9823199b9cd7c0f5661a983730e5e",
+      "recipient_ms": 61554,
+      "stale": false,
+      "timeout": false,
+      "wall_ms": 145296
+    },
+    "registry-ent-one": {
+      "attempt_ms": {
+        "author": 26996,
+        "recipient": 8036
+      },
+      "attempts": {
+        "author": 3,
+        "recipient": 1
+      },
+      "author_ms": 84555,
+      "charged_ms": 191021,
+      "counterexample_bytes": 0,
+      "counterexample_lines": 0,
+      "edits": {
+        "attempted": {
+          "all": 16,
+          "proof": 4
+        },
+        "final": {
+          "all": 16,
+          "bytes": 621,
+          "including_witness": 4,
+          "lines": 27,
+          "proof": 4,
+          "proof_lines": 9
+        }
+      },
+      "handoff_ms": 28110,
+      "matched": true,
+      "packet": "984e8db67a0a31db802a59e71960785c21faee46b919ee4239e2b8abf1e634b3",
+      "recipient_ms": 78356,
+      "stale": true,
+      "timeout": false,
+      "wall_ms": 191021
+    },
+    "registry-ent-two": {
+      "attempt_ms": {
+        "author": 7784,
+        "recipient": 64
+      },
+      "attempts": {
+        "author": 2,
+        "recipient": 1
+      },
+      "author_ms": 77903,
+      "charged_ms": 175289,
+      "counterexample_bytes": 86,
+      "counterexample_lines": 4,
+      "edits": {
+        "attempted": {
+          "all": 0,
+          "proof": 0
+        },
+        "final": {
+          "all": 0,
+          "bytes": 621,
+          "including_witness": 0,
+          "lines": 27,
+          "proof": 0,
+          "proof_lines": 9
+        }
+      },
+      "handoff_ms": 28174,
+      "matched": true,
+      "packet": null,
+      "recipient_ms": 69212,
+      "stale": true,
+      "timeout": false,
+      "wall_ms": 175289
+    },
+    "registry-lean-base": {
+      "attempt_ms": {
+        "author": 12189,
+        "recipient": 17184
+      },
+      "attempts": {
+        "author": 1,
+        "recipient": 1
+      },
+      "author_ms": 103717,
+      "charged_ms": 208487,
+      "counterexample_bytes": 0,
+      "counterexample_lines": 0,
+      "edits": {
+        "attempted": {
+          "all": 14,
+          "proof": 5
+        },
+        "final": {
+          "all": 14,
+          "bytes": 456,
+          "including_witness": 7,
+          "lines": 14,
+          "proof": 5,
+          "proof_lines": 5
+        }
+      },
+      "handoff_ms": 19455,
+      "matched": true,
+      "packet": null,
+      "recipient_ms": 85315,
+      "stale": false,
+      "timeout": false,
+      "wall_ms": 208487
+    },
+    "registry-lean-one": {
+      "attempt_ms": {
+        "author": 22125,
+        "recipient": 12404
+      },
+      "attempts": {
+        "author": 2,
+        "recipient": 1
+      },
+      "author_ms": 77734,
+      "charged_ms": 155962,
+      "counterexample_bytes": 0,
+      "counterexample_lines": 0,
+      "edits": {
+        "attempted": {
+          "all": 2,
+          "proof": 0
+        },
+        "final": {
+          "all": 2,
+          "bytes": 452,
+          "including_witness": 1,
+          "lines": 14,
+          "proof": 0,
+          "proof_lines": 5
+        }
+      },
+      "handoff_ms": 20260,
+      "matched": true,
+      "packet": null,
+      "recipient_ms": 57968,
+      "stale": true,
+      "timeout": false,
+      "wall_ms": 155962
+    },
+    "registry-lean-two": {
+      "attempt_ms": {
+        "author": 14361,
+        "recipient": 65
+      },
+      "attempts": {
+        "author": 2,
+        "recipient": 1
+      },
+      "author_ms": 67790,
+      "charged_ms": 148801,
+      "counterexample_bytes": 86,
+      "counterexample_lines": 4,
+      "edits": {
+        "attempted": {
+          "all": 0,
+          "proof": 0
+        },
+        "final": {
+          "all": 0,
+          "bytes": 456,
+          "including_witness": 0,
+          "lines": 14,
+          "proof": 0,
+          "proof_lines": 5
+        }
+      },
+      "handoff_ms": 14072,
+      "matched": true,
+      "packet": null,
+      "recipient_ms": 66939,
+      "stale": true,
+      "timeout": false,
+      "wall_ms": 148801
+    }
+  }
+}

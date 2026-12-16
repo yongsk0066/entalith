@@ -305,6 +305,7 @@ class Sampling(unittest.TestCase):
         questions = [request(dict(q, observed=list(band))) for band in BAND_EDITS]
         proof = self.lean("SamplingReplay", [targets, questions]).decode().strip()
         self.assertIn(f"{len(targets)} independent goals x 3 derivations, 15 test roots", proof)
+        self.assertIn("2 generic repair roots", proof)
         self.assertIn("14 study roots, 4 endpoint checks", proof)
         print(proof, flush=True)
 

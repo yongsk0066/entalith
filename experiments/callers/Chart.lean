@@ -131,4 +131,29 @@ theorem certified (s : Input) (h : Hit) (w : Evidence) (ok : check s h w = true)
   obtain ⟨⟨⟨⟨⟨setup, selected⟩, replay⟩, syntaxOk⟩, cells⟩, pixels⟩ := ok
   exact ⟨setup, selected, w, replay, syntaxOk, pointwise cells, Nat.eq_of_beq_eq_true pixels⟩
 
+/-- In this layout the high nibble of zero-based data byte 16 is the
+    last four bits of the payload. There are 27 later bytes and four
+    terminator bits. Both byte strings carry a leading size marker. -/
+def suffix (words : Nat) := (words / 2^220) % 16
+
+theorem Joined.suffix_eq {s : Input} {h : Hit} (hit : Joined s h) :
+    suffix h.words = h.payload % 16 := by
+  obtain ⟨w, _, accepted, _⟩ := hit.evidence
+  simp only [accepts3, sized, Bool.and_eq_true_iff] at accepted
+  obtain ⟨⟨⟨⟨⟨⟨size, _⟩, _⟩, eq⟩, _⟩, _⟩, _⟩ := accepted
+  rw [Nat.eq_of_beq_eq_true eq]
+  have width := Nat.eq_of_beq_eq_true size
+  rw [Nat.shiftRight_eq_div_pow] at width
+  simp only [suffix, byteSegment, Nat.shiftLeft_eq]
+  omega
+
+/-- Transport a separately proved storage guarantee to the selected
+    payload. Each caller must still establish that the observation covers
+    these words and that it determines the indicated four bits. -/
+theorem recover {s : Input} {h : Hit} (hit : Joined s h)
+    (consistent : Nat → Prop) (observed : consistent h.words) (n : Nat)
+    (determined : ∀ words, consistent words → suffix words = n) :
+    h.payload % 16 = n :=
+  hit.suffix_eq.symm.trans (determined _ observed)
+
 end Chart

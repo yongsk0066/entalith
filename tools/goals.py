@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 import json
 from pathlib import Path
 import re
+from typing import Self
 
 from replay import Review, ReviewError, bounded_read, digest
 
@@ -14,6 +15,7 @@ OBSERVATION = "entalith.observation/1"
 REVIEWED = "entalith.reviewed/1"
 WASM = "entalith.wasm/1"
 SAMPLING = "entalith.sampling/1"
+CODEBOOK = "entalith.codebook/1"
 IMAGE_LIMIT = 1024
 
 
@@ -51,7 +53,7 @@ def fields(obj, expected: set[str], context: str) -> None:
         raise ValueError(f"{context} requires exactly {', '.join(sorted(expected))}")
 
 
-def _number(value, context: str, low=0, high=2**32 - 1) -> int:
+def number(value, context: str, low=0, high=2**32 - 1) -> int:
     if type(value) is not int or not low <= value <= high:
         raise ValueError(f"{context} must be an integer in {low}..{high}")
     return value
@@ -75,7 +77,7 @@ def observation(obj: dict) -> dict:
     fields(obj, {"format", "epoch", "answer", "branches"}, "observation")
     if obj["format"] != OBSERVATION:
         raise ValueError(f"expected goal format {OBSERVATION}")
-    epoch = _number(obj["epoch"], "epoch")
+    epoch = number(obj["epoch"], "epoch")
     if not isinstance(obj["answer"], str) or not 1 <= len(obj["answer"]) <= 16:
         raise ValueError("answer requires 1..16 bits")
     width = len(obj["answer"])
@@ -90,11 +92,11 @@ def observation(obj: dict) -> dict:
         context = f"branches[{i}]"
         fields(b, {"id", "inputs", "equations", "rhs", "project", "offset", "observe", "bias"},
                context)
-        branch = _number(b["id"], f"{context}.id")
+        branch = number(b["id"], f"{context}.id")
         if branch in seen:
             raise ValueError(f"duplicate branch identifier {branch}")
         seen.add(branch)
-        inputs = _number(b["inputs"], f"{context}.inputs", 1, 32)
+        inputs = number(b["inputs"], f"{context}.inputs", 1, 32)
         eq = _rows(b, "equations", "rhs", inputs, context)
         project = _rows(b, "project", "offset", inputs, context)
         view = _rows(b, "observe", "bias", len(project["rows"]), context)
@@ -146,7 +148,7 @@ def invocation(obj: dict) -> dict:
         key, *args = row
         if len(args) != len(shapes[key]):
             raise ValueError(f"wrong argument count at events[{i}]")
-        values = {k: _number(v, f"events[{i}].{k}", high=bound)
+        values = {k: number(v, f"events[{i}].{k}", high=bound)
                   for v, (k, bound) in zip(args, shapes[key], strict=True)}
         events.append({key: values})
     if not any("call" in e or "trap" in e for e in events):
@@ -158,7 +160,7 @@ def _pair(row, field: str) -> tuple[int, int]:
     pair = row[field]
     if type(pair) is not list or len(pair) != 2:
         raise ValueError(f"{field} requires two entries")
-    return _number(pair[0], field), _number(pair[1], field)
+    return number(pair[0], field), number(pair[1], field)
 
 
 def _byte(value) -> int:
@@ -171,9 +173,9 @@ def sampling(obj: dict) -> dict:
     fields(obj, {"format", "abi", "image_sha256", "export", "epoch", "observed",
                  "worlds", "credits", "decision"}, "sampling")
     _image(obj, SAMPLING)
-    epoch = _number(obj["epoch"], "epoch")
+    epoch = number(obj["epoch"], "epoch")
     lo, hi = _pair(obj, "observed")
-    budget = _number(obj["credits"], "credits")
+    budget = number(obj["credits"], "credits")
     answer = obj["decision"]
     if type(answer) is dict:
         fields(answer, {"unique"}, "decision")
@@ -189,14 +191,14 @@ def sampling(obj: dict) -> dict:
         fields(row, {"id", "taps", "ideal", "byte"}, f"worlds[{i}]")
         x, y = _pair(row, "taps")
         u, v = _pair(row, "ideal")
-        worlds.append({"epoch": epoch, "id": _number(row["id"], "id"), "byte": _byte(row["byte"]),
+        worlds.append({"epoch": epoch, "id": number(row["id"], "id"), "byte": _byte(row["byte"]),
                        "taps": {"x": x, "y": y, "u": u, "v": v}})
     return {"name": obj["export"], "answer": answer, "budget": budget,
             "scene": {"epoch": epoch, "band": {"lo": lo, "hi": hi}, "worlds": worlds}}
 
 
 @dataclass(frozen=True, slots=True, init=False)
-class Goal:
+class DataGoal:
     """One validated value. Every view, including the Lean model, is disposable."""
 
     _encoded: bytes
@@ -216,22 +218,14 @@ class Goal:
         return decode(self._encoded)
 
     def _model(self) -> dict | None:
-        obj = self.description
-        if obj.get("format") == REVIEWED:
-            fields(obj, {"format", "challenge"}, "reviewed goal")
-            if not isinstance(obj["challenge"], str):
-                raise ValueError("expected a registered challenge name")
-            return None
-        if obj.get("format") == SAMPLING:
-            return sampling(obj)
-        return invocation(obj) if obj.get("format") == WASM else observation(obj)
+        raise NotImplementedError
 
     @property
     def expected(self) -> dict | None:
         return self._model()
 
     @classmethod
-    def from_file(cls, data: bytes) -> Goal:
+    def from_file(cls, data: bytes) -> Self:
         if len(data) > GOAL_LIMIT:
             raise ValueError(f"goal exceeds {GOAL_LIMIT} bytes")
         goal = cls(decode(data))
@@ -240,6 +234,34 @@ class Goal:
             raise ValueError("select a registered challenge by name")
         return goal
 
+    @property
+    def identity(self) -> str:
+        return digest(self._encoded)
+
+    def match(self, schema: str, reply: dict) -> None:
+        if (self.description["format"] != schema or reply.get("canonical") != self._encoded.decode("ascii")
+                or canonical(reply.get("target")) != canonical(self.expected)):
+            raise ReviewError(f"independent {schema} decoders disagree")
+
+
+class Goal(DataGoal):
+    """Single-file goal family. Project-only profiles have their own decoders."""
+
+    __slots__ = ()
+
+    def _model(self) -> dict | None:
+        obj = self.description
+        if obj.get("format") == REVIEWED:
+            fields(obj, {"format", "challenge"}, "reviewed goal")
+            if not isinstance(obj["challenge"], str):
+                raise ValueError("expected a registered challenge name")
+            return None
+        if obj.get("format") == CODEBOOK:
+            raise ValueError("codebook goals require project or audit-project with independent roots")
+        if obj.get("format") == SAMPLING:
+            return sampling(obj)
+        return invocation(obj) if obj.get("format") == WASM else observation(obj)
+
     @classmethod
     def select(cls, review: Review, selector: str) -> Goal:
         if selector in review.challenges:
@@ -247,10 +269,6 @@ class Goal:
         if not selector.endswith(".json"):
             raise ValueError("expected a registered challenge name or a goal .json file")
         return cls.from_file(bounded_read(Path(selector), "goal", GOAL_LIMIT))
-
-    @property
-    def identity(self) -> str:
-        return digest(self._encoded)
 
     @property
     def wasm(self) -> bool:
@@ -284,10 +302,7 @@ class Goal:
                 "The model assumes these alternatives cover the intended cases.")
 
     def match_observation(self, reply: dict) -> None:
-        if (self.description["format"] != OBSERVATION
-                or reply.get("canonical") != self._encoded.decode("ascii")
-                or canonical(reply.get("target")) != canonical(self.expected)):
-            raise ReviewError("independent observation decoders disagree")
+        self.match(OBSERVATION, reply)
 
     def request(self, review: Review, source: str, artifact: bytes | None, *, check: bool) -> dict:
         if self.expected is None:

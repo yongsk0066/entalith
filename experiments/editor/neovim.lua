@@ -44,7 +44,8 @@ local function perform(input)
     for i, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
       for col, word in line:gmatch('()([%w_]+)') do
         if word == 'call' or word == 'impossible' or word == 'observes'
-            or word == 'symmetric' or word == 'take' or word == 'narrow' then
+            or word == 'symmetric' or word == 'take' or word == 'narrow'
+            or vim.tbl_contains(input.tokens or {}, word) then
           table.insert(out, { word, vim.fn.synIDattr(vim.fn.synID(i, col, 1), 'name') })
         end
       end

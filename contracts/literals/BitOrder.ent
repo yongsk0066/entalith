@@ -1,0 +1,11 @@
+module BitOrder;
+import codebook;
+contract bank = unique 64 under 224 at 811;
+
+filter archive mask fffff7ffffffff value 62274227000000 {
+  witness 66;
+}
+
+claim spelling using borrow(Reverse, correct, archive);
+compose result using recover(spelling);
+conclude result;

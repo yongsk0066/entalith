@@ -1,0 +1,4 @@
+{
+  "format": "entalith.reads/1",
+  "modules": ["Board", "Alarm", "Service", "Pulse", "Clock"]
+}

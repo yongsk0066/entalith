@@ -27,6 +27,42 @@ def address(data):
     return [config, *rows, *positions, a, b, signs, *u, *v, *[list(map(int, r)) for r in [*masks, both]]]
 
 
+def seams(data):
+    """Keep the order of both from_rows callbacks, incidences and all cut arcs."""
+    require(len(data["NETWORK"]) == 6 and len(data["FORWARD"]) == len(data["REVERSE"]) == 162,
+            "incomplete enumeration")
+    traces = []
+    offset = 0
+    for i, (test, corners, pair) in enumerate(zip(data["SEAM"], data["CORNERS"], data["AXES"], strict=True)):
+        variant, edges, labels, positions, x, y, erasures = test
+        frame, target, points, selected, ids, dedup, returned = corners
+        signs, first, second = pair
+        require(variant == i and len(edges) == len(x) == len(y) == len(signs) == 27, "input rows")
+        require(all(len(v) == 25 for v in (labels, positions, points, selected, ids, dedup)), "vertices")
+        require(all(len(m) == 25 and all(type(v) is bool for v in m) for m in (first, second, returned)),
+                "unexpected seam mask")
+        rows = [[variant], frame, target, *points, *edges, *labels, *positions, x, y, signs]
+        for j in (2*i, 2*i+1):
+            config, dual, offsets, links, group, arcs = data["NETWORK"][j]
+            require(len(dual) == 27 and len(offsets) == 26 and len(links) == 54 and len(group) == 25,
+                    "incomplete axis")
+            rows.append(config)
+            for name in ("FORWARD", "REVERSE"):
+                rows.extend(r for [r] in data[name][27*j:27*(j+1)])
+            added = [row for [row] in data["INSERTED"][offset:offset + len(arcs)]]
+            require([row[0] for row in added] == list(range(len(arcs))) and
+                    [row[3:] for row in added] == arcs, "insertions differ from final network")
+            offset += len(arcs)
+            rows.extend([*dual, offsets, *links, group, *added])
+        rows.extend([list(map(int, first)), list(map(int, second)), *selected, ids, *dedup,
+                     list(map(int, returned)), erasures])
+        require(all(type(v) is int for row in rows for v in row), "non-integer seam input")
+        traces.append(rows)
+    require(offset == len(data["INSERTED"]), "extra reduction events")
+    require(len(traces) == 3, "missing seam invocation")
+    return traces
+
+
 def shifts(deltas):
     require(all(type(x) is int and -1 <= x <= 1 for x in flatten(deltas, len(deltas), 2)), "translation")
     return [(x+1) + 3*(y+1) for x, y in deltas]
@@ -69,7 +105,8 @@ def joins(data, revision, builds):
 
 
 FILES = ("AddressMain.json", "JoinMain.json")
-FORMAT = "entalith.caller-study/1"
+FORMAT = "entalith.caller-study/2"
+LIKELIHOODS = (6, 8, 10, 12, 14, 16, 21, 24, 27)
 
 
 def encode(value):
@@ -77,7 +114,8 @@ def encode(value):
 
 
 def inputs(data, pin, builds):
-    return (dict(pin=int("1" + pin, 16), build=int("1" + builds["qristal-vision"], 16), rows=address(data)),
+    return (dict(pin=int("1" + pin, 16), build=int("1" + builds["qristal-vision"], 16),
+                 rows=address(data), seams=seams(data)),
             joins(data, pin, builds))
 
 
@@ -85,16 +123,37 @@ def portable(records):
     """Keep every choice and option. Omit local builds and reduce f32s to signs."""
     _, tables = records
     chart_a, chart_b, missed, found, late = tables
-    signs = {6, 8, 10, 12, 14, 16, 21, 24, 27}
 
     def chart_fields(row):
         require(len(row) == 30, "unexpected chart layout")
-        return [[n >> 31 for n in values] if i in signs else values
+        return [[n >> 31 for n in values] if i in LIKELIHOODS else values
                 for i, values in enumerate(row) if i != 1]
 
     result = [chart_fields(chart_a), chart_fields(chart_b),
               [missed[0], *missed[2:]], [found[0], *found[2:]], late]
     return sha256(encode(result)).hexdigest()
+
+
+def compare(left, right):
+    """Compare authenticated inputs, preserving repeated slots and row positions."""
+    a, xs = left
+    b, ys = right
+    keys = {"pin", "build", "rows", "seams"}
+    require(a.keys() == b.keys() == keys, "unexpected address layout")
+    for field in ("pin", "rows", "seams"):
+        require(encode(a[field]) == encode(b[field]), f"different address {field}")
+    require(portable(left) == portable(right), "different chart fields or signs")
+    differences = total = 0
+    for x, y in zip(xs[:2], ys[:2], strict=True):
+        for index in LIKELIHOODS:
+            require(len(x[index]) == len(y[index]) == 841, "wrong grid size")
+            for u, v in zip(x[index], y[index], strict=True):
+                require(type(u) is type(v) is int and 0 <= u < 2**32 and 0 <= v < 2**32, "invalid f32")
+                total += 1
+                differences += int(u != v)
+    return dict(address=sum(map(len, a["rows"])),
+                seams=[sum(map(len, run)) for run in a["seams"]],
+                f32=total, different_f32=differences)
 
 
 def experiment():

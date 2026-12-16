@@ -7,6 +7,7 @@ inductive Profile where
   | affine
   | wasm
   | sampling
+  | codebook
   | reviewed (key : String)
   deriving BEq
 
@@ -15,11 +16,13 @@ def Profile.tag : Profile → String
   | .affine => "affine"
   | .wasm => "wasm"
   | .sampling => "sampling"
+  | .codebook => "codebook"
 
 /-- Only these forms can open a data block, before the first proof step. -/
 def blockProfiles : List (String × String) :=
   [("branch", "affine"), ("certificate", "affine"), ("trace", "wasm"),
-   ("candidates", "sampling"), ("schedule", "sampling")]
+   ("candidates", "sampling"), ("schedule", "sampling"),
+   ("table", "codebook"), ("filter", "codebook")]
 
 def blockForm (word : String) : Bool :=
   (blockProfiles.lookup word).isSome
@@ -33,6 +36,8 @@ private def claimInputs : String → List String
 def dataRole : String → String → Nat → Option String
   | "affine", "factor", _ | "affine", "contradiction", _ => some "certificate"
   | "affine", rule, slot => (claimInputs rule)[slot]?
+  | "codebook", "certify", _ => some "table"
+  | "codebook", "borrow", slot => (["provider", "export", "filter"] : List String)[slot]?
   | "wasm", "execute", _ => some "trace"
   | "sampling", "calibrate", _ => some "candidates"
   | "sampling", "dispatch", _ => some "schedule"
@@ -105,10 +110,11 @@ def parseRows (rows : Array Row) : Checked Document := do
     | ["import", "affine", ";"] => pure Profile.affine
     | ["import", "wasm", ";"] => pure Profile.wasm
     | ["import", "sampling", ";"] => pure Profile.sampling
+    | ["import", "codebook", ";"] => pure Profile.codebook
     | ["import", "reviewed", key, ";"] => do
       checkName h 2 key
       pure (Profile.reviewed key)
-    | _ => invalid h.span "expected import affine, wasm, sampling or reviewed name"
+    | _ => invalid h.span "expected import affine, wasm, sampling, codebook or reviewed name"
   let some contract := rows[2]? | invalid h.span "missing contract"
   let "contract" :: title :: "=" :: _ := contract.words |
     invalid contract.span "expected a contract with an explicit interpretation"

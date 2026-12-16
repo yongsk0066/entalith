@@ -1,10 +1,10 @@
 # Security and trust
 
-Entalith is experimental. Version 0.7.0 carries no stability or operational guarantee. Treat a false acceptance, a mismatch between a statement and its target, or an omitted assumption as a correctness issue even if every tool exits successfully.
+Entalith is experimental. Version 0.8.0 carries no stability or operational guarantee. Treat a false acceptance, a mismatch between a statement and its target, or an omitted assumption as a correctness issue even if every tool exits successfully.
 
 Keep sensitive reports out of public issues. Use [Report a vulnerability](https://github.com/yongsk0066/entalith/security/advisories/new) to send a private report to the maintainers on GitHub. Share the smallest synthetic example, expected and observed decisions, target identity and tool versions. Omit credentials, original imagery and decoded messages.
 
-The research examples run compilers and ordinary programs. Run them only with reviewed inputs and toolchains. They provide no isolation for hostile projects, build scripts or proof extensions.
+The [release handoffs](experiments/application/HANDOFF.md) contain data. Use the digest list from a separately trusted checkout. A digest cannot establish the origin of a numeric measurement. The research examples run compilers and ordinary programs. Run them only with reviewed inputs and toolchains. They provide no isolation for hostile projects, build scripts or proof extensions.
 
 ## Current replay boundary
 
@@ -30,9 +30,9 @@ This workflow trusts the host, Python and its import environment, the driver, th
 
 ## Project evidence
 
-Choose the [module list, ordering and public goals](docs/PROJECTS.md#choose-the-files) independently. The [loader](tools/project_files.py) holds an open parent directory and reads bounded regular files without following final symlinks. The project audit and `--reuse` apply this final-component rule to their packets too. Single-file commands continue to follow caller-selected symlinks. Both check the open file descriptor before reading. The caller chooses the directory paths, protects their ancestors and supplies a stable snapshot. The reads do not constitute an atomic snapshot of multiple files. Keep outputs in a trusted location separate from candidate files. No project field installs code or changes the verifier.
+Choose the [public goals and file permissions](docs/PROJECTS.md#choose-the-files) independently. The exact list pins the order. An explicit read scope permits any subset that includes the roots. Every granted name can authorize a sibling read on a future submission, even one unused by the current manifest. The [loader](tools/project_files.py) holds an open parent directory and reads bounded regular files without following final symlinks. The project audit and `--reuse` apply this final-component rule to their packets too. Single-file commands continue to follow caller-selected symlinks. Both check the open file descriptor before reading. The caller chooses the directory paths, protects their ancestors and supplies a stable snapshot. The reads do not constitute an atomic snapshot of multiple files. Keep outputs in a trusted location separate from candidate files. No project field installs code or changes the verifier.
 
-Only proved projections can leave an earlier successful module. A shared kernel belongs to a single project verification. Each use checks the requested type and the expanded proof dependencies. The independent [format-2 audit](tools/projects.py) uses a new kernel per file, with no recipes from `--reuse`, and compares the complete reconstructed evidence. Every change to the global lock requires a new decision. A previous packet can be an unauthenticated source of proposed calculations. Its descriptions of prior work and the resulting change comparison are advisory. Check the predecessor separately if you rely on its history.
+Only explicitly exported projections or encoder guarantees can leave a successful provider. The complete selected profile and judgment must match. A shared kernel belongs to a single project verification. Each use checks the requested type and the expanded proof dependencies. The independent [format-2 audit](tools/projects.py) uses a new kernel per file, with no recipes from `--reuse`, and compares the complete reconstructed evidence. Every change to the global lock requires a new decision. A previous packet can be an unauthenticated source of proposed calculations. Its descriptions of prior work and the resulting change comparison are advisory. Check the predecessor separately if you rely on its history.
 
 ## Review sessions
 

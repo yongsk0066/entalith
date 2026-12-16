@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [local, upstream, editor, repair, sampling, precision, session, projects, callers, upgrade]
+        suite: [local, upstream, editor, repair, sampling, precision, session, projects, callers, application, upgrade]
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
@@ -24,15 +24,17 @@ jobs:
           ./elan-init -y --default-toolchain "$pin"
           "$HOME/.elan/bin/elan" run --install "$pin" lean --version
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - name: Reissue six public handoffs and refuse stale reviews in both directions
+      - name: Reissue seven public handoffs and refuse stale reviews in both directions
         if: matrix.suite == 'upgrade'
         run: |
           previous="$RUNNER_TEMP/previous"
-          pin=8e36f9e17d3c2213c129428e884b2f532ddfce61
+          pin=d1d3dd594c54c5cab27b43c8ef2a2e00cce81e01
           git init -q "$previous"
           git -C "$previous" fetch --no-tags --depth=1 https://github.com/yongsk0066/entalith.git "$pin"
           git -C "$previous" checkout -q --detach "$pin"
           python3 -ISBu tests/upgrade.py "$previous"
+          cp -R experiments/application "$previous/experiments/"
+          python3 -ISBu "$previous/experiments/application/comparison.py"
       - name: Check the standalone library and local cases
         if: matrix.suite == 'local'
         run: sh tools/check.sh --individual
@@ -109,7 +111,7 @@ jobs:
       - name: Check the proof graph on edits, review changes and unrelated profiles
         if: matrix.suite == 'projects'
         run: |
-          for check in matrix reviews proofs boundaries entries; do
+          for check in matrix reviews proofs boundaries entries scope; do
             python3 -ISBu "experiments/projects/$check.py"
           done
           python3 -ISB experiments/projects/report.py --check --replay
@@ -152,6 +154,34 @@ jobs:
           python3 -ISB experiments/callers/check.py --qristal "$RUNNER_TEMP/qristal" \
             --replay "$capture" --expect "$expected"
           python3 -ISB experiments/callers/controls.py "$capture" "$expected"
+          python3 -ISB experiments/application/connect.py --replay "$capture" --expect "$expected"
+      - name: Reproduce the independent submissions and check the two observed programs
+        if: matrix.suite == 'application'
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
+          study=experiments/application
+          for test in effort pair population records; do
+            python3 -ISBu "$study/test_$test.py"
+          done
+          python3 -ISB "$study/commitments.py"
+          syn="$RUNNER_TEMP/syn.git"
+          git init -q --bare "$syn"
+          git -C "$syn" fetch --no-tags --depth=1 https://github.com/dtolnay/syn.git refs/tags/3.0.10
+          curl -fsSL --retry 2 https://static.crates.io/crates/syn/syn-3.0.10.crate -o "$RUNNER_TEMP/syn.crate"
+          python3 -ISB "$study/screen.py" --package "$RUNNER_TEMP/syn.crate" --repo "$syn"
+          python3 -ISB "$study/effort.py"
+          python3 -ISB "$study/report.py" --check
+          packets="$RUNNER_TEMP/packets"
+          python3 -ISBu "$study/comparison.py" --emit "$packets"
+          bin/entalith project contracts/literals/project.json --expect goals/literals/roots.json \
+            --bundle "$packets/literals.vproof"
+          grep '[.]vproof$' "$study/SHA256SUMS" | (cd "$packets" && sha256sum -c -)
+          python3 -ISB "$study/join/check.py"
+          cargo +1.100.0 fetch --locked --manifest-path "$study/registry/Cargo.toml"
+          python3 -ISBu "$study/registry/check.py" --emit "$RUNNER_TEMP/tables"
+          python3 -ISB "$study/connect.py" --registry
+          python3 -ISB "$study/registry/handoff.py" "$RUNNER_TEMP/tables"
+          python3 -ISB "$study/registry/link.py"
       - name: Rebuild the probes and bind both compiled images
         if: matrix.suite == 'upstream'
         run: |

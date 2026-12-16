@@ -1,0 +1,10 @@
+{
+  "format": "entalith.project/1",
+  "modules": [
+    {"name": "Board", "exports": ["reading"]},
+    {"name": "Clock", "exports": ["heartbeat"]},
+    {"name": "Alarm", "exports": []},
+    {"name": "Service", "exports": []},
+    {"name": "Pulse", "exports": []}
+  ]
+}

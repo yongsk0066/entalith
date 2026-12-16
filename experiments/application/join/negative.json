@@ -1,0 +1,30 @@
+{
+  "revision": "32a1f7aeb52f8fdc4203a1220038c009104d770a",
+  "chart": {
+    "raster": "c2fabe81cb024ddbd3e344c091b8568f4debc12cb2b7b265a0008801c2b807b8",
+    "cells": 841,
+    "signs": "1361af3ccc6456eebf5be457a82029997d500c8ce5c02238590caa50c9e4069a",
+    "payload": "456e74616c697468206a6f696e2042",
+    "codewords": "40f456e74616c697468206a6f696e20420ec11ec11ec11ec11ec11ec11ec11ec11ec11ec11ec11ec11ec11ec",
+    "shifts": [
+      [
+        1,
+        0
+      ],
+      [
+        0,
+        -1
+      ]
+    ],
+    "outcome": "feasible",
+    "complete": false,
+    "clipped": false,
+    "budget_stop": false,
+    "ledger_stop": false,
+    "combinations": 25,
+    "checked": 1,
+    "verified": 1,
+    "dropped": 0,
+    "unverified": 0
+  }
+}
