@@ -151,7 +151,20 @@ For a permitted input predicate `P`, a public reading `f` and a selected value `
 
 [Row transport](../library/binary/Change.lean) applies the same permutation of **indices** to combination coefficients, row columns and right sides. Permutation invariance of parity gives the same products. Identical rows can occupy different positions. A partial correspondence can suffice if every used combination still gives the required coefficients and constant. Check that condition, the entire public map and a current witness. No equality of feasible sets follows from a single preserved factor.
 
-[The executable specialization](../library/binary/Recode.lean) checks a linear substitution between single-branch models and the same output across both. [A checked objection](../library/binary/Decision.lean) has its own type, independent of the supplied sample. One permitted rival rules out agreement at the selected answer. Two different readings rule out agreement at any answer. An empty domain has vacuous agreement and fails existence. An unproved obligation has none of these meanings.
+[The executable specialization](../library/binary/Recode.lean) checks an affine substitution between single-branch models and the same output across both. [A checked objection](../library/binary/Decision.lean) has its own type, independent of the supplied sample. One permitted rival rules out agreement at the selected answer. Two different readings rule out agreement at any answer. An empty domain has vacuous agreement and fails existence. An unproved obligation has none of these meanings.
+
+### Exactly when a substitution exists
+
+**Proved in Lean.** Fix two [binary systems](../library/binary/Certificates.lean) with the same output width and assume the previous one uniquely determines `a`. Write `range(s)` for every value of its affine reader on **all** input vectors, including those ruled out by its equations. [The range theorem](../experiments/maintenance/Range.lean) gives an equivalence at arbitrary finite widths.
+
+- There exist matrices `D` and `C`, a shift `z` and a current witness that pass [`checkMap`](../library/binary/Change.lean).
+- The new system uniquely determines `a` and `range(new)` is a subset of `range(old)`.
+
+For necessity, an accepted substitution sends every new input to an old input with the same reading. The earlier transfer theorem handles feasibility. For sufficiency, construct a matrix `B` for any binary matrix `A` such that `A B A = A`. Process the columns one at a time. If `A B` fails to fix a column, a coordinate of its error supplies a linear correction that vanishes on all columns already fixed. This needs no choice axiom.
+
+Call the two readers `F y + u` and `G x + v`. Take `B` for `F` and set `D = B G`. Subtracting the readings at an input and at zero shows that `F D = G`. Choose the shift so that the new witness maps to an old witness. Agreement on the new feasible set forces `G` to take equal values on any two inputs with equal equation products. Applying the same matrix construction to the new equation matrix then supplies `C`, including the required right sides.
+
+The same proof file gives three independent equivalences. A witness with factoring rows exists exactly for a true unique answer. A feasible witness with a changing direction exists exactly for conflicting readings. A row combination proving `0 = 1` exists exactly for an empty system. Apply this to the unrestricted reader at a proposed value to obtain a separating parity exactly when that value lies outside its range. Thus a true single-system guarantee always has a direct factor even when the earlier reader cannot represent it. These statements concern finite binary systems. They do not verify a Python search procedure, input parser, budget or physical observation. No verifier profile imports the converse proofs. [The audit](../tests/Change.lean) replays them separately.
 
 ## Table observations
 

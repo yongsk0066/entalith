@@ -1,5 +1,6 @@
 import audit.Kernel
 import library.binary.Decision
+import experiments.maintenance.Range
 
 /- Replay the general lemmas even when a particular example can take a
    shorter path. Also keep failures of three tempting stronger statements. -/
@@ -32,15 +33,19 @@ example (f : Nat → Bool) (h : Unique (fun i => i = 0 ∨ i = 1) f false)
 
 def main : IO Unit := do
   initSearchPath (← findSysroot)
-  let env ← importModules #[{module := `library.binary.Decision}] {}
+  let env ← importModules #[{module := `library.binary.Decision},
+                             {module := `experiments.maintenance.Range}] {}
   let roots := #[
     ``Projection.Change.extend, ``Projection.Change.restrict, ``Projection.Change.empty,
     ``Projection.Change.conflict, ``Projection.Change.recode,
     ``Binary.Change.reorderRows, ``Binary.Change.carryFactor, ``Binary.Change.reuse,
+    ``Binary.Change.factors, ``Binary.Change.directions, ``Binary.Change.contradictions,
+    ``Binary.Change.separated, ``Binary.Change.representable,
     ``Observation.Recode.apply, ``Observation.Decision.excludes,
     ``Observation.Decision.ambiguous, ``Observation.Decision.impossible,
     ``Observation.Decision.empty, ``Observation.Decision.conflict, ``Observation.Decision.different]
   let .ok ds := dependencies env roots | throw (IO.userError "missing change theorem")
-  unless (forbiddenAxioms ds).isEmpty do throw (IO.userError "unexpected axiom")
+  for ax in forbiddenAxioms ds do
+    throw (IO.userError s!"unexpected axiom via {explainAxiom ds roots ax}")
   discard (replayClosure ds)
   IO.println s!"{roots.size} change theorems, {ds.size} declarations, {axiomNames ds}"

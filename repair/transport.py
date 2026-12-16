@@ -5,7 +5,7 @@ and a new witness after rebuilding the previous proof.
 """
 from __future__ import annotations
 
-from repair.affine import Problem, combine, dot
+from repair.affine import Problem, combine, dot, evaluate
 from repair.change import mapping
 from repair.producer import Basis, equations, readings
 
@@ -13,6 +13,35 @@ from repair.producer import Basis, equations, readings
 def outputs(branch):
     for row, bias in readings(branch):
         yield format(row, f"0{branch['inputs']}b"), bias
+
+
+class RangeGap(ValueError):
+    """A current reader value outside the previous unrestricted image."""
+
+    def __init__(self, word, value, mix, parity):
+        self.word, self.value, self.mix, self.parity = word, value, mix, parity
+        super().__init__(
+            f"no affine substitution. Ignoring the equations, current input {word} reads {value}. "
+            f"Output mask {mix} has parity {1-parity} here but always {parity} on the earlier reader. "
+            "This limits transfer. Check the current guarantee separately.")
+
+
+def range_gap(old, now):
+    """Zero and the unit vectors generate the affine image. Find a
+    separating parity only after a failed search, ignoring the equations."""
+    matrix, bias = zip(*outputs(old), strict=True)
+    width = now["inputs"]
+    for col in range(width + 1):
+        word = format(0 if not col else 1 << (width - col), f"0{width}b")
+        raw = evaluate(now["project"], now["offset"], word)
+        value = evaluate(now["observe"], now["bias"], raw)
+        residual = "".join(str(a ^ int(b)) for a, b in zip(bias, value, strict=True))
+        mix = Basis(list(zip(matrix, residual, strict=True))).contradiction
+        if mix is not None:
+            if combine(mix, matrix) != "0" * old["inputs"] or dot(mix, residual) != 1:
+                raise ValueError("invalid parity separator")
+            return RangeGap(word, value, mix, dot(mix, value) ^ 1)
+    return None
 
 
 def solve_map(old, now):
@@ -52,6 +81,8 @@ def solve_map(old, now):
             constrain(column(a, j), bit)
     basis = Basis(constraints)
     if basis.contradiction is not None:
+        if gap := range_gap(old, now):
+            raise gap
         raise ValueError("no affine substitution of this form")
     # Prefer positional identity and matching occurrences on free columns.
     # This recovers a pure permutation exactly when it is a solution.
