@@ -134,6 +134,25 @@ A branch with inconsistent equations can supply a different kind of evidence. Th
 
 This contract quantifies over mathematical assignments. A proof that a hardware reading, a parser implementation or a search covers the declared alternatives remains a separate obligation. Changing an epoch or a view changes the requested type, even when the active observations happen to agree.
 
+## When a guarantee survives
+
+For a permitted input predicate `P`, a public reading `f` and a selected value `a`, `Unique P f a` requires a witness and agreement. They can have different lifetimes. Restricting `P` preserves agreement and can destroy the only witness. Adding inputs can keep that witness and destroy agreement.
+
+[The change lemmas](../library/Change.lean) reuse the ordinary bridge, narrowing and split laws. Write `R x y` for a relation from a current input `x` to a previous one `y`. If each current input has a permitted predecessor and agreement on that predecessor gives the desired reading, agreement transfers. Supply current existence separately.
+
+| Relationship | Sufficient argument |
+| --- | --- |
+| Same permitted inputs | Transfer agreement in both directions if the readings correspond both ways. Reuse a witness only at the required predicate |
+| Fewer inputs | Use inclusion and exhibit a retained input |
+| More inputs or partial overlap | Cover the current inputs by a retained part and extra cases. Transfer just the retained part. Prove agreement on all extra cases. The cover may overlap |
+| New representation | Give a map on readings, prove that it sends the selected answer to the new one, and show it commutes with observation on related inputs |
+| Previously empty | Show that each current solution would supply a previous one |
+| Previously ambiguous | Realize the conflicting old inputs in the new model and show their readings still differ. A map that collapses two answers can erase the conflict |
+
+[Row transport](../library/binary/Change.lean) applies the same permutation of **indices** to combination coefficients, row columns and right sides. Permutation invariance of parity gives the same products. Identical rows can occupy different positions. A partial correspondence can suffice if every used combination still gives the required coefficients and constant. Check that condition, the entire public map and a current witness. No equality of feasible sets follows from a single preserved factor.
+
+[The executable specialization](../library/binary/Recode.lean) checks a linear substitution between single-branch models and the same output across both. [A checked objection](../library/binary/Decision.lean) has its own type, independent of the supplied sample. One permitted rival rules out agreement at the selected answer. Two different readings rule out agreement at any answer. An empty domain has vacuous agreement and fails existence. An unproved obligation has none of these meanings.
+
 ## Table observations
 
 An [encoder](CODEBOOK.md) can mix arbitrary byte substitution with a nonlinear spelling rule. A table `T` gives 256 mapped bytes, 256 fixed-width spellings and 256 measured returns. For every original input `i` let `j` be its mapped byte. The [provider proof](../library/codebook/Contract.lean) requires the first returned byte to equal `j` and all remaining bytes to equal spelling `j`. It covers even the inputs that a particular consumer never sees.
