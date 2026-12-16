@@ -319,37 +319,24 @@ python3 -ISBu tests/upgrade.py "$work/previous"
 
 Each installation issues and independently audits the six single-file examples and the four-module [board](PROJECTS.md). The test pins the seven packets produced by the earlier release. It requires both auditors to refuse all seven packets from the other review. All 14 cross-review refusals must occur before replay.
 
-For the reader, checksum, boundary trace, product, session and sampled byte, compare every field. Only the review, replay input and bundle identities should change. For the board, require the same selected questions, project identity, statements, proof steps, imported edges, dependencies, assumptions and interpretation. Changing a reviewed host file changes the recorded environment, every proof identity and the exported proof identity. Recomputing the same result still needs a fresh packet.
+For the reader, checksum, boundary trace, product, session and sampled byte, compare every field. Only the review, replay input and bundle identities should change. For the board, require the same selected questions, project identity, statements, proof steps, imported edges, dependencies, assumptions and interpretation. After checking both original packets, the test renames `branch` to `subject` in the old report's two import edges for comparison. Both consumers must still name `pair` with the same provider, export, label and source span. Changing a reviewed host file changes the recorded environment, every proof identity and the exported proof identity. Recomputing the same result still needs a fresh packet.
 
 See the [older comparison](VALIDATION-070.md#compare-with-06) for the introduction of project packets.
 
 ### Compare every plan and contract report
 
-Use the `work/previous` directory from [the migration check](#reproduce-seven-migrations) and a [full run](#repeat-the-checks) under 0.8 with the same Qristal revision. Set `q` to that checkout. Write `full.json` and `full.json.contracts.json` in `work`. The two installations must agree on all 102 plan cases and 144 contract cases outside the expected identity fields. Compare serialized fields so that booleans and numbers remain distinct.
+Start with `$work` from the [migration check](#reproduce-seven-migrations). Use `q` from the [full run](#repeat-the-checks) for both installations. To reuse the full run's results, copy its `full.json` and `full.json.contracts.json` into `$work` and omit the two commands beginning with `python3 tests/`.
 
 ```sh
 q=$(cd "$q" && pwd -P)
+python3 tests/test_replay.py --qristal "$q" --report "$work/full.json"
+python3 tests/test_language.py --qristal "$q" --report "$work/full.json.contracts.json"
 (cd "$work/previous" && python3 tests/test_replay.py --qristal "$q" --report "$work/old.json")
 (cd "$work/previous" && python3 tests/test_language.py --qristal "$q" --report "$work/old.json.contracts.json")
-python3 - "$work" <<'PY'
-import json, sys
-from pathlib import Path
-work = Path(sys.argv[1])
-for extra, count, changed in [
-    ("", 102, {"test_base_review_sha256"}),
-    (".contracts.json", 144, {"review_sha256", "inputs_sha256"}),
-]:
-    old, new = [json.loads((work / (name + ".json" + extra)).read_text())
-                for name in ("old", "full")]
-    assert len(old) == count and old.keys() == new.keys()
-    for case, a in old.items():
-        b = new[case]
-        diff = {k for k in a.keys() | b.keys() if k not in a or k not in b
-                or json.dumps(a[k], sort_keys=True) != json.dumps(b[k], sort_keys=True)}
-        assert diff == changed, (case, diff)
-    print(count, "prior cases compared")
-PY
+python3 -ISB tests/upgrade.py --reports "$work/old.json" "$work/full.json"
 ```
+
+[The comparison](../tests/upgrade.py) checks all 102 plans and 144 contracts, including JSON types. The base review identity changes for each plan. The review and input identities change for each contract. Two invalid imports, `no-import` and `solver-import`, also list `codebook` among the alternatives on line 2. Both are still `INVALID`. The test requires the exact old and new diagnostics and rejects any other difference. The [upstream job](../.github/workflows/verification.yml) runs this check on both versions.
 
 ### Fresh verification cost for the same contract
 

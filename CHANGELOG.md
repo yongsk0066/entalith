@@ -9,7 +9,7 @@
 - [Authorize helper files](docs/PROJECTS.md#allow-a-helper-to-move) independently of public roots. The ordered selection remains available. Modules now publish their checked exports together.
 - [Trace a returned hit](experiments/application/README.md#follow-the-hit-to-the-returned-bits) and [check graph reduction](experiments/callers/README.md#trace-the-chart-through-graph-reduction) on two recorded axes, including repeated rows, a permutation and a weight change that makes a vertex stable.
 - [Repair an interrupted schedule](docs/REPAIR.md#repair-one-narrowing-step) without changing the selected goal or search route. Inspect the list of retained candidates, save the edit and recheck the entire proof.
-- Reissue evidence under the new review. Single files still use packet format 1 and projects use format 2. Keep the original installation for earlier packets.
+- Reissue evidence under the new review. Single files still use packet format 1 and projects use format 2. The [project import field](docs/AUDIT.md#upgrade-from-07) is now `subject` in place of `branch`. Keep the original installation for earlier packets.
 
 ## 0.7.0
 

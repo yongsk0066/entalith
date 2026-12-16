@@ -137,8 +137,8 @@ def project(work, previous):
     require(before["bundle_sha256"] == BOARD, "0.7.0 board packet changed")
     after = issue(ROOT, work / "board-new.vproof", previous)
     print("board", before["bundle_sha256"], after["bundle_sha256"], flush=True)
-    # Changing the project host changes proof identities even for an
-    # unchanged statement. Compare all underlying reports and edges.
+    # Compare the audited reports only after each version has checked
+    # its original bytes. A new project host changes proof identities.
     for key in ("review_sha256", "bundle_sha256"):
         require(before.pop(key) != after.pop(key), ("unchanged", key))
     require(before["environment"].pop("files") != after["environment"].pop("files"), "same host")
@@ -146,13 +146,55 @@ def project(work, previous):
         require(left.pop("proof_sha256") != right.pop("proof_sha256"), "reused proof identity")
         a, b = left.pop("export_sha256"), right.pop("export_sha256")
         require(a.keys() == b.keys() and all(a[k] != b[k] for k in a), "reused export identity")
+        # In 0.8 an import can name an observation branch or a codebook
+        # filter. Rename only the old key and preserve its value and span.
+        for edge in left["edges"]:
+            require("branch" in edge and "subject" not in edge, "unexpected 0.7 import")
+            edge["subject"] = edge.pop("branch")
     require(canonical(before) == canonical(after), "board proof or interpretation changed")
+
+
+def compare_reports(previous: Path, current: Path):
+    """Compare the upstream runs, including types, invalid inputs and their diagnostics."""
+    new = digest(ROOT / "review/inputs.toml")
+    notices = {"no-import", "solver-import"}
+    for suffix, count, review in [
+        ("", 102, "test_base_review_sha256"),
+        (".contracts.json", 144, "review_sha256"),
+    ]:
+        a, b = [json.loads(p.with_name(p.name + suffix).read_bytes()) for p in (previous, current)]
+        require(len(a) == count and a.keys() == b.keys(), ("different cases", suffix))
+        if suffix:
+            require(notices <= a.keys(), "missing import diagnostics")
+        for case, left in a.items():
+            right = b[case]
+            require(left[review] == OLD and right[review] == new, (case, "different reviews"))
+            require(left.keys() == right.keys(), (case, "different report shape"))
+            changed = {k for k in left if canonical(left[k]) != canonical(right[k])}
+            expected = {review}
+            if suffix:
+                expected.add("inputs_sha256")
+                if case in notices:
+                    expected.add("reason")
+                    require(left["reason"] == "expected import affine, wasm, sampling or reviewed name"
+                            and right["reason"] == "expected import affine, wasm, sampling, codebook or reviewed name"
+                            and right["status"] == "INVALID" and right["approved"] is False,
+                            (case, "import diagnostic changed"))
+            require(changed == expected, (case, changed, expected))
+        print(count, "prior cases compared", flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("previous", type=Path, help="trusted Entalith 0.7.0 checkout")
-    previous = parser.parse_args().previous.resolve()
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("previous", type=Path, nargs="?", help="trusted Entalith 0.7.0 checkout")
+    mode.add_argument("--reports", type=Path, nargs=2, metavar=("OLD", "CURRENT"),
+                      help="compare two full plan reports and their .contracts.json companions")
+    args = parser.parse_args()
+    if args.reports:
+        compare_reports(*args.reports)
+        return
+    previous = args.previous.resolve()
     require(digest(previous / "review/inputs.toml") == OLD, "expected the 0.7.0 review")
     require(digest(ROOT / "review/inputs.toml") != OLD, "expected a new review")
     with tempfile.TemporaryDirectory(prefix="upgrade-") as tmp:

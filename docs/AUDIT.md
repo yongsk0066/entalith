@@ -32,6 +32,8 @@ For [projects](PROJECTS.md#hand-off-a-project), select a goal per public root in
 
 The [previous review](VALIDATION-070.md) remains necessary for 0.7 packets. For a fresh decision, approve this checkout and its lock, keep the intended goal and source, run `verify` or `project` and audit the newly issued packet. Prepare a new analysis installation for the matching client. The [two-way check](VALIDATION.md#reproduce-seven-migrations) covers both evidence formats.
 
+Tools that read project reports must use `modules[].edges[].subject` in 0.8. This field names the local branch for observations or the local filter for a codebook. In 0.7 its name was `branch`. The project envelope still uses format 2. Leave old packets intact and audit them with their original installation.
+
 An ordered `entalith.roots/1` selection retains its meaning. To let a helper move, choose [a separate read scope](PROJECTS.md#allow-a-helper-to-move) explicitly. Distribute the independent questions and `reads.scope.json` to the recipient. Reordering this set alone preserves the selection. Changing permissions requires another review.
 
 ### Upgrade from 0.6

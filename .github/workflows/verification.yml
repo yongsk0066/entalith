@@ -24,14 +24,18 @@ jobs:
           ./elan-init -y --default-toolchain "$pin"
           "$HOME/.elan/bin/elan" run --install "$pin" lean --version
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - name: Reissue seven public handoffs and refuse stale reviews in both directions
-        if: matrix.suite == 'upgrade'
+      - name: Fetch the earlier installation for fresh comparisons
+        if: matrix.suite == 'upgrade' || matrix.suite == 'upstream'
         run: |
           previous="$RUNNER_TEMP/previous"
           pin=d1d3dd594c54c5cab27b43c8ef2a2e00cce81e01
           git init -q "$previous"
           git -C "$previous" fetch --no-tags --depth=1 https://github.com/yongsk0066/entalith.git "$pin"
           git -C "$previous" checkout -q --detach "$pin"
+      - name: Reissue seven public handoffs and refuse stale reviews in both directions
+        if: matrix.suite == 'upgrade'
+        run: |
+          previous="$RUNNER_TEMP/previous"
           python3 -ISBu tests/upgrade.py "$previous"
           cp -R experiments/application "$previous/experiments/"
           python3 -ISBu "$previous/experiments/application/comparison.py"
@@ -142,8 +146,21 @@ jobs:
       - name: Replay all examples in the batch and in individual processes
         if: matrix.suite == 'upstream'
         run: |
-          python3 tests/test_replay.py --individual --qristal "$RUNNER_TEMP/qristal"
-          python3 tests/test_language.py --individual --qristal "$RUNNER_TEMP/qristal"
+          q="$RUNNER_TEMP/qristal"
+          report="$RUNNER_TEMP/full.json"
+          python3 tests/test_replay.py --individual --qristal "$q" --report "$report"
+          python3 tests/test_language.py --individual --qristal "$q" --report "$report.contracts.json"
+      - name: Check all plan and contract reports against the previous release
+        if: matrix.suite == 'upstream'
+        run: |
+          q="$RUNNER_TEMP/qristal"
+          old="$RUNNER_TEMP/old.json"
+          (
+            cd "$RUNNER_TEMP/previous"
+            python3 tests/test_replay.py --qristal "$q" --report "$old"
+            python3 tests/test_language.py --qristal "$q" --report "$old.contracts.json"
+          )
+          python3 -ISBu tests/upgrade.py --reports "$old" "$RUNNER_TEMP/full.json"
       - name: Capture the two caller results, then replay the checked numbers independently
         if: matrix.suite == 'callers'
         run: |
