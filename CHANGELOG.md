@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- Revise the [0.9 and 1.0 plan](docs/ROADMAP.md#09--rehearse-independent-distribution-and-upgrades) around checking what survives an edit and [measuring the work](docs/RESEARCH.md#compare-the-work-through-handoff) through independent review.
+
 ## 0.8.0
 
 2026-12-16 · [Validation](docs/VALIDATION.md) · [Upgrade from 0.7](docs/AUDIT.md#upgrade-from-07)

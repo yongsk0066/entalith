@@ -88,7 +88,7 @@ Compare recurring effort only for equivalent conclusions and accepted assumption
 
 The [first study](../experiments/application/README.md) used the interrupted decoder and a registry crate selected before the author saw the changes. For repetitions, freeze the cases, oracle, intended propositions, edits and assumptions before authoring. Retain failures and unsupported binaries. The [original protocol](../experiments/projects/AUTHORING.md) fixes wall time through independent reproduction as the primary recurring metric.
 
-For the next trial, use fresh tasks and counterbalance route and change order across authors. Keep each change unseen until the assigned route begins. Collect a human cohort separately. State in advance whether a public API listed by rustdoc qualifies without prose on the method. The [0.8 selection](../experiments/application/registry/README.md) accepted that case.
+For the next trial, keep the published changes for development. Reserve fresh, matched tasks for the comparison and counterbalance route and change order across authors. A participant who has seen an edit cannot supply a second unseen attempt at it. Use independent recipients and report human and AI cohorts separately. Before disclosure, fix the sample size, stopping rule, task mix, primary comparison, timeout handling and replication criterion per domain. State whether a public API listed by rustdoc qualifies without prose on the method. The [0.8 selection](../experiments/application/registry/README.md) accepted that case.
 
 Require one complete issuer check and independent recipient replay on both routes. Prespecify any additional issuer audit as a separate arm. Record which process prepares the environment and whether the recipient needs to compile trusted auxiliary proofs. Report the all-in interval first. The [0.8 subtraction](../experiments/application/EFFORT.md#sensitivity-to-the-issuer-audit) shows the duration of the extra command. Its effect on the rest of the work remains unmeasured.
 
@@ -98,7 +98,20 @@ Require one complete issuer check and independent recipient replay on both route
 4. Repeat cold and warm audits with identical inputs, resource limits and approved tools. Compare actual root statements, assumptions, decisions and counterexamples. Publish raw per-case counts and median times across at least five machine runs when claiming a timing improvement. Count timeouts. Do not treat repeated machine timings as independent user trials.
 5. Report the first-time workflow separately from maintainer edits. Have an independent user attempt the recovery repair using only the public material. Record all assistance. A single participant demonstrates feasibility only.
 
-**Decision rule.** Reject any shortcut that weakens a claim or increases false approvals. Report confirmation coverage among decidable cases, including all abstentions. For equal results compare cumulative authoring cost after each edit, including setup. Report whether and where the initial investment pays back in each domain. Before the run select a primary recurring metric such as manual proof edits per change. Require improvement in that metric on both domains and disclose regressions in time, code size and trust. If the advantage depends on an unusually favorable edit, retain the library and revise the surface before 1.0.
+### Compare the work through handoff
+
+Start the clock at disclosure. Stop when the independent recipient has reproduced the correct scoped decision and identified the affected premise. Retain the [original intervals](../experiments/application/EFFORT.md#where-the-time-went) for author, transfer and recipient. Include waits, stale attempts, failures and inspection of generated edits. Record command durations within each interval and mark overlaps. Time outside commands can include queueing. It cannot measure reasoning time by itself.
+
+| Comparison | Hold fixed | What it can tell us |
+| --- | --- | --- |
+| Direct Lean and Entalith from the CLI | Goals, library facts, allowed assumptions, observations and negative controls | Cost of authoring and checking explicit evidence |
+| Each CLI with its usual editor | Same proof tasks and permitted automation | Contribution of navigation, diagnostics and preview |
+| Optional generation on and off | Same editor, obligations and independent replay | Cost of finding, inspecting and correcting candidates |
+| Old witness, transformed evidence and fresh construction | Same changed inputs and required statement | Whether retaining earlier work pays for validation and fallback |
+
+Include a practical Lean editor baseline when evaluating the assisted workflow. Keep tool assistance specified by each arm distinct from outside help. Preserve both a repair and a loss of information in each domain. Report them separately so an inexpensive refusal cannot hide an expensive repair.
+
+**Decision rule for [S23](ROADMAP.md#10--demonstrate-reuse-and-maintenance).** Require a repeatable reduction in the prespecified paired wall times through independent diagnosis in each domain. Show the individual pairs, uncertainty and participant counts. Failed, timed-out or externally assisted attempts cannot establish a saving. Report false approvals, abstentions and coverage, including unsupported inputs. Reject weaker guarantees. Show cumulative cost after each edit including setup, the break-even point if any and regressions in code size or trust. Treat line counts, machine timings and results on the published tasks as explanatory measures only.
 
 ## First decisions to challenge
 
