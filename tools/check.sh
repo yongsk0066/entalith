@@ -10,6 +10,7 @@ python3 -ISB tests/test_sampling.py
 python3 -ISB tests/test_session.py
 python3 -ISB tests/test_projects.py
 python3 -ISB tests/test_codebook.py
+python3 -ISB tests/test_install.py
 python3 -ISB tests/test_scheduler.py
 python3 experiments/authoring/run.py
 python3 -I experiments/checksum/check.py
