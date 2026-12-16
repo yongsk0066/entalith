@@ -71,6 +71,11 @@ def tables(rows):
                            score["counterexample_lines"], len(row["attempts"]), counts[1]))
     pairs = [cells("Domain", "Route", "Base", "Repair", "Conflict", "Median change", "Excluding transfer"),
              cells("---", "---", *(["---:"] * 5))]
+    audits = {row["case"]: sum(event["elapsed_ms"] for event in row["attempts"]
+                                if event["role"] == "author" and event["mode"] == "audit")
+              for row in rows}
+    sensitivity = [cells("Domain", "Base audit", "Repair audit", "Adjusted median", "Gap to Lean"),
+                   cells("---", *(["---:"] * 4))]
     for domain, label in (("join", "Join"), ("registry", "Literals")):
         for method, title in (("ent", "Entalith"), ("lean", "Direct Lean")):
             prefix = domain + "-" + method
@@ -81,7 +86,14 @@ def tables(rows):
             pairs.append(cells(label, title, seconds(base["wall_ms"]),
                                *(seconds(x["wall_ms"]) for x in changed), f"{gap / 1000:.4f}",
                                f"{adjusted / 1000:.4f}"))
-    return ["\n".join(t) for t in (pairs, split, edits)] + [integration((HERE / "integration.txt").read_bytes())]
+            if method == "ent":
+                a, b, c = [audits[f"{prefix}-{name}"] for name in ("base", "one", "two")]
+                require(a > 0 and b > 0 and c == 0, "unexpected issuer audits")
+                stripped = median([changed[0]["wall_ms"] - b, changed[1]["wall_ms"]])
+                delta = stripped - summary["median_change_ms"]["lean"]
+                sensitivity.append(cells(label, seconds(a), seconds(b),
+                                         f"{stripped / 1000:.4f}", f"{delta / 1000:+.4f}"))
+    return ["\n".join(t) for t in (pairs, sensitivity, split, edits)] + [integration((HERE / "integration.txt").read_bytes())]
 
 
 if __name__ == "__main__":

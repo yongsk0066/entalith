@@ -119,6 +119,8 @@ Choose one profile per project. This page uses [`observation`](LANGUAGE.md#write
 
 ## Allow a helper to move
 
+Each directory of `roots/2` questions has one `reads.scope.json`. Use separate directories for different permissions. A grant permits a read even if the current graph has no use for that name. Narrowing the set changes the selection identity and requires fresh evidence.
+
 The [grouped implementation](../contracts/group/project.json) keeps two proofs in `Board`. The [split version](../contracts/split/project.json) also uses `Clock`. A reviewer who accepts either layout can authorize five names once, leaving the same three questions in [scoped.json](../goals/board/scoped.json). To try both in the work directory above, run
 
 ```sh
@@ -155,7 +157,7 @@ If two answers can survive different losses, sharing a stronger lemma can hide a
 
 ## Recheck an edit
 
-For repeated edits, start a session. On the [seven-request sequence](../experiments/projects/README.md#what-paid-for-itself) a session beat separate commands in all five pairs. Pass `reuse` when you want a comparison with earlier evidence. This extra input saved time in one of five pairs. The auditor always starts from scratch.
+For repeated edits, start a session. On the [seven-request sequence](../experiments/projects/README.md#what-paid-for-itself) a session beat separate commands in all five pairs. Pass `reuse` when you want a comparison with earlier evidence. This extra input saved time in three of five pairs. The evidence for a recurring speedup is inconclusive. The auditor always starts from scratch.
 
 `--reuse` is an optional proposal from a prior format-2 envelope. For observations it can supply a feasible input and a row combination for each output, subject to [fresh checks](REUSE.md#recheck-a-project). Its claimed change summary is advisory. Codebooks have no projection recipe. Audit the original separately if its provenance matters. An incompatible inventory is a miss. Malformed envelopes and ill-shaped candidate data can be refused. Omit the option to start without hints.
 

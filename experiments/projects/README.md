@@ -134,7 +134,7 @@ Use the [paired protocol](PROTOCOL.md) on one Apple M2 Max with macOS 27.3 and P
 - `inline` uses a fresh kernel per file. `declarations` shares only replayed declarations. `terms` shares proved expressions too. These three controls use the same internal session API, without a previous packet. Their `batch-` counterparts know the entire sequence at the outset and use a single invocation. No graph inherits another's terms.
 - `recipient` measures one public audit of the original, including a source build and comparison against the independently supplied project. It has no session or proposed calculations. It is a single audit, outside the seven-request ranking.
 
-The desktop also ran unrelated work. One-minute load averages sampled during the sequence ranged from about 35 to over 290. This is a busy-host comparison with changing load. All rounds are included. Compare within pairs and use the raw spread before drawing conclusions about small differences. Do not compare absolute times across releases to infer a regression.
+The benchmark ran separately from other Entalith tests. Desktop activity continued. All rounds are included. Compare within pairs and use the raw spread before drawing conclusions about small differences. The change of review and host load limits comparisons of absolute times across versions.
 
 Start the clock after preparing fixture files and reference bytes. Include file capture, verification, issuance, storage and comparison. Public commands include command startup. For internal controls, preparation runs from entry to the control through request capture and staging until driver invocation. It is a subset of total time. For public commands it remains included in the totals. [Raw records](performance.jsonl) include every cumulative reply time. Each pair of values below is median / nearest-rank p95 across five trials. Here p95 is the largest observed value. Peak resident sizes are separate OS high-water marks for the trial parent and waited-for children. They are neither a sum nor a measure of simultaneous whole-system usage.
 
@@ -142,30 +142,30 @@ Start the clock after preparing fixture files and reference bytes. Include file 
 
 | Path | Total s | Prepare s | Parent MiB | Children MiB |
 | --- | ---: | ---: | ---: | ---: |
-| fresh | 121.02 / 148.89 | included | 33.97 / 35.03 | 1210.12 / 1213.02 |
-| session | 27.50 / 35.77 | included | 34.56 / 35.61 | 1210.80 / 1212.84 |
-| previous | 30.08 / 40.07 | included | 34.86 / 35.75 | 1211.05 / 1212.27 |
-| inline | 38.12 / 46.88 | 15.37 / 17.90 | 49.61 / 50.64 | 1209.59 / 1212.27 |
-| declarations | 31.07 / 37.21 | 16.12 / 17.71 | 50.00 / 50.98 | 1211.89 / 1211.95 |
-| terms | 28.19 / 38.26 | 14.99 / 18.31 | 50.38 / 50.66 | 1211.83 / 1212.92 |
-| batch-inline | 29.46 / 37.95 | 14.71 / 17.99 | 44.89 / 46.67 | 1206.81 / 1211.41 |
-| batch-declarations | 25.96 / 28.17 | 17.54 / 18.40 | 44.56 / 45.84 | 1206.05 / 1209.72 |
-| batch-terms | 26.04 / 31.22 | 17.40 / 22.03 | 45.30 / 47.58 | 1207.30 / 1210.25 |
-| recipient | 21.60 / 26.16 | included | 32.67 / 33.31 | 1205.44 / 1208.94 |
+| fresh | 74.10 / 77.21 | included | 35.69 / 36.03 | 1208.27 / 1212.22 |
+| session | 18.84 / 19.13 | included | 35.45 / 35.66 | 1207.08 / 1208.95 |
+| previous | 18.55 / 18.86 | included | 35.20 / 35.42 | 1208.19 / 1212.28 |
+| inline | 22.23 / 22.48 | 9.09 / 9.19 | 48.45 / 49.56 | 1210.38 / 1212.30 |
+| declarations | 18.60 / 19.24 | 8.98 / 9.52 | 49.14 / 49.75 | 1208.23 / 1211.48 |
+| terms | 18.68 / 18.80 | 9.33 / 9.45 | 48.81 / 49.98 | 1210.22 / 1212.14 |
+| batch-inline | 16.52 / 16.99 | 9.12 / 9.51 | 45.09 / 45.59 | 1206.03 / 1209.92 |
+| batch-declarations | 13.03 / 13.78 | 9.13 / 9.70 | 45.06 / 45.61 | 1205.80 / 1211.22 |
+| batch-terms | 12.57 / 13.53 | 9.00 / 9.93 | 44.95 / 45.59 | 1205.22 / 1206.00 |
+| recipient | 11.16 / 11.66 | included | 33.27 / 33.45 | 1204.81 / 1206.41 |
 
 ### Cumulative seconds
 
 | Path | original | format | alarm | stale | replace | advance | restore |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| fresh | 17.47 / 20.27 | 35.85 / 41.53 | 56.39 / 63.23 | 71.89 / 83.53 | 87.90 / 103.14 | 104.87 / 122.85 | 121.02 / 148.89 |
-| session | 16.52 / 20.96 | 18.35 / 23.16 | 20.16 / 25.83 | 21.76 / 28.13 | 23.54 / 30.82 | 25.42 / 33.37 | 27.49 / 35.76 |
-| previous | 17.87 / 21.62 | 19.99 / 25.04 | 22.02 / 28.52 | 23.77 / 31.28 | 25.92 / 34.20 | 27.96 / 37.24 | 30.06 / 40.03 |
-| inline | 18.43 / 21.82 | 21.95 / 25.58 | 25.27 / 30.01 | 27.75 / 33.25 | 30.92 / 37.98 | 35.07 / 42.84 | 38.08 / 46.85 |
-| declarations | 18.23 / 20.24 | 20.29 / 23.18 | 22.34 / 26.48 | 24.27 / 28.84 | 26.43 / 31.90 | 28.79 / 34.52 | 31.05 / 37.20 |
-| terms | 16.99 / 20.84 | 18.91 / 23.81 | 20.64 / 26.63 | 22.49 / 29.16 | 24.34 / 32.29 | 26.50 / 35.50 | 28.17 / 38.24 |
-| batch-inline | 29.44 / 37.94 | 29.44 / 37.94 | 29.44 / 37.94 | 29.44 / 37.94 | 29.45 / 37.94 | 29.45 / 37.94 | 29.45 / 37.95 |
-| batch-declarations | 25.94 / 28.16 | 25.94 / 28.16 | 25.94 / 28.16 | 25.94 / 28.16 | 25.94 / 28.16 | 25.95 / 28.16 | 25.95 / 28.17 |
-| batch-terms | 26.02 / 31.20 | 26.02 / 31.21 | 26.03 / 31.21 | 26.03 / 31.21 | 26.03 / 31.21 | 26.03 / 31.21 | 26.03 / 31.22 |
+| fresh | 10.55 / 11.73 | 21.11 / 23.21 | 32.08 / 34.26 | 42.41 / 44.87 | 52.97 / 55.60 | 63.40 / 66.66 | 74.10 / 77.21 |
+| session | 10.68 / 10.93 | 12.05 / 12.30 | 13.43 / 13.65 | 14.69 / 14.97 | 16.06 / 16.34 | 17.44 / 17.74 | 18.84 / 19.12 |
+| previous | 10.45 / 10.73 | 11.79 / 12.12 | 13.16 / 13.48 | 14.41 / 14.74 | 15.76 / 16.11 | 17.15 / 17.50 | 18.54 / 18.86 |
+| inline | 10.80 / 11.01 | 12.77 / 12.99 | 14.88 / 14.96 | 16.35 / 16.49 | 18.31 / 18.46 | 20.27 / 20.46 | 22.21 / 22.46 |
+| declarations | 10.21 / 10.77 | 11.65 / 12.21 | 13.04 / 13.60 | 14.33 / 14.90 | 15.80 / 16.34 | 17.20 / 17.79 | 18.59 / 19.23 |
+| terms | 10.52 / 10.59 | 11.89 / 11.96 | 13.26 / 13.38 | 14.57 / 14.65 | 15.98 / 15.99 | 17.31 / 17.41 | 18.67 / 18.78 |
+| batch-inline | 16.51 / 16.98 | 16.51 / 16.98 | 16.51 / 16.98 | 16.51 / 16.98 | 16.51 / 16.98 | 16.51 / 16.99 | 16.52 / 16.99 |
+| batch-declarations | 13.01 / 13.76 | 13.01 / 13.77 | 13.02 / 13.77 | 13.02 / 13.77 | 13.02 / 13.77 | 13.02 / 13.77 | 13.02 / 13.77 |
+| batch-terms | 12.55 / 13.50 | 12.56 / 13.51 | 12.56 / 13.51 | 12.56 / 13.51 | 12.56 / 13.51 | 12.56 / 13.52 | 12.56 / 13.52 |
 
 Ticks include verification of the reply against the baseline. The batch paths can only deliver results after processing all the inputs. The totals also charge finalization.
 
@@ -173,29 +173,29 @@ Ticks include verification of the reply against the baseline. The batch paths ca
 
 | Baseline | Candidate | Faster pairs | Paired saving s | Median ratio | Meets rule |
 | --- | --- | ---: | ---: | ---: | --- |
-| fresh | session | 5/5 | +93.516 | 4.162× | yes |
-| session | previous | 1/5 | -4.299 | 0.893× | no |
-| inline | declarations | 5/5 | +7.708 | 1.227× | yes |
-| declarations | terms | 3/5 | +2.973 | 1.122× | no |
-| inline | terms | 5/5 | +10.815 | 1.354× | yes |
-| batch-inline | batch-declarations | 5/5 | +5.736 | 1.204× | yes |
-| batch-declarations | batch-terms | 2/5 | -0.014 | 0.999× | no |
-| batch-inline | batch-terms | 5/5 | +6.730 | 1.216× | yes |
-| terms | batch-terms | 5/5 | +7.036 | 1.274× | yes |
+| fresh | session | 5/5 | +55.253 | 3.985× | yes |
+| session | previous | 3/5 | +0.030 | 1.002× | no |
+| inline | declarations | 5/5 | +3.501 | 1.190× | yes |
+| declarations | terms | 3/5 | +0.102 | 1.006× | no |
+| inline | terms | 5/5 | +3.561 | 1.189× | yes |
+| batch-inline | batch-declarations | 5/5 | +3.453 | 1.268× | yes |
+| batch-declarations | batch-terms | 5/5 | +0.428 | 1.034× | yes |
+| batch-inline | batch-terms | 5/5 | +3.797 | 1.299× | yes |
+| terms | batch-terms | 5/5 | +5.891 | 1.469× | yes |
 
 A positive saving means the candidate took less time. The ratio is baseline time divided by candidate time within a pair. The advance rule requires a positive median paired saving and at least four faster pairs out of five. It addresses this workload only. It cannot establish a reduction in independent authoring effort.
 
 ### What paid for itself
 
-**Use a session for successive edits.** The seven public requests took a median of 121.02 s in separate processes and 27.50 s in a session. Cumulative time stayed lower from replies 2, 2, 1, 2 and 1 in the five rounds. The first reply ranged from 5.24 s earlier to 3.49 s later. Both paths built the same imports on that first request. The six successful replies wrote 1,950,041 bytes per run. An independent audit of the initial packet alone took a median of 21.60 s.
+**Use a session for successive edits.** The seven public requests took a median of 74.10 s in separate processes and 18.84 s in a session. In four pairs the session led throughout. In the fifth it stayed ahead from reply two. The first reply ranged from 0.80 s earlier to 0.22 s later. Both paths built the same imports on that first request. The six successful replies wrote 1,950,041 bytes per run. An independent audit of the initial packet alone took a median of 11.16 s.
 
-**Share dependencies inside a graph.** Hold compiler reuse fixed in the internal controls. Each sequence of seven graphs requested 41,340 declarations and replayed 11,130 with sharing. The six successful graphs each replayed 1,590 declarations for four modules. In the failed graph only Board and Pulse reached replay. Sharing declarations saved a paired median of 7.708 s against separate kernels. Sharing declarations and terms together saved 10.815 s. Both comparisons won five pairs.
+**Share dependencies inside a graph.** Hold compiler reuse fixed in the internal controls. Each sequence of seven graphs requested 41,340 declarations and replayed 11,130 with sharing. The six successful graphs each replayed 1,590 declarations for four modules. In the failed graph only Board and Pulse reached replay. Sharing declarations saved a paired median of 3.501 s against separate kernels. Sharing declarations and terms together saved 3.561 s. Both comparisons won all five pairs.
 
-**The marginal cost of a reference varied.** The seven graphs stored 64 step terms and used 14 repeated steps by reference. Each use still had a type check. Compared with sharing declarations alone, references saved a paired median of 2.973 s on successive requests. They took 0.014 s longer in the batch at the paired median. They won three and two pairs respectively. Neither result meets the four-win rule. The batch needed all inputs before starting and delivered its first response after a median of 26.02 s.
+**The marginal benefit of a reference varied.** The seven graphs stored 64 step terms and used 14 repeated steps by reference. Each use still had a type check. Compared with sharing declarations alone, references saved a paired median of 0.102 s on successive requests and 0.428 s in the batch. The sequential comparison won three pairs, below the four-win threshold. The batch comparison won all five. It needed all inputs before starting and delivered its first response after a median of 12.55 s.
 
-The [0.7 trials](https://github.com/yongsk0066/entalith/blob/v0.7.0/experiments/projects/README.md#what-paid-for-itself) found an additional saving from references in both comparisons. Only the effect of sharing declarations met the same rule in both releases. We keep the combined graph implementation and its separate controls. This comparison cannot establish a recurring gain from term references alone.
+The [0.7 trials](https://github.com/yongsk0066/entalith/blob/v0.7.0/experiments/projects/README.md#what-paid-for-itself) found an additional saving from references in both comparisons. Across the two releases, sharing declarations met the rule on both workloads. Term references met it consistently only in the batch. We keep the combined implementation and measure both contributions separately.
 
-**Use the old packet for comparison.** The `previous` path validated nine proposals per sequence. Reading the packet, calculating changes and checking proposals together cost a paired median of 4.299 s extra. Only one pair was faster. The first reply had no packet to reuse. As a secondary check, subtract its cumulative time from each total. With the previous packet the six remaining requests took longer in four of five pairs, by a paired median of 3.072 s. Keep `--reuse` optional. The `session` command needs no old packet to share compiler products.
+**Use the old packet for comparison.** The `previous` path validated nine proposals per sequence. With reading the packet, calculating changes and checking proposals included, total time fell by a paired median of 0.030 s. Only three pairs were faster. The first reply had no packet to reuse. As a secondary check, subtract its cumulative time from each total. The six remaining requests took less time with the previous packet in all five pairs, by a paired median of 0.029 s. This does not change the decision under the total-time rule. Keep `--reuse` optional. The `session` command needs no old packet to share compiler products.
 
 The timing rule applies to total paired times. A paired median need not equal the difference of two column medians. All trials finished. OS caches and ordinary desktop activity remained. Neither these tiny equations nor this host establishes how much time a different project will save.
 

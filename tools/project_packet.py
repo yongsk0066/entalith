@@ -1,7 +1,7 @@
 """Evidence for an ordered proof graph. A packet can suggest work or face audit."""
 from __future__ import annotations
 
-from goals import canonical, decode, fields
+from goals import OBSERVATION, canonical, decode, fields
 from project_files import MAX_EXPORTS, Project, Selection, identifier, sequence
 from replay import POLICY, Review, ReviewError, digest, module_file
 
@@ -95,7 +95,7 @@ def _recipe(r):
 
 def suggestions(previous: dict, project: Project, scope: dict) -> dict[str, list]:
     """Read bounded data only. A matching inventory authorizes no declaration."""
-    if scope["profile"] != "observation" or canonical(previous.get("environment")) != canonical(scope):
+    if scope["schema"] != OBSERVATION or canonical(previous.get("environment")) != canonical(scope):
         return {}
     hints = {}
     for record in sequence(previous.get("modules")):

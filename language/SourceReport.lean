@@ -18,17 +18,27 @@ def trace (doc : Document) (assembly : Assembly) : Json :=
 
 /-- Walk forward through the declared data and proof edges. This describes
     the submitted plan, independent of the checked prefix in the report. -/
-def affected (doc : Document) (line : Nat) : List String := Id.run do
+def affected (doc : Document) (line : Nat) (owner : Option Nat := none) : List String := Id.run do
   let mut names : List String := []
   for b in doc.blocks do
     if b.header.span.line == line || b.body.any (·.span.line == line) ||
         (["certificate", "schedule"].contains (b.header.words.headD "") &&
           (b.header.words[3]?.any (fun n => names.contains n))) then
       names := names ++ b.header.words[1]?.toList
+  -- A failed side condition can point into a data block mentioned by an
+  -- earlier, valid step. Start propagation at the rule that used the evidence.
+  let inputs := names
+  if owner.isSome then names := []
   for l in doc.steps do
-    if l.source.span.line == line || l.args.any (fun n => names.contains n) then
+    if l.source.span.line == owner.getD line || l.args.any (fun n => names.contains n) then
       names := names ++ [l.label]
-  return names ++ doc.contract.words[1]?.toList
+  return (if owner.isSome then inputs else []) ++ names ++ doc.contract.words[1]?.toList
+
+private def conditionOwner (assembly : Assembly) (base : Json) (line : Nat) : Option Nat := do
+  let .ok done := base.getObjValAs? (Array String) "checked" | none
+  let failed ← assembly.steps[done.size]?
+  guard (failed.step.line != line && failed.app.conditions.any (·.line == line))
+  return failed.step.line
 
 def atSpan (r : Json) (s : Span) (impact : List String) : Json :=
   (r.setObjVal! "span" (location s)).setObjVal! "affected" (toJson impact)
@@ -57,6 +67,6 @@ def explainIssue (doc : Document) (assembly : Assembly) (base : Json)
       if let some needed := stop.required then
         result := result.setObjVal! "required" (toJson needed.label)
         result := suggest needed stop.argument result
-  return atSpan result span (affected doc line)
+  return atSpan result span (affected doc line (conditionOwner assembly base line))
 
 end Entalith.Language

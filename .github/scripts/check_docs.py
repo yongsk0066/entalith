@@ -138,21 +138,59 @@ def check_measurements(files):
             f"{name} requires caller results for the pinned Qristal commit")
 
 
+def check_capture(files, digests):
+    """Recompute the manifest bindings from staged bytes without running the study."""
+    base = "experiments/callers/"
+    driver = {name[len(base):]: sha256(body.encode()).hexdigest()
+              for name, body in sorted(files.items())
+              if name.startswith(base) and "/" not in name[len(base):]
+              and name.endswith((".lean", ".py", ".rs"))}
+    results = json.loads(files[base + "results.json"])
+    encoded = json.dumps(driver, separators=(",", ":")).encode("ascii")
+    require(driver and results.get("study") == sha256(encoded).hexdigest(),
+            "Caller results require the staged study sources")
+    folder = "experiments/application/"
+    raw = files[folder + "manifest.json"]
+    manifest = json.loads(raw)
+    digest = sha256(raw.encode()).hexdigest()
+    expected = re.findall(r"^expected=(.*)$", files[folder + "HANDOFF.md"], re.M)
+    require(digests["manifest.json"] == digest and expected == [digest],
+            "The handoff and digest list must select the staged capture manifest")
+    lock = files["review/inputs.toml"]
+    bindings = dict(format="entalith.caller-study/2", driver=driver,
+                    commit=tomllib.loads(lock)["qristal"]["commit"],
+                    review=sha256(lock.encode()).hexdigest(),
+                    files={k: digests[k] for k in ("AddressMain.json", "JoinMain.json")})
+    require(isinstance(manifest, dict) and set(manifest) == set(bindings) | {"rust", "builds"}
+            and raw == json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+            "Unexpected capture manifest")
+    for key, value in bindings.items():
+        require(manifest[key] == value, f"Stale capture binding for {key}")
+    builds = manifest["builds"]
+    require(isinstance(builds, dict) and set(builds) == {"qristal-vision", "qristal-codec"}
+            and all(isinstance(h, str) and re.fullmatch(r"[0-9a-f]{64}", h) for h in builds.values())
+            and isinstance(manifest["rust"], list) and "host: aarch64-apple-darwin" in manifest["rust"]
+            and "release: 1.100.0" in manifest["rust"], "Unexpected capture build")
+
+
 def check_handoffs(files):
-    """Bind the public digest list to the same four reissued single-file proofs."""
+    """Bind the digest list to the reissued proofs and recorded numeric capture."""
     folder = "experiments/application/"
     cases = json.loads(files[folder + "comparison.json"])["cases"]
     packets = {f"{app}-{step}.vproof": cases[f"{app}-{step}"]["proof"]["packet"]
                for app in ("join", "registry") for step in ("base", "one")}
     expected = set(packets) | {"literals.vproof", "manifest.json", "AddressMain.json", "JoinMain.json"}
+    digests = {}
     for line in files[folder + "SHA256SUMS"].splitlines():
         value, _, name = line.partition("  ")
         require(name in expected and re.fullmatch(r"[0-9a-f]{64}", value),
                 f"Malformed or duplicate handoff digest {name}")
         expected.remove(name)
+        digests[name] = value
         if name in packets:
             require(packets[name] == value, f"Stale handoff digest {name}")
     require(not expected, f"Missing handoff entries {sorted(expected)}")
+    check_capture(files, digests)
 
 
 def check_text(name, body):
@@ -189,6 +227,7 @@ def check(files):
         "experiments/projects/SCOPE.md",
         "experiments/application/README.md",
         "experiments/application/HANDOFF.md",
+        "experiments/application/manifest.json",
         "experiments/application/SHA256SUMS",
         "experiments/application/SELECTION.md",
         "experiments/application/COMMITMENTS.sha256",

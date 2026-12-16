@@ -233,7 +233,7 @@ def serve(args, review):
                 if command.command == "project":
                     import projects
                     files = projects.Capture()
-                    files.read(command)
+                    files.read(command, review)
                     check_destination(command.bundle)
                     report, work, build = projects.execute(command, review, files, session)
                 else:
@@ -274,7 +274,7 @@ def main():
         if args.command in ("project", "audit-project"):
             import projects
             files = projects.Capture()
-            files.read(args)
+            files.read(args, review)
             check_destination(args.bundle)
             report, work, _ = projects.execute(args, review, files)
             print(json.dumps(dict(report, work=work), sort_keys=True) if args.json

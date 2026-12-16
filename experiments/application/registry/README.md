@@ -65,3 +65,53 @@ python3 -ISB "$study/registry/link.py"
 ```
 
 [The first check](handoff.py) compares the independent questions with the new measurements. [The second](link.py) transfers between each codebook question and the original ordinary branch, with a changed-branch control. This extra work was outside the [participant comparison](../EFFORT.md).
+
+## Which bit can the archive lose?
+
+Take the seven token bytes for `b'B'` including three padding bytes. Ignore the value slot. Remove one of the 56 bits, keeping all the others at their observed values. Ask whether the remaining token bits fix the high three bits of the **original input**. Count from bit 0 in the first token byte, least significant bit first. Bit 19 is the missing bit in the participant task.
+
+| Writer | Intact | Recoveries out of 56 | Missing positions that cause a conflict |
+| --- | --- | ---: | --- |
+| Original | Bank 2 | 55 | 21 |
+| Reverse input bits | Bank 2 | 53 | 16, 17, 18 |
+| Fold ASCII case | Conflict | 0 | All 56 |
+
+For example, losing bit 21 hides the distinction between `B` and `b`. The original writer could have received 66 or 98, in different banks. For the reversing writer the candidates are 66 and 70, both in bank 2. Now lose bit 16 instead. The spellings of `B` and `C` agree on the remaining bits. The original inputs 66 and 67 agree on their bank, but reversing the bits gives 66 and 194. Changing the writer moves the risk to a different position.
+
+```sh
+python3 -ISBu "$study/registry/erasures.py" "$work/tables"
+```
+
+This [additional experiment](erasures.py) uses the tables from the rebuild. It enumerates the 256 original input indices directly from returned bytes for each mask. It then writes ordinary source files and independent questions in a temporary directory. Each graph reuses the unchanged provider with up to fifteen readers. The expected bank is 2 (64 under the projection mask 224), or a pair of inputs must establish a conflict.
+
+The 168 missing-bit cases and three intact controls yielded 110 recoveries and 61 conflicts. All twelve positive packets reproduced byte for byte with sharing disabled in a separate workspace. All 171 opposite requests failed at the reader after checking its imported guarantee. This is a generated regression test for one observed token. It contributes no participant timings.
+
+## How many bits must an archive keep?
+
+Suppose the archive can copy the same fixed token positions for every record. The reader knows whether the writer used the original or reversed bit order. It must recover the original bank for **every** input byte. It cannot see the value slot, compute a new code at storage time or change the layout per writer.
+
+**Seventeen positions suffice, and sixteen cannot work.** Copy positions `16, 17, 18, 21, 22, 25, 26, 27, 32, 33, 34, 35, 36, 40, 41, 42, 44`. In transmission order the seven mask bytes are `00 00 67 0e 1f 17 00`. Each writer has 169 distinct retained values. The sets coincide, but **149 of the 169 values need different answers** after the change of writer.
+
+For example, input 1 under the original writer and input 128 under reversal return identical tokens. The retained bytes are `00 00 44 08 10 11 00`. The required banks are 0 and 4. Even a complete token cannot tell a reader which answer to give if the writer is unknown. With case folding, inputs 66 and 98 collide within one known writer. Keeping more token bits cannot fix either problem.
+
+### Why seventeen is optimal
+
+Take any two inputs to one writer whose banks differ. A usable layout must keep at least one position at which their tokens differ. [The search](erasures.py) starts with the empty mask, adds one differing bit whenever a pair remains indistinguishable, and discards supersets of surviving masks. It chooses the smallest number of copied bits, breaking ties by numeric mask.
+
+The [Lean proof](../Archive.lean) checks the proposed layout and a lower bound independently of that search. Fresh replay uses 2,019 declarations with only `propext` and `Quot.sound`. Exchanging the two writers invalidates the submitted proof. A separate check rejects exchanged decoder entries.
+
+- **Upper bound.** A candidate lookup table for each writer maps retained bits to a bank. The kernel checks the lookup on all 256 rows per writer, including any index collisions. It derives the [codebook contract](../../../library/codebook/Contract.lean) for the observation from each input. The table stores three-bit entries indexed by the retained integer modulo 1,207. This modulus only keeps the proof small.
+- **Lower bound.** [Eighteen pairs](../Archive.lean) suffice. Count fifteen disjoint demands twice each. Count the three pairs among reversed inputs 0, 144 and 176 once each. Those pairs differ on the sets of positions `{25, 26}`, `{25, 30}` and `{26, 30}`. The kernel checks the bank differences and verifies from the returned rows that every token position hits at most two of the 33 counted demands. Sixteen positions can hit at most 32. This rules out every smaller fixed layout, even with a different decoding algorithm.
+
+### Check all the reachable readings
+
+Run [the proof](link.py) on the published tables. For the second command supply the rebuilt tables from [the wrapper experiment](#rebuild-and-compare).
+
+```sh
+python3 -ISB "$study/registry/link.py"
+python3 -ISBu "$study/registry/erasures.py" "$work/tables" --layout
+```
+
+The [language check](erasures.py) groups the observations directly by their seven masked bytes. It writes one ordinary reader and one independent question per group per writer. For each wrong submission it tries the other writer's answer whenever that answer differs. For the remaining twenty groups per writer it flips the lowest bank bit. All 338 correct answers passed and all 338 wrong answers failed. A separate workspace audited 24 packets with proof sharing disabled.
+
+The minimum applies to copying fixed positions from these recorded tokens. An encoder with access to the original input could store its three bank bits directly. The author experiment used a different mask and did not include this additional study.

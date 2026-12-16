@@ -45,7 +45,7 @@ private def requestedExports (p : AffinePlan) (extra : List (String × Certifica
 /-- Resolve every use anew. Remove only its data arguments from the local
     premise graph. The original instruction stays in the derivation report. -/
 def link (doc : Document) (expected : Option Expectation) (prior : ModuleTable Recipe)
-    (exports : Array String) (hints : Array Suggestion) : Linking (Linked Recipe) := do
+    (exports : Array String) (hints : Array Suggestion) : Linking (Linked Recipe Recipe) := do
   let (p, inputs) ← resolveAffine doc expected (fun m l => fromExport m l prior) hints
   let extra := inputs.provided.toList.map fun c => (c.label, c.certificate)
   let goal := Terms.goal (expected.getD p.model.target)

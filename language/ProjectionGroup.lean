@@ -31,7 +31,7 @@ private def groupReport (doc : Document) (a : Assembly) (recipes : Array Suggest
 /-- Each branch has one inference. Export all the claims, in the order
     selected by the manifest. The conjunction follows source order. -/
 private def group (doc : Document) (expected : Option Expectation)
-    (exports : Array String) (hints : Array Suggestion) : Checked (Linked Recipe) := do
+    (exports : Array String) (hints : Array Suggestion) : Checked (Linked Recipe Recipe) := do
   unless doc.profile == .affine do denied doc.header.span "expected import affine"
   if expected.isSome then
     denied (doc.contract.pos 3) "a projection group cannot replace a selected root"
@@ -85,7 +85,7 @@ private def group (doc : Document) (expected : Option Expectation)
   return ⟨last.conclusion, a, groupReport expanded a recipes, offers, recipes, reused⟩
 
 def linkFile (doc : Document) (expected : Option Expectation) (prior : ModuleTable Recipe)
-    (exports : Array String) (hints : Array Suggestion) : Linking (Linked Recipe) :=
+    (exports : Array String) (hints : Array Suggestion) : Linking (Linked Recipe Recipe) :=
   if doc.projectionGroup then localCheck (group doc expected exports hints)
   else link doc expected prior exports hints
 

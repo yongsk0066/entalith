@@ -6,12 +6,15 @@ from datetime import datetime, timedelta
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 from statistics import median
 import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "authoring"))
-from line_counts import distance, edits, texts
+from line_counts import MODIFIERS, distance, edits, texts
+
+WITNESS = re.compile(MODIFIERS + r"def\s+[^:]+:\s*(?:[\w\x27]+\.)*Witness\s*:=")
 
 ORDER = [f"{app}-{route}-{task}"
          for app, routes in (("join", ("ent", "lean")), ("registry", ("lean", "ent")))
@@ -85,8 +88,8 @@ def evidence_lines(source, lean):
     lines, proof = texts(source, lean)
     if lean:
         for i, s in enumerate(lines):
-            if s.startswith("def ") and ": Witness :=" in s:
-                return [v for v in lines[i:] if v != "end Study"]
+            if WITNESS.match(s):
+                return [v for v in lines[i:] if v.strip() != "end Study"]
     return proof
 
 

@@ -5,4 +5,5 @@ import language.ProjectDriver
 open Entalith.Language
 
 def main : List String → IO Unit :=
-  Project.run ⟨observationLibrary, Terms.observationContract, RawGoal.read, Project.linkFile⟩
+  Project.run ⟨observationLibrary, Terms.observationContract,
+    fun r => some (Lean.toJson r), RawGoal.read, Project.linkFile⟩

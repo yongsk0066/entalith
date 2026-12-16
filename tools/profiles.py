@@ -58,6 +58,12 @@ class Registry:
             raise ValueError("empty profile registry")
         return cls(tuple(entries))
 
+    def project_schema(self, name: str) -> str:
+        for entry in self.entries:
+            if entry.name == name and entry.project is not None:
+                return entry.schema
+        raise ValueError("unsupported project profile")
+
     def select(self, name: str, schema: str) -> Profile:
         for entry in self.entries:
             if entry.name == name and entry.schema == schema:

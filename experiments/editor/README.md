@@ -94,19 +94,19 @@ Use [the paired procedure](#repeat-the-checks) with a prepared native analyzer. 
 
 Each duration includes the controller polling interval. The times labeled `late_*` also include deliberate delays and are useful only for checking that the scenarios completed. The [audit baseline](../authoring/README.md#audit-cost-and-limits) covers a different workload. Keep the application windows, host scheduling, analysis process and command-line replay costs separate when comparing results.
 
-**Measured** on Ubuntu 24.04 arm64 with Python 3.12.3 and Lean 4.36.0 under the [current review](../../docs/VALIDATION.md#repeat-the-checks). Both clients shared a network-isolated container on an Apple M2 Max host. VS Code ran on a dedicated Xvfb display with GPU acceleration disabled. The [recording](results.json) covers five successive pairs, ten editor sessions in all. The two clients ran concurrently within each pair. Normal desktop activity continued on the host. The table reports the median and observed range for five sessions of each client.
+**Measured** on Ubuntu 24.04 arm64 with Python 3.12.3 and Lean 4.36.0 under the [current review](../../docs/VALIDATION.md#repeat-the-checks). Both clients shared a network-isolated container on an Apple M2 Max host. VS Code ran on a dedicated Xvfb display with GPU acceleration disabled. The [recording](results.json) covers five successive pairs, ten editor sessions in all. The two clients ran concurrently within each pair. A separate functional run of five pairs overlapped other tests. All fields except durations agreed across the two runs. The reported series ran without those other tests. Normal desktop activity continued on the host. The table reports the median and observed range for five sessions of each client.
 
 | Interval | Neovim 0.13.0 (ms) | VS Code 1.150.0 (ms) |
 | --- | ---: | ---: |
-| First reader diagnostic | 245.9 (243.3–367.5) | 388.3 (345.7–528.9) |
-| Repair to clear diagnostics and fresh hover | 63.8 (63.0–72.5) | 62.4 (61.7–63.0) |
-| Symbols and hover during verification | 41.7 (41.1–45.0) | 40.9 (40.6–143.2) |
-| Image change to fresh hover | 20.6 (20.3–29.4) | 20.9 (20.5–27.0) |
-| Verify repaired reader | 7,993.4 (7,738.3–8,075.6) | 7,983.4 (7,830.4–8,152.3) |
-| Verify repaired checksum witness | 5,794.0 (5,693.7–5,982.7) | 5,726.0 (5,667.2–6,092.6) |
-| Reject changed return | 8,167.3 (7,946.4–8,277.9) | 8,279.1 (7,807.3–8,349.7) |
-| Audit trace against a local image | 8,042.6 (7,898.4–9,999.0) | 8,079.5 (7,868.4–9,975.0) |
-| Cancel and finish worker cleanup | 41.6 (41.1–43.2) | 41.1 (40.9–42.0) |
+| First reader diagnostic | 248.5 (244.0–270.4) | 407.1 (346.8–410.9) |
+| Repair to clear diagnostics and fresh hover | 61.5 (61.2–63.5) | 62.0 (61.2–63.6) |
+| Symbols and hover during verification | 41.0 (40.8–45.5) | 41.5 (40.7–61.9) |
+| Image change to fresh hover | 21.0 (20.3–41.2) | 20.6 (20.5–21.9) |
+| Verify repaired reader | 8,024.7 (7,721.1–8,763.9) | 7,931.3 (7,797.7–8,312.6) |
+| Verify repaired checksum witness | 5,820.3 (5,751.7–5,962.9) | 5,844.6 (5,641.5–6,178.4) |
+| Reject changed return | 8,386.9 (8,001.3–8,675.3) | 8,226.9 (8,019.7–9,646.5) |
+| Audit trace against a local image | 8,547.8 (7,915.3–9,373.6) | 8,258.2 (7,966.2–9,422.7) |
+| Cancel and finish worker cleanup | 41.3 (40.9–42.4) | 41.7 (41.1–42.3) |
 
 All 160 reports matched their CLI references, including 20 audits after server shutdown. Independently collected references from macOS and Ubuntu agreed on all 15 reports, including the packet digests. All ten fresh verifications after the delayed responses succeeded. None of the 40 delayed approvals produced a current result or an output packet.
 
@@ -126,13 +126,13 @@ python3 -ISB experiments/editor/latency.py "$work/warm.json" --prepared "$work/f
 
 | Source bytes | Operation | Median (ms) | p95 (ms) | Maximum (ms) |
 | ---: | --- | ---: | ---: | ---: |
-| 324 | Edit paused reader and request symbols | 1.076 | 1.222 | 1.647 |
-| 816 | Edit recovery and request symbols | 1.601 | 1.769 | 2.260 |
-| 816 | Symbols only | 0.145 | 0.182 | 0.276 |
-| 816 | Hover | 0.103 | 0.146 | 0.371 |
-| 816 | Definition | 0.089 | 0.133 | 0.538 |
-| 816 | Completion | 0.090 | 0.126 | 0.308 |
-| 16,384 | Edit padded recovery and request symbols | 3.372 | 3.531 | 3.672 |
-| 16,385 | Reject oversized document and return no symbols | 0.471 | 0.556 | 0.687 |
+| 324 | Edit paused reader and request symbols | 1.119 | 1.255 | 1.394 |
+| 816 | Edit recovery and request symbols | 1.639 | 1.795 | 1.915 |
+| 816 | Symbols only | 0.149 | 0.187 | 0.321 |
+| 816 | Hover | 0.108 | 0.150 | 0.302 |
+| 816 | Definition | 0.092 | 0.132 | 0.227 |
+| 816 | Completion | 0.094 | 0.127 | 0.197 |
+| 16,384 | Edit padded recovery and request symbols | 3.485 | 3.688 | 12.051 |
+| 16,385 | Reject oversized document and return no symbols | 0.483 | 0.585 | 1.108 |
 
 The two large documents use whitespace padding to vary bytes without adding declarations. For a contract with 256 records at the source limit see the [foreground and background comparison](../session/README.md#foreground-and-background). These times omit preparation, startup, editor scheduling, rendering and kernel verification. They do not measure user effort.

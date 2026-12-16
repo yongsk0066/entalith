@@ -1,6 +1,6 @@
 # Replay the three applications
 
-Start at the root of an [approved 0.8.0 installation](../../docs/AUDIT.md#prepare-once). This walkthrough uses five proof packets and one numeric capture with two data files. The proofs cover different steps. An ordinary packet certifies the submitted contract. The additional Lean checks connect it to recorded bytes. Checking how an executable produced those bytes needs the separate build instructions.
+Start at the root of an [approved 0.8.0 installation](../../docs/AUDIT.md#prepare-once). This walkthrough uses five proof packets and one numeric capture with two data files. The join and literal tasks ship Entalith proofs. The relative address has a separate Lean replay from numbers and no `.ent` or `.vproof`. To check the links from measurements to contracts, inspect the [transfer scripts](connect.py), [literal bridge](registry/link.py) and their Lean imports before running them. These experiments sit outside the [verifier lock](../../review/inputs.toml). Checking how an executable produced the numbers requires the separate build instructions.
 
 ## Prepare the inputs
 
@@ -23,7 +23,7 @@ list="$PWD/$study/SHA256SUMS"
 
 Continue only if all eight checks pass. On systems with `sha256sum` you can use `sha256sum -c "$list"` in the same directory. The files contain data only. A verified digest cannot authenticate an installation, a selection made by someone else or the collection procedure.
 
-For the chart checks, also prepare a [Qristal object store](../README.md#optional-qristal-studies) named by `q` holding revision `32a1f7aeb52f8fdc4203a1220038c009104d770a`. That step and downloads can be completed before disconnecting. The other checks below need only the approved Entalith sources, installed toolchain and these files.
+Only the combined address and chart replay through `experiments/callers/check.py` requires a [Qristal object store](../README.md#optional-qristal-studies). For that step set `q` to a store holding revision `32a1f7aeb52f8fdc4203a1220038c009104d770a` before disconnecting. You can run every other command without that store, including the join transfer. Use the same shell throughout.
 
 ## One surviving reading and one loss per domain
 
@@ -56,18 +56,23 @@ bin/entalith audit-project "$files/literals.vproof" --expect goals/literals/root
 python3 -ISB "$study/registry/link.py"
 ```
 
-The first check reconstructs the two successful submitted proofs and both pairs, including the direct route's pair. The [codebook](../../docs/CODEBOOK.md) project additionally certifies the full encodings and four selected questions. The last check relates the three shared questions. To collect new records and test the execution limits, [build the wrappers](registry/README.md#rebuild-and-compare).
+The first check reconstructs the two successful submitted proofs and both pairs, including the direct route's pair. The [codebook](../../docs/CODEBOOK.md) project additionally certifies the full encodings and four selected questions. The last command relates the three shared questions. A second fresh kernel checks the [17-bit minimum](registry/README.md#how-many-bits-must-an-archive-keep) for a common layout under the two known writers. This extra theorem lives outside the packets. To collect new records and test the execution limits, [build the wrappers](registry/README.md#rebuild-and-compare).
 
 ## The address and the interrupted join
 
 ```sh
-expected=720f3ffc28ca9fcebcf81624ac4590ae8417bd2263a392c0d6f984aee05ee484
-python3 -ISB experiments/callers/check.py --qristal "$q" --replay "$files" --expect "$expected"
+expected=516be09e711c632564af31fdfcf8c379c9e7cb608cc72808a776bb75a3dc1f71
 python3 -ISB experiments/callers/controls.py "$files" "$expected"
 python3 -ISB "$study/connect.py" --replay "$files" --expect "$expected"
 ```
 
-The first command checks the [address and chart returns](../callers/README.md#trace-the-chart-through-graph-reduction), including the case where a single weight changes which vertices can move. The second challenges thirteen bindings on temporary copies. The last command checks the [suffix and public reading](README.md#follow-the-hit-to-the-returned-bits) against the recorded hit and storage tables.
+The first check challenges thirteen bindings on temporary copies. The second checks the [suffix and public reading](README.md#follow-the-hit-to-the-returned-bits) against the recorded hit and storage tables. The [manifest](manifest.json) binds the numbers, compiler and caller study sources to the review. It does not cover the separate transfer scripts.
+
+To replay the [address and chart returns](../callers/README.md#trace-the-chart-through-graph-reduction), run the following command with `q` set. This includes the case where a single weight changes which vertices can move. Skipping this step leaves the address and the origin of the hit unchecked.
+
+```sh
+python3 -ISB experiments/callers/check.py --qristal "$q" --replay "$files" --expect "$expected"
+```
 
 The supplied capture came from macOS arm64. To repeat the experiment with another build, [collect a new capture](../callers/README.md#send-the-numbers-to-a-reviewer) and authorize its manifest independently. The executable identity belongs to that capture. Byte agreement on the measured inputs does not establish correctness of a new compiler or host.
 

@@ -382,6 +382,12 @@ class Proposals(unittest.TestCase):
         key = "review/profiles.toml"
         data = self.review.sources[key]
         self.assertEqual(self.review.profiles, Registry.read(self.review.sources))
+        path = ROOT / "goals/board/roots.json"
+        entry = self.review.profiles.select("observation", self.selected.schema)
+        for profile, reason in [(replace(entry, project=None), "unsupported project profile"),
+                                (replace(entry, schema="unknown.test/1"), "unsupported project goal schema")]:
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
+                Selection.read(path, replace(self.review, profiles=Registry((profile,))))
         for invalid in (b"", data + b'root = "user"\n', data + data,
                         data.replace(b"entalith.wasm/1", b"entalith.observation/1"),
                         data.replace(b"library.binary.View", b"../library.View"),

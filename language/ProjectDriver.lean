@@ -6,13 +6,14 @@ import language.SourceReport
 namespace Entalith.Language.Project
 open Lean Audit
 
-structure Driver (α β : Type) where
+structure Driver (α β ρ : Type) where
   library : Name
   head : Name
+  describe : α → Option Json
   read : ByteArray → Except String (String × β)
-  link : Document → Option β → ModuleTable α → Array String → Array (Offer α) → Linking (Linked α)
+  link : Document → Option β → ModuleTable α → Array String → Array (Offer ρ) → Linking (Linked α ρ)
 
-def Driver.identity {α β : Type} (d : Driver α β) : Json :=
+def Driver.identity {α β ρ : Type} (d : Driver α β ρ) : Json :=
   Json.mkObj [("library", toJson d.library.toString), ("goal", toJson d.head.toString)]
 
 private structure Root where
@@ -20,16 +21,16 @@ private structure Root where
   raw : String
   deriving FromJson, ToJson
 
-private structure FileInput (α : Type) where
+private structure FileInput (ρ : Type) where
   moduleName : String
   plan : String
   exports : Array String
   root : Option Root
-  proposals : Array (Offer α)
+  proposals : Array (Offer ρ)
   deriving FromJson, ToJson
 
-private structure Request (α : Type) where
-  files : Array (FileInput α)
+private structure Request (ρ : Type) where
+  files : Array (FileInput ρ)
   share : Bool
   intern : Bool
   deriving FromJson, ToJson
@@ -49,24 +50,24 @@ private def formula : Expr → Except String Json
     return .arr #[toJson name, toJson levels.length]
   | _ => throw "expected a proposition built from ground applications"
 
-private def formulas {α : Type} (linked : Linked α) : Except String Json := do
+private def formulas {α ρ : Type} (linked : Linked α ρ) : Except String Json := do
   let steps ← linked.assembly.steps.mapM fun p => do
     return Json.arr #[toJson p.step.label, ← formula p.app.conclusion.type]
   return .arr #[← formula linked.goal.type, .arr steps]
 
-private structure Answer (α : Type) where
+private structure Answer (α ρ : Type) where
   report : Json
   accepted : Option CheckedModule := none
   types : Json := .null
   offers : Array (Offer α) := #[]
   edges : Array Json := #[]
-  recipes : Array (Offer α) := #[]
+  recipes : Array (Offer ρ) := #[]
   reused : Array String := #[]
 
-variable {α β : Type}
+variable {α β ρ : Type}
 
-private def checkFile (profile : Driver α β) (verifier : GraphVerifier) (earlier : ModuleTable α)
-    (file : FileInput α) (expected : Option β) : IO (Answer α) := do
+private def checkFile (profile : Driver α β ρ) (verifier : GraphVerifier) (earlier : ModuleTable α)
+    (file : FileInput ρ) (expected : Option β) : IO (Answer α ρ) := do
   match parseDocument file.plan with
   | .error e => return {report := diagnostic e}
   | .ok doc =>
@@ -87,16 +88,21 @@ private def checkFile (profile : Driver α β) (verifier : GraphVerifier) (earli
         | none => report
       return {edges, report}
     | .ok linked =>
+      -- Record the judgments before the verifier can commit shared terms.
+      let types ← match formulas linked with
+        | .ok data => pure data
+        | .error reason =>
+          return {edges, report := diagnostic ⟨.invalid, doc.contract.span, reason⟩ (some doc)}
       let verdict ← verifier.check linked.goal linked.assembly
       let report := ((linked.annotate verdict.report).setObjVal! "goal"
         (toJson linked.goal.label)).setObjVal! "contract" (toJson doc.contract.words[1]?)
-      let types ← if verdict.accepted.isSome then IO.ofExcept (formulas linked) else pure Json.null
-      return {edges, report, types, accepted := verdict.accepted, offers := linked.offers,
+      return {edges, report, types := if verdict.accepted.isSome then types else Json.null,
+              accepted := verdict.accepted, offers := linked.offers,
               recipes := linked.recipes, reused := linked.reused}
 
-variable [ToJson α] [ToJson β]
+variable [ToJson β] [ToJson ρ]
 
-private def evaluate (profile : Driver α β) (env : Environment) (req : Request α) : IO Json := do
+private def evaluate (profile : Driver α β ρ) (env : Environment) (req : Request ρ) : IO Json := do
   let verifier ← graphVerifier env req.share req.intern
   let mut prior : ModuleTable α := .empty
   let mut results := #[]
@@ -113,16 +119,16 @@ private def evaluate (profile : Driver α β) (env : Environment) (req : Request
     results := results.push (Json.mkObj [
       ("name", toJson file.moduleName), ("canonical", toJson (selected.map Prod.fst)),
       ("target", toJson target), ("edges", Json.arr result.edges),
-      ("exports", Json.arr (facts.map record)), ("recipes", toJson result.recipes),
+      ("exports", Json.arr (facts.map (record profile.describe))), ("recipes", toJson result.recipes),
       ("types", result.types), ("report", result.report)])
     hits := hits.push (toJson result.reused)
   return Json.mkObj [("profile", profile.identity), ("input", toJson req),
     ("modules", Json.arr results),
     ("reused", Json.arr hits), ("work", ← verifier.work)]
 
-def run [FromJson α] (profile : Driver α β) (args : List String) : IO Unit := do
+def run [FromJson ρ] (profile : Driver α β ρ) (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected a single request file")
-  let requests : List (Request α) ← IO.ofExcept (Json.parse (← IO.FS.readFile path) >>= fromJson?)
+  let requests : List (Request ρ) ← IO.ofExcept (Json.parse (← IO.FS.readFile path) >>= fromJson?)
   initSearchPath (← findSysroot)
   let env ← importModules #[{ module := profile.library }] {}
   for req in requests do IO.println (← evaluate profile env req).compress

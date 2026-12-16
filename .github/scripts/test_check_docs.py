@@ -109,17 +109,58 @@ class DocumentationTests(unittest.TestCase):
             with self.subTest(name=name), self.assertRaisesRegex(SystemExit, name):
                 docs.check_measurements({**files, name: files[name].replace(sample["review"], "stale")})
 
+    @staticmethod
+    def capture(**updates):
+        lock = '[qristal]\ncommit = "selected"\n'
+        files = {"review/inputs.toml": lock}
+        hashes = {}
+        for name in ("probe.rs", "Main.lean", "runner.py"):
+            files["experiments/callers/" + name] = name
+            hashes[name] = sha256(name.encode()).hexdigest()
+        study = sha256(json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        files["experiments/callers/results.json"] = json.dumps(dict(study=study))
+        pair = {"AddressMain.json": "1" * 64, "JoinMain.json": "2" * 64}
+        data = dict(format="entalith.caller-study/2", files=pair, driver=hashes,
+                    commit="selected", review=sha256(lock.encode()).hexdigest(),
+                    builds={"qristal-codec": "3" * 64, "qristal-vision": "4" * 64},
+                    rust=["host: aarch64-apple-darwin", "release: 1.100.0"])
+        raw = json.dumps({**data, **updates}, sort_keys=True, indent=2) + "\n"
+        digest = sha256(raw.encode()).hexdigest()
+        files["experiments/application/manifest.json"] = raw
+        files["experiments/application/HANDOFF.md"] = "expected=" + digest + "\n"
+        return files, {**pair, "manifest.json": digest}
+
+    def test_capture_bindings(self):
+        files, digests = self.capture()
+        docs.check_capture(files, digests)
+        for name in (*files, "experiments/callers/extra.py"):
+            edited = files.get(name, "") + " "
+            if name.endswith("results.json"):
+                edited = json.dumps(dict(study="stale"))
+            if name.endswith("HANDOFF.md"):
+                edited = files[name].replace("expected=", "expected=0")
+            with self.subTest(name=name), self.assertRaises(SystemExit):
+                docs.check_capture({**files, name: edited}, digests)
+        for name in digests:
+            with self.subTest(name=name), self.assertRaises(SystemExit):
+                docs.check_capture(files, {**digests, name: "0" * 64})
+        # Reprinting the digest in both places cannot rescue stale inputs.
+        for key in ("driver", "commit", "review", "files", "format", "builds", "rust"):
+            with self.subTest(key=key), self.assertRaises(SystemExit):
+                docs.check_capture(*self.capture(**{key: "stale"}))
+
     def test_public_handoffs(self):
         folder = "experiments/application/"
         tags = ("registry-base", "registry-one", "join-base", "join-one")
         digests = {t: sha256(t.encode()).hexdigest() for t in tags}
         study = {"cases": {t: {"proof": {"packet": h}} for t, h in digests.items()}}
         lines = [f"{h}  {t}.vproof" for t, h in digests.items()]
-        lines += ["0" * 64 + "  " + name for name in
-                  ("manifest.json", "AddressMain.json", "JoinMain.json", "literals.vproof")]
+        files, capture = self.capture()
+        lines += [f"{h}  {name}" for name, h in capture.items()]
+        lines.append("0" * 64 + "  literals.vproof")
 
         def check(rows):
-            docs.check_handoffs({folder + "comparison.json": json.dumps(study),
+            docs.check_handoffs({**files, folder + "comparison.json": json.dumps(study),
                                  folder + "SHA256SUMS": "\n".join(rows)})
 
         check(lines)

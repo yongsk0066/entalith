@@ -11,7 +11,7 @@ import re
 
 from codebook import CodebookGoal
 from goals import CODEBOOK, GOAL_LIMIT, OBSERVATION, DataGoal, Goal, canonical, decode, fields
-from replay import PLAN_LIMIT, ReviewError, digest, regular_bytes
+from replay import PLAN_LIMIT, Review, ReviewError, digest, regular_bytes
 
 PROJECT = "entalith.project/1"
 ROOTS = "entalith.roots/1"
@@ -22,8 +22,9 @@ MAX_FILES = 16
 MAX_EXPORTS = 8
 MANIFEST_LIMIT = 16_384
 
-# The reviewer may choose a known decoder. No name is a path or host import.
-PROJECT_GOALS = {"observation": (OBSERVATION, Goal), "codebook": (CODEBOOK, CodebookGoal)}
+# The installed registry maps names to schemas. A schema can select a
+# reviewed decoder, never a module to import from the submitted project.
+PROJECT_READERS = {OBSERVATION: Goal, CODEBOOK: CodebookGoal}
 
 
 def identifier(value) -> str:
@@ -110,7 +111,7 @@ class Selection:
     roots: tuple[Root, ...]
 
     @classmethod
-    def read(cls, path: Path) -> Selection:
+    def read(cls, path: Path, review: Review | None = None) -> Selection:
         with directory(path) as read:
             data = read(path.name, MANIFEST_LIMIT)
             with reading(ascii(path.name)):
@@ -121,9 +122,10 @@ class Selection:
                 allowed = {"format", "profile", "roots"}
                 fields(spec, allowed | ({"modules"} if version == ROOTS else set()), "independent selection")
                 profile = spec["profile"]
-                if type(profile) is not str or profile not in PROJECT_GOALS:
-                    raise ValueError("unsupported project profile")
-                schema, reader = PROJECT_GOALS[profile]
+                schema = (review or Review.load()).profiles.project_schema(profile)
+                reader = PROJECT_READERS.get(schema)
+                if reader is None:
+                    raise ValueError("unsupported project goal schema")
             if version == ROOTS:
                 scope = ReadScope.parse(spec["modules"], exact=True)
             else:
@@ -150,10 +152,10 @@ class Selection:
 
     @property
     def schema(self) -> str:
-        if self.profile not in PROJECT_GOALS:
-            raise ValueError("unsupported project profile")
-        schema = PROJECT_GOALS[self.profile][0]
-        if not self.roots or any(r.goal.description["format"] != schema for r in self.roots):
+        if not self.roots:
+            raise ValueError("empty project selection")
+        schema = self.roots[0].goal.description["format"]
+        if schema not in PROJECT_READERS or any(r.goal.description["format"] != schema for r in self.roots):
             raise ValueError("inconsistent project goals")
         return schema
 

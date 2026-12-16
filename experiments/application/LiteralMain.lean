@@ -1,4 +1,5 @@
 import experiments.application.Literal
+import experiments.application.Archive
 import experiments.callers.Audit
 import language.Codebook
 import language.ObservationGoal
@@ -15,9 +16,9 @@ private structure Test where
   original : String
   deriving FromJson
 
-private def checked (verifier : GraphVerifier) (src : String) (prior : ModuleTable Codebook.Table)
+private def checked (verifier : GraphVerifier) (src : String) (prior : ModuleTable Unit)
     (root : Option Codebook.Expectation) (exports : Array String) :
-    IO (ModuleTable Codebook.Table × Expr) := do
+    IO (ModuleTable Unit × Expr) := do
   let .ok doc := parseDocument src | throw (IO.userError "invalid source")
   let .ok item := Book.link doc root prior exports #[] | throw (IO.userError "invalid project")
   let result ← verifier.check item.goal item.assembly
@@ -28,6 +29,7 @@ private def checked (verifier : GraphVerifier) (src : String) (prior : ModuleTab
   return (next, term)
 
 private structure LiteralProof where
+  table : Codebook.Table
   params : Array Expr
   term : Expr
 
@@ -43,7 +45,35 @@ private def prepare (env : Environment) (input : Test) : IO LiteralProof := do
   let branch := branches.appFn!.appArg!
   let target := (Book.goal table).type
   let params := #[target.appFn!.appArg!, target.appArg!, branch]
-  return ⟨params, mkAppN (mkConst ``Application.Literal.link) (params ++ #[term, Terms.reflTrue])⟩
+  return ⟨table.table, params, mkAppN (mkConst ``Application.Literal.link) (params ++ #[term, Terms.reflTrue])⟩
+
+/- Generate compact decoder candidates outside the proof. All 256 entries
+   for each writer are checked again inside the kernel. -/
+open Application.Archive in
+private def decoder (t : Codebook.Table) : Nat := Id.run do
+  let mut entries := 0
+  for i in [:256] do
+    let value := token t i &&& mask positions
+    entries := entries ||| ((i / 32) <<< offset value)
+  return entries
+
+private def archive (a b c : Codebook.Table) : IO Json := do
+  let tables := #[a, b, c].map fun t => (Book.premise t).type.appArg!
+  let first := mkRawNatLit (decoder a)
+  let second := mkRawNatLit (decoder b)
+  let goal := mkAppN (mkConst ``Application.Archive.Design) tables
+  let term := mkAppN (mkConst ``Application.Archive.design)
+    (tables ++ #[first, second, Terms.reflTrue])
+  let roots := (#[``Application.Archive.Design] ++ term.getUsedConstants).toList.eraseDups
+  let (k, report) ← kernel #[`experiments.application.Archive] (roots.toArray.qsort Name.lt)
+  checkTerm k goal term
+  let other := mkAppN (mkConst ``Application.Archive.Design)
+    (#[b, a, c].map fun t => (Book.premise t).type.appArg!)
+  reject k other term
+  let wrong := mkAppN (mkConst ``Application.Archive.check) (tables ++ #[second, first])
+  let .ok true := Kernel.isDefEq (Environment.ofKernelEnv k) {} wrong (mkConst `Bool.false) |
+    throw (IO.userError "swapped decoder entries agreed")
+  return report
 
 def main (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected literal data file")
@@ -65,4 +95,7 @@ def main (args : List String) : IO Unit := do
     let test := mkAppN (mkConst ``Application.Literal.check) changed
     let .ok false := Kernel.isDefEq (Environment.ofKernelEnv k) {} test (mkConst `Bool.true) |
       throw (IO.userError "different filter agreed")
-  IO.println ((report.setObjVal! "tables" (toJson proofs.size)).compress)
+  let [a, b, c] := proofs.toList | throw (IO.userError "expected three writers")
+  let design ← archive a.table b.table c.table
+  let result := report.setObjVal! "tables" (toJson proofs.size)
+  IO.println ((result.setObjVal! "archive" design).compress)

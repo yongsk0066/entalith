@@ -1,4 +1,4 @@
-"""Replay the kernel connection from masked rows to ordinary binary goals."""
+"""Check both the original binary goals and the minimum shared archive layout."""
 from __future__ import annotations
 
 import json
@@ -27,7 +27,7 @@ def cases():
 def link(ws):
     sources = ws.sources_for("language.Terms", "language.ObservationGoal", "language.Codebook")
     for name in ("callers.Audit", "application.Reading", "application.Translation",
-                 "application.Literal", "application.LiteralMain"):
+                 "application.Literal", "application.Archive", "application.LiteralMain"):
         module = "experiments." + name
         sources[module] = (ROOT / module_file(module)).read_bytes()
     ws.compile(sources, main=DRIVER)
@@ -43,3 +43,6 @@ if __name__ == "__main__":
         report = link(Workspace(review, Path(tmp), installed=installation(None, review)))
     print("Kernel checked", report["tables"], "tables with", report["dependencies"],
           "declarations and axioms", report["axioms"])
+    layout = report["archive"]
+    print("Kernel checked the 17-bit minimum, fold and hidden-writer conflicts with",
+          layout["dependencies"], "declarations and axioms", layout["axioms"])

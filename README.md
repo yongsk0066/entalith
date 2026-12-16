@@ -7,7 +7,7 @@ Entalith is an experimental verification language for composing evidence about e
 
 **Two different words can justify one answer.** Suppose the possible readings are `01` and `10`. Neither bit is fixed, yet their XOR is always `1`. [This contract](contracts/parity.ent) proves the public answer and supplies a feasible input. A [separate Lean proof](proofs/Observation.lean) shows why claiming a unique word would fail.
 
-**New in [0.8.0](CHANGELOG.md#080)** · [Check what survives a program change](experiments/application/README.md). A Rust program spells a byte as a literal. After reversing its bits, a reader with one missing bit can still recover the original bank. After folding case, `B` and `b` have the same record. [Check both answers](docs/CODEBOOK.md), including a proof that no single bank can be right in the last case.
+**New in [0.8.0](CHANGELOG.md#080)** · [Check what survives a program change](experiments/application/README.md). A Rust program spells a byte as a literal. With one particular bit missing, a reader can still recover the original group of 32 inputs even after the writer reverses the input bits. [Which bit is missing matters](experiments/application/registry/README.md#which-bit-can-the-archive-lose). After folding case, `B` and `b` have the same record. [Check both answers](docs/CODEBOOK.md), including a proof that no single bank can be right in the last case.
 
 **[Share a proof across files](docs/PROJECTS.md).** One board feeds an alarm and a maintenance indicator. Change one coefficient and the alarm becomes ambiguous. The maintenance indicator still has a proof. Find the first broken premise, repair the surviving claim and give it to a reviewer who has no saved state.
 
@@ -32,7 +32,7 @@ bin/entalith explain contracts/parity.ent --expect goals/parity.json
 
 The commands use the default branch. To reproduce [0.8.0](CHANGELOG.md#080), run `git switch --detach v0.8.0` after cloning and before installing Lean. An older bundle needs [its original reviewed checkout](docs/AUDIT.md#upgrade-from-07).
 
-The first build can take tens of seconds. In a [15-request comparison](experiments/session/README.md#successive-reviews) on one Apple M2 Max, the median total fell from 206.80 seconds with separate commands to 36.82 seconds in a session, including preparation. Later replies in the session took a median of 1.77 seconds. [The same single check](docs/VALIDATION.md#fresh-verification-cost-for-the-same-contract) was slower than on 0.7 in seven of eight pairs. The [editor](docs/EDITOR.md) keeps a separate analyzer for navigation. Each editor verification still starts with a clean build.
+The first build can take tens of seconds. In a [15-request comparison](experiments/session/README.md#successive-reviews) on one Apple M2 Max, the median total fell from 190.84 seconds with separate commands to 34.56 seconds in a session, including preparation. Later replies in the session took a median of 1.66 seconds. In a [separate single-file comparison](docs/VALIDATION.md#fresh-verification-cost-for-the-same-contract), a fresh check of `reader17` took longer on 0.8 than on 0.7 in seven of eight pairs. The [editor](docs/EDITOR.md) keeps a separate analyzer for navigation. Each editor verification still starts with a clean build.
 
 The [goal](goals/parity.json) fixes the alternatives, equations, interpretation and answer. The [source](contracts/parity.ent) must agree and provide a proof. `ACCEPTED` covers all satisfying binary assignments at epoch 6. The model cannot establish which physical readings are possible.
 
@@ -48,7 +48,9 @@ bin/entalith audit-project "$work/literals.vproof" --expect goals/literals/roots
 
 The reviewer selects [four questions](goals/literals/roots.json). The first uses [one partial record](contracts/literals/Bank.ent). The second restores the missing bit. The third changes the encoder. The fourth asks for [two conflicting witnesses](contracts/literals/CaseLoss.ent). Expect `ACCEPTED` and `AUDITED`. The proof checks all 256 rows of each supplied table. [Rebuilding the programs](experiments/application/registry/README.md#rebuild-and-compare) checks where the rows came from.
 
-[Replay the three applications](experiments/application/HANDOFF.md) from the release files, including the returned payload and the two-axis address result.
+**Which bits should an archive store?** With the original or bit-reversing writer known, [the same 17 token positions](experiments/application/registry/README.md#how-many-bits-must-an-archive-keep) recover the input group for every byte. A separate Lean proof rules out all smaller fixed selections. Entalith checks all 338 reachable readings across both writers. Hide the writer and even the full token can be ambiguous.
+
+[Replay the release files](experiments/application/HANDOFF.md). The join and literal tasks have Entalith packets. Separate Lean checks connect them to measured bytes. The two-axis address result uses a direct Lean study with no Entalith packet.
 
 The [independent study](experiments/application/EFFORT.md) used ordinary observation contracts and direct Lean before this extension was available. One AI author and a separate AI recipient completed all twelve decisions. Initial results came sooner with Entalith. The two changes in each application took longer at the median. Human maintenance time remains untested.
 
@@ -65,7 +67,7 @@ The author supplies [four source files](contracts/board/project.json). The revie
 
 [Infer the heartbeat locally](contracts/board/Pulse.ent) or [borrow its proof from a provider](docs/PROJECTS.md#export-only-the-projections). The question stays the same. The second version introduces a dependency on the provider. [Six translation theorems](experiments/projects/README.md#check-the-translation-itself) show exactly which data the verifier puts into the Lean propositions.
 
-For repeated changes, a [session](docs/PROJECTS.md#recheck-an-edit) can keep compiled imports. In [seven requests](experiments/projects/README.md#what-paid-for-itself), the median total on the same Mac was 27.50 seconds in one session and 121.02 seconds in separate processes. Both issued six packets and refused the stale proof. Supplying an earlier packet helped explain what changed and reduced total time in one of five pairs.
+For repeated changes, a [session](docs/PROJECTS.md#recheck-an-edit) can keep compiled imports. In [seven requests](experiments/projects/README.md#what-paid-for-itself), the median total on the same Mac was 18.84 seconds in one session and 74.10 seconds in separate processes. Both issued six packets and refused the stale proof. Supplying an earlier packet helped explain what changed and reduced total time in three of five pairs.
 
 See [two fields of a damaged record](experiments/checksum/README.md#recover-two-fields) for a case where one shared proof can fail while a separate answer is still recoverable.
 

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -13,8 +14,8 @@ from codebook import CodebookGoal
 from goals import CODEBOOK, Goal, canonical
 from project_files import PROJECT, Project, ReadScope, Root, Selection
 import project_packet as packet
-from projects import Submission, run
-from replay import Review, ReviewError, Workspace, installation
+from projects import Submission, _request, run
+from replay import Review, ReviewError, Workspace, call, installation
 
 
 def changed(project, name, old, new):
@@ -118,6 +119,10 @@ class ProjectRules(unittest.TestCase):
         self.assertEqual(rows["CaseLoss"]["report"]["used"][-1], "Entalith.Codebook.refute")
         self.assertTrue(all(set(r["report"]["axioms"]) <= {"propext", "Quot.sound"}
                             for r in rows.values()))
+        for name in ("Original", "Reverse", "Fold"):
+            fact, = rows[name]["exports"]
+            self.assertEqual(set(fact), {"label", "theorem"})
+            self.assertEqual(fact["label"], "correct")
         profile = self.review.profiles.select("codebook", CODEBOOK)
         with self.assertRaisesRegex(ValueError, "requires a project"):
             profile.driver()
@@ -134,6 +139,35 @@ class ProjectRules(unittest.TestCase):
         (other, work), = run(self.ws, [replace(self.item, previous=self.data)])
         self.assertEqual(work["recipes"], [])
         self.assertEqual(other, self.report)
+
+    def test_unsupported_judgment_before_publication(self):
+        request = _request(self.item, {}, True, True)
+        provider = dict(request, files=request["files"][:1])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "requests.json"
+            path.write_bytes(canonical([provider, request]))
+            out = call([self.ws.lean, "-DautoImplicit=false", "-DwarningAsError=true",
+                        "--run", "tests/ProjectTypes.lean", path], ROOT, self.ws.env)
+        isolated, graph = map(json.loads, out.splitlines())
+        self.assertEqual(isolated["work"], dict(declarations=0, proofs=0, references=0,
+                                                replayed=0, requested=0))
+        first, *later = graph["modules"]
+        self.assertEqual([first], isolated["modules"])
+        self.assertEqual(first["report"]["code"], 3)
+        self.assertIn("ground applications", first["report"]["reason"])
+        self.assertEqual(first["exports"], [])
+        self.assertIsNone(first["types"])
+        self.assertEqual([r["report"]["code"] for r in later], [1, 1, 0, 0, 0, 0])
+        for r in later[:2]:
+            self.assertEqual(r["report"]["reason"], "missing checked export Original.correct")
+
+    def test_no_proposal_language(self):
+        # Try bypassing the host's filter. A submitted table is never a hint.
+        row = self.report["modules"][0]
+        proposal = dict(label="correct", recipe=row["report"]["model"]["target"])
+        request = _request(self.item, {row["name"]: [proposal]}, True, True)
+        with self.assertRaisesRegex(RuntimeError, "takes no proposals"):
+            self.ws.run_profile("codebook", CODEBOOK, [request], project=True)
 
     def test_other_encoders(self):
         cases = [synthetic(n) for n in range(1, 8)]
@@ -227,6 +261,11 @@ class ProjectRules(unittest.TestCase):
                 self.assertEqual(work["recipes"], [])
                 with self.assertRaises(ReviewError):
                     packet.pack(self.selected, self.project, report)
+                if edit[1].startswith("witness"):
+                    row = next(r["report"] for r in report["modules"] if r["name"] == edit[0])
+                    self.assertEqual(row["line"], 6)
+                    self.assertEqual(row["checked"], ["Conforms at 811, width 7"])
+                    self.assertEqual(row["affected"], ["archive", "result", "bank"])
                 if edit[0] == "Original":
                     original, bank, exact, *rest = report["modules"]
                     self.assertIn("failure", bank)

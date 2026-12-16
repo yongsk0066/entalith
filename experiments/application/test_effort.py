@@ -1,8 +1,11 @@
 """Check timing and line-count rules without relying on an observed winner."""
 from copy import deepcopy
+from hashlib import sha256
 import json
 from pathlib import Path
+import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -61,16 +64,46 @@ class Cost(unittest.TestCase):
             rows[0]["attempts"][0].update(change)
             with self.subTest(change=change), self.assertRaises(ValueError):
                 review(rows, folder)
-        for mode in ("reordered", "post-submission", "no-stale-check"):
+        for mode in ("reordered", "post-submission", "missing-author-audit", "no-stale-check"):
             rows = deepcopy(original)
             if mode == "reordered":
                 rows[0]["attempts"].reverse()
             elif mode == "post-submission":
                 rows[0]["submitted"] = rows[0]["attempts"][0]["end"]
+            elif mode == "missing-author-audit":
+                del rows[0]["attempts"][1]
             else:
                 rows[1]["attempts"].pop(0)
             with self.subTest(mode=mode), self.assertRaises(ValueError):
                 review(rows, folder)
+
+    def test_record_conflict(self):
+        source = HERE / "submissions/join-ent-two/pair.json"
+        goal = HERE / "join/two/goal.json"
+        with TemporaryDirectory() as home:
+            out = Path(home) / "try"
+            args = [sys.executable, "-ISB", HERE / "attempt.py", "conflict", source,
+                    "--expect", goal, "--log", out]
+            run = subprocess.run(args, capture_output=True, check=True, timeout=30)
+            result = json.loads((out / "attempt.json").read_bytes())
+            self.assertEqual((result["mode"], result["code"]), ("conflict", 0))
+            self.assertIn(b"CONFLICT", run.stdout)
+            self.assertEqual((out / "stdout").read_bytes(), run.stdout)
+            self.assertEqual((out / "stderr").read_bytes(), run.stderr)
+            for name, path in (("candidate.json", source), ("goal.json", goal)):
+                self.assertEqual((out / name).read_bytes(), path.read_bytes())
+                self.assertEqual(result["inputs"][name], sha256(path.read_bytes()).hexdigest())
+
+    def test_incomplete_drafts(self):
+        for lean, first, marker in [(False, "module A;", "  claim x;"),
+                                    (True, "namespace Study", "  private theorem Study.result : True := .intro")]:
+            with self.subTest(lean=lean):
+                self.assertEqual(changes("", [first], lean)["attempted"], dict(all=1, proof=0))
+                complete = first + "\n" + marker
+                self.assertEqual(changes("", [first, complete], lean)["attempted"], dict(all=2, proof=1))
+        source = "  private def w: Entalith.Observation.Witness:=\n    ready\n  end Study\n"
+        counts = changes("", [source], True)["final"]
+        self.assertEqual((counts["proof"], counts["including_witness"]), (0, 2))
 
     def test_edits(self):
         first = "module A;\nclaim a;\nconclude a;\n"

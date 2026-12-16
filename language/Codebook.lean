@@ -30,8 +30,8 @@ private def sourceTable (c : Row) (b : Block) : Checked Table := do
     ← chunkRows b 16 "code" width, ← chunkRows b 32 "read" (width + 1)⟩
 
 private def linked (doc : Document) (plan : Plan) (target : Judgment) (model : Json)
-    (rules : List (String × Application)) (offers : Array (Offer Table))
-    (evidence : Array Json) : Linked Table :=
+    (rules : List (String × Application)) (offers : Array (Offer Unit))
+    (evidence : Array Json) : Linked Unit NoProposal :=
   let rule := fun (step : Step) => match rules.lookup step.label with
     | some app => .ok app
     | none => .error ⟨.invalid, step.line, "unknown codebook step"⟩
@@ -43,7 +43,7 @@ private def linked (doc : Document) (plan : Plan) (target : Judgment) (model : J
   ⟨target, assembly, report, offers, #[], #[]⟩
 
 private def producer (doc : Document) (b : Block) (exports : Array String) :
-    Checked (Linked Table) := do
+    Checked (Linked Unit NoProposal) := do
   let ["table", name, "{"] := b.header.words |
     invalid b.header.span "expected table name {"
   let table ← sourceTable doc.contract b
@@ -53,7 +53,7 @@ private def producer (doc : Document) (b : Block) (exports : Array String) :
   let plan ← proofPlan doc
   let offers ← exports.mapM fun label => do
     unless l.label == label do invalid doc.contract.span s!"missing export {label}"
-    pure (⟨label, table⟩ : Offer Table)
+    pure (⟨label, ()⟩ : Offer Unit)
   return linked doc plan (premise table) (toJson table)
     [(l.label, certificate table l.source.span.line)] offers #[]
 
@@ -83,7 +83,7 @@ private def reading (c : Row) (b : Block) (t : Table) : Checked Reading := do
   return ⟨name, ⟨t, query⟩, w, first, other⟩
 
 private def consumer (doc : Document) (b : Block) (expected : Expectation)
-    (prior : ModuleTable Table) : Linking (Linked Table) := do
+    (prior : ModuleTable Unit) : Linking (Linked Unit NoProposal) := do
   let r ← localCheck (reading doc.contract b expected.table)
   if (goal r.target).type != (goal expected).type then
     localCheck (denied doc.contract.span "masked reading differs from independent question")
@@ -104,10 +104,9 @@ private def consumer (doc : Document) (b : Block) (expected : Expectation)
   return linked doc plan (goal expected) (toJson r.target)
     [(l.label, app), (last.label, result)] #[] #[evidence]
 
-def link (doc : Document) (expected : Option Expectation) (prior : ModuleTable Table)
-    (exports : Array String) (hints : Array (Offer Table)) : Linking (Linked Table) := do
+def link (doc : Document) (expected : Option Expectation) (prior : ModuleTable Unit)
+    (exports : Array String) (_ : Array (Offer NoProposal)) : Linking (Linked Unit NoProposal) := do
   unless doc.profile == .codebook do localCheck (denied doc.header.span "expected import codebook")
-  unless hints.isEmpty do localCheck (invalid doc.contract.span "codebooks take no proposals")
   let [block] := doc.blocks.toList |
     localCheck (invalid doc.contract.span "expected one table or filter")
   match expected with

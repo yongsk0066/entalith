@@ -17,7 +17,16 @@ Entalith's initial lead was 14.447 seconds on the join and 63.191 seconds on the
 
 Across the base and both changes, the join took 704.550 seconds with Entalith and 675.627 with direct Lean. Literals took 511.606 and 513.250 seconds. If the exact two-change mix repeated, each pair would cost Entalith an extra 43.370 and 61.547 seconds respectively. The initial lead would disappear in the first pair on the join and the second pair on literals. There is no observed recurring saving to amortize setup. Extrapolation assumes identical costs.
 
-The author used Entalith first on the join and Lean first on literals. The second route saw a familiar task, with the changes in reverse order. Setup, scheduling, shared host load, repeated exposure, individual witness choices and the extra issuer audit can all affect these differences. The direct proof uses the same reviewed library and can check a closed witness inside Lean. The Entalith author ran both verify and audit before transfer. The recipient checked each positive submission once. A data packet avoids compiling the sender's source as Lean. That distribution property has a separate cost. No speed or population claim follows from one pair of participants.
+The author used Entalith first on the join and Lean first on literals. The second route saw a familiar task, with the changes in reverse order. Setup, scheduling, shared host load, repeated exposure, individual witness choices and the extra issuer audit can all affect these differences. The direct proof uses the same reviewed library and can check a closed witness inside Lean. For positive submissions, the [scoring rule](effort.py) required the Entalith author to run both `verify` and a fresh `audit` on the issued packet before transfer. The direct author ran one `direct` check on the completed proof. Both routes charged the recipient for another independent check. The frozen [instructions](TRIAL.md#record-every-command) list the command forms. The scorer enforces this extra issuer check. A data packet avoids compiling the sender's source as Lean. That distribution property has a separate cost. No speed or population claim follows from one pair of participants.
+
+### Sensitivity to the issuer audit
+
+Subtract just the author's recorded `audit` durations on Entalith and keep the recipient's work, transfer and other times unchanged. The conflict used a pair on both routes and incurred no issuer audit. The adjusted median still exceeds the direct Lean median in both domains. This arithmetic does not measure what would have happened on a different schedule. The primary result above includes every check.
+
+| Domain | Base audit | Repair audit | Adjusted median | Gap to Lean |
+| --- | ---: | ---: | ---: | ---: |
+| Join | 7.805 | 8.815 | 213.1895 | +17.2775 |
+| Literals | 9.169 | 9.691 | 178.3095 | +25.9280 |
 
 ## Where the time went
 
@@ -114,5 +123,7 @@ python3 -ISB experiments/application/test_effort.py
 python3 -ISB experiments/application/effort.py
 python3 -ISB experiments/application/report.py --check
 ```
+
+The line counts use single-line declaration markers. A draft with no evidence header still contributes its source edits. The sensitivity count recognizes a qualified `Witness` type before the theorem. These conventions cover the submitted forms and do not parse arbitrary Lean syntax.
 
 The [scorer](effort.py) checks task order, role intervals, durations, goal and source digests, stale attempts and both reproductions. The [report](report.py) checks the tables against the [scores](effort.json) and integration scripts. The [baseline replay](baseline.json) binds packet digests to the original trial and the [current replay](comparison.json) checks the same statements and decisions after the upgrade. A recheck cannot recreate an agent's original timing, prior knowledge or independence.

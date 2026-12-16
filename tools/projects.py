@@ -35,7 +35,7 @@ def _prepare(review: Review, items: list[Submission], share: bool, intern: bool)
     scope = packet.dependencies(review, items[0].selected)
     inputs, priors = [], []
     for item in items:
-        if item.selected.profile != profile:
+        if item.selected.profile != profile or item.selected.schema != scope["schema"]:
             raise ValueError("mixed project profiles")
         previous, hints = None, {}
         if item.previous is not None:
@@ -79,8 +79,8 @@ class Capture:
     incoming: bytes | None = None
     previous: bytes | None = None
 
-    def read(self, args) -> None:
-        self.selected = Selection.read(Path(args.expect))
+    def read(self, args, review: Review) -> None:
+        self.selected = Selection.read(Path(args.expect), review)
         audit = args.command == "audit-project"
         source = args.source if audit else args.inputs[0]
         if audit:

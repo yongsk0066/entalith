@@ -39,6 +39,8 @@ jobs:
           python3 -ISBu tests/upgrade.py "$previous"
           cp -R experiments/application "$previous/experiments/"
           python3 -ISBu "$previous/experiments/application/comparison.py"
+          cp experiments/projects/scope.py experiments/projects/scope-pilot.json "$previous/experiments/projects/"
+          python3 -ISBu "$previous/experiments/projects/scope.py" --pilot
       - name: Check the standalone library and local cases
         if: matrix.suite == 'local'
         run: sh tools/check.sh --individual
@@ -171,6 +173,10 @@ jobs:
           python3 -ISB experiments/callers/check.py --qristal "$RUNNER_TEMP/qristal" \
             --replay "$capture" --expect "$expected"
           python3 -ISB experiments/callers/controls.py "$capture" "$expected"
+          second="$RUNNER_TEMP/repeated"
+          python3 -ISB experiments/callers/check.py --qristal "$RUNNER_TEMP/qristal" --capture "$second"
+          again=$(sha256sum "$second/manifest.json" | cut -d' ' -f1)
+          python3 -ISB experiments/callers/compare.py "$capture" "$second" --expect "$expected" "$again"
           python3 -ISB experiments/application/connect.py --replay "$capture" --expect "$expected"
       - name: Reproduce the independent submissions and check the two observed programs
         if: matrix.suite == 'application'
@@ -199,6 +205,8 @@ jobs:
           python3 -ISB "$study/connect.py" --registry
           python3 -ISB "$study/registry/handoff.py" "$RUNNER_TEMP/tables"
           python3 -ISB "$study/registry/link.py"
+          python3 -ISBu "$study/registry/erasures.py" "$RUNNER_TEMP/tables"
+          python3 -ISBu "$study/registry/erasures.py" "$RUNNER_TEMP/tables" --layout
       - name: Rebuild the probes and bind both compiled images
         if: matrix.suite == 'upstream'
         run: |

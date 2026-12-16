@@ -5,7 +5,7 @@ import Lean.Elab.Deriving.FromToJson
 namespace Entalith.Codebook
 open Lean
 
-deriving instance ToJson, FromJson for Table
+deriving instance ToJson for Table
 deriving instance ToJson for Query
 
 structure Expectation where

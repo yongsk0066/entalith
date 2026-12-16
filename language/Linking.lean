@@ -30,16 +30,29 @@ structure Edge where
   subject : String
   deriving ToJson
 
-def record {α : Type} [ToJson α] (f : Published α) : Json :=
-  Json.mkObj [("label", toJson f.label), ("recipe", toJson f.data),
-    ("theorem", toJson f.proof.name.toString)]
+def record {α : Type} (describe : α → Option Json) (f : Published α) : Json :=
+  let fields := [("label", toJson f.label), ("theorem", toJson f.proof.name.toString)]
+  match describe f.data with
+  | some recipe => Json.mkObj (("recipe", recipe) :: fields)
+  | none => Json.mkObj fields
 
-structure Linked (α : Type) where
+/-- A profile without a proposal language admits only an empty list of hints. -/
+inductive NoProposal
+
+instance : FromJson NoProposal where
+  fromJson? _ := .error "this profile takes no proposals"
+
+instance : ToJson NoProposal where
+  toJson := nofun
+
+/-- Export data stays in the graph. Optional proposals have a separate
+    input type and never supply checked steps. -/
+structure Linked (α ρ : Type) where
   goal : Judgment
   assembly : Assembly
   annotate : Json → Json
   offers : Array (Offer α)
-  recipes : Array (Offer α)
+  recipes : Array (Offer ρ)
   reused : Array String
 
 def edge? (l : Line) : Option Edge := do
