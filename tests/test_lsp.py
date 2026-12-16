@@ -214,6 +214,34 @@ class Protocol(unittest.TestCase):
         self.assertEqual(self.path.read_text(), text)
         self.assertEqual(goal.read_bytes(), raw)
 
+    def test_change_capture(self):
+        text = contract("recovery")
+        damaged = text.replace("witness 100;", "witness 000;")
+        self.path.write_text(damaged)
+        self.open(damaged)
+        previous = self.cwd / "base.ent"
+        previous.write_text(text)
+        question = self.cwd / "base.json"
+        goal = ROOT / "goals/recovery.json"
+        question.write_bytes(goal.read_bytes())
+        args = dict(expect=str(goal), previous=str(previous), previousExpect=str(question), generate=True)
+        for path in (previous, question):
+            reply = self.offer(**args)
+            self.assertIn(str(path), reply["watched"])
+            self.assertFalse(reply["report"]["impact"]["question_changed"])
+            old = path.read_bytes()
+            path.write_bytes(old + b" ")
+            path.write_bytes(old)
+            self.assertEqual(self.choose(reply)["error"]["code"], -32801)
+        resolved = self.choose(self.offer(**args))["result"]["report"]
+        self.assertEqual(resolved["text"], text)
+        for mode in ("check", "verify", "audit"):
+            error = self.s.receive(self.command(mode, **args))["error"]
+            self.assertEqual(error["code"], -32602)
+        partial = dict(args)
+        del partial["previous"]
+        self.assertEqual(self.s.receive(self.command("repair", **partial))["error"]["code"], -32602)
+
     def test_project_roles(self):
         self.open(contract("board/Alarm"))
         problem, = self.errors()

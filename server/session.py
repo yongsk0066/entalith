@@ -17,6 +17,7 @@ COMMANDS = {f"entalith.{name}": name for name in ("check", "verify", "audit", "r
 SYNC = {"textDocument/" + name for name in ("didOpen", "didChange", "didSave", "didClose")}
 QUERIES = {"textDocument/" + name for name in ("hover", "definition", "documentSymbol", "completion")}
 CAPABILITIES = {
+    "experimental": {"entalith": {"review": 1, "changes": 1}},
     "positionEncoding": "utf-16",
     "textDocumentSync": {"openClose": True, "change": 1, "save": {"includeText": True}},
     "hoverProvider": True, "definitionProvider": True, "documentSymbolProvider": True,

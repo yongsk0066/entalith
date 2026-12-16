@@ -45,6 +45,12 @@
           "default": true,
           "description": "Start the prepared language service in trusted windows. Reload after changing."
         },
+        "entalith.serverRoot": {
+          "scope": "machine",
+          "type": "string",
+          "default": "",
+          "description": "Absolute root of a trusted Entalith installation containing bin/entalith-lsp. Required for the VSIX. Reload after changing."
+        },
         "entalith.prepared": {
           "scope": "machine",
           "type": "string",

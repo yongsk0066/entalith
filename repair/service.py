@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from evidence import Submission
-from goals import Goal, canonical
+from goals import OBSERVATION, Goal, canonical
 from replay import POLICY, ReviewError, digest
 from repair import affine, reviewed, sampling
 from repair.surface import Draft, Source, apply, difference, providers
@@ -30,6 +30,8 @@ class Preview:
     generate: bool
     proposals: tuple[Proposal, ...]
     notes: tuple[str, ...]
+    impact: dict | None = None
+    obstruction: dict | None = None
 
     def describe(self) -> dict:
         data = self.source.data
@@ -41,6 +43,7 @@ class Preview:
                     goal_sha256=self.goal.identity, source_sha256=digest(self.source.text.encode()),
                     review_sha256=self.review, policy=POLICY, inputs=self.inputs,
                     generate=self.generate, slots=open_slots, notes=list(self.notes),
+                    impact=self.impact, obstruction=self.obstruction,
                     proposals=[p.describe(self.source.text) for p in self.proposals])
 
     def resolve(self, key: str, identity: str) -> Proposal:
@@ -61,13 +64,21 @@ async def preview(analyzer, runner, data, *, generate: bool) -> Preview:
     text = files.sources[0].decode("ascii")
     identity = data.identity
 
-    async def inspect(source):
-        request = Submission(goal, source, files.artifact, True).request(review)
+    async def inspect(source, selected=goal):
+        request = Submission(selected, source, files.artifact, True).request(review)
         return Source(source, await analyzer.query(source, request))
 
     src = await inspect(text)
     view = src.data
     notes = []
+    evolution = obstruction = None
+    if data.previous:
+        from repair.change import Evolution
+        raw, question = data.previous
+        old_goal = Goal.from_file(question, schema=OBSERVATION)
+        old = await inspect(raw.decode("ascii"), old_goal)
+        evolution = Evolution(old, old_goal, src, goal, selection.retain)
+        notes.extend(evolution.notes)
     for issue in view["issues"]:
         span = issue["span"]
         reason = f"{span['line']}:{span['column']}  {issue['reason']}"
@@ -95,7 +106,8 @@ async def preview(analyzer, runner, data, *, generate: bool) -> Preview:
         drafts = reviewed.alternatives(src)
     else:
         try:
-            drafts, needs = affine.suggest(src, goal.description, generate)
+            drafts, needs = affine.suggest(src, goal.description, generate,
+                                           carry=evolution.recover if evolution else None)
             notes.extend(needs)
             if needs and not generate:
                 notes.append("Supply evidence by hand or request certificate generation.")
@@ -131,6 +143,17 @@ async def preview(analyzer, runner, data, *, generate: bool) -> Preview:
             offered.append(Proposal(key, draft, changed))
         except ValueError as exc:
             notes.append(f"Withheld {draft.route}. {exc}")
+    if (generate and not offered and view.get("model") and goal.description["format"] == OBSERVATION
+            and not affine.complete(src, goal.description)):
+        from repair.obstruction import explain, propose
+        try:
+            obstruction = propose(goal)
+            if obstruction:
+                notes.append(explain(obstruction))
+            else:
+                notes.append("No refutation found. The proof is still unchecked.")
+        except ValueError as exc:
+            notes.append(f"Inconclusive search. {exc}")
     if not offered:
         if not notes:
             notes.append("No repair identified. Verify to check the actual proof.")
@@ -138,4 +161,5 @@ async def preview(analyzer, runner, data, *, generate: bool) -> Preview:
             notes.append("No complete edit can be offered for this gap. Supply the missing evidence.")
     if not runner.matches(data, text):
         raise ReviewError("saved inputs changed during preview")
-    return Preview(src, goal, identity, data.review, generate, tuple(offered), tuple(notes))
+    return Preview(src, goal, identity, data.review, generate, tuple(offered), tuple(notes),
+                   evolution.report if evolution else None, obstruction)

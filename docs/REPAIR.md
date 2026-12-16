@@ -53,7 +53,40 @@ bin/entalith audit "$work/fixed.vproof" --expect reader17 --source "$work/fixed.
 
 Check for `ACCEPTED` and `AUDITED`. Coverage checks seven steps. Exclusion checks five. Both have the same `goal_sha256`. Their sources, derivations and packet digests differ. A reviewer can discard the analyzer, editor and producer and [repeat the audit offline](AUDIT.md#hand-off-a-proof).
 
-The repair CLI always reports `approved: false`. Exit 0 means it found a preview or wrote the chosen copy. Exit 2 means no complete edit was offered. Exit 3 indicates an invalid request, stale selection or setup error. No repair command creates a proof packet or overwrites an existing file.
+The repair CLI always reports `approved: false`. Exit 0 means it found a preview, wrote the chosen copy or wrote explicitly requested counterexample data. Exit 2 means no complete edit was offered. Exit 3 indicates an invalid request, stale selection or setup error. No repair command creates a proof packet or overwrites an existing file.
+
+## Compare two observation goals
+
+A reviewer selects both questions independently. Here a writer reverses the stored bits of a [Rust literal](../experiments/application/registry/README.md). Keep only the declaration from the published revision. Use the same `work` directory as above.
+
+```sh
+app=experiments/application
+prior="$app/submissions/registry-ent-base/proof.ent"
+new="$app/registry/one/goal.json"
+sed '/^certificate /,$d' "$app/submissions/registry-ent-one/proof.ent" > "$work/changed.ent"
+printf '%s\n' 'compose result using agree over branches;' 'conclude result;' >> "$work/changed.ent"
+bin/entalith-repair "$work/changed.ent" --prepared "$work/frontend" --expect "$new" \
+  --previous "$prior" --previous-expect "$app/registry/base/goal.json" --generate \
+  --json > "$work/change.json"
+python3 -m json.tool "$work/change.json"
+```
+
+The two input sets overlap. The first reordered equation is row 0. The previous witness fails **current row 3**, the constraint that now fixes bit 3. The three combinations used only equations that survived. Inspect the diff and the proposal to transfer those three rows and replace the witness with `01000010`. Row numbers start at zero. Digits start at the least significant bit. To try the witness alone, add `--retain witness`. To start over, omit both previous paths. Without `--generate` a comparison reports impact and available components without assembling an edit.
+
+```sh
+choice=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["proposals"][0]["id"])' "$work/change.json")
+bin/entalith-repair "$work/changed.ent" --prepared "$work/frontend" --expect "$new" \
+  --previous "$prior" --previous-expect "$app/registry/base/goal.json" --generate \
+  --choose "$choice" --out "$work/after.ent"
+bin/entalith verify "$work/after.ent" --expect "$new" --bundle "$work/after.vproof"
+bin/entalith audit "$work/after.vproof" --expect "$new" --source "$work/after.ent"
+```
+
+The [comparison](../repair/change.py) matches branch IDs and assumes equal-width columns have corresponding positions. It checks both interpreted models against their goals before comparing. The `impact` object separates the changed question, the written proof route and the need for a fresh decision. It records changes by position and the consumers of each branch. On shared columns, row reduction compares feasible sets by inclusion in both directions. A combined system checks whether they meet and whether the two public readings agree on that intersection. A width change leaves the correspondence unknown. Neither equal readings nor an unchanged route imply that the goal or proof is unchanged.
+
+For each equal pair of coefficients and right-hand side, match its occurrences in order. A changed count disables that class. A combination using an unmatched equation must be rebuilt. Recheck each translated row against the current coefficients and affine constants. Check the witness independently. Never replace a written `gives` obligation with `observes`. Generate missing evidence only on request and check the assembled result again. Old inputs supply data, never a decision. [Inference in projects](PROJECTS.md) has a separate canonical form.
+
+If an old certificate has the wrong epoch or size, first finish a declaration for the new question. For a new branch family you can start with `compose result using agree over branches;` and `conclude result;`. The service neither edits the reviewer’s JSON nor migrates malformed headers.
 
 ## Repair one narrowing step
 

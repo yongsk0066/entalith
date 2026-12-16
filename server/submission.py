@@ -39,10 +39,16 @@ class Selection:
     expect: str
     artifact: Path | None
     bundle: Path | None
+    previous: Path | None = None
+    previous_expect: Path | None = None
+    retain: str = "evidence"
 
     @classmethod
     def parse(cls, review: Review, command: str, arg: dict) -> Selection:
-        if set(arg) - {"uri", "version", "expect", "artifact", "bundle"}:
+        allowed = {"uri", "version", "expect", "artifact", "bundle"}
+        if command == "repair":
+            allowed.update(("previous", "previousExpect", "retain"))
+        if set(arg) - allowed:
             raise ValueError("unsupported command option")
         expect = arg.get("expect")
         if type(expect) is not str or (expect not in review.challenges and not expect.endswith(".json")):
@@ -57,7 +63,14 @@ class Selection:
             raise ValueError("audit requires an existing bundle")
         if command == "verify" and bundle and (os.path.lexists(bundle) or not bundle.parent.is_dir()):
             raise ValueError("choose a new bundle path in an existing directory")
-        return cls(command, local(arg["uri"]), expect, artifact, bundle)
+        old = path(arg["previous"]) if "previous" in arg else None
+        question = path(arg["previousExpect"]) if "previousExpect" in arg else None
+        retain = arg.get("retain", "evidence")
+        if old or question or "retain" in arg:
+            if (old is None or question is None or old.suffix != ".ent" or question.suffix != ".json"
+                    or expect in review.challenges or artifact or retain not in ("witness", "evidence")):
+                raise ValueError("select previous .ent and .json together for two observation goals")
+        return cls(command, local(arg["uri"]), expect, artifact, bundle, old, question, retain)
 
 
 def stamps(paths: tuple[Path, ...]) -> tuple:
@@ -79,12 +92,15 @@ class Inputs:
     goal: bytes | None
     imports: tuple[tuple[str, bytes], ...]
     review: str
+    previous: tuple[bytes, bytes] | None = None
 
     @property
     def identity(self) -> str:
         return digest(canonical([self.versions, self.review, self.selection.expect,
                                  self.supplied.hashes(), None if self.goal is None else digest(self.goal),
-                                 [(name, digest(data)) for name, data in self.imports]]))
+                                 [(name, digest(data)) for name, data in self.imports],
+                                 None if self.previous is None else
+                                 [self.selection.retain, *(digest(b) for b in self.previous)]]))
 
     def unchanged(self) -> bool:
         try:
@@ -118,6 +134,7 @@ class Runner:
         approved = self.review.lock["qristal"]["modules"]
         extra = tuple((n, self.upstream / (n + ".lean")) for n in approved) if self.upstream else ()
         files = self.environment + tuple(p for p in (s.source, goal_path, s.artifact, packet) if p)
+        files += tuple(p for p in (s.previous, s.previous_expect) if p)
         files += tuple(p for _, p in extra)
         before = stamps(files)
         if Review.load(self.review.root).identity != self.review.identity:
@@ -126,12 +143,16 @@ class Runner:
         if text.encode("utf-8") != supplied.sources[0]:
             raise ValueError("save the exact open text before verification or repair")
         goal = bounded_read(goal_path, "goal", GOAL_LIMIT) if goal_path else None
+        previous = None
+        if s.previous is not None:
+            previous = (SuppliedFiles.read((s.previous,), None, None).sources[0],
+                        bounded_read(s.previous_expect, "previous goal", GOAL_LIMIT))
         installed = tuple((n, bounded_read(p, "import", 4_194_304)) for n, p in extra)
         if any(digest(b) != approved[n] for n, b in installed):
             raise ReviewError("approved import changed")
         if stamps(files) != before:
             raise ValueError("inputs changed during capture")
-        return Inputs(s, files, before, supplied, goal, installed, self.review.identity)
+        return Inputs(s, files, before, supplied, goal, installed, self.review.identity, previous)
 
     def matches(self, data: Inputs, text: str) -> bool:
         try:

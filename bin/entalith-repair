@@ -22,6 +22,11 @@ def arguments():
     p.add_argument("source", type=Path)
     p.add_argument("--expect", required=True, help="independent goal .json or registered challenge")
     p.add_argument("--generate", action="store_true", help="try the untrusted affine producer")
+    p.add_argument("--previous", type=Path, help="earlier observation source .ent")
+    p.add_argument("--previous-expect", type=Path, help="independent goal for the earlier source")
+    p.add_argument("--retain", choices=("witness", "evidence"),
+                   help="try only the previous witness or also transform combinations (default)")
+    p.add_argument("--counterexample", type=Path, help="write candidate negative evidence to a new .json")
     p.add_argument("--artifact", type=Path)
     p.add_argument("--imports", type=Path)
     p.add_argument("--lean-prefix", type=Path)
@@ -47,6 +52,8 @@ def run(args):
         raise ValueError("--choose requires the full 64-character proposal ID from a matching preview")
     if args.out and args.out.suffix != ".ent":
         raise ValueError("select a new .ent file")
+    if args.counterexample and (args.counterexample.suffix != ".json" or args.out or not args.generate):
+        raise ValueError("use --counterexample NEW.json with --generate and without --out")
     review = Review.load()
     prefix = installation(args.lean_prefix, review)
     prepared = Prepared.find(review, args.prepared or default_dir(review), prefix)
@@ -58,6 +65,12 @@ def run(args):
     runner = Runner(review, prefix, args.imports)
     expect = args.expect if args.expect in review.challenges else str(Path(args.expect).absolute())
     arg = dict(uri=args.source.absolute().as_uri(), expect=expect)
+    if args.previous:
+        arg["previous"] = str(args.previous.absolute())
+    if args.previous_expect:
+        arg["previousExpect"] = str(args.previous_expect.absolute())
+    if args.retain:
+        arg["retain"] = args.retain
     if args.artifact:
         arg["artifact"] = str(args.artifact.absolute())
     selected = Selection.parse(review, "repair", arg)
@@ -69,6 +82,12 @@ def run(args):
     response = result.describe()
     if not runner.matches(data, text):
         raise ReviewError("inputs changed, request a fresh preview")
+    if args.counterexample:
+        if not result.obstruction:
+            raise ValueError("no counterexample candidate, request the full preview")
+        with args.counterexample.open("x", encoding="ascii") as out:
+            print(json.dumps(result.obstruction, sort_keys=True), file=out)
+        response["written"] = result.obstruction["kind"]
     if args.out:
         chosen = result.resolve(args.choose, data.identity)
         if os.path.lexists(args.out):
@@ -83,7 +102,7 @@ def main():
     args = arguments()
     try:
         result = run(args)
-        code = 0 if result["proposals"] else 2
+        code = 0 if result["proposals"] or "written" in result else 2
     except (KeyError, ValueError, OSError, ReviewError, RuntimeError, TimeoutError) as exc:
         result = dict(format="entalith.repair/1", approved=False, notes=[str(exc)], proposals=[])
         code = 3
@@ -95,6 +114,8 @@ def main():
             print(result.get("goal") or args.expect, result["goal_sha256"])
         for note in result["notes"]:
             print(note)
+        if "written" in result:
+            print(f"Wrote candidate {result['written']} to {args.counterexample}. Request separate replay.")
         for option in result["proposals"]:
             if "selected" in result and option["id"] != result["selected"]:
                 continue

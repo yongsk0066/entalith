@@ -429,6 +429,118 @@ class Repairs(unittest.TestCase):
                 tmpfile.replace(target)
                 self.assertFalse(runner.matches(captured, contract("paused")))
 
+    def test_change_relations_and_refutations(self):
+        from observation_oracle import worlds
+        from repair.change import mapping, relation, transform
+        from repair.obstruction import propose
+        small = [g["branches"][0] for key, g, *_ in tiny(observed=True) if key[-1] == "0"]
+        for a, b in product(small, repeat=2):
+            before, after = [{w: v for w, _, v in worlds(branch)} for branch in (a, b)]
+            x, y = set(before), set(after)
+            overlap = x & y
+            domain = ("equal" if x == y else "extension" if x < y else "restriction" if y < x
+                      else "overlap" if overlap else "disjoint")
+            reading = ("no common input" if not overlap else "equal" if all(
+                before[w] == after[w] for w in overlap) else "differs")
+            result = relation(a, b)
+            self.assertEqual((result["domain"], result["reading"]), (domain, reading))
+            self.assertEqual((result["previous_empty"], result["current_empty"]), (not x, not y))
+        for _, g, _ in domains():
+            samples = {(b["id"], w): v for b in g["branches"] for w, _, v in worlds(b)}
+            values = set(samples.values())
+            candidate = propose(Goal(g))
+            if values == {g["answer"]}:
+                self.assertIsNone(candidate)
+            elif not values:
+                self.assertEqual(candidate["kind"], "empty")
+                self.assertEqual(len(candidate["contradictions"]), len(g["branches"]))
+            else:
+                self.assertEqual(candidate["kind"], "different" if len(values) == 1 else "conflict")
+                read = set()
+                for s in candidate["samples"]:
+                    self.assertEqual(samples[s["branch"], s["input"]], s["reading"])
+                    read.add(s["reading"])
+                self.assertEqual(len(read), min(len(values), 2))
+                self.assertTrue(read - {g["answer"]})
+        a, b, c = ("10", "0"), ("01", "1"), ("10", "1")
+        self.assertEqual(mapping([a, b, a], [a, a, b]), [0, 2, 1])
+        for new in ([b, a], [b, a, c], [b, a, a, a]):
+            pos = mapping([a, b, a], new)
+            self.assertEqual(pos, [None, 0, None])
+            self.assertIsNone(transform("001", pos, len(new)))
+            self.assertEqual(transform("010", pos, len(new)), "1".ljust(len(new), "0"))
+        # A matching coefficient mask alone cannot survive an RHS flip.
+        branch = dict(small[0], equations=["1"], rhs="1", project=["1"], observe=["1"])
+        self.assertFalse(affine.Problem(branch, "0", "new", None).factor(0, "1"))
+        self.assertTrue(affine.Problem(dict(branch, offset="1"), "0", "new", None).factor(0, "1"))
+        self.assertEqual(relation(branch, dict(branch, inputs=2))["domain"], "unknown")
+
+    def test_carry_cli(self):
+        app = ROOT / "experiments/application"
+        items = []
+        for domain, count, relation in (("join", 4, "equal"), ("registry", 3, "overlap")):
+            previous = app / f"submissions/{domain}-ent-base/proof.ent"
+            old_goal = app / domain / "base/goal.json"
+            for change in ("one", "two"):
+                goal = app / domain / change / "goal.json"
+                current = Goal.from_file(goal.read_bytes())
+                self.source.write_text(unsolved(current.description))
+                args = [sys.executable, "-ISB", ROOT / "bin/entalith-repair", self.source,
+                        "--prepared", PREPARED, "--json", "--expect", goal, "--previous", previous,
+                        "--previous-expect", old_goal, "--generate"]
+
+                def invoke(*extra, code=0):
+                    r = subprocess.run([*args, *extra], capture_output=True, cwd=self.folder, timeout=90)
+                    self.assertEqual(r.returncode, code, (r.stdout, r.stderr))
+                    data = json.loads(r.stdout)
+                    self.assertFalse(data["approved"])
+                    return data
+
+                if change == "two":
+                    dest = self.folder / (domain + ".json")
+                    reply = invoke("--counterexample", dest)
+                    self.assertEqual(reply["written"], "conflict")
+                    self.assertEqual(json.loads(dest.read_bytes()), reply["obstruction"])
+                    self.assertFalse(reply["proposals"])
+                    self.assertEqual(reply["impact"]["branches"][0]["domain"], "extension")
+                    invoke("--counterexample", dest, code=3)
+                    continue
+                reply = invoke()
+                self.assertIsNone(reply["obstruction"])
+                impact = reply["impact"]
+                self.assertTrue(impact["question_changed"])
+                branch, = impact["branches"]
+                self.assertEqual(branch["domain"], relation)
+                self.assertEqual(branch["reading"], "equal")
+                self.assertEqual(branch["previous_consumers"][0], "fixed")
+                self.assertIsNotNone(branch["carry"])
+                kept = branch["carry"]
+                self.assertEqual(kept["retained_word"] is not None, domain == "join")
+                self.assertEqual(kept["failed_equation"], 3 if domain == "registry" else None)
+                self.assertEqual(len(kept["transformed"]), count)
+                self.assertNotIn(None, kept["transformed"])
+                proposal, = reply["proposals"]
+                dest = self.folder / (domain + ".ent")
+                invoke("--choose", proposal["id"], "--out", dest)
+                for mask in kept["transformed"]:
+                    self.assertIn(f"mix {mask};", dest.read_text())
+                items.append(Submission(current, dest.read_text()))
+                self.assertIn("match both", invoke("--previous-expect", goal, code=3)["notes"][0])
+                witness = invoke("--retain", "witness")
+                self.assertEqual(witness["impact"]["branches"][0]["carry"]["transformed"], [None] * count)
+                self.assertNotEqual(witness["inputs"], reply["inputs"])
+        self.replay(items)
+
+    def test_empty_and_wrong_answers(self):
+        async def check(offer):
+            for key, goal, *_ in tiny(observed=True):
+                if key not in ("0100000", "1100001"):
+                    continue
+                result = await offer(unsolved(goal), goal, generate=True)
+                self.assertFalse(result.proposals)
+                self.assertEqual(result.obstruction["kind"], "empty" if key[0] == "0" else "different")
+        self.exercise(check)
+
     def test_cli(self):
         self.source.write_text(contract("paused"))
 

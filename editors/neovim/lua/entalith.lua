@@ -27,6 +27,17 @@ end
 
 function M.review(buf, command, selection, done)
   local c = assert(client(buf), 'Entalith is not running')
+  local caps = c.server_capabilities
+  local api = vim.tbl_get(caps, 'experimental', 'entalith') or {}
+  local commands = vim.tbl_get(caps, 'executeCommandProvider', 'commands') or {}
+  if api.review ~= 1 or not vim.tbl_contains(commands, 'entalith.' .. command) then
+    done({ code = -32601, message = 'Review protocol unavailable. Use the matching CLI or restart the server.' })
+    return
+  end
+  if (selection.previous or selection.previousExpect) and api.changes ~= 1 then
+    done({ code = -32601, message = 'Change analysis unavailable. Use the CLI or an ordinary repair.' })
+    return
+  end
   assert(not vim.bo[buf].modified, 'Save the contract first')
   local uri = vim.uri_from_bufnr(buf)
   local version = vim.lsp.util.buf_versions[buf]
@@ -80,7 +91,9 @@ function M.preview(buf, selection, done)
   local inputs = vim.deepcopy(selection)
   local paths = { vim.api.nvim_buf_get_name(buf) }
   if inputs.expect:sub(1, 1) == '/' then table.insert(paths, inputs.expect) end
-  if inputs.artifact then table.insert(paths, inputs.artifact) end
+  for _, field in ipairs({ 'artifact', 'previous', 'previousExpect' }) do
+    if inputs[field] then table.insert(paths, inputs[field]) end
+  end
   local before = assert(stamps(paths), 'Select saved inputs')
   return M.review(buf, 'repair', inputs, function(err, result)
     if err then done(err) return end
@@ -180,9 +193,20 @@ local function prompt(buf, command)
   local image = vim.fn.input('Local Wasm path (optional): ', '', 'file')
   if image ~= '' then args.artifact = image end
   if command == 'repair' then
-    local mode = vim.fn.confirm('Preview proof repairs', '&Reviewed rules only\n&Include affine generation\n&Cancel', 1)
-    if mode ~= 1 and mode ~= 2 then return end
-    args.generate = mode == 2
+    local c = assert(client(buf), 'Entalith is not running')
+    local compare_ok = not args.artifact and expect:sub(1, 1) == '/' and
+      vim.tbl_get(c.server_capabilities, 'experimental', 'entalith', 'changes') == 1
+    local choices = '&Reviewed rules only\n&Include affine generation'
+    if compare_ok then choices = choices .. '\n&Compare observations\nCompare and &carry evidence' end
+    local mode = vim.fn.confirm('Preview proof repairs', choices .. '\n&Cancel', 1)
+    if mode < 1 or mode > (compare_ok and 4 or 2) then return end
+    if mode > 2 then
+      args.previous = vim.fn.input('Earlier contract (.ent), absolute path: ', '', 'file')
+      if args.previous == '' then return end
+      args.previousExpect = vim.fn.input('Earlier independent goal (.json), absolute path: ', '', 'file')
+      if args.previousExpect == '' then return end
+    end
+    args.generate = mode == 2 or mode == 4
     M.preview(buf, args, function(err, result)
       if err then vim.notify(err.message, vim.log.levels.WARN) return end
       compare(buf, result)

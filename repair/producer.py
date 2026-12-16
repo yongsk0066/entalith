@@ -1,4 +1,5 @@
-"""Untrusted binary row reduction shared with the whole-file experiment."""
+"""Untrusted binary row reduction shared by search and change analysis."""
+from __future__ import annotations
 
 
 class NoCertificate(ValueError):
@@ -9,59 +10,87 @@ class NoCertificate(ValueError):
         self.word = word
 
 
-def solve(branch: dict, answer: str) -> tuple[str | None, list[str]]:
-    """Return an assignment and factors, or no assignment and one refutation."""
-    # Use the leftmost printed bit as the high bit throughout this producer.
-    # Each pivot retains a mask of the equations XORed to obtain it.
-    pivots = {}
-    width = len(branch["equations"])
+def equations(branch: dict):
+    return list(zip(branch["equations"], branch["rhs"], strict=True))
 
-    def reduce_row(mask, bit, combination):
+
+def readings(branch: dict):
+    """Flatten both affine stages, including both translations."""
+    for row, bias in zip(branch["observe"], branch["bias"], strict=True):
+        mask, bit = 0, int(bias)
+        for pick, project, offset in zip(row, branch["project"], branch["offset"], strict=True):
+            if pick == "1":
+                mask ^= int(project, 2)
+                bit ^= int(offset)
+        yield mask, bit
+
+
+class Basis:
+    """Use the leftmost printed bit as the high bit in this producer.
+
+    Each pivot retains the occurrences XORed to obtain it. Never use an
+    inconsistent basis to supply an assignment or prove existence.
+    """
+
+    def __init__(self, rows):
+        self.width = len(rows)
+        self.pivots = {}
+        self.contradiction = None
+        for i, (row, rhs) in enumerate(rows):
+            equation = self.reduce(int(row, 2), int(rhs), 1 << (self.width - 1 - i))
+            mask, bit, combination = equation
+            if mask:
+                self.pivots[1 << (mask.bit_length() - 1)] = equation
+            elif bit:
+                self.contradiction = self.mix(combination)
+                break
+
+    def reduce(self, mask, bit, combination=0):
         while mask:
             pivot = 1 << (mask.bit_length() - 1)
-            if pivot not in pivots:
+            if pivot not in self.pivots:
                 break
-            row, rhs, used = pivots[pivot]
+            row, rhs, used = self.pivots[pivot]
             mask ^= row
             bit ^= rhs
             combination ^= used
         return mask, bit, combination
 
-    for i, (row, rhs) in enumerate(zip(branch["equations"], branch["rhs"], strict=True)):
-        equation = reduce_row(int(row, 2), int(rhs), 1 << (width - 1 - i))
-        mask, bit, _ = equation
-        if mask:
-            pivots[1 << (mask.bit_length() - 1)] = equation
-        elif bit:
-            return None, [format(equation[2], f"0{width}b")]
+    def mix(self, combination):
+        return format(combination, f"0{self.width}b")
 
-    def assignment(free=0):
+    def assignment(self, width, free=0):
+        if self.contradiction is not None or any(p & free for p in self.pivots):
+            raise ValueError("expected a consistent system and free columns")
         value = free
-        for pivot in sorted(pivots):
-            mask, bit, _ = pivots[pivot]
+        for pivot in sorted(self.pivots):
+            mask, bit, _ = self.pivots[pivot]
             if (mask & value).bit_count() % 2 != bit:
                 value |= pivot
-        return value
+        return format(value, f"0{width}b")
 
-    def word(n):
-        return format(n, f"0{branch['inputs']}b")
+    def counterpoint(self, width, residual):
+        # The leading bit of a nonzero residual is free. Toggling it
+        # changes this output even if the first assignment was wrong.
+        return self.assignment(width, 1 << (residual.bit_length() - 1))
 
-    value = assignment()
+
+def solve(branch: dict, answer: str) -> tuple[str | None, list[str]]:
+    """Return an assignment and factors, or no assignment and one refutation."""
+    basis = Basis(equations(branch))
+    if basis.contradiction is not None:
+        return None, [basis.contradiction]
+    width = branch["inputs"]
+    value = basis.assignment(width)
     mix = []
-    for i, row in enumerate(branch["observe"]):
-        mask = 0
-        bit = int(branch["bias"][i])
-        for pick, project, offset in zip(row, branch["project"], branch["offset"], strict=True):
-            if pick == "1":
-                mask ^= int(project, 2)
-                bit ^= int(offset)
-        residual, result, combination = reduce_row(mask, bit, 0)
+    for i, (mask, bit) in enumerate(readings(branch)):
+        residual, result, combination = basis.reduce(mask, bit)
         if residual or result != int(answer[i]):
-            # An unreduced leading bit is free. If this assignment agrees,
-            # toggle that bit and recompute the dependent pivot bits.
             other = value
-            if residual and (bit ^ ((mask & value).bit_count() % 2)) == int(answer[i]):
-                other = assignment(1 << (residual.bit_length() - 1))
-            raise NoCertificate(branch["id"], i, word(other))
-        mix.append(format(combination, f"0{width}b"))
-    return word(value), mix
+            # A residual can still contain lower pivot columns. Its
+            # constant alone is not the value at the first assignment.
+            if residual and bit ^ ((mask & int(value, 2)).bit_count() % 2) == int(answer[i]):
+                other = basis.counterpoint(width, residual)
+            raise NoCertificate(branch["id"], i, other)
+        mix.append(basis.mix(combination))
+    return value, mix

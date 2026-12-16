@@ -47,6 +47,12 @@ async function review(doc, command, selection, token) {
   if (!doc || doc.isClosed || doc.isDirty || doc.languageId !== 'entalith' || doc.uri.scheme !== 'file')
     throw new Error('Save an Entalith contract before requesting a review.')
   const current = client
+  const caps = current.initializeResult?.capabilities
+  const api = caps?.experimental?.entalith
+  if (api?.review !== 1 || !caps.executeCommandProvider?.commands?.includes('entalith.' + command))
+    throw new Error('Review protocol unavailable. Use the matching CLI or restart with a compatible server.')
+  if ((selection.previous || selection.previousExpect) && api.changes !== 1)
+    throw new Error('Change analysis unavailable. Use a matching CLI or request an ordinary repair.')
   const version = doc.version
   const uri = doc.uri.toString()
   cancel(doc)
@@ -84,7 +90,7 @@ function stamps(files) {
 async function preview(editor, selection, token) {
   const doc = editor.document
   const inputs = { ...selection }
-  const files = [doc.uri.fsPath, inputs.artifact,
+  const files = [doc.uri.fsPath, inputs.artifact, inputs.previous, inputs.previousExpect,
     path.isAbsolute(inputs.expect) && inputs.expect].filter(Boolean)
   const before = stamps(files)
   const reply = await review(doc, 'repair', inputs, token)
@@ -120,11 +126,25 @@ async function applyRepair(editor, offer, id, token) {
 }
 
 async function repairPrompt(editor, selection, output) {
-  const mode = await vscode.window.showQuickPick([
+  const modes = [
     { label: 'Reviewed rules only', generate: false },
     { label: 'Also try affine certificate generation', generate: true }
-  ], { title: 'Preview proof repairs' })
+  ]
+  if (!selection.artifact && path.isAbsolute(selection.expect) &&
+      client?.initializeResult?.capabilities.experimental?.entalith?.changes === 1) {
+    modes.push({ label: 'Compare with an earlier observation', compare: true, generate: false },
+      { label: 'Compare and try carrying evidence', compare: true, generate: true })
+  }
+  const mode = await vscode.window.showQuickPick(modes, { title: 'Preview proof repairs' })
   if (!mode || vscode.window.activeTextEditor !== editor) return
+  if (mode.compare) {
+    for (const [field, title] of [['previous', 'Earlier contract (.ent)'],
+      ['previousExpect', 'Earlier independent goal (.json)']]) {
+      const value = await vscode.window.showInputBox({ title, prompt: 'Absolute path to the saved file' })
+      if (!value || vscode.window.activeTextEditor !== editor) return
+      selection[field] = value
+    }
+  }
   const reply = await vscode.window.withProgress({
     location: vscode.ProgressLocation.Notification, title: 'Entalith preview', cancellable: true
   }, (_, token) => preview(editor, { ...selection, generate: mode.generate }, token))
@@ -209,7 +229,13 @@ async function activate(context) {
   const config = vscode.workspace.getConfiguration('entalith')
   if (!config.get('enableServer', true) || !vscode.workspace.isTrusted) return
   const { LanguageClient } = require('vscode-languageclient/node')
-  const root = path.resolve(context.extensionPath, '../..')
+  const configured = config.inspect('serverRoot')?.globalValue
+  if (configured && !path.isAbsolute(configured)) throw new Error('Use an absolute Entalith installation path.')
+  if (!configured && context.extensionMode === vscode.ExtensionMode.Production) {
+    void vscode.window.showInformationMessage('Set entalith.serverRoot to the trusted Entalith directory and reload to enable analysis.')
+    return
+  }
+  const root = configured || path.resolve(context.extensionPath, '../..')
   const args = ['serve']
   for (const [key, option] of [['prepared', '--prepared'], ['imports', '--imports'], ['leanPrefix', '--lean-prefix']]) {
     // Read only machine/user choices. Workspace settings cannot select tools.

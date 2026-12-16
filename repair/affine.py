@@ -39,6 +39,19 @@ class Problem:
         projected = evaluate(b["project"], b["offset"], word)
         return projected, evaluate(b["observe"], b["bias"], projected)
 
+    def factor(self, i: int, weights: str) -> bool:
+        """A linear combination includes its affine constant, even without a witness."""
+        b = self.branch
+        if not digits(weights, len(b["rhs"])):
+            return False
+        mask = combine(weights, b["equations"])
+        bit = dot(weights, b["rhs"])
+        if self.stage == "projection":
+            return mask == b["project"][i] and bit ^ int(b["offset"][i]) == int(self.value[i])
+        row = b["observe"][i]
+        bias = dot(row, b["offset"]) ^ int(b["bias"][i])
+        return mask == combine(row, b["project"]) and bit ^ bias == int(self.answer[i])
+
     def checks(self, word, mix) -> list[bool]:
         """One Boolean per evidence row. Check bits in printed order, without elimination."""
         b = self.branch
@@ -51,13 +64,11 @@ class Problem:
         if (type(mix) is not list or len(mix) != count or not all(digits(x, len(rhs)) for x in mix)
                 or (not empty and not digits(word, b["inputs"]))):
             raise ValueError("malformed certificate candidate")
-        rows = [combine(w, equations) for w in mix]
         if empty:
-            return [rows == ["0" * b["inputs"]] and dot(mix[0], rhs) == 1]
+            return [combine(mix[0], equations) == "0" * b["inputs"] and dot(mix[0], rhs) == 1]
         result = self.witness(word)
         witness = result is not None and result[1] == self.answer and (not raw or result[0] == self.value)
-        targets = b["project"] if raw else [combine(row, b["project"]) for row in b["observe"]]
-        return [witness, *(a == z for a, z in zip(rows, targets, strict=True))]
+        return [witness, *(self.factor(i, w) for i, w in enumerate(mix))]
 
     def conflict(self, word) -> str | None:
         """A failed search is inconclusive. Check any concrete conflicting assignment."""
@@ -118,7 +129,9 @@ def existing(problem: Problem, rows: list[dict]) -> list[bool]:
 
 
 def complete(src: Source, goal: dict) -> bool:
-    return all(rows and all(existing(p, rows)) for _, p, rows in entries(src, goal))
+    items = list(entries(src, goal))
+    return (any(p.stage != "contradiction" for _, p, _ in items)
+            and all(rows and all(existing(p, rows)) for _, p, rows in items))
 
 
 def where(src, name, reason):
@@ -192,10 +205,12 @@ def preserves(before: Source, after: Source) -> bool:
     return not keys
 
 
-def suggest(src: Source, goal: dict, generate: bool) -> tuple[list[Draft], list[str]]:
+def suggest(src: Source, goal: dict, generate: bool, *, carry=None) -> tuple[list[Draft], list[str]]:
     edits, additions, needs, affected, facts = [], [], [], set(), {}
     used = src.names.copy()
     for name, problem, rows in entries(src, goal):
+        if problem.stage != "new" and not rows:
+            raise ValueError(f"{name} uses inferred evidence. Keep infer or supply an explicit certificate.")
         checks = existing(problem, rows) if rows else []
         if checks and all(checks):
             continue
@@ -213,7 +228,9 @@ def suggest(src: Source, goal: dict, generate: bool) -> tuple[list[Draft], list[
         if not generate:
             continue
         try:
-            word, mix = problem.generate()
+            word, mix = carry(name, problem) if carry else problem.generate()
+            if carry and not all(problem.checks(word, mix)):
+                raise ValueError("assembled evidence failed the current question")
         except ValueError as exc:
             raise ValueError(where(src, name, str(exc))) from None
         affected.add(name)
