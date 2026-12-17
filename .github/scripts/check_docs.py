@@ -135,7 +135,9 @@ def check_measurements(files):
         ("experiments/handoff/reference.jsonl", None),
         ("experiments/handoff/matched.jsonl", None),
         ("experiments/handoff/repeated.jsonl", None),
+        ("experiments/handoff/checked.jsonl", None),
         ("experiments/handoff/project.jsonl", None),
+        ("experiments/handoff/checked-project.jsonl", None),
         ("experiments/handoff/exports.json", None),
         ("experiments/handoff/matrix.jsonl", "result"),
     ):
@@ -144,6 +146,9 @@ def check_measurements(files):
         row = data.get(field) if field and isinstance(data, dict) else data
         require(isinstance(row, dict) and row.get("review") == review,
                 f"{name} requires new measurements under the staged review lock")
+        if name in ("experiments/handoff/checked.jsonl", "experiments/handoff/checked-project.jsonl"):
+            require(row.get("host") == sha256(files["review/preparation.sha256"].encode()).hexdigest(),
+                    f"{name} requires the measured launcher inventory")
     name = "experiments/handoff/workflow.json"
     require(name in files, f"Missing {name}")
     tasks = json.loads(files[name])

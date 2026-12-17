@@ -77,6 +77,12 @@ For a frontend change, compare analysis with strict elaboration on the [same inp
 
 For development work, keep the [0.9 packet and extension inventory](experiments/application/SHA256SUMS) intact. Review changes to the [prepared launcher](docs/PREPARATION.md), its host code and [inventory](review/preparation.sha256) together. Run `python3 -ISBu tests/test_preparation.py` and compare with [source replay](experiments/handoff/MATRIX.md). For changes to the [outside study](experiments/handoff/REHEARSAL.md), use synthetic records only in public tests. Never commit participant information.
 
+Retain the measured revision and its inventory with each published recording.
+After changing the launcher, run the [observation comparison](experiments/handoff/RESULTS.md#repeat-or-rescore)
+and the [project comparison](experiments/handoff/BOARD.md#recheck-or-repeat)
+in fresh directories. Keep the earlier timings tied to their original
+inputs. Use each scorer's `--check` option to verify the published tables.
+
 ## Review the public tree
 
 Keep drafts, transcripts, private datasets, raw logs, machine paths and original archives under the ignored `.personal_docs/` directory. Review small synthetic inputs and sanitized aggregate results separately. Never link the public documentation to private material. Ignore rules are a convenience. Check the actual staged files before each commit.

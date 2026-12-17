@@ -87,8 +87,7 @@ A [second recording](repeated.jsonl) used the same design on the
 [updated launcher](https://github.com/yongsk0066/entalith/tree/c9309bb708aa188dd84a5d1127cd89116f92a8ee).
 This includes the role binding and revised project input capture. It
 precedes a further [correction to error ordering](MATRIX.md#read-the-results).
-All 96 handoffs again matched the reference. Use the two recordings
-separately. Other work shared the host. A difference between recordings
+All 96 handoffs again matched the reference. Interpret this recording separately from the first. Other work shared the host. A difference between recordings
 does not isolate the cost of the extra checks.
 
 Seconds for the same four edits with both installations charged and
@@ -125,19 +124,77 @@ literal loss changed order between recordings. Use these figures to
 plan repeated checks, without drawing a conclusion about writing
 and diagnosing an edit.
 
+### Repeat with the checked launcher
+
+The [third recording](checked.jsonl) used a
+[separate checkout](https://github.com/yongsk0066/entalith/tree/f597ca43f3615be996357f5084b49204ca31abaf)
+on macOS arm64 with Python 3.15.3 and Lean 4.36.0. Both prepared
+routes now check the [launcher inventory](../../review/preparation.sha256).
+The new header records its digest. All 16 installations completed.
+All 96 handoffs matched the reference, including the reasons for
+64 refusals of old evidence. The runs were serial. Desktop work and
+record checks shared the machine. Changes in load or order can affect
+the results.
+
+With both setups charged, the prepared Entalith route took less time
+in all four rounds. Over four edits with existing bases, its mean was
+70.955 s against 73.878 s for prepared Lean. The difference ranged
+from 0.303 to 5.157 s. Starting each request from source reversed the
+ordering in every round, with means of 100.142 s and 84.800 s. The
+last column below uses prepared Entalith minus prepared Lean, in
+seconds, before rounding.
+
+| Round | Clean Entalith | Prepared Entalith | Saving | Clean Lean | Prepared Lean | Saving | Difference |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 107.496 | 78.087 | 29.409 | 86.178 | 80.400 | 5.778 | −2.313 |
+| 2 | 98.877 | 69.575 | 29.302 | 86.474 | 69.878 | 16.596 | −0.303 |
+| 3 | 92.749 | 66.097 | 26.652 | 80.273 | 70.015 | 10.259 | −3.918 |
+| 4 | 101.445 | 70.061 | 31.384 | 86.273 | 75.218 | 11.055 | −5.157 |
+
+| Mean seconds per edit, before setup | Clean Entalith | Prepared Entalith | Clean Lean | Prepared Lean |
+| --- | ---: | ---: | ---: | ---: |
+| Join repair | 29.724 | 10.946 | 23.888 | 11.511 |
+| Literal loss | 20.916 | 13.985 | 17.902 | 15.407 |
+| Join loss | 10.355 | 3.942 | 8.409 | 4.856 |
+| Literal repair | 39.147 | 19.853 | 34.601 | 20.908 |
+
+Preparation paid for itself on the second edit in every Entalith
+round. For Lean the first savings occurred on edits 4, 3, 4 and 4.
+Both routes stayed ahead of their own source runs from then on. If
+both base proofs also needed checking, the first edit was enough
+in all eight comparisons.
+
+The mean includes 22.230 s to prepare both Entalith installations,
+30.628 s for the author and 18.088 s for the reader. The corresponding
+Lean times were 21.196 s, 34.048 s and 18.627 s. Transfer and gaps
+accounted for less than 0.010 s per series on average. Before assigning
+any shared setup cost to a domain, the two join edits together favored
+prepared Entalith in three rounds. The literal edits also favored it
+in three rounds. The exceptions were different rounds.
+
+The scripts supplied the answers. The first two recordings also had
+rounds in which prepared Lean finished sooner. Keep the three series
+separate. These measurements do not establish how quickly maintainers
+can discover a proof or explain an unfamiliar conflict.
+
 ### Repeat or rescore
 
 Use the [reference environment](README.md#repeat-on-the-same-review).
 For a repeat inspect both drivers and use a new path. Keep the
 preparation pin private to each local role. The recorded timing keys
 are identifiers for reproducing the experiment, never trusted inputs.
-The `--check` option also recomputes the two tables following each
+The `--check` option recomputes the two tables following each
 recording link. It applies rounding to the final differences.
+The first two records predate the inventory field. For historical
+records with an inventory, pass `--inventory` with the digest from
+the independently checked revision. The current recording uses the
+staged inventory by default.
 
 ```sh
 study=experiments/handoff
 python3 -ISB "$study/matched.py" "$study/matched.jsonl" --check
 python3 -ISB "$study/matched.py" "$study/repeated.jsonl" --check
+python3 -ISB "$study/matched.py" "$study/checked.jsonl" --check
 work=$(mktemp -d)
 python3 -ISBu "$study/matched.py" "$work/again.jsonl" --collect
 ```

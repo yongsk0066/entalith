@@ -98,6 +98,8 @@ class DocumentationTests(unittest.TestCase):
     def test_each_recording_uses_the_current_review(self):
         lock = '[qristal]\ncommit = "selected"\n'
         sample = {"review": sha256(lock.encode()).hexdigest()}
+        inventory = "synthetic launcher\n"
+        current = dict(sample, host=sha256(inventory.encode()).hexdigest())
         records = {
             "experiments/authoring/timing.json": sample,
             "experiments/editor/results.json": {"per_session": sample},
@@ -121,7 +123,9 @@ class DocumentationTests(unittest.TestCase):
             "experiments/handoff/reference.jsonl": sample,
             "experiments/handoff/matched.jsonl": sample,
             "experiments/handoff/repeated.jsonl": sample,
+            "experiments/handoff/checked.jsonl": current,
             "experiments/handoff/project.jsonl": sample,
+            "experiments/handoff/checked-project.jsonl": current,
             "experiments/handoff/exports.json": sample,
             "experiments/handoff/matrix.jsonl": {"result": sample},
             "experiments/callers/results.json": dict(sample, commit="selected"),
@@ -129,6 +133,7 @@ class DocumentationTests(unittest.TestCase):
         files = {name: json.dumps(data) + ("\n{}\n" if name.endswith(".jsonl") else "")
                  for name, data in records.items()}
         files["review/inputs.toml"] = lock
+        files["review/preparation.sha256"] = inventory
         callers = "experiments/callers/results.json"
         name = "experiments/handoff/workflow.json"
         tasks = {}
@@ -140,6 +145,9 @@ class DocumentationTests(unittest.TestCase):
                 tasks[f"{domain}-{edit}"] = {k: {"review_sha256": sample["review"]} for k in steps}
         files[name] = json.dumps(tasks)
         docs.check_measurements(files)
+        for recording in ("experiments/handoff/checked.jsonl", "experiments/handoff/checked-project.jsonl"):
+            with self.subTest(recording=recording), self.assertRaisesRegex(SystemExit, "launcher inventory"):
+                docs.check_measurements({**files, recording: files[recording].replace(current["host"], "other")})
         tasks["registry-two"]["misattributed"]["review_sha256"] = "stale"
         with self.assertRaisesRegex(SystemExit, name):
             docs.check_measurements({**files, name: json.dumps(tasks)})
