@@ -124,6 +124,15 @@ class Prepared(unittest.TestCase):
                                expect=APP / "join/base/goal.json", claim=None, previous_expect=None)
         installed = Installation.load(self.build, self.ctx, self.pin)
         request = Request.read(args, self.review)
+        args.claim = "conflict"
+        self.assertNotEqual(request.identity, Request.read(args, self.review).identity)
+        with self.assertRaisesRegex(ReviewError, "request bytes"):
+            request.check(args, self.review)
+        args.claim = None
+        args.bundle = self.home / "other.vproof"
+        with self.assertRaisesRegex(ReviewError, "request bytes"):
+            request.check(args, self.review)
+        args.bundle = out
         original = Replay.invoke
 
         def changed(workspace, *values):

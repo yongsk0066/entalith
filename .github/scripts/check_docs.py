@@ -92,6 +92,10 @@ def check_review(files):
     for source, expected in inputs.items():
         require(source in files and sha256(files[source].encode()).hexdigest() == expected,
                 f"{source} differs from the staged review lock")
+    prepared = ("review/inputs.toml", "bin/entalith-prepared", "preparation/store.py", "preparation/request.py")
+    require(files["review/preparation.sha256"] == "".join(
+        f"{sha256(files[name].encode()).hexdigest()}  {name}\n" for name in prepared),
+        "Update the reviewed preparation inventory")
     modules = sum(name.endswith(".lean") for name in inputs)
     challenges = tomllib.loads(files["review/challenges.toml"])
     profiles = tomllib.loads(files["review/profiles.toml"])
@@ -251,6 +255,7 @@ def check(files):
         "docs/REPAIR.md",
         "docs/SAMPLING.md",
         "docs/SESSION.md",
+        "docs/PREPARATION.md",
         "docs/PROJECTS.md",
         "docs/CODEBOOK.md",
         "docs/EXTENDING.md",

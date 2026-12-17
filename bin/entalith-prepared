@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import sys
+from subprocess import TimeoutExpired
 from time import monotonic_ns
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -80,7 +81,7 @@ def main():
     start = monotonic_ns()
     try:
         result = execute(args, stats)
-    except (KeyError, TypeError, ValueError, OSError, ReviewError, RuntimeError, TimeoutError) as exc:
+    except (KeyError, TypeError, ValueError, OSError, ReviewError, RuntimeError, TimeoutExpired) as exc:
         result = dict(status="INVALID", code=3, approved=False, reason=str(exc))
     if args.timing:
         print(json.dumps(dict(stats, total_ns=monotonic_ns()-start), sort_keys=True), file=sys.stderr)

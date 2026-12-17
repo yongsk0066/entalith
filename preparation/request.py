@@ -11,7 +11,7 @@ from goals import GOAL_LIMIT, OBSERVATION, Goal, canonical
 import project_packet
 from project_files import MANIFEST_LIMIT, SCOPE_FILE, Project, Selection
 import projects
-from replay import PLAN_LIMIT, ReviewError, digest, regular_bytes
+from replay import PLAN_LIMIT, POLICY, ReviewError, digest, regular_bytes
 from preparation.store import Replay, require, stamp
 
 
@@ -84,14 +84,34 @@ def capture(files):
 
 
 @dataclass(frozen=True)
+class SelectionKey:
+    """Keep roles distinct even if the same files occur in a second request."""
+    review: str
+    audit: bool
+    project: bool
+    claim: str | None
+    roles: tuple[tuple[str, Path], ...]
+    destination: Path | None
+
+    @classmethod
+    def capture(cls, args, review):
+        names = ("input", "expect", "previous_expect", "source", "reuse")
+        roles = tuple((role, getattr(args, role)) for role in names if getattr(args, role, None) is not None)
+        return cls(review.identity, args.audit, args.project, getattr(args, "claim", None),
+                   roles, args.bundle)
+
+
+@dataclass(frozen=True)
 class Request:
     item: evidence.Submission | projects.Submission
     packet: evidence.Packet | bytes | None
     files: dict
     snapshot: tuple
+    selection: SelectionKey
 
     @classmethod
     def read(cls, args, review):
+        selected = SelectionKey.capture(args, review)
         files = paths(args, review)
         snapshot = capture(files)
         body = {path: raw for path, _, raw in snapshot}
@@ -113,17 +133,25 @@ class Request:
                 item = incoming.item
             else:
                 item = evidence.Submission(goal, text)
-        result = cls(item, incoming, files, snapshot)
+        result = cls(item, incoming, files, snapshot, selected)
         result.check(args, review)
         return result
 
     def check(self, args, review):
-        if paths(args, review) != self.files or capture(self.files) != self.snapshot:
+        if (SelectionKey.capture(args, review) != self.selection or paths(args, review) != self.files
+                or capture(self.files) != self.snapshot):
             raise ReviewError("request bytes, permissions or identity changed")
 
     @property
     def identity(self):
-        return digest(canonical([digest(raw) for _, _, raw in self.snapshot]))
+        goal = self.item.selected if isinstance(self.item, projects.Submission) else self.item.goal
+        # Include mode, approval, goal and the bytes by role, never local paths.
+        raw = {path: digest(data) for path, _, data in self.snapshot}
+        key = self.selection
+        return digest(canonical(dict(review=key.review, policy=POLICY, audit=key.audit,
+                                     project=key.project, claim=key.claim, goal=goal.identity,
+                                     roles={role: raw[path] for role, path in key.roles},
+                                     issue=key.destination is not None, inputs=list(raw.values()))))
 
     def replay(self, workspace, issue):
         # Audits use the clean reference's independent, inline reconstruction.

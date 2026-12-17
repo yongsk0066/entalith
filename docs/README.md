@@ -21,6 +21,7 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 | [Carry or refute a guarantee](CHANGE.md) | Recheck a prior theorem, prove its relation to a new model and audit a counterexample |
 | [Check an encoder](CODEBOOK.md) | Share a complete table proof across readers with different filters and questions |
 | [Prove a project](PROJECTS.md) | Use a lemma twice, diagnose a broken dependency, repair one result and hand it off |
+| [Prepare local imports](PREPARATION.md) | Keep approved build products across commands and independently recheck each proof |
 | [Review successive edits](SESSION.md) | Check two proof routes, inspect module reuse and independently audit a session packet |
 | [Stop a search early](SAMPLING.md) | Prove a byte from actual returns, resume a paused schedule and compare direct exclusion |
 | [Verify and audit](AUDIT.md) | Install the pinned toolchain, check a contract, inspect assumptions and replay a data-only bundle |
