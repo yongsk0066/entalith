@@ -6,6 +6,7 @@ Development toward [1.0](docs/ROADMAP.md#10--demonstrate-reuse-and-maintenance) 
 
 - [Revise an observation](docs/REPAIR.md#keep-the-contract-and-revise-the-facts) from the saved contract and selected questions. Review the proposal in the CLI or an editor. [Challenge a diagnosis](experiments/handoff/WALKTHROUGH.md#challenge-the-same-packet) even when the conflicting inputs check out.
 - [Trace the individual exports](docs/PROJECTS.md#predict-an-edit) a consumer reads and compare the forecast with complete verification. [Prepare reviewer-owned imports](docs/PREPARATION.md) for separate invocations. No prior decision grants approval.
+- [Check several input pairs against a single substitution](docs/CHANGE.md#check-several-inputs-against-one-map). Ask for a separate observation proof covering every odd XOR of those pairs. Establishing actual execution history still requires independent records.
 - [Prove the algebra of repair and joint histories](experiments/handoff/RESULTS.md#what-the-algebra-permits) and compare candidate construction, packed checks and end-to-end costs. The simpler solver and standard row checks remain the defaults.
 - [Rebuild three actual caller decisions](experiments/handoff/BUILDERS.md) and check a [second literal contract](experiments/handoff/escape/README.md). [Rehearse the outside study](experiments/handoff/REHEARSAL.md) with synthetic records. The [release conditions](docs/VALIDATION.md#milestone-evidence) remain open.
 

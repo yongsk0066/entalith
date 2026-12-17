@@ -96,7 +96,8 @@ If the result is still unknown, offer **both** a new `.ent` path with
 `--review` command. The selection writes just the chosen file. A
 counterexample proposal names its judgment. Check the inputs and select
 the intended judgment independently before verifying. Request a
-[preservation derivation](CHANGE.md) separately.
+[preservation derivation](CHANGE.md) separately. To constrain one
+such derivation at several inputs, [select their images together](CHANGE.md#check-several-inputs-against-one-map).
 
 For a loss, keep the same earlier proof and ask a second question.
 

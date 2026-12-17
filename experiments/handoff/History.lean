@@ -37,6 +37,20 @@ private theorem translateColumns (d : Matrix n q) (z : Vec n) (xs : Fin r → Ve
   rw [unroll]
   rfl
 
+/-- Agreement on the selected pairs determines every image in their affine span. -/
+theorem determine (xs : Fin r → Vec q) (d e : Matrix n q) (z w : Vec n)
+    (agree : ∀ j, translate d z (xs j) = translate e w (xs j))
+    (x : Vec q) (span : ∃ t, mul (augmented xs) t = prepend true x) :
+    translate d z x = translate e w x := by
+  obtain ⟨t, hx⟩ := span
+  have same : columns (fun j => translate d z (xs j)) =
+      columns (fun j => translate e w (xs j)) :=
+    funext fun i => funext fun j => congrFun (agree j) i
+  rw [translateColumns, translateColumns] at same
+  have h := congrArg (fun f => mul f t) same
+  simp only [mul_compose, hx, unroll] at h
+  exact h
+
 private theorem xor_self (u : Vec n) : plus u u = zero :=
   funext fun i => (show ∀ a : Bool, (a ^^ a) = false by decide) (u i)
 
@@ -48,6 +62,68 @@ private theorem rearrange (a b c d : Vec n) :
 private theorem atZero (a : Matrix m n) : mul a zero = zero := by
   apply zero_of_plus (x := mul a zero)
   rw [← mul_plus, plus_zero]
+
+private theorem select (j : Fin r) : ∃ t : Vec r, ∀ u, dot u t = u j := by
+  induction r with
+  | zero => exact Fin.elim0 j
+  | succ r ih =>
+    refine Fin.cases ?_ (fun i => ?_) j
+    · refine ⟨prepend true zero, fun u => ?_⟩
+      have h : dot (fun i : Fin r => u i.succ) zero = false :=
+        congrFun (atZero (fun _ : Fin 1 => fun i : Fin r => u i.succ)) 0
+      rw [dot, List.finRange_succ, parity, masks]
+      change (u 0 && true ^^ dot (fun i : Fin r => u i.succ) zero) = _
+      rw [Bool.and_true, h, Bool.xor_false]
+    · obtain ⟨t, ht⟩ := ih i
+      refine ⟨prepend false t, fun u => ?_⟩
+      rw [dot, List.finRange_succ, parity, masks]
+      change (u 0 && false ^^ dot (fun j : Fin r => u j.succ) t) = _
+      rw [Bool.and_false, Bool.false_xor, ht]
+
+/-- One affine map fits the pairs exactly when it fits all odd XORs of their columns. -/
+theorem oddImages (xs : Fin r → Vec q) (ys : Fin r → Vec n) (d : Matrix n q) (z : Vec n) :
+    (∀ j, translate d z (xs j) = ys j) ↔
+      ∀ t, dot (fun _ => true) t = true →
+        translate d z (mul (columns xs) t) = mul (columns ys) t := by
+  constructor
+  · intro agrees t odd
+    have all : columns (fun j => translate d z (xs j)) = columns ys :=
+      funext fun i => funext fun j => congrFun (agrees j) i
+    have one : mul (augmented xs) t = prepend true (mul (columns xs) t) := by
+      funext i
+      exact Fin.cases odd (fun _ => rfl) i
+    rw [translateColumns] at all
+    rw [← all, mul_compose, one, unroll]
+    rfl
+  · intro all j
+    obtain ⟨t, ht⟩ := select j
+    have applyX : mul (columns xs) t = xs j := funext fun i => ht (columns xs i)
+    have applyY : mul (columns ys) t = ys j := funext fun i => ht (columns ys i)
+    rw [← applyX, ← applyY]
+    exact all t (ht (fun _ => true))
+
+/-- Feasibility and the selected images are two instances of the same obligation. -/
+theorem pairCheck (now : System p q k) (xs : Fin r → Vec q) (ys : Fin r → Vec n)
+    (d : Matrix n q) (z : Vec n) :
+    (∀ j, now.feasible (xs j) ∧ translate d z (xs j) = ys j) ↔
+      ∀ t, dot (fun _ => true) t = true →
+        now.feasible (mul (columns xs) t) ∧
+        translate d z (mul (columns xs) t) = mul (columns ys) t := by
+  have feasible (x) : now.feasible x ↔ translate now.a now.b x = zero := by
+    change mul now.a x = now.b ↔ plus (mul now.a x) now.b = zero
+    exact ⟨fun h => by rw [h, xor_self], fun h => plus_cancel (h.trans (xor_self _).symm)⟩
+  have zeros (t : Vec r) : mul (columns (fun _ => (zero : Vec p))) t = zero :=
+    funext fun _ => dot_zero t
+  constructor
+  · intro ok t odd
+    have h := (oddImages xs (fun _ => zero) now.a now.b).mp
+      (fun j => (feasible _).mp (ok j).1) t odd
+    exact ⟨(feasible _).mpr (h.trans (zeros _)),
+      (oddImages xs ys d z).mp (fun j => (ok j).2) t odd⟩
+  · intro ok j
+    exact ⟨(feasible _).mpr ((oddImages xs (fun _ => zero) now.a now.b).mpr
+      (fun t odd => ((feasible _).mp (ok t odd).1).trans (zeros t).symm) j),
+      (oddImages xs ys d z).mpr (fun t odd => (ok t odd).2) j⟩
 
 private theorem split {a b : Matrix m n} {u v : Vec m}
     (h : ∀ x, plus (mul a x) u = plus (mul b x) v) : a = b ∧ u = v := by

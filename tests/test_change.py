@@ -14,10 +14,12 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests"), str(ROOT)]
 from evidence import Packet, Submission, pack, run
-from experiments.handoff.rebuild import STRATEGIES, Incompatible, construct, prescribe
+from experiments.handoff.rebuild import STRATEGIES, construct
 from goals import Goal, canonical, decode
 from observation_oracle import outcomes, pairs, project, tiny, unsolved, worlds
 from repair import obstruction, transport
+from repair.correspondence import correspondence, coverage, obligation
+from repair.transport import Incompatible, prescribe
 from replay import Review, ReviewError, Workspace, call, installation
 
 APP = ROOT / "experiments/application"
@@ -89,7 +91,7 @@ class Change(unittest.TestCase):
                     for key in names}, main=None)
         data = call([ws.lean, "-DautoImplicit=false", "-DwarningAsError=true", "--run",
                      ROOT / "tests/Handoff.lean"], ws.work, ws.env)
-        self.assertIn(b"24 handoff theorems", data)
+        self.assertIn(b"27 handoff theorems", data)
         print(data.decode().strip())
 
     def test_strict_closure(self):
@@ -236,6 +238,76 @@ class Change(unittest.TestCase):
         for rows in (proof["contradictions"], [dict(branch=0, mix="10")], [], [dict(branch=1, mix="11")]):
             items.append(submit(empty.assess("empty"), proof, contradictions=rows))
         self.check(items, [0] + [1]*4 + [3]*7 + [1, 0] + [0, 1, 3, 3])
+
+    def test_constrained_transport(self):
+        # For the two feasible bytes every function to the earlier two
+        # bytes is affine on this set. Issue all four, including collapses.
+        before, after = (question("registry", step) for step in ("base", "one"))
+        xs = [x for x, _, _ in worlds(after.description["branches"][0])]
+        ys = [y for y, _, _ in worlds(before.description["branches"][0])]
+        self.assertEqual((xs, ys), (["01000010", "01001010"], ["01000010", "01010010"]))
+        items, derived, invalid = [], [], []
+
+        def record(before, after, proof, points):
+            items.append(submit(after.assess("preserve", before), proof))
+            normal = obligation(after, proof, points)
+            self.assertEqual(set(outcomes(normal.goal.description)), {normal.goal.description["answer"]})
+            derived.append(normal)
+            x, y = points[-1]
+            changed = y[:-1] + ("0" if y[-1] == "1" else "1")
+            bad = obligation(after, proof, [*points[:-1], (x, changed)])
+            self.assertNotEqual(set(outcomes(bad.goal.description)), {bad.goal.description["answer"]})
+            invalid.append(bad)
+
+        for images in product(ys, repeat=2):
+            points = list(zip(xs, images, strict=True))
+            proof = transport.propose(earlier("registry"), before, after, points=points)
+            for x, y in points:
+                self.assertEqual(project(proof["columns"], proof["shift"], x), y)
+            checks, info = correspondence(before, after, proof, points)
+            self.assertTrue(info["spans_current"] and all(r["matches"] for r in checks))
+            self.assertEqual(info["selected_dimension"], 1)
+            record(before, after, proof, points)
+
+        # Begin at the captured word. The other points constrain a chosen
+        # mathematical extension. They were never observed in the caller.
+        before, after = (question("join", step) for step in ("base", "one"))
+        now = after.description["branches"][0]
+        words = [x for x, _, _ in worlds(now)]
+        basis = [format(3729, "012b")[::-1]]
+        for dimension in range(5):
+            info = coverage(now, basis)
+            self.assertEqual(info["selected_dimension"], dimension)
+            self.assertEqual(info["current_dimension"], 4)
+            if dimension < 4:
+                self.assertIn(info["outside_span"], words)
+                basis.append(info["outside_span"])
+        self.assertTrue(info["spans_current"])
+        for images in (basis, [basis[0]] * 5):
+            points = list(zip(basis, images, strict=True))
+            proof = transport.propose(earlier("join"), before, after, points=points)
+            for x in words:
+                image = project(proof["columns"], proof["shift"], x)
+                self.assertEqual(image, x if images == basis else basis[0])
+            record(before, after, proof, points)
+        x = format(int(basis[0], 2) ^ int(basis[1], 2) ^ int(basis[2], 2), "012b")
+        fourth = (x, basis[1])
+        transport.propose(earlier("join"), before, after, points=[fourth])
+        with self.assertRaisesRegex(ValueError, "affine relation.*0, 1, 2, 3"):
+            transport.propose(earlier("join"), before, after, points=[*points[:3], fourth])
+
+        for batch, reports in ((items, self.check(items, [0] * 6)), (derived, run(self.ws, derived))):
+            received = []
+            for item, report in zip(batch, reports, strict=True):
+                self.assertEqual(report["code"], 0, report.get("reason"))
+                data = pack(item, report)
+                received.append(Packet.read(self.review, item.goal, data, source=item.source))
+            checked = run(self.ws, [receipt.item for receipt in received])
+            for receipt, report in zip(received, checked, strict=True):
+                self.assertEqual(receipt.compare(report)["status"], "AUDITED")
+        for report in run(self.ws, invalid):
+            self.assertEqual(report["code"], 1, report.get("reason"))
+            self.assertFalse(report["approved"])
 
     def test_transport(self):
         items, predicted = [], []

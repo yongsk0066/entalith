@@ -1,5 +1,5 @@
 #!/usr/bin/env -S python3 -ISB
-"""Replay both inputs before challenging a row explanation of a lost observation."""
+"""Replay both inputs before challenging a row attribution or an input correspondence."""
 from __future__ import annotations
 
 import json
@@ -13,7 +13,9 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT)]
 from evidence import BUNDLE_LIMIT, Packet, Submission, run
 from goals import GOAL_LIMIT, OBSERVATION, Goal, decode
 from preparation.request import capture
+from repair.correspondence import correspondence, obligation
 from repair.diagnosis import attribute, challenge
+from repair.transport import requested_points
 from replay import (PLAN_LIMIT, POLICY, CommandLine, Review, ReviewError,
                     Workspace, installation)
 
@@ -40,10 +42,26 @@ def decision(report):
                                          "bundle_sha256", "axioms") if key in report}
 
 
+def row_claims(detail, checks):
+    claims = []
+    for bit, row, role in checks:
+        if role not in ("cause", "used", "separating", "required", "first"):
+            raise ValueError("select cause, used, separating, required or first")
+        if not (bit.isascii() and bit.isdecimal() and row.isascii() and row.isdecimal()):
+            raise ValueError("select zero-based decimal indices")
+        matched = challenge(detail, int(bit), int(row), role)
+        claims.append(dict(bit=int(bit), row=int(row), role=role, matches=matched))
+    return claims
+
+
 def explain(args):
+    points = requested_points(args.map_input)
+    if args.prove_pairs and not points:
+        raise ValueError("use --prove-pairs with one or more --map-input pairs")
+    mode = "transport" if points else "conflict"
     review = Review.load()
     prefix = installation(args.lean_prefix, review)
-    files = {p: BUNDLE_LIMIT if p.suffix == ".vproof" else PLAN_LIMIT for p in (args.previous, args.conflict)}
+    files = {p: BUNDLE_LIMIT if p.suffix == ".vproof" else PLAN_LIMIT for p in (args.previous, args.evidence)}
     files.update({args.previous_expect: GOAL_LIMIT, args.expect: GOAL_LIMIT})
     snapshot = capture(files)
     body = {path: raw for path, _, raw in snapshot}
@@ -53,22 +71,28 @@ def explain(args):
     output.update(previous_question=previous.identity, current_question=current.identity)
     with tempfile.TemporaryDirectory() as directory:
         workspace = Workspace(review, Path(directory), installed=prefix)
-        _, prior = replay(workspace, args.previous, body[args.previous], previous, ".ent")
+        baseline, prior = replay(workspace, args.previous, body[args.previous], previous, ".ent")
         output["previous"] = decision(prior)
-        evidence, conflict = replay(workspace, args.conflict, body[args.conflict],
-                                    current.assess("conflict"), ".json")
-        output["conflict"] = decision(conflict)
-    data = decode(evidence.source.encode("ascii"))
-    detail = attribute(prior, previous, current, data["samples"])
-    output.update(pair=data["samples"], diagnosis=detail)
-    claims = []
-    for bit, row, role in args.check:
-        if role not in ("cause", "used", "separating", "required", "first"):
-            raise ValueError("select cause, used, separating, required or first")
-        if not (bit.isascii() and bit.isdecimal() and row.isascii() and row.isdecimal()):
-            raise ValueError("select zero-based decimal indices")
-        matched = challenge(detail, int(bit), int(row), role)
-        claims.append(dict(bit=int(bit), row=int(row), role=role, matches=matched))
+        goal = current.assess("preserve", previous) if points else current.assess("conflict")
+        evidence, report = replay(workspace, args.evidence, body[args.evidence], goal, ".json")
+        output[mode] = decision(report)
+        data = decode(evidence.source.encode("ascii"))
+        if points:
+            if data["previous_source"] != baseline.source:
+                raise ValueError("the map uses a different earlier proof")
+            claims, output["coverage"] = correspondence(previous, current, data, points)
+            if args.prove_pairs:
+                item = obligation(current, data, points)
+                proof, = run(workspace, [item])
+                matches = all(c["matches"] for c in claims)
+                if (proof["code"] != (0 if matches else 1) or proof["approved"] is not matches
+                        or proof["goal_sha256"] != item.goal.identity):
+                    raise ReviewError("pair proof and direct evaluation disagree")
+                output["point_proof"] = dict(decision(proof), question=item.goal.description, source=item.source)
+        else:
+            detail = attribute(prior, previous, current, data["samples"])
+            output.update(pair=data["samples"], diagnosis=detail)
+            claims = row_claims(detail, args.check)
     matches = all(c["matches"] for c in claims)
     output.update(checks=claims, status="EXPLAINED" if matches else "MISATTRIBUTED")
     if (review != Review.load() or prefix != installation(args.lean_prefix, review)
@@ -79,12 +103,17 @@ def explain(args):
 
 def main():
     cli = CommandLine(description=__doc__, allow_abbrev=False)
-    cli.add_argument("conflict", type=Path, help="candidate conflict .json or .vproof")
+    cli.add_argument("evidence", type=Path, help="candidate conflict or transport .json or .vproof")
     cli.add_argument("--previous", type=Path, required=True, help="earlier explicit proof .ent or .vproof")
     cli.add_argument("--previous-expect", type=Path, required=True, help="earlier independent observation")
     cli.add_argument("--expect", type=Path, required=True, help="current independent observation")
-    cli.add_argument("--check", nargs=3, action="append", default=[], metavar=("BIT", "ROW", "ROLE"),
-                     help="test an attribution, using zero-based indices and cause, used, separating, required or first")
+    claims = cli.add_mutually_exclusive_group()
+    claims.add_argument("--check", nargs=3, action="append", default=[], metavar=("BIT", "ROW", "ROLE"),
+                        help="test a row attribution using zero-based indices and cause, used, separating, required or first")
+    claims.add_argument("--map-input", nargs=2, action="append", default=[], metavar=("CURRENT", "EARLIER"),
+                        help="check a feasible input pair under the supplied transport, repeat for one joint map")
+    cli.add_argument("--prove-pairs", action="store_true",
+                     help="also check a derived observation for every odd XOR of the requested pairs")
     cli.add_argument("--lean-prefix", type=Path)
     cli.add_argument("--json", action="store_true")
     args = cli.parse_args()
@@ -99,9 +128,11 @@ def main():
         print(json.dumps(dict(output, code=code), sort_keys=True))
     else:
         print(output["status"], "· advisory explanation")
-        for label in ("previous", "conflict"):
+        for label in ("previous", "conflict", "transport"):
             if label in output:
                 print(label, output[label]["status"], output[label]["source_sha256"])
+        if proof := output.get("point_proof"):
+            print("Derived observation", proof["status"], proof["goal_sha256"])
         if "diagnosis" in output:
             d = output["diagnosis"]
             print("Branch", d["branch"], "earliest difference", d["first"])
@@ -109,8 +140,18 @@ def main():
                 print(f"Bit {bit['bit']} · used {bit['used']} · separating {bit['separating']} · "
                       f"both {bit['previous_rows']} · required {bit['required']}")
         for test in output.get("checks", []):
-            print("Matches" if test["matches"] else "Disagrees", test["role"],
-                  "bit", test["bit"], "row", test["row"])
+            label = "Matches" if test["matches"] else "Disagrees"
+            if "image" in test:
+                print(label, test["current"], "→", test["image"], "requested", test["earlier"],
+                      "feasible current", test["current_feasible"], "earlier", test["earlier_feasible"])
+            else:
+                print(label, test["role"], "bit", test["bit"], "row", test["row"])
+        if info := output.get("coverage"):
+            print("Selected affine dimension", info["selected_dimension"], "of", info["current_dimension"])
+            if info["spans_current"]:
+                print("Spans the feasible inputs. Separate evidence is needed for actual program history.")
+            else:
+                print("Feasible input outside the selected span", info["outside_span"])
         if "reason" in output:
             print(output["reason"])
     return code

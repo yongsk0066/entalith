@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import argparse
-from itertools import product
+from itertools import combinations, product
 import json
 from pathlib import Path
 import subprocess
@@ -13,8 +13,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT), str(ROOT / "tests")]
 from goals import Goal, canonical
-from observation_oracle import bits, worlds
+from observation_oracle import bits, outcomes, project, worlds
 from repair.affine import Problem
+from repair.correspondence import correspondence, coverage, obligation
 from repair.diagnosis import dependencies, omit
 from replay import digest
 
@@ -52,6 +53,43 @@ class Handoff(unittest.TestCase):
                         self.assertEqual(test["bypass"][j], "0")
                     count += 1
         print(count, "single-occurrence deletions compared with exhaustive worlds and factors")
+
+    def test_coverage(self):
+        # Compare affine ranks with the set of all odd XOR combinations.
+        for masks, rhs in product(product(bits(2), repeat=2), bits(2)):
+            branch = dict(inputs=2, id=7, equations=masks, rhs=rhs, project=["10", "01"],
+                          offset="00", observe=["01"], bias="0")
+            allowed = {x for x, _, _ in worlds(branch)}
+            for n in range(1, len(allowed) + 1):
+                for subset in combinations(sorted(allowed), n):
+                    span = set(subset)
+                    for a, b, c in combinations(subset, 3):
+                        span.add(format(int(a, 2) ^ int(b, 2) ^ int(c, 2), "02b"))
+                    for words in (subset, (*subset, subset[0])):
+                        stats = coverage(branch, words)
+                        self.assertEqual(1 << stats["selected_dimension"], len(span))
+                        self.assertEqual(1 << stats["current_dimension"], len(allowed))
+                        self.assertEqual(stats["spans_current"], span == allowed)
+                        self.assertIn(stats["outside_span"], allowed - span if allowed != span else {None})
+
+    def test_point_reduction(self):
+        # The current source permits 01 and 10. Compare all two-bit affine
+        # maps with an independent evaluation of every feasible selector.
+        branch = dict(id=0, inputs=2, equations=["11"], rhs="1",
+                      project=["10"], offset="0", observe=["0"], bias="0")
+        current = Goal(dict(format="entalith.observation/1", epoch=2, branches=[branch], answer="0"))
+        for a, b, z in product(bits(2), repeat=3):
+            mapping = dict(columns=[a, b], shift=z)
+            points = [(x, project(mapping["columns"], z, x)) for x in bits(2)]
+            for subset, ok in ((points[1:3], True), (points, False),
+                               ([points[1], points[2], ("01", "0" + points[1][1][1])],
+                                points[1][1][0] == "0")):
+                goal = obligation(current, mapping, subset).goal.description
+                self.assertEqual(set(outcomes(goal)) == {goal["answer"]}, ok)
+        with self.assertRaisesRegex(ValueError, "1..32"):
+            obligation(current, mapping, [points[1]] * 33)
+        with self.assertRaisesRegex(ValueError, "width"):
+            obligation(current, mapping, [("0", "01")])
 
     def test_duplicate(self):
         prior = dict(inputs=2, id=7, equations=["10", "10", "01"], rhs="000",
@@ -138,6 +176,59 @@ class Handoff(unittest.TestCase):
             invoke(3, *options, "--transport", evidence, choice="1\n")
             self.assertFalse(out.exists() or evidence.exists())
 
+    def test_joint_map(self):
+        old = APP / "submissions/registry-ent-base/proof.ent"
+        before, after = (APP / "registry" / step / "goal.json" for step in ("base", "one"))
+        goals = ["--previous-expect", before, "--expect", after]
+        x, y, z = "01000010", "01001010", "01010010"
+        select = ["--map-input", x, z, "--map-input", y, x]
+
+        def call(*cmd, code):
+            result = subprocess.run([*cmd, "--json"], capture_output=True, timeout=300)
+            self.assertEqual(result.returncode, code, (result.stdout[-400:], result.stderr[-400:]))
+            reply = json.loads(result.stdout)
+            self.assertEqual(reply["code"], code)
+            self.assertIs(reply["approved"], cmd[0].name == "entalith" and code == 0)
+            return reply
+
+        with tempfile.TemporaryDirectory() as tmp:
+            output, packet = Path(tmp) / "map.json", Path(tmp) / "new.vproof"
+            cmd = [ROOT / "bin/entalith-repair", old, "--prepared", PREPARED, "--refresh", *goals]
+            call(*cmd, *select, code=3)
+            for extra in (["--map-input", x, x], ["--map-input", x, "1"], ["--map-input", z, x]):
+                reply = call(*cmd, "--transport", output, *select, *extra, code=2)
+                self.assertTrue(reply["unavailable"])
+                self.assertFalse(reply["proposals"] or reply["attachments"] or output.exists())
+            offered = call(*cmd, "--transport", output, *select, code=0)
+            self.assertEqual(offered["written"], "preserve")
+            self.assertEqual(offered["requested_pairs"], [dict(current=x, earlier=z), dict(current=y, earlier=x)])
+            mapping = json.loads(output.read_bytes())
+            before_goal, after_goal = [Goal.from_file(path.read_bytes()) for path in (before, after)]
+            for points in [[(x, x)], [(z, z)], [(x, y)]]:
+                checks, info = correspondence(before_goal, after_goal, mapping, points)
+                self.assertFalse(checks[0]["matches"])
+                self.assertIsNone(info)
+            call(ROOT / "bin/entalith", "verify", output, *goals, "--claim", "preserve", "--bundle", packet, code=0)
+            inspect = [ROOT / "bin/entalith-explain", packet, *goals, "--previous", old]
+            result = call(*inspect, *select, "--prove-pairs", code=0)
+            self.assertTrue(result["coverage"]["spans_current"])
+            proof = result["point_proof"]
+            self.assertEqual(proof["status"], "ACCEPTED")
+            self.assertEqual(proof["source_sha256"], digest(proof["source"].encode("ascii")))
+            self.assertEqual(proof["goal_sha256"], Goal(proof["question"]).identity)
+            self.assertEqual([row["image"] for row in result["checks"]], [z, x])
+            wrong = call(*inspect, *select, "--map-input", y, z, "--prove-pairs", code=1)
+            self.assertEqual(wrong["point_proof"]["status"], "REJECTED")
+            self.assertEqual(wrong["status"], "MISATTRIBUTED")
+            self.assertEqual(result["transport"], wrong["transport"])
+            self.assertEqual(wrong["transport"]["status"], "AUDITED")
+            self.assertIsNone(wrong["coverage"])
+            other = Path(tmp) / "other.ent"
+            other.write_bytes(old.read_bytes() + b"\n")
+            invalid = call(*inspect[:-1], other, *select, code=3)
+            self.assertIn("different earlier proof", invalid["reason"])
+            self.assertEqual(invalid["status"], "UNRESOLVED")
+
     def test_explanation_rechecks_both_inputs(self):
         from runpy import run_path
         from types import SimpleNamespace
@@ -149,7 +240,7 @@ class Handoff(unittest.TestCase):
             old = Path(tmp) / "base.ent"
             raw = (APP / "submissions/join-ent-base/proof.ent").read_bytes()
             old.write_bytes(raw)
-            args = SimpleNamespace(previous=old, conflict=ROOT / "contracts/changes/join-conflict.json",
+            args = SimpleNamespace(previous=old, map_input=[], prove_pairs=False, evidence=ROOT / "contracts/changes/join-conflict.json",
                                    previous_expect=APP / "join/base/goal.json", expect=APP / "join/two/goal.json",
                                    lean_prefix=None, check=[("2", "6", "cause")])
 

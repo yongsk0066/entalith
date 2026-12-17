@@ -6,10 +6,10 @@ current-answer question.
 """
 from dataclasses import dataclass
 
-from repair.affine import Problem, combine, digits, dot, evaluate
+from repair.affine import Problem, combine, dot
 from repair.change import mapping, transform
 from repair.producer import Basis, equations, readings
-from repair.transport import NoSubstitution, RangeGap, solve_map, validate_map
+from repair.transport import NoSubstitution, RangeGap, solve_map
 
 
 @dataclass(frozen=True)
@@ -123,46 +123,3 @@ def construct(old, now, answer, prior, strategy):
         raise ValueError("new factor failed independent equations")
     return Candidate(word, factors, tuple(labels),
                      tuple(() if label == "solve" else ids for label, ids in zip(labels, contributed, strict=True)))
-
-
-class Incompatible(ValueError):
-    """The proposed point constraints fail a named necessary condition."""
-
-
-def prescribe(old, now, substitution, witness, samples):
-    """Require one D,z, keeping C and a current witness fixed.
-
-    Extend each displacement coordinate by the same linear section
-    (all free coefficients zero). Retest the full map and every pair.
-    """
-    d, c, z = substitution
-    validate_map(old, now, d, c, z)
-    prior = Problem(old, "", "new", None)
-    current = Problem(now, "", "new", None)
-    if current.witness(witness) is None:
-        raise ValueError("invalid current witness")
-    samples = list(samples)
-    shifts = []
-    for x, y in samples:
-        if not digits(x, now["inputs"]) or not digits(y, old["inputs"]):
-            raise ValueError("point width")
-        target = current.witness(x)
-        if target is None:
-            raise ValueError("outside current feasible set")
-        origin = prior.witness(y)
-        if origin is None or origin[1] != target[1]:
-            raise Incompatible("individual point")
-        shifts.append(("1" + x, int(evaluate(d, z, x), 2) ^ int(y, 2)))
-    corrected, shift = [], ""
-    for i, (row, bit) in enumerate(zip(d, z, strict=True)):
-        position = old["inputs"] - 1 - i
-        basis = Basis([(mask, (delta >> position) & 1) for mask, delta in shifts])
-        if basis.contradiction is not None:
-            raise Incompatible("affine relation")
-        h = basis.assignment(now["inputs"] + 1)
-        shift += str(int(bit) ^ int(h[0]))
-        corrected.append(format(int(row, 2) ^ int(h[1:], 2), f"0{now['inputs']}b"))
-    validate_map(old, now, corrected, c, shift)
-    if any(evaluate(corrected, shift, x) != y for x, y in samples):
-        raise ValueError("map missed a selected point")
-    return corrected, c, shift

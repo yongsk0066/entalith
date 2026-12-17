@@ -10,6 +10,13 @@ from repair.change import mapping
 from repair.producer import Basis, equations, readings
 
 
+def requested_points(pairs):
+    from goals import RECORD_LIMIT
+    if len(pairs) > RECORD_LIMIT:
+        raise ValueError(f"select up to {RECORD_LIMIT} pairs at a time")
+    return tuple(map(tuple, pairs))
+
+
 def outputs(branch):
     for row, bias in readings(branch):
         yield format(row, f"0{branch['inputs']}b"), bias
@@ -120,7 +127,62 @@ def validate_map(old, now, d, c, z):
             raise ValueError("invalid observation mapping")
 
 
-def propose(source, previous, current, *, prior_word=None):
+class Incompatible(ValueError):
+    """The proposed point constraints fail a named necessary condition."""
+
+    def __init__(self, condition, positions):
+        super().__init__(condition)
+        self.positions = tuple(positions)
+
+
+def prescribe(old, now, substitution, witness, samples):
+    """Require one D,z, keeping C and a current witness fixed.
+
+    Extend each displacement coordinate by the same linear section
+    (all free coefficients zero). Retest the full map and every pair.
+    """
+    d, c, z = substitution
+    validate_map(old, now, d, c, z)
+    prior = Problem(old, "", "new", None)
+    current = Problem(now, "", "new", None)
+    if current.witness(witness) is None:
+        raise ValueError("invalid current witness")
+    samples = list(samples)
+    shifts = []
+    for index, (x, y) in enumerate(samples):
+        if not digits(x, now["inputs"]) or not digits(y, old["inputs"]):
+            raise ValueError("point width")
+        target = current.witness(x)
+        if target is None:
+            raise ValueError("outside current feasible set")
+        origin = prior.witness(y)
+        if origin is None or origin[1] != target[1]:
+            raise Incompatible("individual point", [index])
+        shifts.append(("1" + x, int(evaluate(d, z, x), 2) ^ int(y, 2)))
+    corrected, shift = [], ""
+    for i, (row, bit) in enumerate(zip(d, z, strict=True)):
+        position = old["inputs"] - 1 - i
+        basis = Basis([(mask, (delta >> position) & 1) for mask, delta in shifts])
+        if basis.contradiction is not None:
+            # Check the failing relation independently before blaming any pair.
+            ids = [j for j, raw in enumerate(basis.contradiction) if raw == "1"]
+            left = right = 0
+            for j in ids:
+                left ^= int("1" + samples[j][0], 2)
+                right ^= int(samples[j][1], 2)
+            if left or not right:
+                raise ValueError("invalid relation diagnostic")
+            raise Incompatible("affine relation", ids)
+        h = basis.assignment(now["inputs"] + 1)
+        shift += str(int(bit) ^ int(h[0]))
+        corrected.append(format(int(row, 2) ^ int(h[1:], 2), f"0{now['inputs']}b"))
+    validate_map(old, now, corrected, c, shift)
+    if any(evaluate(corrected, shift, x) != y for x, y in samples):
+        raise ValueError("map missed a selected point")
+    return corrected, c, shift
+
+
+def propose(source, previous, current, *, prior_word=None, points=()):
     before, after = previous.description, current.description
     if before["answer"] != after["answer"] or any(len(g["branches"]) != 1 for g in (before, after)):
         raise ValueError("select two single-branch observations with the same public answer")
@@ -136,7 +198,13 @@ def propose(source, previous, current, *, prior_word=None):
         witness = problem.witness(word)
         if witness is None or witness[1] != problem.answer:
             raise ValueError("the current witness fails the selected goal")
-    d, c, shift = solve_map(a, b)
+    mapping = solve_map(a, b)
+    if points:
+        try:
+            mapping = prescribe(a, b, mapping, word, points)
+        except Incompatible as exc:
+            raise ValueError(f"{exc} failed at zero-based pair indices {list(exc.positions)}") from exc
+    d, c, shift = mapping
     return dict(format="entalith.transport/1", kind="preserve", goal_sha256=current.identity,
                 previous_goal_sha256=previous.identity, previous_source=source, witness=word,
                 columns=d, equations=c, shift=shift)

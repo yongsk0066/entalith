@@ -35,6 +35,8 @@ def arguments():
                    help="try only the previous witness or also transform combinations (default)")
     p.add_argument("--counterexample", type=Path, help="write candidate negative evidence to a new .json")
     p.add_argument("--transport", type=Path, help="write a candidate proof using the earlier theorem to a new .json")
+    p.add_argument("--map-input", nargs=2, action="append", metavar=("CURRENT", "EARLIER"),
+                   help="require this feasible input pair in the proposed transport, repeat for one joint map")
     p.add_argument("--artifact", type=Path)
     p.add_argument("--imports", type=Path)
     p.add_argument("--lean-prefix", type=Path)
@@ -45,10 +47,10 @@ def arguments():
     return p.parse_args()
 
 
-async def inspect(prepared, runner, data, generate, transport):
+async def inspect(prepared, runner, data, generate, transport, points):
     analyzer = Analyzer(prepared)
     try:
-        return await preview(analyzer, runner, data, generate=generate, transport=transport)
+        return await preview(analyzer, runner, data, generate=generate, transport=transport, points=points)
     finally:
         await analyzer.close()
 
@@ -87,6 +89,11 @@ def project(args, review):
 
 
 def run(args):
+    from repair.transport import requested_points
+
+    points = requested_points(args.map_input or ())
+    if points and not args.transport:
+        raise ValueError("use --map-input with --transport")
     if args.project:
         return project(args, Review.load())
     if args.compare:
@@ -134,7 +141,7 @@ def run(args):
         raise ValueError("open a saved contract")
     text = bounded_read(selected.source, "source", PLAN_LIMIT).decode("ascii")
     data = runner.capture(selected, text)
-    result = asyncio.run(inspect(prepared, runner, data, args.generate, bool(args.transport)))
+    result = asyncio.run(inspect(prepared, runner, data, args.generate, bool(args.transport), points))
     response = result.describe()
     if not runner.matches(data, text):
         raise ReviewError("inputs changed, request a fresh preview")
@@ -147,6 +154,8 @@ def run(args):
         if candidates:
             print("Advisory only · verify the proposed evidence separately")
             print("Question", response["goal_sha256"])
+            for i, (current, earlier) in enumerate(points):
+                print(f"Pair {i} · current {current} → earlier {earlier}")
             for message in response["notes"]:
                 print(message)
             if evidence and item is not None and text != result.source.text:

@@ -34,6 +34,7 @@ class Preview:
     obstruction: dict | None = None
     transport: dict | None = None
     saved: str | None = None
+    points: tuple[tuple[str, str], ...] = ()
 
     @property
     def original(self):
@@ -44,7 +45,10 @@ class Preview:
         if item is None:
             return None
         text = canonical(item).decode("ascii") + "\n"
-        key = digest(canonical([item["format"], self.inputs, self.goal.identity, POLICY, text]))
+        binding = [item["format"], self.inputs, self.goal.identity, POLICY, text]
+        if self.points:
+            binding.append(self.points)
+        key = digest(canonical(binding))
         kind = item["kind"]
         return Proposal(key, Draft(kind, f"Review a new .json file with --claim {kind}.", ()), text)
 
@@ -54,6 +58,7 @@ class Preview:
         open_slots = [dict(label=node["label"], rule=node["rule"],
                            providers=providers(data, node, slot["index"]), **slot)
                       for node, slot in self.source.graph.gaps()]
+        correspondence = {"requested_pairs": [dict(current=x, earlier=y) for x, y in self.points]} if self.points else {}
         return dict(format="entalith.repair/1", approved=False, goal=data.get("goal"),
                     goal_sha256=self.goal.identity, source_sha256=digest(self.original.encode()),
                     review_sha256=self.review, policy=POLICY, inputs=self.inputs,
@@ -61,7 +66,7 @@ class Preview:
                     generate=self.generate, slots=open_slots, notes=list(self.notes),
                     impact=self.impact, obstruction=self.obstruction, transport=self.transport,
                     attachments=[attachment.describe("")] if attachment else [],
-                    proposals=[p.describe(self.original) for p in self.proposals])
+                    proposals=[p.describe(self.original) for p in self.proposals], **correspondence)
 
     def resolve(self, key: str, identity: str, *, attachment=False) -> Proposal:
         if self.inputs == identity:
@@ -76,7 +81,7 @@ class Preview:
         raise ValueError("stale or unknown repair, request a fresh preview")
 
 
-async def preview(analyzer, runner, data, *, generate: bool, transport: bool = False) -> Preview:
+async def preview(analyzer, runner, data, *, generate: bool, transport: bool = False, points=()) -> Preview:
     selection, files = data.selection, data.supplied
     if (type(generate) is not bool or selection.command != "repair" or selection.bundle is not None
             or files.packet is not None):
@@ -94,6 +99,8 @@ async def preview(analyzer, runner, data, *, generate: bool, transport: bool = F
     evolution = obstruction = mapped = None
     if type(transport) is not bool or (transport and not (generate and data.previous)):
         raise ValueError("transport requires generation and a previous observation")
+    if points and not transport:
+        raise ValueError("input correspondences require a preservation proposal")
     if data.previous:
         from repair.change import Evolution
         raw, question = data.previous
@@ -115,12 +122,15 @@ async def preview(analyzer, runner, data, *, generate: bool, transport: bool = F
                 if old.data["state"] != "assembled" or not affine.complete(old, old_goal.description):
                     raise ValueError("supply a complete earlier proof with explicit certificates")
                 carry = evolution.report["branches"][0]["carry"]
-                candidate = propose(old.text, old_goal, goal,
+                candidate = propose(old.text, old_goal, goal, points=points,
                                     prior_word=carry["retained_word"] if carry else None)
                 if len(canonical(candidate)) + 1 > PLAN_LIMIT:
                     raise ValueError("transport evidence exceeds the source limit")
                 mapped = candidate
                 notes.append("Candidate input substitution. Verify both questions with --claim preserve.")
+                if points:
+                    notes.append(f"One substitution for {len(points)} selected pairs. "
+                                 "Check those pairs separately with entalith-explain --map-input.")
             except ValueError as exc:
                 notes.append(f"No transport offered. {exc}")
     for issue in view["issues"]:
@@ -130,6 +140,16 @@ async def preview(analyzer, runner, data, *, generate: bool, transport: bool = F
         if hint := issue.get("hint"):
             notes.append(hint[0].upper() + hint[1:])
     drafts, offered = [], []
+
+    def finish():
+        if not runner.matches(data, text):
+            raise ReviewError("saved inputs changed during preview")
+        return Preview(src, goal, identity, data.review, generate, tuple(offered), tuple(notes),
+                       evolution.report if evolution else None, obstruction, mapped, text, points)
+
+    if points:
+        # An ordinary proof would not answer the requested correspondence.
+        return finish()
     image = review.challenges.get(goal.target, {}).get("image")
     if view["grammar"] != "contract":
         notes.append("Repair is available for module contracts. Use plan replay for target plans.")
@@ -211,7 +231,4 @@ async def preview(analyzer, runner, data, *, generate: bool, transport: bool = F
             notes.append("No repair identified. Verify to check the actual proof.")
         elif goal.expected is None and view["state"] == "blocked":
             notes.append("No complete edit can be offered for this gap. Supply the missing evidence.")
-    if not runner.matches(data, text):
-        raise ReviewError("saved inputs changed during preview")
-    return Preview(src, goal, identity, data.review, generate, tuple(offered), tuple(notes),
-                   evolution.report if evolution else None, obstruction, mapped, text)
+    return finish()

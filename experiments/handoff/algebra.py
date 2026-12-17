@@ -13,7 +13,8 @@ sys.path[:0] = [str(HERE), str(ROOT), str(ROOT / "tools")]
 from experiments.maintenance.affine_pairs import (
     AFFINE, LINEAR, WORDS, VALUE, COMPOSE, rows, word, require,
 )
-from rebuild import Incompatible, construct, prescribe
+from rebuild import construct
+from repair.transport import Incompatible, prescribe
 from repair.affine import Problem
 from repair.change import mapping, transform
 from repair.producer import Basis, equations, solve

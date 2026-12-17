@@ -174,6 +174,8 @@ The [reference run](../experiments/handoff/README.md) now covers all four disclo
 
 Continue to recheck every proof. [Per-export forecasts](PROJECTS.md#predict-an-edit) have reduced excess predictions on two observed projects. [Local preparation](PREPARATION.md) saved time in repeated machine runs. Keep the simpler candidate solver and ordinary row checks while [their alternatives](../experiments/handoff/RESULTS.md) lack a recurring advantage through receipt. Stop using an optimization on any false approval, missed dependency or unexplained difference.
 
+A reader can [require one substitution for several input pairs](CHANGE.md#check-several-inputs-against-one-map) and check a second proof with ordinary observation rules. Keep the selected mathematical relation separate from the caller's evidence of actual execution.
+
 The [outside study](../experiments/handoff/REHEARSAL.md) is at the instrument rehearsal stage. There are no human results. The interface freeze, a recurring maintenance advantage in both domains and final release remain open. See [current gate decisions](VALIDATION.md#milestone-evidence).
 
 ### Next experiments
