@@ -243,6 +243,7 @@ jobs:
           git archive 88cbefcdba8c2b9b89bc4481776e109efc6b73ab | tar -x -C "$kit"
           python3 -ISB "$study/pilot.py" --check --kit "$kit"
           python3 -ISBu "$study/reproduce.py"
+          python3 -ISBu "$study/premises.py" --check --replay
       - name: Rebuild the probes and bind both compiled images
         if: matrix.suite == 'upstream'
         run: |

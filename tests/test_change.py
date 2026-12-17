@@ -83,10 +83,10 @@ class Change(unittest.TestCase):
         # The converse and diagnostic theorems are outside all runtime profiles.
         ws.compile({f"experiments.maintenance.{name}":
                     (ROOT / f"experiments/maintenance/{name}.lean").read_bytes()
-                    for name in ("Range", "Dependency")}, main=None)
+                    for name in ("Range", "Dependency", "Premises")}, main=None)
         data = call([ws.lean, "-DautoImplicit=false", "-DwarningAsError=true", "--run",
                      ROOT / "tests/Change.lean"], ws.work, ws.env)
-        self.assertIn(b"22 change theorems", data)
+        self.assertIn(b"25 change theorems", data)
         print(data.decode().strip())
 
     def test_domain_oracle(self):

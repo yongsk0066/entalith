@@ -22,6 +22,12 @@ Use new programs linked to real calls in **each** domain. Make two fresh forms A
 
 **Primary comparison.** Compare EG with LE. Use the eight [orders](human.py) four times each for 32 new pairs. Randomly assign pairs to the schedule within experience strata. Every pair works in both domains and sees A and B exactly once per domain. Reverse the order of tools in the second domain. For two repetitions of each order present the repair first in the first and fourth blocks and the loss first in the middle two. Invert that order for the other two repetitions. Provide rest between blocks. Schedule a separate replication with 32 further pairs, different cases, a separate coordinator and the same analysis.
 
+## What counts as a diagnosis?
+
+The [two pilot literal losses](DIAGNOSIS.md) first changed the same row but broke different dependencies. For each new form, separately record the first changed input fact, a premise used in the earlier proof and the effect on the selected conclusion. Accept a different valid proof or separating pair when it meets the same obligations. A changed row can be irrelevant. A surviving witness can coexist with a loss. Supply the scoring rubric to judges before disclosure. Have two judges score deidentified explanations independently, with tool labels withheld where possible. Resolve disagreements against the frozen models. Preserve both original scores.
+
+To test reliance on advice, reserve a **separate** set of unseen cases. Give a recipient a correct candidate proof or pair with either a correct explanation or a plausible misattribution to a different earlier row. For example, select a row that changed first but cannot distinguish those inputs. Confirm that the pair still checks. Counterbalance the reports on different forms and allow the recipient to decline an unsupported diagnosis. Record both acceptance of a wrong explanation and rejection of a correct one, with time through a justified correction. Register this control separately before use. Keep its cases and times out of the five-arm comparison and both primary cohorts.
+
 ## Timing and stopping
 
 - Use disclosure through the first correct, scoped recipient decision and explanation of the affected premise. Include retries and waiting. Keep delivery, inspection, compilation, collection, replay and overlapping intervals. Require the earlier proof to fail for the right reason. Require one issuer verification and a clean recipient replay, or the same checked conflicting inputs for a loss.

@@ -41,6 +41,29 @@ For each edit supply the base from generation (**GE**) and from explicit Entalit
 
 The [independent enumeration](diagnosis.py) compares the reported digits with the eight base texts and checks parity on **every** feasible pair, including pairs that agree. It finds 514 conflicting pairs across the eight edits, counted once per edit, then checks both proof choices against the same inputs. The generated pairs matched the submitted GE pairs up to order. The submitted EX pairs also gave the reported dependencies. Across all 16 previews the CLI, Neovim and VS Code using the installed VSIX agreed on the analysis, goals, edits and candidate objections. For each client eight selected repairs and eight conflict candidates passed verification and a separate audit. These are repeated checks of the same evidence.
 
+## What would an extra premise buy?
+
+Suppose we **also** required some earlier equations, including their original right sides, at the same column positions. This changes the question. It does not show that a writer supplies those facts or justify adding them to the user's contract. Use the exercise to distinguish a lost dependency from the evidence required to recover the answer.
+
+[Enumerate](premises.py) every subset of old row occurrences on every edited domain. A **rival** is a currently permitted input with the wrong reading. **Empty** counts subsets leaving no inputs. A **sufficient** choice leaves at least one input and excludes every rival. A **minimal** choice has no proper sufficient subset. `∅` means that the current equations alone suffice.
+
+| Task | Edit | Inputs | Rivals | Subsets | Empty | Sufficient | Minimal choices |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| north/join | x | 8 | 0 | 256 | 0 | 256 | ∅ |
+| north/join | y | 32 | 16 | 256 | 0 | 240 | {4} or {5} or {6} or {7} |
+| north/literal | x | 2 | 0 | 128 | 0 | 128 | ∅ |
+| north/literal | y | 2 | 1 | 128 | 0 | 64 | {6} |
+| south/join | x | 32 | 16 | 256 | 0 | 240 | {4} or {5} or {6} or {7} |
+| south/join | y | 16 | 0 | 256 | 0 | 256 | ∅ |
+| south/literal | x | 2 | 1 | 128 | 0 | 64 | {5} |
+| south/literal | y | 2 | 0 | 128 | 0 | 128 | ∅ |
+
+In each join loss there are four lost bits. Adding **any one** of the earlier equations 4 through 7 rules out all 16 rivals, so no individual equation is required in every solution. Each literal loss has a single indispensable equation. Adding the first changed row by itself would leave the conflict intact there. In all four repairs the answer already follows. These are 1,536 subset decisions on the pilot models, including repeated mathematical conditions at different positions.
+
+The [selection theorem](../../docs/SEMANTICS.md#when-could-extra-premises-restore-an-answer) applies to arbitrary tests. Separate controls cover 4,369 Boolean tables with three tests and zero to three inputs, checking all eight subsets of each. Other controls include incompatible surviving witnesses and solutions of different minimal sizes.
+
+For the ten nonempty minimal choices, construct a new observation with the extra equation. Infer its projection with the ordinary [language rule](../../docs/LANGUAGE.md#contract-grammar), prove the selected reading and check the packet in another workspace. The original questions must refuse all ten sources and all ten packets. The original conflicts continue to apply to the original questions.
+
 ## Reproduce the checks
 
 Use a checkout and the [editor prerequisites](../../docs/EDITOR.md). Run the CLI check first. The other two commands require the corresponding desktop tools. The VS Code run uses a fresh profile and a [locally built VSIX](../../docs/EDITOR.md#vs-code). To use the verified release instead, point `vsix` to the download and skip the build.
@@ -56,4 +79,4 @@ python3 -ISB tools/vsix.py "$vsix"
 python3 -ISBu "$check" --prepared "$work/frontend" --check --editor vscode --vsix "$vsix"
 ```
 
-Each run should end with `8 repairs, 8 conflicts, 16 packets audited`. For the commitments, raw observations, direct Lean comparison and original clock intervals use the [pilot reproduction](PILOT.md#reproduce-the-decisions).
+Each run should end with `8 repairs, 8 conflicts, 16 packets audited`. Run `python3 -ISBu experiments/maintenance/premises.py --check --replay` to recompute the subsets and check the ten stricter questions. For the commitments, raw observations, direct Lean comparison and original clock intervals use the [pilot reproduction](PILOT.md#reproduce-the-decisions).

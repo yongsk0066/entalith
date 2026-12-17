@@ -2,6 +2,7 @@ import audit.Kernel
 import library.binary.Decision
 import experiments.maintenance.Range
 import experiments.maintenance.Dependency
+import experiments.maintenance.Premises
 
 /- Replay the general lemmas even when a particular example can take a
    shorter path. Also keep failures of three tempting stronger statements. -/
@@ -36,7 +37,8 @@ def main : IO Unit := do
   initSearchPath (← findSysroot)
   let env ← importModules #[{module := `library.binary.Decision},
                              {module := `experiments.maintenance.Range},
-                             {module := `experiments.maintenance.Dependency}] {}
+                             {module := `experiments.maintenance.Dependency},
+                             {module := `experiments.maintenance.Premises}] {}
   let roots := #[
     ``Projection.Change.extend, ``Projection.Change.restrict, ``Projection.Change.empty,
     ``Projection.Change.conflict, ``Projection.Change.recode,
@@ -44,6 +46,8 @@ def main : IO Unit := do
     ``Binary.Change.factors, ``Binary.Change.directions, ``Binary.Change.contradictions,
     ``Binary.Change.separated, ``Binary.Change.representable,
     ``Binary.Change.differenceParity, ``Binary.Change.missingPremise,
+    ``Projection.Premises.sufficient, ``Projection.Premises.selectable,
+    ``Projection.Premises.irredundant,
     ``Observation.Recode.apply, ``Observation.Decision.excludes,
     ``Observation.Decision.ambiguous, ``Observation.Decision.impossible,
     ``Observation.Decision.empty, ``Observation.Decision.conflict, ``Observation.Decision.different]

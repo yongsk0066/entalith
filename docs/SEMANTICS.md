@@ -175,6 +175,16 @@ The same proof file gives three independent equivalences. A witness with factori
 
 A renamed or absent row alone says little. Suppose the old equations were `u = 0` and `v = 0` and the reader was `u XOR v`. Replace both equations by `u XOR v = 0`. Neither original row is available by itself. Both distinguish the new inputs `00` and `11`, so the parity is even and agreement survives. With a changed reader or column interpretation, establish the correspondence first. The result identifies a dependency in that proof for that pair. It need not be the only cause or a minimal repair. [Inspect both earlier proofs](../experiments/maintenance/DIAGNOSIS.md) for each edit.
 
+### When could extra premises restore an answer?
+
+**Proved in Lean for a separate question.** [Three lemmas](../experiments/maintenance/Premises.lean) use the same `Projection.Unique` as a recovery contract. Fix the current domain, a reader with decidable output equality and a requested answer. A finite list of IDs selects Boolean tests on inputs. Requiring their conjunction restricts the current domain. An ID can name an occurrence of an earlier equation with its right side. A rival is a current input whose reading differs from the answer.
+
+1. `sufficient` characterizes a working selection. Some input must survive. Every rival must fail at least one selected test.
+2. `selectable` characterizes the existence of **any** working subset. There must be a current input with the desired reading such that, for every rival, some available test passes that input and rejects the rival. The same input must work throughout. To construct a selection, take all tests that input passes. Requiring every available test could leave no input.
+3. `irredundant` starts with a working selection and a finite enumeration of current inputs. With decidable ID equality, the selection is inclusion-minimal exactly when each selected ID has a rival that passes all other selected tests. A different inclusion-minimal selection may use fewer tests.
+
+The [finite examples](../experiments/maintenance/DIAGNOSIS.md#what-would-an-extra-premise-buy) show why the rows used in a particular proof and the smallest sufficient conditions can differ. This is a statement about stricter models. Each added test needs independent justification before use as a premise about a real program.
+
 ## Table observations
 
 An [encoder](CODEBOOK.md) can mix arbitrary byte substitution with a nonlinear spelling rule. A table `T` gives 256 mapped bytes, 256 fixed-width spellings and 256 measured returns. For every original input `i` let `j` be its mapped byte. The [provider proof](../library/codebook/Contract.lean) requires the first returned byte to equal `j` and all remaining bytes to equal spelling `j`. It covers even the inputs that a particular consumer never sees.
