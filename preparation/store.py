@@ -21,7 +21,8 @@ FORMAT = "entalith.installation/1"
 LIMIT = 64 * 1024 * 1024
 PROFILE = {"observation": ("observation", False), "change": ("change", False),
            "project": ("observation", True), "address": ("address", True),
-           "codebook": ("codebook", True)}
+           "codebook": ("codebook", True), "wasm": ("wasm", False),
+           "sampling": ("sampling", False)}
 HOST = ("preparation/store.py", "preparation/request.py", "bin/entalith-prepared")
 
 
@@ -77,7 +78,8 @@ def recipe(review, profiles, upstream):
         profile, = (p for p in review.profiles.entries if p.name == name)
         driver = profile.driver(project=project)
         closure = review.resolve(driver, profile.library, upstream=installed_reader(upstream))
-        drivers[driver] = (profile.library, tuple(closure))
+        # Multiple profiles may share a driver but select different libraries.
+        drivers.setdefault(driver, {})[profile.library] = tuple(closure)
         sources.update(closure)
         products.update(closure.keys() - {driver})
     require(not products.intersection(drivers), "a driver must run from source")
@@ -212,8 +214,9 @@ class Replay(Workspace):
         ctx = self.install.context
         require(len(requests) == 1 and not self.count and driver in ctx.drivers,
                 "expected one request under an installed driver")
-        library, names = ctx.drivers[driver]
-        require(roots == (library,) and self.sources_for(driver, *roots) ==
+        require(len(roots) == 1 and roots[0] in ctx.drivers[driver], "library outside prepared profile")
+        names = ctx.drivers[driver][roots[0]]
+        require(self.sources_for(driver, *roots) ==
                 {name: ctx.sources[name] for name in names}, "different driver dependencies")
         files = {module_file(driver): ctx.sources[driver]}
         for name in names:

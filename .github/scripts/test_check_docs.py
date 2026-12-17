@@ -55,11 +55,23 @@ class DocumentationTests(unittest.TestCase):
 
     def test_client_and_lock_follow_lake(self):
         package = dict(name="example", version="2", license="MIT")
-        client = dict(package, license="(MIT)", dependencies={"lib": "1"})
-        lock = dict(name="example", version="2", packages={"": client})
+        client = dict(package, version="2.1", license="(MIT)", dependencies={"lib": "1"})
+        lock = dict(name="example", version="2.1", packages={"": client})
+        api = "experiments/handoff/interfaces.json"
+        inventory = "experiments/handoff/editor.sha256"
+        interface = dict(editor="2.1", verifier="2", review_sha256=sha256(b"lock").hexdigest())
         files = {"editors/vscode/package.json": json.dumps(client),
-                 "editors/vscode/package-lock.json": json.dumps(lock)}
+                 "editors/vscode/package-lock.json": json.dumps(lock),
+                 "review/inputs.toml": "lock", api: json.dumps(interface),
+                 inventory: "1" * 64 + "  entalith-2.1.vsix\n"}
         docs.check_client(files, package)
+        for field in interface:
+            changed = json.dumps(dict(interface, **{field: "different"}))
+            with self.subTest(field=field), self.assertRaises(SystemExit):
+                docs.check_client({**files, api: changed}, package)
+        for changed in (files[inventory] * 2, files[inventory].replace("2.1", "2"), "x" + files[inventory][1:]):
+            with self.subTest(digest=changed), self.assertRaisesRegex(SystemExit, "VSIX"):
+                docs.check_client({**files, inventory: changed}, package)
         for field in ("version", "name", "license", "dependencies"):
             changed = json.dumps(dict(client, **{field: "different"}))
             with self.subTest(field=field), self.assertRaisesRegex(SystemExit, "VS Code"):
@@ -199,7 +211,16 @@ class DocumentationTests(unittest.TestCase):
         page = "docs/VALIDATION.md"
         digest = sha256(lock.encode()).hexdigest()
         files[page] = f"[review lock] {digest} 3 local inputs, 1 Lean modules, 2 challenges, 4 profiles"
+        inventory = "review/preparation.sha256"
+        host = ("bin/entalith-prepared", "preparation/store.py", "preparation/request.py")
+        for name in host:
+            files[name] = "source for " + name
+        files[inventory] = "".join(f"{sha256(files[n].encode()).hexdigest()}  {n}\n"
+                                   for n in ("review/inputs.toml", *host))
         docs.check_review(files)
+        for name in (*host, inventory):
+            with self.subTest(file=name), self.assertRaisesRegex(SystemExit, "preparation inventory"):
+                docs.check_review({**files, name: files[name] + " "})
         for phrase in (digest, "3 local", "1 Lean", "2 challenges", "4 profiles"):
             changed = files[page].replace(phrase, "1" + phrase)
             with self.subTest(phrase=phrase), self.assertRaisesRegex(SystemExit, "summary"):

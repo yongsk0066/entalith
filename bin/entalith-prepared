@@ -1,5 +1,5 @@
 #!/usr/bin/env -S python3 -ISB
-"""Experimental reviewer-local preparation for offline observation and project replay."""
+"""Experimental reviewer-local preparation for offline proof and project replay."""
 from __future__ import annotations
 
 import json
@@ -12,7 +12,7 @@ from time import monotonic_ns
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT)]
 from goals import CLAIMS
-from preparation.request import Request
+from preparation.request import Refusal, Request
 from preparation.store import Context, Installation, PROFILE, prepare, require
 from replay import CommandLine, Review, ReviewError, installation
 
@@ -34,7 +34,7 @@ def arguments():
         sub.add_argument("input", type=Path)
         sub.add_argument("--expect", type=Path, required=True)
         sub.set_defaults(audit=name.startswith("audit"), project=name.endswith("project"),
-                         claim=None, previous_expect=None, bundle=None, source=None, reuse=None)
+                         claim=None, previous_expect=None, bundle=None, source=None, reuse=None, artifact=None)
         if name.startswith("audit"):
             sub.add_argument("--source", type=Path)
         else:
@@ -42,6 +42,7 @@ def arguments():
         if name == "project":
             sub.add_argument("--reuse", type=Path)
         if not name.endswith("project"):
+            sub.add_argument("--artifact", type=Path)
             sub.add_argument("--claim", choices=tuple(CLAIMS))
             sub.add_argument("--previous-expect", type=Path)
     return cli.parse_args()
@@ -81,6 +82,8 @@ def main():
     start = monotonic_ns()
     try:
         result = execute(args, stats)
+    except Refusal as exc:
+        result = exc.report
     except (KeyError, TypeError, ValueError, OSError, ReviewError, RuntimeError, TimeoutExpired) as exc:
         result = dict(status="INVALID", code=3, approved=False, reason=str(exc))
     if args.timing:

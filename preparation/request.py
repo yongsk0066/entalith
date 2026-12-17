@@ -1,6 +1,7 @@
 """Capture caller-selected bytes, run a fresh kernel and recheck the inputs before delivery."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 import stat
@@ -11,7 +12,7 @@ from goals import GOAL_LIMIT, OBSERVATION, Goal, canonical
 import project_packet
 from project_files import MANIFEST_LIMIT, SCOPE_FILE, Project, Selection
 import projects
-from replay import PLAN_LIMIT, POLICY, ReviewError, digest, regular_bytes
+from replay import ARTIFACT_LIMIT, PLAN_LIMIT, POLICY, Review, ReviewError, digest, regular_bytes
 from preparation.store import Replay, require, stamp
 
 
@@ -42,12 +43,14 @@ def paths(args, review):
             files[source] = PLAN_LIMIT
         if args.previous_expect:
             files[args.previous_expect] = GOAL_LIMIT
+        if args.artifact:
+            files[args.artifact] = ARTIFACT_LIMIT
     if args.audit:
         files[args.input] = project_packet.LIMIT if args.project else evidence.BUNDLE_LIMIT
     return files
 
 
-def frozen_project(args, review, source, body):
+def frozen_project(args, review, source, body, supplied):
     """Resolve both namespaces using only the captured leaf bytes.
 
     Keep the selecting files apart from the submitted project even when
@@ -69,7 +72,7 @@ def frozen_project(args, review, source, body):
         if not source:
             return selection, None
         manifest = stage("source", source, ".ent")
-        return selection, Project.read(manifest, selection)
+        return selection, supplied.read(manifest, selection)
 
 
 def capture(files):
@@ -95,10 +98,35 @@ class SelectionKey:
 
     @classmethod
     def capture(cls, args, review):
-        names = ("input", "expect", "previous_expect", "source", "reuse")
+        names = ("input", "expect", "previous_expect", "source", "reuse", "artifact")
         roles = tuple((role, getattr(args, role)) for role in names if getattr(args, role, None) is not None)
         return cls(review.identity, args.audit, args.project, getattr(args, "claim", None),
                    roles, args.bundle)
+
+
+class Refusal(Exception):
+    """A question or packet mismatch, distinct from an invalid local installation."""
+
+    def __init__(self, report):
+        self.report = report
+        super().__init__(report["reason"])
+
+
+@dataclass(frozen=True)
+class Attempt:
+    review: Review
+    goal: Goal | None
+    hashes: dict
+    command: str
+
+    @contextmanager
+    def submitted(self):
+        try:
+            yield
+        except (ReviewError, ValueError) as error:
+            code = 1 if isinstance(error, ReviewError) else 3
+            raise Refusal(evidence.refusal(self.review, self.goal, self.command, code,
+                                           str(error), self.hashes)) from error
 
 
 @dataclass(frozen=True)
@@ -108,32 +136,51 @@ class Request:
     files: dict
     snapshot: tuple
     selection: SelectionKey
+    attempt: Attempt
 
     @classmethod
     def read(cls, args, review):
         selected = SelectionKey.capture(args, review)
+        if not args.project:
+            for path in (args.expect, args.previous_expect):
+                if path is not None and not path.name.endswith(".json"):
+                    raise ValueError("expected a goal .json file")
+            if args.artifact is not None and args.claim:
+                raise ValueError("select a change claim only on an observation")
         files = paths(args, review)
         snapshot = capture(files)
         body = {path: raw for path, _, raw in snapshot}
         incoming = body[args.input] if args.audit else None
         source = args.source if args.audit else args.input
         if args.project:
-            selection, project = frozen_project(args, review, source, body)
+            fileset = projects.Capture(incoming=incoming, previous=body.get(args.reuse))
+            selection, project = frozen_project(args, review, source, body, fileset.supplied)
+            fileset.selected, fileset.project = selection, project
+            attempt = Attempt(review, None, fileset.hashes(), args.command)
             if incoming is not None:
-                project = project_packet.for_audit(incoming, review, selection, project)
-            item = projects.Submission(selection, project, body.get(args.reuse))
+                with attempt.submitted(), projects.reading(f"audit input {ascii(args.input.name)}"):
+                    project = project_packet.for_audit(incoming, review, selection, project)
+                fileset.project = project
+                attempt = Attempt(review, None, fileset.hashes(), args.command)
+            item = projects.Submission(selection, project, fileset.previous)
         else:
-            goal = Goal.from_file(body[args.expect], schema=OBSERVATION)
-            if args.claim:
-                earlier = Goal.from_file(body[args.previous_expect], schema=OBSERVATION) if args.previous_expect else None
-                goal = goal.assess(args.claim, earlier)
-            text = body[source].decode("ascii") if source else None
-            if incoming is not None:
-                incoming = evidence.Packet.read(review, goal, incoming, source=text)
-                item = incoming.item
-            else:
-                item = evidence.Submission(goal, text)
-        result = cls(item, incoming, files, snapshot, selected)
+            with Attempt(review, None, {}, args.command).submitted():
+                goal = Goal.from_file(body[args.expect])
+                if args.claim:
+                    earlier = (Goal.from_file(body[args.previous_expect], schema=OBSERVATION)
+                               if args.previous_expect else None)
+                    goal = goal.assess(args.claim, earlier)
+            image = body.get(args.artifact)
+            fileset = evidence.SuppliedFiles((body[source],) if source else (), image, incoming)
+            attempt = Attempt(review, goal, fileset.hashes(), args.command)
+            with attempt.submitted():
+                text = body[source].decode("ascii") if source else None
+                if incoming is not None:
+                    incoming = evidence.Packet.read(review, goal, incoming, source=text, artifact=image)
+                    item = incoming.item
+                else:
+                    item = evidence.Submission(goal, text, image)
+        result = cls(item, incoming, files, snapshot, selected, attempt)
         result.check(args, review)
         return result
 
@@ -162,16 +209,24 @@ class Request:
                 if not report["approved"]:
                     report.update(mode="audit-project", status="REJECTED", replay_code=report["code"], code=1)
                 else:
-                    require(project_packet.pack(self.item.selected, self.item.project, report) == self.packet,
-                            "project packet differs from the canonical fresh replay")
+                    with self.attempt.submitted():
+                        require(project_packet.pack(self.item.selected, self.item.project, report) == self.packet,
+                                "project packet differs from the canonical fresh replay")
                     report.update(mode="audit-project", status="AUDITED")
                 report["bundle_sha256"] = digest(self.packet)
             elif issue and report["approved"]:
                 data = project_packet.pack(self.item.selected, self.item.project, report)
         else:
+            # Separate submission failures from installation or replay failures.
+            # Bind the same captured goal, image, claim and source even on refusal.
+            with self.attempt.submitted():
+                self.item.request(workspace.review)
             report, = evidence.run(workspace, [self.item])
             if self.packet is not None:
-                report = self.packet.compare(report)
+                with self.attempt.submitted():
+                    report = self.packet.compare(report)
+                if self.item.artifact is not None and "artifact" not in dict(self.selection.roles):
+                    report["artifact_origin"] = "embedded"
             elif issue and report["approved"]:
                 data = evidence.pack(self.item, report)
         if data is not None:

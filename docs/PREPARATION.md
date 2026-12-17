@@ -68,12 +68,21 @@ Discard any partial output after an interrupted command.
 | --- | --- | --- |
 | `observation` | `verify`, `audit` | Exact observation question |
 | `change` | `verify`, `audit` with `--claim` | [Change judgment](CHANGE.md), with `--previous-expect` exactly for preservation |
+| `wasm` | `verify`, `audit` | Wasm question, ABI and `--artifact` image |
+| `sampling` | `verify`, `audit` | Sampling question including credits and `--artifact` image |
 | `project` | `project`, `audit-project` | [Observation roots and read scope](PROJECTS.md) |
 | `address` | `project`, `audit-project` | [Address roots](ADDRESS.md) and approved `--imports` |
 | `codebook` | `project`, `audit-project` | [Codebook roots](CODEBOOK.md) |
 
 Omitting `--profiles` selects `observation,change`. Select a comma-separated
-sequence without duplicates. Project verification may propose calculations
+sequence without duplicates. Supply explicit `.json` question files here.
+Use the source verifier for named challenges. Wasm and sampling share
+a driver. The installation checks the selected library separately even
+if the driver imports both. Supply `--artifact` when issuing a proof about
+an image. Audit can use an embedded image and reports that origin.
+Pass the file explicitly to check independently obtained bytes.
+
+Project verification may propose calculations
 from `--reuse`. Project audit reconstructs the proof inline. Changing
 profiles, their order or approved imports requires a new setup. For
 other targets use the source verifier.

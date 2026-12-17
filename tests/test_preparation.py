@@ -15,7 +15,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT)]
 from preparation.request import Request
-from preparation.store import Context, Installation, Replay, prepare, product
+from preparation.store import Context, Installation, Replay, prepare, product, recipe
 from replay import Review, ReviewError, installation
 
 APP = ROOT / "experiments/application"
@@ -115,15 +115,50 @@ class Prepared(unittest.TestCase):
             Installation.load(unissued, self.ctx, self.pin)
         load().check()
 
+    def test_library_selection(self):
+        # Even an identical import closure does not authorize the other subject.
+        drivers, _, _ = recipe(self.review, ("wasm", "sampling"), None)
+        driver = "language.Main"
+        self.assertEqual(set(drivers[driver]), {"library.wasm.Trace", "library.sampling.Contract"})
+        self.assertEqual(drivers[driver]["library.wasm.Trace"],
+                         drivers[driver]["library.sampling.Contract"])
+        ctx = Context.select(self.review, self.prefix, ("wasm",), None)
+        build = self.home / "wasm"
+        installed = Installation.load(build, ctx, prepare(ctx, build))
+        # Simulate a dispatch asking for a different library before staging any file.
+        work = self.home / "dispatch"
+        work.mkdir()
+        workspace = Replay(installed, work)
+        with self.assertRaisesRegex(ReviewError, "library outside"):
+            workspace.run_driver(driver, [{}], "library.sampling.Contract")
+        self.assertFalse(workspace.count)
+        self.assertFalse(any(workspace.work.iterdir()))
+        from experiments.sampling.fixtures import image
+        binary = self.home / "fixture.wasm"
+        binary.write_bytes(image())
+        target = self.home / "outside.vproof"
+        result = command(*self.cli, "verify", ROOT / "contracts/sampling/early.ent",
+                         "--artifact", binary, "--expect", ROOT / "goals/sampling/reader.json",
+                         "--review", self.review.identity, "--build", build,
+                         "--pin", installed.pin, "--profiles", "wasm", "--bundle", target, code=3)
+        self.assertIn("library outside", result["reason"])
+        self.assertFalse(target.exists())
+
     def test_snapshot(self):
         from types import SimpleNamespace
         src = self.home / "source.ent"
         src.write_bytes((APP / "submissions/join-ent-base/proof.ent").read_bytes())
         out = self.home / "changed.vproof"
-        args = SimpleNamespace(audit=False, project=False, input=src, bundle=out,
+        args = SimpleNamespace(command="verify", audit=False, project=False, input=src, bundle=out, artifact=None,
                                expect=APP / "join/base/goal.json", claim=None, previous_expect=None)
         installed = Installation.load(self.build, self.ctx, self.pin)
         request = Request.read(args, self.review)
+        original_goal = args.expect
+        args.expect = self.home / "question"
+        args.expect.write_bytes(original_goal.read_bytes())
+        with self.assertRaisesRegex(ValueError, "goal .json"):
+            Request.read(args, self.review)
+        args.expect = original_goal
         args.claim = "conflict"
         self.assertNotEqual(request.identity, Request.read(args, self.review).identity)
         with self.assertRaisesRegex(ReviewError, "request bytes"):
@@ -180,7 +215,9 @@ class Prepared(unittest.TestCase):
             self.assertEqual(right["status"], "AUDITED")
             broken = self.home / "modified.vproof"
             broken.write_bytes(a.read_bytes() + b" ")
-            refused = command(*self.cli, audit, broken, *common, *self.options, code=3)
+            refused = command(*self.cli, audit, broken, *common, *self.options, code=1)
+            clean = command(ROOT / "bin/entalith", audit, broken, *common, "--json", code=1)
+            self.assertEqual(clean, refused)
             self.assertIn("canonical fresh replay", refused["reason"])
 
 
