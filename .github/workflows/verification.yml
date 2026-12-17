@@ -238,6 +238,7 @@ jobs:
           python3 -ISB "$study/costs.py" --check
           python3 -ISB "$study/feedback_report.py" --check
           python3 -ISB "$study/phases.py" --check
+          python3 -ISB "$study/followup.py" --check
           kit="$RUNNER_TEMP/study"
           mkdir "$kit"
           git archive 88cbefcdba8c2b9b89bc4481776e109efc6b73ab | tar -x -C "$kit"

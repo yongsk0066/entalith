@@ -137,7 +137,7 @@ The [reuse design](REUSE.md) distinguishes per-graph proofs and session builds f
 | Replace an encoding | Rebuild an earlier proof and check a single-branch substitution | A [gap in unrestricted readings](SEMANTICS.md#exactly-when-a-substitution-exists) can block transfer even when a fresh proof succeeds |
 | Change a dependency | Forecast, replay the project without the forecast and compare statements, derivations and decisions | [Two consumers](../experiments/projects/README.md#predict-before-checking) were flagged unnecessarily. The verifier visited all modules |
 
-[Measured costs](../experiments/projects/README.md#what-paid-for-itself) support sharing compiled imports and checked terms in the declared workloads. Previous-packet lookup missed the paired threshold. [Using a prior theorem](../experiments/maintenance/COSTS.md#reusing-the-earlier-theorem) cost more than translating evidence on all ten repairs in the comparison. Keep both paths optional.
+[Measured costs](../experiments/projects/README.md#what-paid-for-itself) support sharing compiled imports and checked terms in the declared workloads. Previous-packet lookup missed the paired threshold. [Using a prior theorem](../experiments/maintenance/COSTS.md#reusing-the-earlier-theorem) cost more than translating evidence on all ten repairs in the comparison. The [repeat after the pilot](../experiments/maintenance/followup/README.md) also found a higher cost on all ten. Keep both paths optional.
 
 #### Make the handoff independent
 

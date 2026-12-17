@@ -2,7 +2,7 @@
 
 **Follow-up after the [pilot](PILOT.md).** In both literal losses the first equation changed at row 0. Which previous equation did the proof need to tell the two readings apart? It used row 6 in the north and row 5 in the south. The current records no longer distinguish the inputs on those rows. This explains the loss of bit 0 even when the earlier witness still fits.
 
-The [earlier implementation](https://github.com/yongsk0066/entalith/tree/88cbefcdba8c2b9b89bc4481776e109efc6b73ab) already displayed edits, retained combinations and conflicts. After the trial we added a trace between them in the [comparison](../../repair/change.py) and [preview service](../../repair/service.py). This study uses the submitted base proofs again. It supplies no new independent cases or participant times.
+The [earlier implementation](https://github.com/yongsk0066/entalith/tree/88cbefcdba8c2b9b89bc4481776e109efc6b73ab) already displayed edits, retained combinations and conflicts. After the trial we added a trace between them in the [comparison](../../repair/change.py) and [preview service](../../repair/service.py). This study uses the submitted base proofs again. It supplies no new independent cases or participant times. See the [separate machine repetition](followup/README.md) for costs.
 
 ## Read the preview
 

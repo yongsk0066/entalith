@@ -1,6 +1,6 @@
 # Which parts of a change cost time?
 
-Use published tasks for engineering comparisons. The [independent protocol](PROTOCOL.md) reserves different changes for the participants. The experiments below repeat fixed work on one Apple M2 Max with macOS 27.3, Lean 4.36.0 and Python 3.15.3. Each comparison uses a specified endpoint. Desktop activity, order, file caches and load vary. Times describe this workload.
+Use published tasks for engineering comparisons. The [independent protocol](PROTOCOL.md) reserves different changes for the participants. The experiments below repeat fixed work on one Apple M2 Max with macOS 27.3, Lean 4.36.0 and Python 3.15.3. Each comparison uses a specified endpoint. Desktop activity, order, file caches and load vary. Times describe this workload. The [repetition after the pilot](followup/README.md) checks the same machine decisions with the added conflict trace. Its clocks are separate throughout.
 
 ## What was already possible
 
@@ -205,6 +205,7 @@ python3 -ISB "$study/baseline.py" "$work/previous" --check
 python3 -ISB "$study/costs.py" --check
 python3 -ISB "$study/feedback_report.py" --check
 python3 -ISB "$study/phases.py" --check
+python3 -ISB "$study/followup.py" --check
 ```
 
 Allow time for hundreds of fresh processes. Use distinct empty destinations for new measurements. Machine controls require Python with the Unix `resource` module.
