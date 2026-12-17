@@ -1,0 +1,232 @@
+"""Coordinator-only assignments and analysis for a future registration.
+
+The public tests use synthetic clocks. No participant data are included.
+"""
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+import json
+from pathlib import Path
+from statistics import median
+import sys
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "maintenance"), str(HERE.parents[1] / "tools")]
+from effort import identity, natural, require, seal, trial
+from goals import decode
+from human import check_primary, feasibility, feasibility_edits, plan, positions, primary_edits, tail
+
+DOMAINS = ("join", "literal")
+COHORTS = ("primary", "replication")
+
+
+def assignments():
+    # Only the coordinator sees the outcomes and internal position keys.
+    pilot = feasibility_edits(feasibility())
+    schedules = [row for i in range(8) for row in primary_edits(list(positions(i)))]
+    check_primary(schedules)
+    result = {}
+    for domain in DOMAINS:
+        for i, row in enumerate(pilot):
+            result[f"pilot-{domain}-{i:02}"] = [("pilot", domain, *x) for x in row]
+    for phase in COHORTS:
+        for i, order in enumerate(schedules):
+            result[f"{phase}-{i:02}"] = [(phase, *x) for x in order]
+    return result
+
+
+def timing(block):
+    """An arm's two elapsed times in disclosure order. B is the base."""
+    rows = block["times"]
+    return [block["setup"] + rows["B"]["elapsed"], *(rows[k]["elapsed"] for k in block["order"])]
+
+
+def recovery(direct, assisted):
+    """First cumulative lead, subsequent losses of the lead, and sustained lead."""
+    delta = []
+    balance = 0
+    for left, right in zip(direct, assisted, strict=True):
+        balance += right-left
+        delta.append(balance)
+    first = next((i for i, n in enumerate(delta) if n < 0), None)
+    lost = [i for i in range(1, len(delta)) if delta[i-1] < 0 <= delta[i]]
+    stable = next((i for i in range(len(delta)) if max(delta[i:]) < 0), None)
+    return dict(delta=delta, first=first, reversals=lost, sustained=stable)
+
+
+def compare(blocks):
+    """Require a fully comparable pair. Keep incomplete assignments in the denominator."""
+    if blocks is None:
+        return dict(win=False, comparable=False, stop=False, missing=True)
+    require(set(blocks) == {"LE", "EG"}, "both tool blocks required")
+    le, eg = blocks["LE"], blocks["EG"]
+    cells = [v for block in (le, eg) for v in block["times"].values()]
+    stop = any(cell["stop"] for cell in cells)
+    valid = all(cell["eligible"] for cell in cells) and not stop
+    diff = {k: eg["times"][k]["elapsed"]-le["times"][k]["elapsed"] for k in "RL"}
+
+    def total(block):
+        return sum(block["times"][k]["elapsed"] for k in "RL")
+
+    win = valid and max(diff.values()) < 0 and 10 * total(eg) <= 9 * total(le)
+    return dict(win=win, comparable=valid, stop=stop, missing=False,
+                matched_order=le["order"] == eg["order"], differences=diff,
+                signal=any(cell["cue"] for cell in cells),
+                cumulative=recovery(timing(le), timing(eg)) if valid else None)
+
+
+def interval(n, k):
+    """Two-sided 95 percent Clopper-Pearson interval by monotone tail inversion."""
+    def invert(successes):
+        if not successes:
+            return 0.0
+        low, high = 0., 1.
+        for _ in range(60):
+            mid = (low + high)/2
+            if tail(n, successes, mid) < .025:
+                low = mid
+            else:
+                high = mid
+        return (low + high)/2
+    return [invert(k), 1 - invert(n-k)]
+
+
+def cell(rows):
+    require(len(rows) == 32, "retain all planned assignments")
+    wins = sum(row["win"] for row in rows)
+    valid = [row for row in rows if row["comparable"]]
+    stop = any(row["stop"] for row in rows)
+    missing = sum(row["missing"] for row in rows)
+    medians = {k: median(row["differences"][k] for row in valid) for k in "RL"} if valid else None
+    return dict(wins=wins, total=len(rows), comparable=len(valid), missing=missing, stop=stop,
+                by_order={label: dict(Counter("win" if r["win"] else "no-win"
+                                   for r in rows if r.get("matched_order") is flag))
+                          for label, flag in (("same", True), ("opposite", False))},
+                interval=interval(len(rows), wins), median_differences=medians,
+                thresholds_met=bool(not missing and not stop and wins >= plan(32)[0]
+                                    and medians and max(medians.values()) < 0))
+
+
+def score_block(label, registration, entry):
+    """Check actual tool, task, expected fork order and each trial before pairing."""
+    phase, domain, arm, form, first = label
+    require(entry["label"] == list(label) and natural(entry["setup"]), "incorrect assignment")
+    order = "RL" if first == "R" else "LR"
+    tasks = entry["tasks"]
+    require(len(tasks) == 3, "incomplete task list")
+    result = {}
+    for kind, task in zip("B"+order, tasks, strict=True):
+        key = "/".join((phase, domain, form, kind))
+        selected = registration["forms"][key]
+        require(selected["kind"] == kind and task["task"] == key, "wrong outcome order")
+        target = {**selected, "tools": registration["tools"][arm]}
+        if kind != "B":
+            target["prior"] = task["base_source"]
+            require(identity(target["prior"]) and target["prior"] == tasks[0]["exit_source"],
+                    "the edit must start from this base")
+            target["refusal"] = target["refusals"][arm]
+        trace = task["trace"]
+        record = trial(target, trace)
+        if record["valid"]:
+            require(record["evidence"] == task["exit_source"], "wrong final source")
+        if arm != "EG" and any(k in record["attempts"] for k in ("preview", "apply")):
+            record.update(eligible=False, assisted=True)
+        result[kind] = record
+    return dict(setup=entry["setup"], order=order, times=result)
+
+
+def validate(registration, inventory):
+    expected, bases = set(), set()
+    for blocks in inventory.values():
+        for phase, domain, arm, form, _ in blocks:
+            settings = registration["tools"][arm]
+            require(set(settings) == {"author", "reader"} and all(map(identity, settings.values())),
+                    "tools must be pinned by role")
+            base = "/".join((phase, domain, form))
+            bases.add(base)
+            for k in "BRL":
+                key = base + "/" + k
+                expected.add(key)
+                target = registration["forms"][key]
+                require(target["kind"] == k and target["endpoint"] == ("pair" if k == "L" else "proof")
+                        and all(identity(target[x]) for x in ("program", "question", "interpretation", "observation")),
+                        "missing task commitments")
+                if k != "B":
+                    refusal = target["refusals"][arm]
+                    require(refusal["code"] == 1 and refusal["stage"] in ("binding", "proof")
+                            and refusal["reason"], "missing stale control")
+    forms = registration["forms"]
+    require(set(forms) == expected and len({forms[k]["program"] for k in expected}) == len(expected),
+            "missing or repeated program")
+    for name in bases:
+        require(len({forms[name+"/"+k]["question"] for k in "BRL"}) == 3, "unchanged selection")
+    require(all(identity(registration[k]) for k in ("rubric", "instructions", "dependencies")),
+            "incomplete registration")
+
+
+def pilot_contrasts(phase, blocks):
+    """Feasibility uses five different forms per pair and never contributes wins."""
+    by_arm = {arm: block for (_, _, arm, _, _), block in zip(phase, blocks, strict=True)}
+    result = {}
+    for first, second in (("LE", "LC"), ("EE", "EC"), ("EC", "LC"), ("EG", "EE")):
+        def valid(arm):
+            return all(item["eligible"] for item in by_arm[arm]["times"].values())
+
+        def times(arm):
+            return {k: item["elapsed"] for k, item in by_arm[arm]["times"].items()}
+
+        key = first + "-" + second
+        result[key] = None
+        if valid(first) and valid(second):
+            a, b = times(first), times(second)
+            result[key] = {k: a[k]-b[k] for k in "BRL"}
+    return result
+
+
+def score(registration, trials, pin):
+    require(identity(pin) and seal(registration) == pin, "registration differs from independent selection")
+    roster = assignments()
+    validate(registration, roster)
+    require(set(trials) == set(roster), "report missing positions explicitly")
+    cells = {f"{cohort}-{d}": [] for cohort in COHORTS for d in DOMAINS}
+    records, stopped, pilot = {}, [], {}
+    for slot, assignment in roster.items():
+        raw = trials[slot]
+        blocks = None
+        if raw is not None:
+            require(len(raw) == len(assignment), "missing block")
+            blocks = [score_block(label, registration, row) for label, row in zip(assignment, raw, strict=True)]
+            if any(task["stop"] for b in blocks for task in b["times"].values()):
+                stopped.append(slot)
+        records[slot] = blocks
+        phase = assignment[0][0]
+        if phase == "pilot":
+            pilot[slot] = None if blocks is None else pilot_contrasts(assignment, blocks)
+        else:
+            for d in DOMAINS:
+                by_arm = None if blocks is None else {label[2]: item for label, item in
+                        zip(assignment, blocks, strict=True) if label[1] == d}
+                cells[f"{phase}-{d}"].append(compare(by_arm))
+    return dict(stop=stopped, cells={k: cell(v) for k, v in cells.items()},
+                pilot=pilot, pairs=cells, records=records)
+
+
+def read(path):
+    return decode(path.read_bytes(), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--assignments", action="store_true", help="coordinator view with outcomes")
+    parser.add_argument("--registration", type=Path)
+    parser.add_argument("--trials", type=Path)
+    parser.add_argument("--pin", help="independently published digest of canonical registration")
+    args = parser.parse_args()
+    if args.assignments and not any((args.registration, args.trials, args.pin)):
+        data = assignments()
+    elif not args.assignments and all((args.registration, args.trials, args.pin)):
+        data = score(read(args.registration), read(args.trials), args.pin)
+    else:
+        parser.error("choose assignments or a registration, pin and trials")
+    print(json.dumps(data, sort_keys=True, indent=2, allow_nan=False))

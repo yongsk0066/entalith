@@ -253,6 +253,7 @@ jobs:
           python3 -ISB "$study/test_pilot.py"
           python3 -ISB experiments/handoff/test_receipt.py
           python3 -ISB "$study/human.py"
+          python3 -ISB experiments/handoff/test_effort.py
           python3 -ISBu "$study/affine_pairs.py" --check
           python3 -ISBu "$study/design.py" --collect
           python3 -ISB "$study/costs.py" --check

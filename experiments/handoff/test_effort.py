@@ -1,0 +1,219 @@
+"""Synthetic harness failures only. No retained source, timing or participant data."""
+from copy import deepcopy
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from effort import MINUTE, attribution, judgment, seal, trial
+from study import assignments, cell, compare, interval, recovery, score, validate
+
+
+def example(kind="R", duration=100, *, tools=None, form="fixture", arm="EG"):
+    earlier = seal([form, "B", "proof"])
+    current = seal([form, kind, "proof"])
+    refusal = dict(stage="binding", reason="old epoch", code=1)
+    if tools is None:
+        tools = {role: seal([arm, role]) for role in ("author", "reader")}
+    target = dict(kind=kind, tools=tools, endpoint="pair" if kind == "L" else "proof",
+                  question=seal([form, kind, "goal"]), observation=seal([form, kind, "capture"]),
+                  program=seal([form, kind, "program"]), interpretation=seal([form, "intent"]))
+    if kind != "B":
+        target.update(refusals={a: refusal for a in ("EG", "LE", "EE", "EC", "LC")},
+                      refusal=refusal, prior=earlier)
+    commands = []
+
+    def command(action, role, begin, end, **patch):
+        row = dict(id=len(commands)+1, kind=action, role=role, begin=begin, end=end,
+                   tool=tools[role], source=current, question=target["question"],
+                   observation=target["observation"], code=0, stage=action, approved=False,
+                   reason="", raw=seal([form, action, role, begin, end]))
+        row.update(patch)
+        row["seal"] = seal(row)
+        commands.append(row)
+        return row["id"]
+
+    command("select", "reader", 0, 1)
+    command("collect", "author", 1, 8)
+    command("collect", "reader", 2, 9)
+    if kind != "B":
+        command("stale", "author", 8, 11, source=earlier, **refusal)
+    if arm == "EG":
+        command("preview", "author", 15, 24)
+        command("preview", "author", 20, 25)
+    issue = command("check", "author", 31, 41, approved=True, stage=target["endpoint"])
+    sent = command("transfer", "author", 41, 43)
+    received = command("replay", "reader", 44, 49, approved=True, stage=target["endpoint"])
+    decisions = [dict(at=duration, issue=issue, handoff=sent, receipt=received,
+                      decision=[True, True], scope=[True, True], premise=[True, False, True])]
+    acts = [dict(kind=kind, role="author", begin=a, end=b)
+            for kind, a, b in (("edit", 11, 13), ("waiting", 25, 27), ("inspection", 27, 30))]
+    trace = dict(selection=seal(target), commands=commands, activity=acts, decisions=decisions,
+                 elapsed=duration, assisted=False, comparable=True, false_approval=False,
+                 cue=False, closure="complete")
+    return target, trace
+
+
+def registration():
+    arms = ("EG", "LE", "EE", "EC", "LC")
+    tools = {a: {r: seal([a, r]) for r in ("author", "reader")} for a in arms}
+    forms, trials = {}, {}
+    for slot, blocks in assignments().items():
+        trials[slot] = []
+        for label in blocks:
+            phase, domain, arm, form, first = label
+            base = "/".join((phase, domain, form))
+            tasks = []
+            for kind in ("BRL" if first == "R" else "BLR"):
+                key = base + "/" + kind
+                target, trace = example(kind, 90 if arm == "EG" else 100, tools=tools[arm], form=base, arm=arm)
+                forms[key] = {k: v for k, v in target.items() if k not in ("tools", "prior", "refusal")}
+                tasks.append(dict(task=key, trace=trace, exit_source=seal([base, kind, "proof"]),
+                                  base_source=seal([base, "B", "proof"])))
+            trials[slot].append(dict(label=list(label), setup=40, tasks=tasks))
+    return (dict(forms=forms, tools=tools, rubric=seal("rubric"), dependencies=seal("dependencies"),
+                 instructions=seal("practice")), trials)
+
+
+def sign(event, **changes):
+    event.update(changes)
+    event.pop("seal")
+    event["seal"] = seal(event)
+
+
+class Rehearsal(unittest.TestCase):
+    def test_clock(self):
+        target, trace = example()
+        result = trial(target, trace)
+        self.assertTrue(result["eligible"])
+        self.assertEqual(result["gap"]["elapsed"], 20)
+        self.assertEqual(result["gap"]["commands"], 10)
+        self.assertEqual(result["gap"]["activity"]["waiting"], 2)
+        self.assertEqual(result["gap"]["unobserved"], 3)
+        self.assertEqual(result["attempts"]["preview"], 2)
+        self.assertTrue(judgment([False, True, True]))
+        with self.assertRaisesRegex(ValueError, "judgment"):
+            judgment([False, True])
+
+    def test_attempt_integrity(self):
+        for field in ("question", "observation", "source", "stage", "reason", "code", "tool"):
+            target, trace = example()
+            attempt = trace["commands"][3]
+            sign(attempt, **{field: 3 if field == "code" else seal("other")})
+            with self.assertRaises(ValueError):
+                trial(target, trace)
+        target, trace = example()
+        trace["commands"][3]["raw"] = seal("copied reply")
+        with self.assertRaisesRegex(ValueError, "attempt"):
+            trial(target, trace)
+        target, trace = example()
+        other = deepcopy(trace["commands"][3])
+        sign(other, id=5, source=seal("other"))
+        sign(trace["commands"][3], reason="compiler error", stage="tool")
+        trace["commands"].insert(4, other)
+        for i, event in enumerate(trace["commands"], 1):
+            sign(event, id=i)
+        for key in ("issue", "handoff", "receipt"):
+            trace["decisions"][0][key] += 1
+        with self.assertRaisesRegex(ValueError, "completion"):
+            trial(target, trace)
+
+    def test_stop_even_after_retry(self):
+        target, trace = example()
+        trace["commands"].insert(3, deepcopy(trace["commands"][3]))
+        sign(trace["commands"][3], code=0, approved=True)
+        for i, event in enumerate(trace["commands"], 1):
+            sign(event, id=i)
+        for key in ("issue", "handoff", "receipt"):
+            trace["decisions"][0][key] += 1
+        result = trial(target, trace)
+        self.assertTrue(result["stop"])
+        self.assertFalse(result["eligible"])
+
+    def test_handoff(self):
+        for index in (0, 1, 2, -3, -2, -1):
+            target, trace = example("L")
+            sign(trace["commands"][index], observation=seal("wrong collection"))
+            with self.assertRaisesRegex(ValueError, "completion"):
+                trial(target, trace)
+        target, trace = example()
+        sign(trace["commands"][-1], source=target["prior"])
+        with self.assertRaisesRegex(ValueError, "completion"):
+            trial(target, trace)
+        target, trace = example()
+        trace["decisions"].insert(0, dict(trace["decisions"][0], at=55, premise=[False, False]))
+        self.assertEqual(trial(target, trace)["elapsed"], 100)
+        trace["activity"][1]["begin"] = 12
+        with self.assertRaisesRegex(ValueError, "overlapping"):
+            trial(target, trace)
+
+    def test_censored(self):
+        for kind, cap in (("B", 120), ("R", 60), ("L", 60)):
+            target, trace = example(kind, cap*MINUTE+1)
+            trace["closure"] = "cap"
+            result = trial(target, trace)
+            self.assertFalse(result["valid"])
+            self.assertEqual(result["capped"], cap*MINUTE)
+            self.assertGreater(result["observed"], result["capped"])
+        target, trace = example()
+        for closure in ("abstained", "unsupported", "incomplete"):
+            trace.update(closure=closure, decisions=[])
+            self.assertFalse(trial(target, trace)["eligible"])
+
+    def test_wrong_explanation(self):
+        control = dict(pair=seal("pair"), checked_pair=seal("pair"), verified=True, accurate=False,
+                       answer="agree", elapsed=30)
+        self.assertEqual(attribution(control), "accepted misattribution")
+        self.assertEqual(attribution(dict(control, answer="object", accurate=True)),
+                         "rejected correct explanation")
+        self.assertEqual(attribution(dict(control, answer="decline")), "declined")
+        with self.assertRaises(ValueError):
+            attribution(dict(control, pair=seal("different")))
+
+    def test_pair(self):
+        self.assertEqual(recovery([5, 5, 5, 5], [10, 1, 1, 9]),
+                         dict(delta=[5, 1, -3, 1], first=2, reversals=[3], sustained=None))
+        blocks = {arm: dict(order="LR", setup=5,
+                  times={k: trial(*example(k, n)) for k in "BRL"}) for arm, n in (("LE", 100), ("EG", 90))}
+        self.assertTrue(compare(blocks)["win"])
+        blocks["EG"]["times"]["L"]["elapsed"] = 91
+        self.assertFalse(compare(blocks)["win"])
+        blocks["EG"]["times"]["L"]["elapsed"] = 80
+        blocks["EG"]["times"]["R"]["elapsed"] = 100
+        self.assertFalse(compare(blocks)["win"])
+        blocks["EG"]["times"]["R"]["elapsed"] = 90
+        blocks["LE"]["times"]["B"]["eligible"] = False
+        self.assertFalse(compare(blocks)["win"])
+        self.assertEqual(interval(32, 0)[0], 0.)
+        self.assertEqual(interval(32, 32)[1], 1.)
+        self.assertAlmostEqual(interval(32, 32)[0], .025**(1/32))
+        with self.assertRaises(ValueError):
+            cell([compare(None)])
+
+    def test_complete_schedule(self):
+        reg, trials = registration()
+        result = score(reg, trials, seal(reg))
+        self.assertEqual(len(trials), 84)
+        self.assertEqual(len(reg["forms"]), 54)
+        self.assertEqual(len(result["cells"]), 4)
+        self.assertEqual(result["pilot"]["pilot-join-00"]["EG-EE"], dict(B=-10, R=-10, L=-10))
+        self.assertTrue(all(c["thresholds_met"] for c in result["cells"].values()))
+        trials["primary-00"] = None
+        entry = trials["primary-01"][0]["tasks"][1]
+        entry["trace"]["assisted"] = True
+        result = score(reg, trials, seal(reg))
+        self.assertFalse(result["cells"]["primary-join"]["thresholds_met"])
+        self.assertFalse(result["cells"]["primary-literal"]["thresholds_met"])
+        self.assertEqual(result["cells"]["replication-join"]["wins"], 32)
+        trials["primary-02"][0]["tasks"].reverse()
+        with self.assertRaisesRegex(ValueError, "order"):
+            score(reg, trials, seal(reg))
+        reg["forms"]["primary/join/A/B"]["program"] = reg["forms"]["pilot/join/A/B"]["program"]
+        with self.assertRaisesRegex(ValueError, "repeated"):
+            validate(reg, assignments())
+        with self.assertRaisesRegex(ValueError, "registration"):
+            score(reg, trials, seal(None))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

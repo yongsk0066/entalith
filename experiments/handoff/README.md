@@ -21,6 +21,9 @@ For actual builds and the additional independent contract, see the
 [three caller reproductions](BUILDERS.md). A [separate author and reader](WALKTHROUGH.md)
 checked the new workflow and deliberately challenged its explanations.
 
+Use the [outside study rehearsal](REHEARSAL.md) for assignment and
+scoring checks with synthetic clocks. No human trial has begun.
+
 ## Check the record
 
 From the repository root with Python 3.11 or later run the following commands.
