@@ -186,15 +186,19 @@ class Editor:
             self.call("stop")
         if (self.home / "started").exists():
             wait_for((self.home / "stopped").exists, 20, "server did not exit")
-        # On macOS the outer Code process can outlive both the test host
-        # and the language server while it closes its private profile.
-        grace = 60 if sys.platform == "darwin" and self.kind == "vscode" else 20
-        if self.process.wait(timeout=grace):
-            raise RuntimeError(f"{self.kind} exited with status {self.process.returncode}")
-        if self.short:
-            # The CLI can finish while the GUI is still flushing its state.
-            profile = Path(self.short.name) / "profile"
+        mac = sys.platform == "darwin" and self.kind == "vscode"
+        if mac:
+            # Check profile release separately. The CLI can finish before
+            # release, and the application process can exit much later.
+            profile = (Path(self.short.name) if self.short else self.home) / "profile"
             wait_for(lambda: not os.path.lexists(profile / "SingletonLock"), 30, "profile in use")
+        start = time.monotonic()
+        if self.process.wait(timeout=180 if mac else 20):
+            raise RuntimeError(f"{self.kind} exited with status {self.process.returncode}")
+        elapsed = time.monotonic() - start
+        if mac and elapsed > 20:
+            print(f"VS Code exited {elapsed:.1f} s after profile release", file=sys.stderr)
+        if self.short:
             shutil.move(profile, self.home / "profile")
             self.short.cleanup()
         if (self.cases / "ran").exists():

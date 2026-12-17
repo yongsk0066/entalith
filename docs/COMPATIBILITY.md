@@ -99,11 +99,19 @@ installed 0.9.0 and 0.9.1 extensions. Each editor covered three cases.
 | Development | Development test server without attachment delivery | Refuse the attachment. Leave the buffer unchanged |
 
 All six runs saved a regular repair and verified it against the same
-question. The complete verification reports agreed. On two earlier
-attempts the outer VS Code process exceeded the test's 20-second exit
-limit after the extension host had exited successfully. The final
-runs check server shutdown separately and allow up to 60 seconds for
-the macOS application to exit. No incomplete run counts as a pass.
+question. The complete verification reports agreed. We also saw
+interrupted attempts on a busy Mac. The outer VS Code process sometimes
+remained alive after a successful extension host exit and release of
+the private profile. In one probe the desktop application took about
+114 seconds to exit. Separate timeouts occurred even at 180 seconds.
+The CLI launcher alone could return while the application was still
+running.
+
+The [harness](../experiments/editor/client.py) waits for the server
+marker when the test transport is in use (20 seconds), then on macOS
+checks profile release (30 seconds) and waits for the VS Code process
+(up to 180 seconds). It requires a zero exit status. Repeat interrupted
+runs with fresh directories. No incomplete run counts as a pass.
 
 ## Receiver challenges
 
