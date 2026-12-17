@@ -111,6 +111,8 @@ async def start():
     elif (HOME / "without-changes").exists():
         CAPABILITIES["experimental"]["entalith"].pop("changes")
         CAPABILITIES["experimental"]["entalith"].pop("impact")
+    elif (HOME / "without-attachment").exists():
+        CAPABILITIES["experimental"]["entalith"].pop("attachment")
     prefix = installation(None, review)
     analyzer = DelayedAnalyzer(Prepared.load(review, Path((HOME / "prepared").read_text()), prefix))
     runner = Held(review, prefix, None)

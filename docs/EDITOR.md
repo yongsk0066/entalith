@@ -105,7 +105,7 @@ new input mode. The request carries `refresh: true`, `generate: true`,
 `previousExpect` and `expect` alongside the saved document identity.
 An attachment requires `experimental.entalith.attachment` equal to 1.
 Resolve its ID with `attachment` in place of `proposal`. The server
-accepts no output path and consumes the offer once.
+accepts no output path and consumes the offer once. The [version comparison](../experiments/editor/README.md#cross-the-090-boundary) checks the fallback with earlier clients and servers.
 
 ## Compare two saved observations
 

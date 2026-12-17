@@ -42,7 +42,7 @@ def code_host():
 
 class Editor:
     def __init__(self, kind: str, home: Path, prepared: Path, *, vsix: Path | None = None,
-                 server: Path | None = None):
+                 server: Path | None = None, client_root: Path = ROOT):
         self.kind, self.home = kind, home
         self.cases = home / "cases"
         self.cases.mkdir(parents=True)
@@ -59,7 +59,7 @@ class Editor:
         (self.cases / "lakefile.lean").write_text('import Lake\n#eval IO.FS.writeFile "ran" "bad"\n')
         client = home / "client"
         adapter = client / "editors" / kind
-        original = ROOT / "editors" / kind
+        original = client_root / "editors" / kind
         shutil.copytree(original, adapter, ignore=shutil.ignore_patterns("node_modules"))
         (client / "bin").mkdir()
         launcher = client / "bin/entalith-lsp"

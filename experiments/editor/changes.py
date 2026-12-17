@@ -126,16 +126,21 @@ def repair(editor, prepared):
     return source, selection["expect"], verified["report"]
 
 
+def refresh_input(editor, step):
+    name = "refresh" + step
+    source = editor.cases / (name + ".ent")
+    base = (APP / "submissions/join-ent-base/proof.ent").read_bytes()
+    source.write_bytes(base)
+    editor.call("open", name=name)
+    editor.call("symbols")
+    selection = dict(expect=str(APP / "join" / step / "goal.json"), refresh=True,
+                     previousExpect=str(APP / "join/base/goal.json"), generate=True)
+    return source, base, selection
+
+
 def refresh(editor, prepared):
     for step in ("one", "two"):
-        name = "refresh" + step
-        source = editor.cases / (name + ".ent")
-        base = (APP / "submissions/join-ent-base/proof.ent").read_bytes()
-        source.write_bytes(base)
-        editor.call("open", name=name)
-        editor.call("symbols")
-        selection = dict(expect=str(APP / "join" / step / "goal.json"), refresh=True,
-                         previousExpect=str(APP / "join/base/goal.json"), generate=True)
+        source, base, selection = refresh_input(editor, step)
         offer = preview(editor, selection)["result"]
         report = offer["report"]
         cli = subprocess.run([ROOT / "bin/entalith-repair", source, "--refresh",

@@ -60,6 +60,40 @@ python3 -ISBu experiments/editor/changes.py vscode "$trial/code" --prepared "$tr
 
 The harness withholds the change and project capabilities on a separate run. The clients must refuse these requests and still offer an ordinary repair. For the additional real version mismatch, prepare an isolated [0.8.0](https://github.com/yongsk0066/entalith/tree/v0.8.0) checkout with its own analyzer. Append `--previous "$previous" "$previous_frontend"` when starting each trial in new directories. The current clients require the review protocol and must refuse review from that earlier server.
 
+## Cross the 0.9.0 boundary
+
+The [version comparison](versions.py) crosses each development client
+with the 0.9.0 server and the 0.9.0 client with the development server.
+A third pairing removes just the attachment capability from a test
+server. The development client must refuse refresh on the older server.
+An unadvertised attachment must leave the original text intact. Each
+pair must still apply a regular repair and produce an identical
+verification report for the saved literal example.
+
+Use a trusted [0.9.0 revision](https://github.com/yongsk0066/entalith/tree/6e04511a582b9576d052da63bcd96ec3515e001c)
+and two separate installations. Continue from the previous commands.
+The VS Code run compares both extension archives with their respective
+checksums before activation. The Neovim run copies each Lua adapter
+from the selected revision. Run these commands only with inspected
+sources and tools.
+
+```sh
+prior="$trial/prior"
+mkdir "$prior"
+git archive 6e04511a582b9576d052da63bcd96ec3515e001c | tar -xf - -C "$prior"
+"$prior/bin/entalith-lsp" prepare --prepared "$trial/old-frontend"
+python3 -ISB "$prior/tools/vsix.py" "$trial/release.vsix"
+python3 -ISBu experiments/editor/versions.py neovim "$trial/skew-nvim" \
+  --prepared "$trial/frontend" --prior "$prior" "$trial/old-frontend"
+python3 -ISBu experiments/editor/versions.py vscode "$trial/skew-code" \
+  --prepared "$trial/frontend" --prior "$prior" "$trial/old-frontend" \
+  --vsix "$trial/release.vsix" "$trial/client.vsix"
+```
+
+This uses the same verifier review on both sides. A successful fallback
+covers these specific operations. Retain [independent packet checks](../../docs/COMPATIBILITY.md)
+when changing a verifier.
+
 ## How the clients are tested
 
 [Neovim](neovim.lua) runs headlessly. The [VS Code test](vscode.cjs) runs inside an Extension Development Host. [Each client](client.py) uses a copy of its source adapter and disposable files. The tests drive buffers and use actual editor APIs for diagnostics, hover, definitions, symbols and completion. They invoke the same review function as the user commands with explicit selections, bypassing the interactive prompts. The only internal VS Code command is `_workbench.captureSyntaxTokens` for the standalone grammar test. This test hook can change across editor releases.

@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-          fetch-depth: ${{ matrix.suite == 'maintenance' && '0' || '1' }}
+          fetch-depth: ${{ (matrix.suite == 'maintenance' || matrix.suite == 'editor') && '0' || '1' }}
       - name: Install pinned Lean
         working-directory: ${{ runner.temp }}
         run: |
@@ -115,6 +115,15 @@ jobs:
             --prepared "$RUNNER_TEMP/frontend" --reference "$RUNNER_TEMP/cli.json"
           python3 -ISB experiments/session/clients.py neovim "$RUNNER_TEMP/overlap" \
             --prepared "$RUNNER_TEMP/frontend"
+      - name: Cross the development adapter and server with their 0.9.0 counterparts
+        if: matrix.suite == 'editor'
+        run: |
+          prior="$RUNNER_TEMP/previous"
+          mkdir "$prior"
+          git archive 6e04511a582b9576d052da63bcd96ec3515e001c | tar -xf - -C "$prior"
+          "$prior/bin/entalith-lsp" prepare --prepared "$RUNNER_TEMP/previous-frontend"
+          python3 -ISBu experiments/editor/versions.py neovim "$RUNNER_TEMP/skew" \
+            --prepared "$RUNNER_TEMP/frontend" --prior "$prior" "$RUNNER_TEMP/previous-frontend"
       - name: Compare matched repairs, stale selections and fresh audits
         if: matrix.suite == 'repair'
         run: |
