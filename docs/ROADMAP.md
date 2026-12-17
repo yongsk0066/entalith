@@ -4,7 +4,7 @@ Can a reader recover the same answer after a program changes? If the answer is l
 
 **Available in [0.9.0](../CHANGELOG.md#090).** [Check a changed guarantee](CHANGE.md), [predict which modules may break](PROJECTS.md#predict-an-edit) and [audit three applications](../experiments/application/HANDOFF.md). [Compare installation and upgrades](../experiments/distribution/README.md) independently of the editor.
 
-**For [1.0](#10--demonstrate-reuse-and-maintenance).** Can a maintainer reproduce the claim on another machine, identify a broken premise and hand off the correct result faster than with direct Lean in each domain? The [validation record](VALIDATION.md#milestone-evidence) identifies the gaps.
+**For [1.0](#10--demonstrate-reuse-and-maintenance).** Keep a contract across program edits. Show which premise changed, construct fresh evidence and let another maintainer check it. Can the pair finish sooner than with direct Lean in each domain? The [implementation plan](#next-experiments) connects that workflow to the four open [release conditions](VALIDATION.md#milestone-evidence).
 
 ## The release promise
 
@@ -153,6 +153,12 @@ The [relative address](ADDRESS.md) now has a project profile alongside observati
 
 ## 1.0 — Demonstrate reuse and maintenance
 
+**Design target.** After a program edit, show how the new observation affects the existing contract and propose evidence. A reviewer must be able to reconstruct the decision and challenge the explanation without the author's build products, editor state or analysis history.
+
+In the [0.9 AI pilot](../experiments/maintenance/PILOT.md#where-the-time-went), all four proposed repairs were used unchanged. Across eight matched edits the assisted route still took 76.031 s longer than direct Lean. The differences were +72.914 s for authors, −5.043 s for delivery and +8.160 s for recipients. Different pairs handled the two routes, and elapsed time includes waiting. Previewing and applying suggestions took 5.692 s in total. [Even instant checks](../experiments/maintenance/PILOT.md#could-faster-commands-alone-have-reversed-the-result) would leave the assisted route slower on losses in both domains if collection and time outside commands stayed fixed. Measure changes to both authoring effort and verifier time.
+
+### Release conditions
+
 All four conditions are required. Link each decision to its tested scope, controls and unresolved cases in the [validation record](VALIDATION.md).
 
 - **S21. Reuse.** Apply the full [change matrix](ARCHITECTURE.md#what-can-change-independently). Match clean replay on conclusions, assumptions, evidence and policy with zero missed invalidations. Report excess rechecks. Show an unaffected proof reused, an affected proof rejected and a net saving on a declared workload including preparation, lookup, validation and reconstruction.
@@ -164,11 +170,43 @@ All four conditions are required. Link each decision to its tested scope, contro
 
 ### Next experiments
 
-1. **Identify exports precisely.** The [two excess forecasts](../experiments/projects/README.md#predict-before-checking) came from treating a changed provider as a changed export. Trace the exact proof dependencies of each published step. Exercise a provider with an edited local answer, unchanged export, replacement witness, helper split, altered semantics and a tightened policy. Require a cold replay for controls and include the cost of checking the dependency trace before recommending any shortcut. On a [warm preview](../experiments/maintenance/COSTS.md#inside-a-warm-preview), file capture and rechecking dominated row search. Test an immutable input snapshot and a final freshness check against changes to the toolchain, permissions and saved inputs during analysis.
-2. **Close one measured link at a time.** Ask an independent builder to reproduce the three applications from the named revisions. Vary a recorded byte, a cut occurrence and a field interpretation. Require detection at the corresponding boundary. Extend execution proofs where a caller exposes a precise interface with a usable state invariant. Do not extrapolate from the consumer to the whole program.
-3. **Distinguish a missing map from a lost guarantee.** Test the [affine boundary](VALIDATION.md#coverage-of-the-substitution-rule) on new applications. Evaluate a relation restricted to feasible inputs against a fresh factor. Record which old proof steps actually contribute. Where a caller relies on a specific earlier record, [check the input correspondence](SEMANTICS.md#can-a-map-send-a-chosen-input-to-a-chosen-predecessor) independently. Two valid maps can disagree on the predecessor. A constant map to an earlier witness plus an entire new proof cannot demonstrate useful reuse.
-4. **Test an actual change through receipt.** Reserve new tasks and preregister the [human comparison](../experiments/maintenance/HUMAN.md). Include both a lost guarantee and a repair. The [time outside commands](../experiments/maintenance/PILOT.md#could-faster-commands-alone-have-reversed-the-result) warrants testing how authors explain a loss and how recipients check the explanation. Measure whether the [conflict trace](../experiments/maintenance/DIAGNOSIS.md) helps a recipient identify a lost premise. Use the [separate diagnosis control](../experiments/maintenance/HUMAN.md#what-counts-as-a-diagnosis) to test a wrong explanation as well as a correct one. Compare the time to identify the first affected premise, detect a misleading proposal, check the new evidence and reproduce the result. Account for authoring, verification, handoff, training, setup and fallback individually.
-5. **Freeze the portable parts only after a second distribution trial.** Use separately approved installs and reviewer goals. Bind sources and native inventories to the candidate and document how to authenticate each. Include fresh and interrupted installs, migration, an incompatible reviewer, changed toolchain and rollback. Test the reporting channel and publish exclusions.
+Begin with one repair and one loss in each of the published join and literal examples. Record both tools from disclosure through the recipient's decision and diagnosis with the proposed optimizations off. For each rejection of old evidence, bind the submitted proof, current question and reason to the same attempt. Keep the [original study](../experiments/maintenance/PROTOCOL.md) intact and reserve unseen cases for the effort comparison. Check the feasibility of the outside study early.
+
+#### Follow one contract through an edit
+
+Keep the reusable contract, a versioned observation with its origin, and proposed evidence separate. Bind them to the exact subject and independently selected question for this revision. Let an author inspect the changed facts and amend the interpretation without retyping unchanged tables. Keep the expected answer outside the collector. Changing the question starts a separate review.
+
+Use one typed graph of proof obligations for change analysis, diagnostics and evidence generation. Extend the [existing applications](../audit/Assemble.lean) and [project proof graph](ARCHITECTURE.md#one-proof-graph-per-request). Record ordered premises, evidence, source occurrences, consumed exports and failed lookups. Keep incomplete analysis advisory. First run the graph alongside clean replay on all four changes. Resolve any difference in obligations, assumptions or results before using it to skip work. The verifier reconstructs the graph from complete inputs. Only a successful check can supply a [proof step](../audit/Replay.lean).
+
+Have the CLI, editors and CI render the same change report. Show the affected obligation, a witness or counterexample, what remains open and the steps to reproduce the result. Let the author inspect and choose a candidate without copying it between tools.
+
+In the [two literal losses](../experiments/maintenance/DIAGNOSIS.md) the first change was at row 0. The north proof used row 6 to distinguish the conflicting inputs and the south proof used row 5. Distinguish a changed fact from a premise used in one proof. For a previously fixed bit, test whether every factor needs one particular row. Drop just that occurrence from the earlier equations and check whether the bit can vary. For a diagnosis test, hold the valid counterexample fixed and vary only its explanation. In the effort study accept any independently checked pair that meets the same obligations.
+
+#### Separate preparation from approval
+
+Respect the [six record lifetimes](REUSE.md#six-records-with-different-lifetimes). Use clean source replay as the reference for a verifier prepared by each reviewer. Measure interactive analysis separately. Bind the installation to independently approved sources, ordered imports, toolchain, flags, platform and product inventory. Reuse build products only inside that boundary. Reject altered installations. Keep a clean source route.
+
+Take an immutable snapshot of each request. Recheck mutable inputs, access permissions and the request identity before applying edits or releasing results. Keep full checks wherever immutability is uncertain. Exercise changes during analysis, cancellation, reopen and worker replacement in [both clients](../experiments/editor/README.md). On independent receipt, replay every required declaration and check the proof in a fresh kernel. Never carry approval across requests.
+
+#### Reuse the work behind an export
+
+Trace each consumed export to its statement, definitions and derivation. Locate candidates by digest and compare the full dependencies the consumer used before stopping propagation. Recheck replacement proofs and policy even when the statement survives. Treat unknowns as requiring review. Compare forecasts with full replay before allowing any work to be skipped.
+
+Start with [124 module visits](../experiments/projects/README.md#predict-before-checking). Detect all 53 affected visits. Target the two excess predictions in which a provider changed its local answer but kept the same export. Vary a witness, a helper, a re-export, a missing lookup, semantics and policy across the [full matrix](ARCHITECTURE.md#what-can-change-independently). Report misses, excess work and actual checks avoided. Charge for tracing, validation, migration, reconstruction and fallback.
+
+#### Construct evidence for the selected claim
+
+For a binary observation, test each earlier combination against the current equations, including right sides. Use a fresh solve as the baseline. Compare matching row occurrences, reconstructing used rows by XOR and solving only the remaining outputs. For a checked [affine substitution](SEMANTICS.md#when-a-guarantee-survives), prove that the previous factor `M` and equation map `C` give a current factor `M C`, including both offsets. Check a current witness and the current branch and column identities. Let the recipient verify a standalone certificate when the selected claim permits it.
+
+Keep an explicitly requested [preservation derivation](REUSE.md#keep-a-relation-when-the-question-needs-it) intact. Check a required [input correspondence](SEMANTICS.md#can-a-map-send-a-chosen-input-to-a-chosen-predecessor) separately. When a claim asks for one map over several records, check all selected pairs together. Distinguish an algebraically possible map from an observed execution history. Compare feasible-input relations with fresh proofs when no global map exists. Record which prior steps contributed. A constant map plus a complete new proof cannot establish a reuse benefit. A failed search leaves the question open.
+
+For packed binary rows, prove equivalence to the [existing checks](SEMANTICS.md#executable-binary-checks) at each supported width and bit order. Reject malformed encodings before conversion. Keep the kernel and axiom policy fixed. Compare one change at a time against the simpler route. Retain an optimization only if it saves time through independent receipt, including preparation and failed attempts.
+
+#### Test the complete handoff before freezing it
+
+- **Applications.** Have a separate builder reproduce [all three handoffs](VALIDATION.md#application-controls) from named revisions. Vary a recorded byte, a cut occurrence and a field interpretation. Locate the failed link. Extend execution proofs at explicit caller boundaries and report what still depends on the collector, compiler or executable.
+- **Effort.** Allow equivalent preparation and ordinary Lean editor support on the baseline. Require the same proof or counterexample checks at both endpoints. Time the work from disclosure through independent diagnosis, including waiting, stale checks and retries. Isolate collection, model editing, candidate inspection, verification, delivery and explanation. Measure the interval from rejection of the old proof to the next proof or pair check, separating command time from waiting and editing. Test [misleading explanations](../experiments/maintenance/HUMAN.md#what-counts-as-a-diagnosis) separately. Preregister new tasks, tools and decision rules. Balance the actual outcomes within each pair and tool before disclosure. Report repairs and losses by domain, cumulative cost after each edit, setup recovery and regressions. Keep [machine runs](REUSE.md#how-to-decide), AI and [outside maintainers](../experiments/maintenance/HUMAN.md) separate.
+- **Distribution.** Repeat [offline exchange](../experiments/distribution/README.md) on independently approved installations. Cross packets with independently selected questions. Distinguish incompatible formats from proofs offered for a different goal. Exercise fresh and interrupted installs, migration, incompatible reviewers, toolchain changes and rollback. Authenticate source and native inventories, test the reporting channel and publish exclusions before freezing supported interfaces.
 
 ## Scope limits
 
