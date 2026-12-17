@@ -54,14 +54,23 @@ def recovery(direct, assisted):
     return dict(delta=delta, first=first, reversals=lost, sustained=stable)
 
 
+def observed(blocks):
+    """Keep completed and interrupted trials even if another block never began."""
+    for block in blocks:
+        if block is not None:
+            yield from (task for task in block["times"].values() if task is not None)
+
+
 def compare(blocks):
     """Require a fully comparable pair. Keep incomplete assignments in the denominator."""
     if blocks is None:
         return dict(win=False, comparable=False, stop=False, missing=True)
     require(set(blocks) == {"LE", "EG"}, "both tool blocks required")
     le, eg = blocks["LE"], blocks["EG"]
-    cells = [v for block in (le, eg) for v in block["times"].values()]
+    cells = list(observed((le, eg)))
     stop = any(cell["stop"] for cell in cells)
+    if any(block is None or None in block["times"].values() for block in (le, eg)):
+        return dict(win=False, comparable=False, stop=stop, missing=True)
     valid = all(cell["eligible"] for cell in cells) and not stop
     diff = {k: eg["times"][k]["elapsed"]-le["times"][k]["elapsed"] for k in "RL"}
 
@@ -120,21 +129,26 @@ def cell(rows):
 
 def score_block(label, registration, entry):
     """Check actual tool, task, expected fork order and each trial before pairing."""
+    if entry is None:
+        return None
     phase, domain, arm, form, first = label
     require(entry["label"] == list(label) and natural(entry["setup"]) and natural(entry["orientation"]),
             "incorrect assignment")
     order = "RL" if first == "R" else "LR"
     tasks = entry["tasks"]
-    require(len(tasks) == 3, "incomplete task list")
+    require(type(tasks) is list and len(tasks) == 3, "incomplete task list")
     result = {}
     for kind, task in zip("B"+order, tasks, strict=True):
+        if task is None:
+            result[kind] = None
+            continue
         key = "/".join((phase, domain, form, kind))
         selected = registration["forms"][key]
         require(selected["kind"] == kind and task["task"] == key, "wrong outcome order")
         target = {**selected, "tools": registration["tools"][arm]}
         if kind != "B":
             target["prior"] = task["base_source"]
-            require(identity(target["prior"]) and target["prior"] == tasks[0]["exit_source"],
+            require(tasks[0] is not None and identity(target["prior"]) and target["prior"] == tasks[0]["exit_source"],
                     "the edit must start from this base")
             target["refusal"] = target["refusals"][arm]
         trace = task["trace"]
@@ -180,7 +194,9 @@ def pilot_contrasts(phase, blocks):
     result = {}
     for first, second in (("LE", "LC"), ("EE", "EC"), ("EC", "LC"), ("EG", "EE")):
         def valid(arm):
-            return all(item["eligible"] for item in by_arm[arm]["times"].values())
+            block = by_arm[arm]
+            return block is not None and all(item is not None and item["eligible"]
+                                              for item in block["times"].values())
 
         def times(arm):
             return {k: item["elapsed"] for k, item in by_arm[arm]["times"].items()}
@@ -210,9 +226,9 @@ def score(registration, trials, pin):
         raw = trials[slot]
         blocks = None
         if raw is not None:
-            require(len(raw) == len(assignment), "missing block")
+            require(type(raw) is list and len(raw) == len(assignment), "missing block")
             blocks = [score_block(label, registration, row) for label, row in zip(assignment, raw, strict=True)]
-            if any(task["stop"] for b in blocks for task in b["times"].values()):
+            if any(task["stop"] for task in observed(blocks)):
                 stopped.append(slot)
         records[slot] = blocks
         phase = assignment[0][0]

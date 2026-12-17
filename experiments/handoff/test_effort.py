@@ -270,6 +270,47 @@ class Rehearsal(unittest.TestCase):
                 preflight(reg, seal(reg))
             refusal.update(prior)
 
+    def test_partial_blocks(self):
+        reg, trials = registration()
+        slot = trials["primary-00"]
+        base = slot[0]["tasks"][0]
+        base["exit_source"] = None
+        trace = base["trace"]
+        trace.update(commands=trace["commands"][:2], activity=[], decisions=[], elapsed=14,
+                     evidence_origin="none", closure="incomplete")
+        slot[0]["tasks"][1:] = [None, None]
+        pilot = trials["pilot-join-00"]
+        pilot[next(i for i, row in enumerate(pilot) if row["label"][2] == "LC")] = None
+        result = score(reg, trials, seal(reg))
+        seen = result["records"]["primary-00"][0]
+        self.assertEqual((seen["setup"], seen["times"]["B"]["elapsed"]), (40, 14))
+        self.assertEqual(seen["times"]["B"]["attempts"], {"select": 1, "collect": 1})
+        self.assertIsNone(seen["times"]["R"])
+        for domain, missing in (("join", 1), ("literal", 0)):
+            cell = result["cells"]["primary-" + domain]
+            self.assertEqual((cell["missing"], cell["wins"], cell["thresholds_met"]),
+                             (missing, 32 - missing, not missing))
+        pilot_result = result["pilot"]["pilot-join-00"]
+        self.assertIsNone(pilot_result["LE-LC"])
+        self.assertIsNotNone(pilot_result["EG-EE"])
+
+        # A false approval in an observed fork still stops a partial comparison.
+        fork = slot[1]["tasks"][1]
+        sign(fork["trace"]["commands"][3], code=0, approved=True)
+        fork["trace"].update(closure="incomplete", decisions=[])
+        slot[1]["tasks"][2] = None
+        result = score(reg, trials, seal(reg))
+        self.assertEqual(result["stop"], ["primary-00"])
+        self.assertTrue(result["cells"]["primary-join"]["stop"])
+        self.assertFalse(result["pairs"]["primary-join"][0]["win"])
+
+        slot[1]["tasks"][0] = None
+        with self.assertRaisesRegex(ValueError, "base"):
+            score(reg, trials, seal(reg))
+        slot[1]["tasks"].pop()
+        with self.assertRaisesRegex(ValueError, "task list"):
+            score(reg, trials, seal(reg))
+
     def test_complete_schedule(self):
         reg, trials = registration()
         result = score(reg, trials, seal(reg))

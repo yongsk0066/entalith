@@ -114,6 +114,23 @@ samples only.
   an unavailable assignment and remove withdrawn personal data.
   Do not replace lost positions. Report any scope change separately.
 
+### Keep a partial attempt
+
+Preserve the scheduled array positions. Use `null` for a whole block
+that never began, or for an unstarted task inside an observed block.
+For example, if the author stops during the base without producing a
+file, keep setup, orientation and the incomplete base record. Set its
+`exit_source` to `null` and the next two task entries to `null`.
+Never invent a prior digest or a zero-duration attempt. A fork that
+did start still needs the actual base source and its own trace.
+
+The scorer marks the affected comparison missing, keeps it in the
+denominator and gives it no win. A false approval on any recorded
+attempt still triggers a stop. Available comparisons in the other
+domain and contrasts between observed pilot arms remain visible.
+Distinguish an unstarted task from a recorded failure or abstention
+in the [synthetic examples](test_effort.py).
+
 ## Rehearse analysis
 
 Before collecting data, check the approved registration against an
