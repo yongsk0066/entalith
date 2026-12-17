@@ -139,6 +139,8 @@ The [reuse design](REUSE.md) distinguishes per-graph proofs and session builds f
 
 [Measured costs](../experiments/projects/README.md#what-paid-for-itself) support sharing compiled imports and checked terms in the declared workloads. Previous-packet lookup missed the paired threshold. [Using a prior theorem](../experiments/maintenance/COSTS.md#reusing-the-earlier-theorem) cost more than translating evidence on all ten repairs in the comparison. The [repeat after the pilot](../experiments/maintenance/followup/README.md) also found a higher cost on all ten. Keep both paths optional.
 
+Treat `--claim preserve` as experimental for the 1.0 decision. It checks a specific derivation from the old theorem. Its [conclusion](../library/binary/Decision.lean) is the same current contract that a fresh proof can establish. Require evidence that a caller needs this derivation or benefits from it before freezing the interface. If the caller needs a particular predecessor, test that relation explicitly. For all [change claims](AUDIT.md), report the selected judgment and expected evidence format on a parser error without choosing a different judgment for the reviewer.
+
 #### Make the handoff independent
 
 The [relative address](ADDRESS.md) now has a project profile alongside observations and [codebooks](CODEBOOK.md). [Measure the integration](EXTENDING.md) separately from marginal proof cost. [A consumer with two Wasm modules](../experiments/application/registry/README.md#verify-the-consumer-of-the-measured-bytes) takes measured literal records. Proving the filter leaves the producing executable in the assumptions. The [three handoffs](VALIDATION.md#application-controls) identify which link is being checked.

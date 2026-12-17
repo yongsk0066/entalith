@@ -2,7 +2,7 @@
 
 **Can a reviewer keep a claim after the input changes?** [Carry a proof to a new model](CHANGE.md) and [check a conflict](CHANGE.md#audit-a-loss). [Predict the effect on a project](../experiments/projects/README.md#predict-before-checking), check every selected module and compare the results. [Install the verifier](../experiments/distribution/README.md) and [audit twelve packets](../experiments/application/HANDOFF.md).
 
-The [milestone table](#milestone-evidence) separates these tests from the four open 1.0 conditions. The [0.8 record](VALIDATION-080.md) preserves the earlier lock, measurements, comparisons and links to the previous releases. For old evidence keep the original verifier. See [migration from 0.8](#compare-with-08).
+The [milestone table](#milestone-evidence) separates these tests from the four open 1.0 conditions. The [0.8 record](VALIDATION-080.md) preserves the earlier lock, measurements, comparisons and links to the previous releases. For old evidence keep the original verifier. See [migration from 0.8](#compare-with-08). The [0.9.0 release notes](https://github.com/yongsk0066/entalith/releases/tag/v0.9.0) are the place to check the exact main and tag workflow runs once published.
 
 ## Repeat the checks
 

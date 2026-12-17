@@ -360,8 +360,14 @@ class Change(unittest.TestCase):
                         "expect": str(paths / "one/goal.json"), "claim": "preserve"}
             valid = dict(transfer, previous_expect=previous)
             conflict = {k: v for k, v in request.items() if k != "bundle"}
+            # Neither direction of a format mix-up may choose a claim,
+            # issue a packet or carry the earlier selection to a later request.
+            wrong = Path(tmp) / "wrong.vproof"
+            text = str(ROOT / "contracts/changes/join-loss.ent")
             commands = (request, transfer, dict(conflict, previous_expect=previous),
-                        dict(valid, mode="check"), valid, transfer, conflict)
+                        dict(valid, mode="check"), valid, transfer,
+                        dict(source=str(source), expect=str(goal), bundle=str(wrong)),
+                        dict(request, source=text, bundle=str(wrong)), conflict)
             result = subprocess.run([*command, "session", "--json"],
                                     input=b"".join(canonical(q) + b"\n" for q in commands),
                                     cwd=tmp, capture_output=True, timeout=300)
@@ -370,11 +376,13 @@ class Change(unittest.TestCase):
             self.assertEqual([r["sequence"] for r in replies], list(range(1, len(commands) + 1)))
             self.assertFalse(any(r["closed"] for r in replies))
             reports = [r["report"] for r in replies]
-            self.assertEqual([r["code"] for r in reports], [0, 3, 3, 0, 0, 3, 0])
+            self.assertEqual([r["code"] for r in reports], [0, 3, 3, 0, 0, 3, 3, 3, 0])
             self.assertEqual([r["approved"] for r in reports],
-                             [True, False, False, False, True, False, True])
+                             [True, False, False, False, True, False, False, False, True])
+            self.assertFalse(wrong.exists())
+            self.assertEqual([r["status"] for r in reports[6:8]], ["INVALID", "INVALID"])
             self.assertEqual(reports[3]["status"], "TYPED")
-            self.assertEqual(reports[0]["goal_sha256"], reports[6]["goal_sha256"])
+            self.assertEqual(reports[0]["goal_sha256"], reports[-1]["goal_sha256"])
             self.assertNotEqual(reports[0]["goal_sha256"], reports[4]["goal_sha256"])
             for args, code in [([], 1), (["--claim", "different"], 1), (["--claim", "preserve"], 3),
                                (["--claim", "conflict"], 0)]:

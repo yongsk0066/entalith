@@ -92,6 +92,15 @@ The first command checks declarations, goals, rule signatures, connections and p
 
 **Exit 0 from `check` only means that typing succeeded.** For an automated approval, require exit 0 from `verify` or `audit`, `approved` equal to `true` and the expected status and goal. `explain` makes the same proof decision as `verify`. Exit 1 (`REJECTED`) indicates a failed premise, disagreement, review violation or invalidated approval. This alone cannot prove the negation of the goal. Exit 2 (`OPEN`) means evidence is still missing. Exit 3 (`INVALID`) indicates malformed input, a limit or a tool failure. A purported success that replays as open is rejected as a bundle.
 
+**If the parser reports `INVALID`**, check which question you selected. An ordinary observation takes `.ent` proof text without `--claim`. A message such as `Expecting value` on that text can mean that you selected a [change claim](CHANGE.md). Conversely, an unexpected double quote near the start of JSON can mean that the verifier expected proof text.
+
+| Intended question | Evidence format | Selection in addition to `--expect` |
+| --- | --- | --- |
+| Disagree with an answer, show two readings or rule out all inputs | `entalith.obstruction/1` JSON | `--claim different`, `--claim conflict` or `--claim empty`, respectively |
+| Use the previous theorem to prove the current answer | `entalith.transport/1` JSON | `--claim preserve --previous-expect OLD_GOAL` |
+
+Select the question independently. Neither the file extension nor an error message tells you which claim to approve.
+
 `check`, `verify` and `explain` accept up to 32 inputs with one expectation. A batch stages modules once and replays each proof in its own kernel. The process returns the first applicable code in the order 3, 1, 2, 0. With `--json`, a single result is an object and multiple results form an ordered array. Driver failures can stop the whole invocation. `--bundle` is restricted to `verify` with one input.
 
 ## Hand off a proof
