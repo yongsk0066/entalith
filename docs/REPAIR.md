@@ -91,6 +91,13 @@ preserves branch identities and order, input widths, projection, reading
 and required answer. Review changes to those choices independently. For
 an already edited model or a different goal use the [two-source comparison](#compare-two-observation-goals).
 
+If the result is still unknown, offer **both** a new `.ent` path with
+`--out` and a new `.json` path with `--counterexample` in the same
+`--review` command. The selection writes just the chosen file. A
+counterexample proposal names its judgment. Check the inputs and select
+the intended judgment independently before verifying. Request a
+[preservation derivation](CHANGE.md) separately.
+
 For a loss, keep the same earlier proof and ask a second question.
 
 ```sh

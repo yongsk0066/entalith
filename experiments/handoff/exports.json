@@ -1,0 +1,875 @@
+{
+  "audited": 13,
+  "board": {
+    "affected": 53,
+    "cases": [
+      {
+        "affected": [],
+        "compared": [],
+        "edit": "original",
+        "excess": [],
+        "forecast": "4a90d95d52e9ac429e85e32f482b0ec20c9923f93aa8ad3acb449a89b0666d61",
+        "missed": [],
+        "predicted": [],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "0000",
+        "whole_module": []
+      },
+      {
+        "affected": [],
+        "compared": [],
+        "edit": "comment",
+        "excess": [],
+        "forecast": "d0c3423e77f5ffe8a2b2742854a5efd0be3dbb92550cb9aecca89eab2d2bcacf",
+        "missed": [],
+        "predicted": [],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "0000",
+        "whole_module": []
+      },
+      {
+        "affected": [],
+        "compared": [],
+        "edit": "move",
+        "excess": [],
+        "forecast": "51f2b5091b8ce09e4618ce8cd799473cc8118846bf044bb6c94dc5e1ac437b4a",
+        "missed": [],
+        "predicted": [],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "0000",
+        "whole_module": []
+      },
+      {
+        "affected": [
+          "Alarm"
+        ],
+        "compared": [],
+        "edit": "alarm",
+        "excess": [],
+        "forecast": "b4de3bea361278254ae03d485535e240d97edb371a77ec37a3104b80e003057c",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "0000",
+        "whole_module": [
+          "Alarm"
+        ]
+      },
+      {
+        "affected": [
+          "Alarm"
+        ],
+        "compared": [],
+        "edit": "unreviewed",
+        "excess": [],
+        "forecast": "3d65e28de943803d611dc65b080107f005889244bb71af4bf5cd8aaeba438391",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "0100",
+        "whole_module": [
+          "Alarm"
+        ]
+      },
+      {
+        "affected": [
+          "Pulse"
+        ],
+        "compared": [],
+        "edit": "heartbeat",
+        "excess": [],
+        "forecast": "aec4bb666a1f3d75bb404d9f8a4221f3616d68e6631db701088f8198a649e04c",
+        "missed": [],
+        "predicted": [
+          "Pulse"
+        ],
+        "recipes": [
+          "Board.reading"
+        ],
+        "status": "0000",
+        "whole_module": [
+          "Pulse"
+        ]
+      },
+      {
+        "affected": [
+          "Board"
+        ],
+        "compared": [
+          "Board.reading"
+        ],
+        "edit": "local-view",
+        "excess": [],
+        "forecast": "ffd3123910c53b6daaf43b9977d26fc33bde1ee4af332b86e371f6eb2074408d",
+        "missed": [],
+        "predicted": [
+          "Board"
+        ],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "0000",
+        "whole_module": [
+          "Board",
+          "Alarm",
+          "Service"
+        ]
+      },
+      {
+        "affected": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "compared": [],
+        "edit": "replace",
+        "excess": [],
+        "forecast": "dda4c9364f3d12927a92d40f5e1e6b37256450402c15c25579888c11894466ad",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "recipes": [
+          "Pulse.tick"
+        ],
+        "status": "0000",
+        "whole_module": [
+          "Board",
+          "Alarm",
+          "Service"
+        ]
+      },
+      {
+        "affected": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "compared": [],
+        "edit": "witness",
+        "excess": [],
+        "forecast": "103252c339a69b8fa35811110b13deb7fd9e69d49f6bce00bd6f24e52dd41dc5",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "recipes": [
+          "Pulse.tick"
+        ],
+        "status": "1110",
+        "whole_module": [
+          "Board",
+          "Alarm",
+          "Service"
+        ]
+      },
+      {
+        "affected": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "compared": [],
+        "edit": "row",
+        "excess": [],
+        "forecast": "6831de899f5f3bdfd502a2e3670b5ace98b801fc5d5df4949c0990f33cba6bf6",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "recipes": [
+          "Pulse.tick"
+        ],
+        "status": "1110",
+        "whole_module": [
+          "Board",
+          "Alarm",
+          "Service"
+        ]
+      },
+      {
+        "affected": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "compared": [],
+        "edit": "delete",
+        "excess": [],
+        "forecast": "75783f06acb8664b4e3f3078867c742a9ef8a14a0816a7aec8fddbcec4282587",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "recipes": [
+          "Pulse.tick"
+        ],
+        "status": "3110",
+        "whole_module": [
+          "Board",
+          "Alarm",
+          "Service"
+        ]
+      },
+      {
+        "affected": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "compared": [],
+        "edit": "rename",
+        "excess": [],
+        "forecast": "f7d2ef463afb74f19dd9a9cbfa9358c537949ce1bede0c8381c2e5e403d32491",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "recipes": [
+          "Pulse.tick"
+        ],
+        "status": "3110",
+        "whole_module": [
+          "Board",
+          "Alarm",
+          "Service"
+        ]
+      },
+      {
+        "affected": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "compared": [],
+        "edit": "private",
+        "excess": [],
+        "forecast": "60798abe292d6ce7f2a814fc26851dbf1e237a15ae367086881adfbda8a41142",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "0110",
+        "whole_module": [
+          "Board",
+          "Alarm",
+          "Service"
+        ]
+      },
+      {
+        "affected": [
+          "Alarm"
+        ],
+        "compared": [],
+        "edit": "shadow",
+        "excess": [],
+        "forecast": "7dc6a7563c10e523b175dc2abfc4608389b2b5b6ee834f8d2720c6db82a3202b",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "0300",
+        "whole_module": [
+          "Alarm"
+        ]
+      },
+      {
+        "affected": [
+          "Alarm"
+        ],
+        "compared": [],
+        "edit": "unknown-module",
+        "excess": [],
+        "forecast": "a27f96d22eafcea2cb658d398d2cb6d34f96c25766f37b7f6d421ab271392010",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "0300",
+        "whole_module": [
+          "Alarm"
+        ]
+      },
+      {
+        "affected": [
+          "Alarm"
+        ],
+        "compared": [],
+        "edit": "unknown-label",
+        "excess": [],
+        "forecast": "c3108ed70a903fa5bac74fe59c5de6d66af2434ba8cadac5a5c40ecd8c37e13b",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "0100",
+        "whole_module": [
+          "Alarm"
+        ]
+      },
+      {
+        "affected": [
+          "Alarm"
+        ],
+        "compared": [],
+        "edit": "same-answer",
+        "excess": [],
+        "forecast": "358b973dce15560834256bc6c83299e41917984d0c079789d80786c4e5e87a41",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "0100",
+        "whole_module": [
+          "Alarm"
+        ]
+      },
+      {
+        "affected": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "compared": [],
+        "edit": "stale",
+        "excess": [],
+        "forecast": "27819bd500e99da9aa8c47b7ff20bdd45c87975cbc122d925360f2f7bca53788",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "recipes": [
+          "Pulse.tick"
+        ],
+        "status": "0110",
+        "whole_module": [
+          "Board",
+          "Alarm",
+          "Service"
+        ]
+      },
+      {
+        "affected": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "compared": [],
+        "edit": "projection",
+        "excess": [],
+        "forecast": "ac9ac8cc8123bd28293c98a603096c7dcecdcafd4cffd6182c42a006e72542a3",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "recipes": [
+          "Pulse.tick"
+        ],
+        "status": "2110",
+        "whole_module": [
+          "Board",
+          "Alarm",
+          "Service"
+        ]
+      },
+      {
+        "affected": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "compared": [],
+        "edit": "advance",
+        "excess": [],
+        "forecast": "2c7d654b4e47e1deba5676874d04d7af8df1c156107f9b8a3cb56a4be3f72970",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "recipes": [
+          "Pulse.tick"
+        ],
+        "status": "0000",
+        "whole_module": [
+          "Board",
+          "Alarm",
+          "Service"
+        ]
+      },
+      {
+        "affected": [
+          "Alarm"
+        ],
+        "compared": [],
+        "edit": "add",
+        "excess": [],
+        "forecast": "8c67b4786e140fa1fca957b575031bb2f446b8bd86a3f63785c586041700bc1c",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "0000",
+        "whole_module": [
+          "Alarm"
+        ]
+      },
+      {
+        "affected": [
+          "Alarm"
+        ],
+        "compared": [],
+        "edit": "reverse",
+        "excess": [],
+        "forecast": "6ceafdf65f3e0720303d7a4fa8a7a35267466ac9dc604c6b622140f877b4be5d",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "0100",
+        "whole_module": [
+          "Alarm"
+        ]
+      },
+      {
+        "affected": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "compared": [],
+        "edit": "cycle",
+        "excess": [],
+        "forecast": "dc987140a925dea8ba25f8665b6bf0e0a8c1aecefc3694489ae8dbb2aa3e1e60",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "recipes": [
+          "Pulse.tick"
+        ],
+        "status": "3110",
+        "whole_module": [
+          "Board",
+          "Alarm",
+          "Service"
+        ]
+      },
+      {
+        "affected": [
+          "Alarm"
+        ],
+        "compared": [],
+        "edit": "forward",
+        "excess": [],
+        "forecast": "c82bef9bdd52774751a8fe80bf0dce14249eece6e16ecc6ce889307d38cf3ac4",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "0300",
+        "whole_module": [
+          "Alarm"
+        ]
+      },
+      {
+        "affected": [
+          "Alarm"
+        ],
+        "compared": [],
+        "edit": "wrong-contract",
+        "excess": [],
+        "forecast": "05e1a88407ea44273a293c6366c10ce88cb78c2ff060689bac4442fe6981384d",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "0100",
+        "whole_module": [
+          "Alarm"
+        ]
+      },
+      {
+        "affected": [
+          "Alarm"
+        ],
+        "compared": [],
+        "edit": "wrong-module",
+        "excess": [],
+        "forecast": "9ed1fdf233a2884004341f91f285bc009360c921c017c535d182ecdd9447a182",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "0100",
+        "whole_module": [
+          "Alarm"
+        ]
+      },
+      {
+        "affected": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "compared": [],
+        "edit": "wrong-kind",
+        "excess": [],
+        "forecast": "c03dd2763e92264fa1833387f99e788bbcbb96c34fce9ca9651ed4e5f21a997b",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "recipes": [
+          "Pulse.tick"
+        ],
+        "status": "3110",
+        "whole_module": [
+          "Board",
+          "Alarm",
+          "Service"
+        ]
+      },
+      {
+        "affected": [
+          "Alarm"
+        ],
+        "compared": [],
+        "edit": "unbound",
+        "excess": [],
+        "forecast": "587947833930cb22a615c7a057d025035ab5e28d3d6511d92d1359b3803be13a",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "0300",
+        "whole_module": [
+          "Alarm"
+        ]
+      },
+      {
+        "affected": [
+          "Alarm"
+        ],
+        "compared": [],
+        "edit": "orphan",
+        "excess": [],
+        "forecast": "cf4f83fa598b2860f97b19eb1dff327a18cc30dcb89f207b191d9ce26eece79b",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "0300",
+        "whole_module": [
+          "Alarm"
+        ]
+      },
+      {
+        "affected": [
+          "Alarm",
+          "Service"
+        ],
+        "compared": [],
+        "edit": "relay",
+        "excess": [],
+        "forecast": "86f8529843eab900dcde88532dd6dd8c1ab8b3d288b02b311e6fe11b65dd2d51",
+        "missed": [],
+        "predicted": [
+          "Alarm",
+          "Service"
+        ],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "0000",
+        "whole_module": [
+          "Alarm",
+          "Service"
+        ]
+      },
+      {
+        "affected": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "compared": [],
+        "edit": "chain-break",
+        "excess": [],
+        "forecast": "8ddb6cacc22945ae08a4120e850668d436bb0cb15fdc2f3c15c765beef1dc2fe",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "recipes": [
+          "Pulse.tick"
+        ],
+        "status": "1110",
+        "whole_module": [
+          "Board",
+          "Alarm",
+          "Service"
+        ]
+      }
+    ],
+    "checks_skipped": 0,
+    "excess": 0,
+    "missed": 0,
+    "predicted": 53,
+    "visits": 124,
+    "whole_module": 55
+  },
+  "review": "19664103c2c47ba33c08c204e8058a4eb453d988a27a0ea88c75c8a4ed023c07",
+  "two_exports": {
+    "affected": 12,
+    "cases": [
+      {
+        "affected": [],
+        "compared": [],
+        "edit": "two exports",
+        "excess": [],
+        "forecast": "5cbdbe3345498da5cf91c465a074642c17db508f03989c2361bc40d066e5658d",
+        "missed": [],
+        "predicted": [],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "0000",
+        "whole_module": []
+      },
+      {
+        "affected": [
+          "Board",
+          "Service"
+        ],
+        "compared": [
+          "Board.reading"
+        ],
+        "edit": "one changed witness",
+        "excess": [],
+        "forecast": "2371351ffae26feb781a1a45cb6f7fc5db3b3c8c7038ea8fcdc8be465955fe32",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Service"
+        ],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "0000",
+        "whole_module": [
+          "Board",
+          "Alarm",
+          "Service"
+        ]
+      },
+      {
+        "affected": [
+          "Board"
+        ],
+        "compared": [
+          "Board.reading",
+          "Board.second"
+        ],
+        "edit": "two unchanged exports",
+        "excess": [],
+        "forecast": "aa5ab5fcf4f246e0523b15856ba2bf98ad004d6d8d034cd44e36c0ebcca668aa",
+        "missed": [],
+        "predicted": [
+          "Board"
+        ],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "0000",
+        "whole_module": [
+          "Board",
+          "Alarm",
+          "Service"
+        ]
+      },
+      {
+        "affected": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "compared": [],
+        "edit": "bad witness 1000",
+        "excess": [],
+        "forecast": "fdea24538da5224e56b7273202bf39d98bdf83baec8e29f8c8e84a2d67df96c6",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "1110",
+        "whole_module": [
+          "Board",
+          "Alarm",
+          "Service"
+        ]
+      },
+      {
+        "affected": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "compared": [],
+        "edit": "bad mix 11",
+        "excess": [],
+        "forecast": "8e72145eb60af7124f3bf6fe0fc5f9be1005689fada1bbd234247d07fd4f4a40",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "1110",
+        "whole_module": [
+          "Board",
+          "Alarm",
+          "Service"
+        ]
+      },
+      {
+        "affected": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "compared": [],
+        "edit": "bad bits 11",
+        "excess": [],
+        "forecast": "cf7f489e2df442e133d922502e85b9dac38f5b08e4a8b12091511f4d67206d62",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "recipes": [
+          "Board.reading",
+          "Pulse.tick"
+        ],
+        "status": "1110",
+        "whole_module": [
+          "Board",
+          "Alarm",
+          "Service"
+        ]
+      }
+    ],
+    "checks_skipped": 0,
+    "excess": 0,
+    "missed": 0,
+    "predicted": 12,
+    "visits": 24,
+    "whole_module": 15
+  }
+}

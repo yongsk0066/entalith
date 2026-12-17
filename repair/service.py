@@ -40,11 +40,12 @@ class Preview:
         return self.saved if self.saved is not None else self.source.text
 
     def attachment(self):
-        if not self.obstruction:
+        item = self.transport or self.obstruction
+        if item is None:
             return None
-        text = canonical(self.obstruction).decode("ascii") + "\n"
-        key = digest(canonical(["entalith.obstruction/1", self.inputs, self.goal.identity, POLICY, text]))
-        kind = self.obstruction["kind"]
+        text = canonical(item).decode("ascii") + "\n"
+        key = digest(canonical([item["format"], self.inputs, self.goal.identity, POLICY, text]))
+        kind = item["kind"]
         return Proposal(key, Draft(kind, f"Review a new .json file with --claim {kind}.", ()), text)
 
     def describe(self) -> dict:

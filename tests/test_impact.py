@@ -23,6 +23,7 @@ from repair.project import Inputs, compare, forecast
 from replay import Review, Workspace, installation
 from server.documents import Document
 from server.impact import Impact as Snapshot, Request
+from server.scheduler import AnalysisQueue
 from server.submission import Runner
 
 PREPARED = Q = None
@@ -133,6 +134,34 @@ class Impact(unittest.TestCase):
         result = subprocess.run([*cli, "--compare", path, record], capture_output=True)
         self.assertEqual(result.returncode, 3)
         self.assertIn("stale", json.loads(result.stdout)["notes"][0])
+
+    def test_export_preview(self):
+        base = self.starting("board")
+        changed = change(change(base, "Board", "bits 11", "bits 01"),
+                         "Board", "observe 10 xor 0", "observe 10 xor 1")
+
+        class Counted(Analyzer):
+            async def query(worker, text, selected=None, *, compact=False):
+                seen.append((text, compact))
+                return await super().query(text, selected, compact=compact)
+
+        async def estimate(queued):
+            worker = Counted(self.prepared)
+            service = AnalysisQueue(worker) if queued else worker
+            try:
+                return await forecast(changed, service)
+            finally:
+                await service.close()
+
+        results = []
+        for queued in (False, True):
+            seen = []
+            results.append(asyncio.run(estimate(queued)))
+            self.assertEqual(len(seen), 5)
+            self.assertEqual(sum(not compact for _, compact in seen), 2)
+        self.assertEqual(results[0], results[1])
+        self.assertEqual(results[0]["predicted"], ["Board"])
+        self.assertEqual(list(results[0]["modules"]["Board"]["stable_exports"]), ["reading"])
 
     def test_editor_snapshot(self):
         runner = Runner(self.review, self.prefix, self.home)

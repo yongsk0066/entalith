@@ -122,6 +122,21 @@ class Handoff(unittest.TestCase):
             evidence = folder / "conflict.json"
             invoke(0, "--review", "--counterexample", evidence, choice="1\n")
             self.assertEqual(json.loads(evidence.read_bytes())["kind"], "conflict")
+            retained = evidence.read_bytes()
+            evidence.unlink()
+            # Review once, before knowing which kind of evidence is possible.
+            both = [*options, "--counterexample", evidence]
+            self.assertIn(f"Wrote {evidence}.", invoke(0, *both, choice="1\n"))
+            self.assertFalse(out.exists())
+            self.assertEqual(evidence.read_bytes(), retained)
+            evidence.unlink()
+            goal.write_bytes((APP / "join/one/goal.json").read_bytes())
+            self.assertIn(f"Wrote {out}.", invoke(0, *both, choice="1\n"))
+            self.assertFalse(evidence.exists())
+            self.assertIn(b"at 802", out.read_bytes())
+            out.unlink()
+            invoke(3, *options, "--transport", evidence, choice="1\n")
+            self.assertFalse(out.exists() or evidence.exists())
 
     def test_conflict_attribution(self):
         # Reuse the exact two *submitted* points, even when search would

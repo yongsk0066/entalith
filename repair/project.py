@@ -36,16 +36,17 @@ class Source:
     rows: list
     providers: list
     complete: bool
+    view: dict
 
     @classmethod
-    async def read(cls, analyzer, text):
-        view = await analyzer.query(text, compact=True)
+    async def read(cls, analyzer, text, *, full=False):
+        view = await analyzer.query(text, compact=not full)
         index = view["index"]
         rows = [(row["span"], [t["text"] for t in row["tokens"]]) for row in index["records"]]
         # Both edges and words come from the same Lean reader used for
         # navigation. Partial syntax can expand the work, never reduce it.
         _, edges = occurrences(index)
-        return cls(rows, list(edges), "root" in view and view["grammar"] == "contract")
+        return cls(rows, list(edges), "root" in view and view["grammar"] == "contract", view)
 
     def difference(self, old):
         for before, after in zip_longest(old.rows, self.rows, fillvalue=(None, [])):
@@ -114,7 +115,7 @@ def _baseline(data):
     return old
 
 
-async def forecast(item: Inputs, analyzer, *, upstream=None):
+async def forecast(item: Inputs, analyzer, *, upstream=None, project_exports=True):
     selected, project = item.selected, item.project
     selected.authorize(project.order)
     old = _baseline(item.previous)
@@ -154,9 +155,14 @@ async def forecast(item: Inputs, analyzer, *, upstream=None):
         return all_unknown("no analysis available")
     result = {}
     for i, name in enumerate(project.order):
-        after = await Source.read(analyzer, project.sources[i])
         same = original.sources[i] == project.sources[i]
-        prior_source = after if same else await Source.read(analyzer, original.sources[i])
+        inspect = bool(project_exports and not same and selected.profile == "observation"
+                       and name not in before and name not in now and project.exports[i]
+                       and project.exports[i] == original.exports[i] and "review" not in decision)
+        # Ask once per source. The CLI and the editor queue have different
+        # defaults for compact indices. Neither default selects semantics.
+        after = await Source.read(analyzer, project.sources[i], full=inspect)
+        prior_source = after if same else await Source.read(analyzer, original.sources[i], full=inspect)
         first = after.difference(prior_source)
         reasons = []
         if first:
@@ -168,16 +174,26 @@ async def forecast(item: Inputs, analyzer, *, upstream=None):
         unknown = not after.complete or not prior_source.complete
         if unknown:
             reasons.append("incomplete syntax")
-        links = []
+        links, held = [], []
         for edge in after.providers:
             provider = result.get(edge["provider"])
-            if not provider or provider["work"] != "candidate":
+            if provider and edge.get("export") in provider.get("stable_exports", {}):
+                held.append(edge)
+            elif not provider or provider["work"] != "candidate":
                 links.append(edge)
                 unknown |= not provider or provider["work"] == "unknown"
         if links:
             reasons.append("imported premise")
         result[name] = dict(work="unknown" if unknown else "recheck" if reasons else "candidate",
                             reasons=reasons, first=first, via=links, moved=not same and not first)
+        if held:
+            result[name]["stable_inputs"] = held
+        if inspect and first and not unknown and not after.providers and not prior_source.providers:
+            from repair.exports import stable
+            facts = stable(name, project.exports[i], original.sources[i], prior_source.view,
+                           project.sources[i], after.view, prior["modules"][i], scope)
+            if facts:
+                result[name]["stable_exports"] = facts
     return _summarize(item, result, decision)
 
 
@@ -229,7 +245,8 @@ def compare(item: Inputs, prediction: dict, report: dict):
     changes = packet.changes(_baseline(item.previous)["report"], report)
     affected = [n for n in names if changes[n] not in ("same", "source")]
     roots = {r.module for r in item.selected.roots}
-    return dict(approved=False, changes=changes, affected=affected,
+    from repair.exports import trace
+    return dict(approved=False, changes=changes, affected=affected, consumption=trace(report),
                 missed=[n for n in affected if n not in predicted],
                 excess=[n for n in predicted if n not in affected],
                 unchanged_rechecked=[n for n in names if n not in affected],
@@ -243,6 +260,8 @@ def describe_forecast(result):
         reasons = ", ".join(row["reasons"])
         through = [f"{e['provider']}.{e.get('export', '?')}" for e in row.get("via", [])]
         notes.append("  ".join(filter(None, (name, row["work"], reasons, ", ".join(through)))))
+        for edge in row.get("stable_inputs", []):
+            notes.append(f"  {edge['provider']}.{edge['export']} · equal raw projection and proof inputs")
         if first := row.get("first"):
             span = first["current"] or first["previous"]
             notes.append(f"  line {span['line']}  token {first['token']}  "
@@ -255,6 +274,11 @@ def describe_comparison(score):
     result = dict(format="entalith.comparison/1", **score)
     notes = [f"{name}  " + (", ".join(result[name]) or "none") for name in
              ("affected", "missed", "excess", "unchanged_rechecked", "failed_roots")]
+    for use in score["consumption"]["links"]:
+        if use["recorded_match"]:
+            path = [f"{hop['module']}.{hop['label']}" for hop in use["chain"]]
+            path.append(f"{use['consumer']}.{use['label']}")
+            notes.append("Recorded premises  " + " → ".join(path))
     if first := result["first"]:
         reason = first["reason"]
         if not reason.isprintable():

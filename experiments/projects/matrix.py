@@ -107,7 +107,8 @@ async def predict(edits, review, previous):
             result = {}
             for case in edits:
                 inputs = Inputs(review, case.selected, case.project, previous)
-                prediction = await forecast(inputs, analyzer)
+                # Preserve the original whole-module forecast and its recorded digests.
+                prediction = await forecast(inputs, analyzer, project_exports=False)
                 print("Before replay", case.label, canonical(prediction).decode(), flush=True)
                 result[case.label] = inputs, prediction
             return result

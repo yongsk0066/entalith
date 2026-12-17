@@ -75,7 +75,21 @@ bin/entalith-repair --project "$work/forecast/project.json" --expect goals/board
   --previous "$work/board.vproof" --compare "$work/plan.json" "$work/post.json" --json
 ```
 
-Expect `statement` for the new board, `unproved` for each consumer and `same` for the rechecked heartbeat. `missed` and `excess` are empty here. `first` identifies `Alarm` on line 13 and the definition at `Board` line 14. [See other predictions](../experiments/projects/README.md) for a change that overestimates work.
+Expect `statement` for the new board, `unproved` for each consumer and `same` for the rechecked heartbeat. `missed` and `excess` are empty here. `first` identifies `Alarm` on line 13 and the definition at `Board` line 14. [The earlier whole-module forecast](../experiments/projects/README.md#predict-before-checking) overestimated work when only a local view changed.
+
+For a complete local observation provider the current [forecast](../repair/exports.py)
+compares the consumed projections individually. It checks the derivation
+shape, branch, ordered equations, both offsets, input and row combinations
+before comparing the full records. It can hold propagation at an unchanged
+projection even if a different export or the local view changed.
+Imported proofs, unrecognized derivations and failed checks fall back to
+conservative propagation. In the [comparison](../experiments/handoff/exports.json),
+all 53 affected visits out of 124 were predicted, with zero excess.
+A separate two-export case found 12 affected visits out of 24.
+The earlier schedules predicted 55 and 15 respectively.
+Every module was checked. A more precise work list alone saves no
+kernel checks. The `consumption` field follows the edges actually
+reported, including chains through a re-export and unmatched lookups.
 
 Both commands from `entalith-repair` return `approved: false`. They compare data supplied by the caller. The comparison checks the earlier selection and source digests, the replay policy and the first failure against the module results. These consistency checks cannot authenticate either report. Independently audit previous evidence before relying on its origin. A separate verification or audit must establish the new answer.
 

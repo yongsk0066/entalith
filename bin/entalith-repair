@@ -12,7 +12,6 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT)]
 from frontend import Analyzer, Prepared, catalogue, default_dir
-from goals import canonical
 from repair.service import preview
 from repair.surface import difference
 from replay import PLAN_LIMIT, CommandLine, Review, ReviewError, bounded_read, installation
@@ -95,8 +94,10 @@ def run(args):
     if args.refresh:
         args.generate = True
     if args.review:
+        if args.transport and args.out:
+            raise ValueError("select preservation separately from current-answer evidence")
         if args.json or args.choose is not None or not (args.out or args.counterexample or args.transport):
-            raise ValueError("use --review with one output path and without --choose or --json")
+            raise ValueError("use --review with an output path and without --choose or --json")
     elif (args.choose is None) != (args.out is None):
         raise ValueError("--choose and --out must be supplied together")
     if args.choose is not None and not re.fullmatch("[a-f0-9]{64}", args.choose):
@@ -104,9 +105,9 @@ def run(args):
     if args.out and args.out.suffix != ".ent":
         raise ValueError("select a new .ent file")
     evidence = args.counterexample or args.transport
-    if evidence and (evidence.suffix != ".json" or args.out or not args.generate
+    if evidence and (evidence.suffix != ".json" or (args.out and not args.review) or not args.generate
                      or (args.counterexample and args.transport)):
-        raise ValueError("select one new .json output with --generate and without --out")
+        raise ValueError("select one new .json output with generation, combine --out only in --review")
     review = Review.load()
     prefix = installation(args.lean_prefix, review)
     prepared = Prepared.find(review, args.prepared or default_dir(review), prefix)
@@ -137,18 +138,19 @@ def run(args):
     response = result.describe()
     if not runner.matches(data, text):
         raise ReviewError("inputs changed, request a fresh preview")
+    item = result.transport if args.transport else result.obstruction
+    choice = args.choose
     if args.review:
-        candidates = response["proposals"]
-        if evidence:
-            item = result.transport if args.transport else result.obstruction
-            candidates = ([dict(id=item["kind"], route=item["kind"],
-                                detail=json.dumps(item, indent=2),
-                                diff=difference(text, result.source.text))] if item else [])
+        candidates = list(response["proposals"]) if args.out else []
+        if evidence and item is not None:
+            candidates.extend(response["attachments"])
         if candidates:
             print("Advisory only · verify the proposed evidence separately")
             print("Question", response["goal_sha256"])
             for message in response["notes"]:
                 print(message)
+            if evidence and item is not None and text != result.source.text:
+                print(difference(text, result.source.text))
             for i, option in enumerate(candidates, 1):
                 print(f"\n[{i}] {option['route']}")
                 print(option["detail"])
@@ -163,27 +165,31 @@ def run(args):
                 return response
             if choice not in {str(i) for i in range(1, len(candidates) + 1)}:
                 raise ValueError("invalid selection, no file written")
-            args.choose = candidates[int(choice) - 1]["id"]
+            choice = candidates[int(choice) - 1]["id"]
             if not runner.matches(data, text):
                 raise ReviewError("inputs changed during selection, request a fresh preview")
-        elif not evidence:
+        else:
+            response["unavailable"] = True
+            response["notes"].append("No matching candidate. No file written.")
             return response
-    if evidence:
-        candidate = result.transport if args.transport else result.obstruction
-        if not candidate:
+    if evidence and not args.review:
+        if item is None:
             response["unavailable"] = True
             response["notes"].append("No matching candidate. No evidence file written.")
-        else:
-            with evidence.open("xb") as out:
-                out.write(canonical(candidate) + b"\n")
-            response["written"] = candidate["kind"]
-    if args.out:
-        chosen = result.resolve(args.choose, data.identity)
-        if os.path.lexists(args.out):
-            raise ValueError("choose a new path for the edited copy")
-        with args.out.open("xb") as out:
+            return response
+        choice = result.attachment().key
+    if choice is not None:
+        attachment = bool(evidence and item and any(p["id"] == choice for p in response["attachments"]))
+        chosen = result.resolve(choice, data.identity, attachment=attachment)
+        path = evidence if attachment else args.out
+        if not path or os.path.lexists(path):
+            raise ValueError("choose a new path for the selected file")
+        with path.open("xb") as out:
             out.write(chosen.text.encode("ascii"))
-        response["selected"] = chosen.key
+        if attachment:
+            response["written"] = item["kind"]
+        else:
+            response["selected"] = chosen.key
     return response
 
 
@@ -200,7 +206,8 @@ def main():
         print("Cancelled. No file written.")
         return 2
     if args.review and ("selected" in result or "written" in result):
-        print(f"Wrote {args.out or args.counterexample or args.transport}. Verify the new file separately.")
+        path = args.out if "selected" in result else args.counterexample or args.transport
+        print(f"Wrote {path}. Verify the new file separately.")
         return code
     if args.json:
         print(json.dumps(dict(result, code=code), sort_keys=True))
