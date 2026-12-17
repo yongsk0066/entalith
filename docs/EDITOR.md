@@ -91,7 +91,7 @@ For a [finite trace](LANGUAGE.md#write-an-execution-trace) supply the independen
 
 Open a copy of [the changed record](../contracts/changes/registry-repair.ent). Select **Preview Proof Repairs**, give the [new independent question](../experiments/application/registry/one/goal.json) and leave the image empty. Choose comparison with evidence transfer and supply the [prior source](../experiments/application/submissions/registry-ent-base/proof.ent) and [its own goal](../experiments/application/registry/base/goal.json). Use absolute paths.
 
-Inspect the broken equation, retained row combinations and proposed witness. Apply only after checking the diff. If either saved input changes, request a new preview. To see where repair stops, repeat with [the loss](../contracts/changes/registry-loss.ent) and [loss question](../experiments/application/registry/two/goal.json). The candidate pair gives different readings. Use [the offline refutation](CHANGE.md) to prove the disagreement.
+Inspect the broken equation, retained row combinations and proposed witness. Apply only after checking the diff. If either saved input changes, request a new preview. To see where repair stops, repeat with [the loss](../contracts/changes/registry-loss.ent) and [loss question](../experiments/application/registry/two/goal.json). The candidate pair gives different readings. Look for `bit 0 used prior rows [4]`. The [trace](../experiments/maintenance/DIAGNOSIS.md) identifies an earlier equation that distinguishes those inputs. Use [the offline refutation](CHANGE.md) to prove the disagreement.
 
 ## Inspect a project change
 

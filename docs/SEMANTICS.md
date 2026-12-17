@@ -173,7 +173,7 @@ The same proof file gives three independent equivalences. A witness with factori
 - [`differenceParity`](../experiments/maintenance/Dependency.lean) says the two readings differ at that bit exactly when an odd number of rows in `J` have different left sides on `x` and `y`. The affine constant cancels.
 - [`missingPremise`](../experiments/maintenance/Dependency.lean) assumes the inputs are both currently feasible and their readings differ at that bit. At least one such selected occurrence cannot be made from any XOR of current equation rows. Every combination of current left sides gives the same value on these two inputs. No old witness need survive.
 
-A renamed or absent row alone says little. Suppose the old equations were `u = 0` and `v = 0` and the reader was `u XOR v`. Replace both equations by `u XOR v = 0`. Neither original row is available by itself. Both distinguish the new inputs `00` and `11`, so the parity is even and agreement survives. With a changed reader or column interpretation, establish the correspondence first. The result identifies a dependency in that proof for that pair. It need not be the only cause or a minimal repair.
+A renamed or absent row alone says little. Suppose the old equations were `u = 0` and `v = 0` and the reader was `u XOR v`. Replace both equations by `u XOR v = 0`. Neither original row is available by itself. Both distinguish the new inputs `00` and `11`, so the parity is even and agreement survives. With a changed reader or column interpretation, establish the correspondence first. The result identifies a dependency in that proof for that pair. It need not be the only cause or a minimal repair. [Inspect both earlier proofs](../experiments/maintenance/DIAGNOSIS.md) for each edit.
 
 ## Table observations
 

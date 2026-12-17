@@ -5,7 +5,7 @@
 2026-12-17 · [Validation](docs/VALIDATION.md) · [Upgrade from 0.8](docs/AUDIT.md#upgrade-from-08)
 
 - [Carry a proof to a changed model](docs/CHANGE.md) by checking its earlier derivation, a current witness and an affine substitution. [See exactly when one exists](docs/SEMANTICS.md#exactly-when-a-substitution-exists). Ask separately for evidence of a rival reading, a conflict or an empty domain.
-- [Predict project impact](docs/PROJECTS.md#predict-an-edit) and compare with full replay. Inspect particular row changes and [preview repairs](docs/REPAIR.md) in the CLI, VS Code and Neovim. Previous approvals cannot cross the change.
+- [Predict project impact](docs/PROJECTS.md#predict-an-edit) and compare with full replay. Trace a [conflicting bit](experiments/maintenance/DIAGNOSIS.md) to an earlier equation and [preview repairs](docs/REPAIR.md) in the CLI, VS Code and Neovim. Previous approvals cannot cross the change.
 - [Check a corner address](docs/ADDRESS.md) against a selected graph, vertex and budget. The third project profile shares the graph driver with projections and codebooks.
 - [Connect two small executable modules](experiments/application/registry/README.md#verify-the-consumer-of-the-measured-bytes) to the measured literal records. Execution of the full Syn wrapper remains unsupported.
 - [Install and audit offline](experiments/distribution/README.md), reissue eight earlier examples and [exchange twelve packets](experiments/application/HANDOFF.md). The archive includes reviewed sources. Install the optional VSIX separately. Both packet formats retain their versions and refuse the other review.

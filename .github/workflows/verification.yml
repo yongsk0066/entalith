@@ -14,6 +14,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+          fetch-depth: ${{ matrix.suite == 'maintenance' && '0' || '1' }}
       - name: Install pinned Lean
         working-directory: ${{ runner.temp }}
         run: |
@@ -113,6 +114,8 @@ jobs:
         if: matrix.suite == 'repair'
         run: |
           python3 -ISBu experiments/editor/changes.py neovim "$RUNNER_TEMP/changes" \
+            --prepared "$RUNNER_TEMP/frontend"
+          python3 -ISBu experiments/maintenance/diagnosis.py --check --editor neovim \
             --prepared "$RUNNER_TEMP/frontend"
           python3 experiments/repair/guards.py neovim "$RUNNER_TEMP/guards" --prepared "$RUNNER_TEMP/frontend"
           python3 experiments/repair/run.py neovim "$RUNNER_TEMP/repair" --prepared "$RUNNER_TEMP/frontend"
@@ -235,7 +238,10 @@ jobs:
           python3 -ISB "$study/costs.py" --check
           python3 -ISB "$study/feedback_report.py" --check
           python3 -ISB "$study/phases.py" --check
-          python3 -ISB "$study/pilot.py" --check
+          kit="$RUNNER_TEMP/study"
+          mkdir "$kit"
+          git archive 88cbefcdba8c2b9b89bc4481776e109efc6b73ab | tar -x -C "$kit"
+          python3 -ISB "$study/pilot.py" --check --kit "$kit"
           python3 -ISBu "$study/reproduce.py"
       - name: Rebuild the probes and bind both compiled images
         if: matrix.suite == 'upstream'

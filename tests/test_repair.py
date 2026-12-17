@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from collections import Counter
 from itertools import product
 import json
 from pathlib import Path
@@ -20,7 +21,7 @@ from experiments.repair.check import compare_proposals
 from experiments.sampling import fixtures as samples
 from frontend import Analyzer, Prepared
 from goals import Goal
-from observation_oracle import heterogeneous, outcomes, pairs, tiny
+from observation_oracle import heterogeneous, outcomes, pairs, tiny, unsolved
 from repair import affine
 from repair.service import preview
 from repair.surface import Draft, Edit, apply
@@ -28,20 +29,6 @@ from replay import Review, ReviewError, Workspace, digest, installation
 from server.submission import Runner, Selection
 
 PREPARED = None
-
-
-def unsolved(goal):
-    lines = ["module Independent;", "import affine;",
-             f"contract value = unique bits {goal['answer']} at {goal['epoch']};"]
-    for i, b in enumerate(goal["branches"]):
-        lines.append(f"branch alt{i} id {b['id']} inputs {b['inputs']} {{")
-        for keyword, rows, offset in [("equation", "equations", "rhs"), ("project", "project", "offset"),
-                                      ("observe", "observe", "bias")]:
-            op = "=" if keyword == "equation" else "xor"
-            lines.extend(f"{keyword} {row} {op} {bit};" for row, bit in zip(b[rows], b[offset], strict=True))
-        lines.append("}")
-    lines.extend(["compose result using agree over branches;", "conclude result;"])
-    return "\n".join(lines) + "\n"
 
 
 def domains():
@@ -475,6 +462,43 @@ class Repairs(unittest.TestCase):
         self.assertTrue(affine.Problem(dict(branch, offset="1"), "0", "new", None).factor(0, "1"))
         self.assertEqual(relation(branch, dict(branch, inputs=2))["domain"], "unknown")
 
+    def test_trace_conflict(self):
+        from observation_oracle import bits, project, worlds
+        from repair.change import lost_premises
+        # Two copies of u and one of v. All three occur in the old proof
+        # of v. Two flips can cancel, while three do change the reading.
+        old = dict(inputs=2, id=7, equations=["10", "10", "01"], rhs="000",
+                   project=["10", "01"], offset="00", observe=["01", "11"], bias="00")
+        mixes = ["111", "101"]
+        self.assertTrue(all(affine.Problem(old, "00", "observation", None).checks("00", mixes)))
+        counts = Counter()
+        for mask, value, bias in product(bits(2), "01", bits(2)):
+            new = dict(old, equations=[mask], rhs=value, bias=bias)
+            points = [dict(branch=7, input=w, reading=v) for w, _, v in worlds(new)]
+            for left, right in product(points, repeat=2):
+                pair = [left, right]
+                rows = [project(old["equations"], old["rhs"], x["input"]) for x in pair]
+                expected = []
+                for i, mix in enumerate(mixes):
+                    if left["reading"][i] == right["reading"][i]:
+                        continue
+                    ids = [j for j, z in enumerate(mix) if z == "1" and rows[0][j] != rows[1][j]]
+                    self.assertEqual(len(ids) % 2, 1)
+                    self.assertTrue(all(old["equations"][j] not in ("00", mask) for j in ids))
+                    expected.append(dict(bit=i, previous_rows=ids))
+                    counts[len(ids)] += 1
+                self.assertEqual(lost_premises(old, new, mixes, pair), expected)
+        self.assertEqual(set(counts), {1, 3})
+        # A changed reader can introduce a conflict without losing the
+        # prior argument. The first bit is now u. Only trace the second.
+        new = dict(old, equations=["00"], rhs="0", observe=["10", "11"])
+        pair = [dict(branch=7, input=w, reading=w2) for w, w2 in (("00", "00"), ("10", "11"))]
+        self.assertEqual(lost_premises(old, new, mixes, pair), [dict(bit=1, previous_rows=[0])])
+        for change in (dict(id=1), dict(inputs=3), dict(observe=["01"])):
+            self.assertEqual(lost_premises(old, new | change, mixes, pair), [])
+        pair[1]["branch"] = 8
+        self.assertEqual(lost_premises(old, new, mixes, pair), [])
+
     def test_carry_cli(self):
         app = ROOT / "experiments/application"
         items = []
@@ -502,7 +526,11 @@ class Repairs(unittest.TestCase):
                     self.assertEqual(reply["written"], "conflict")
                     self.assertEqual(json.loads(dest.read_bytes()), reply["obstruction"])
                     self.assertFalse(reply["proposals"])
-                    self.assertEqual(reply["impact"]["branches"][0]["domain"], "extension")
+                    branch, = reply["impact"]["branches"]
+                    self.assertEqual(branch["domain"], "extension")
+                    bit, row = (2, 6) if domain == "join" else (0, 4)
+                    self.assertEqual(branch["lost_premises"], [dict(bit=bit, previous_rows=[row])])
+                    self.assertIn(f"bit {bit} used prior rows [{row}]", reply["notes"][-1])
                     invoke("--counterexample", dest, code=3)
                     continue
                 reply = invoke()
@@ -511,6 +539,7 @@ class Repairs(unittest.TestCase):
                 self.assertTrue(impact["question_changed"])
                 branch, = impact["branches"]
                 self.assertEqual(branch["domain"], relation)
+                self.assertNotIn("lost_premises", branch)
                 self.assertEqual(branch["reading"], "equal")
                 self.assertEqual(branch["previous_consumers"][0], "fixed")
                 self.assertIsNotNone(branch["carry"])

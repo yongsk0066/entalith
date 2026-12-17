@@ -167,6 +167,8 @@ async def preview(analyzer, runner, data, *, generate: bool, transport: bool = F
             obstruction = propose(goal)
             if obstruction:
                 notes.append(explain(obstruction))
+                if evolution:
+                    notes.extend(evolution.trace_conflict(obstruction))
             else:
                 notes.append("No refutation found. The proof is still unchecked.")
         except ValueError as exc:

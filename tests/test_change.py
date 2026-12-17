@@ -14,10 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests"), str(ROOT)]
 from evidence import Packet, Submission, pack, run
 from goals import Goal, canonical, decode
-from observation_oracle import outcomes, pairs, project, tiny, worlds
+from observation_oracle import outcomes, pairs, project, tiny, unsolved, worlds
 from repair import obstruction, transport
 from replay import Review, ReviewError, Workspace, call, installation
-from test_repair import unsolved
 
 APP = ROOT / "experiments/application"
 

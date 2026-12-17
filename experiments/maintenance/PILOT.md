@@ -121,7 +121,7 @@ Counts include both roles, bases, changes and retries. A required stale rejectio
 
 The 16 bases, 16 repairs and 16 losses produced 96 independent program comparisons, 64 successful proof checks, 32 pair checks and 32 intended stale refusals. No trial failed, timed out, required help or produced a false approval. No proposals were discarded or corrected. GE offered one candidate on each base and repair. Its other four previews exited with code 2 and supplied conflict data. The authors submitted pairs and both sides checked them separately. All 244 recorded attempts are included.
 
-The initial proof mattered. For south literal y, GE replaced witness 213 with 214. LG, LX and EX already had 214. For south join y the generated base witness 226 failed the changed record, whereas the captured input 3730 still worked. Its reading did not change. These are cases where the amount of repair depends on the chosen evidence. See the [loss theorem](../../docs/SEMANTICS.md#which-prior-premise-did-a-conflict-lose).
+The initial proof mattered. For south literal y, GE replaced witness 213 with 214. LG, LX and EX already had 214. For south join y the generated base witness 226 failed the changed record, whereas the captured input 3730 still worked. Its reading did not change. These are cases where the amount of repair depends on the chosen evidence. See the [loss theorem](../../docs/SEMANTICS.md#which-prior-premise-did-a-conflict-lose) and [follow-up with both base proofs](DIAGNOSIS.md). The participants saw no automatic trace from the conflicting bit back to a previous row.
 
 During preparation before the freeze an old, public stale-proof control exposed an uncaught Lean type mismatch in the direct driver. We caught the replay error, reran the control and committed to the corrected driver before any assignments. The positive proof still had to pass and the stale proof had to fail for the intended reason. All twelve new program tables matched the independently enumerated controls before the freeze. All four paired installations completed.
 
@@ -153,15 +153,19 @@ The four setup charges together were 340.724 s including common preparation once
 
 ## Reproduce the decisions
 
-Use the [application build prerequisites](../application/registry/README.md), a trusted Lean installation and the reviewed files at the study revision. The collector uses an offline Rust build. Inspect the historical Lean submissions and the Rust programs before compiling them. Run from the repository root.
+Use the [application build prerequisites](../application/registry/README.md), a trusted Lean installation and a clone with the [study revision](https://github.com/yongsk0066/entalith/tree/88cbefcdba8c2b9b89bc4481776e109efc6b73ab) in its history. The collector uses an offline Rust build. Inspect the historical Lean submissions and the Rust programs before compiling them. Run from the repository root.
 
 ```sh
 study=experiments/maintenance
 python3 -ISB "$study/design.py" --collect
-python3 -ISB "$study/pilot.py" --check --kit .
+kit=$(mktemp -d)
+git archive 88cbefcdba8c2b9b89bc4481776e109efc6b73ab | tar -x -C "$kit"
+python3 -ISB "$study/pilot.py" --check --kit "$kit"
 python3 -ISB "$study/test_pilot.py"
 python3 -ISBu "$study/reproduce.py"
 ```
+
+The archive checks the 197 exact files used by the participants against [their inventory](kit.json). With a source snapshot alone, omit `--kit "$kit"` and the two archive setup lines. The remaining commands check the commitments, scoring and evidence with the current checkout.
 
 The study review is `19664103c2c47ba33c08c204e8058a4eb453d988a27a0ea88c75c8a4ed023c07`. The inventory hash is `0217ea20b036fad5fbfe2fbb8e17f3cf35d2b4ccf1c766c93fd25aa702ba8514`. On this review all 16 Lean theorems and 16 explicit or proposed Entalith proofs replayed at the selected goals. All 32 stale controls failed as intended. All 16 positive packets reproduced byte for byte. The 16 submitted conflict pairs yielded 16 further packets that could not answer the positive questions. A second workspace audited all 32 packets. The declaration names used in statements can coincide across tasks. Compare the separate goal hashes as well as the policy and dependencies.
 

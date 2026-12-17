@@ -23,6 +23,20 @@ def outcomes(goal):
     return [result for branch in goal["branches"] for _, _, result in worlds(branch)]
 
 
+def unsolved(goal):
+    lines = ["module Independent;", "import affine;",
+             f"contract value = unique bits {goal['answer']} at {goal['epoch']};"]
+    for i, b in enumerate(goal["branches"]):
+        lines.append(f"branch alt{i} id {b['id']} inputs {b['inputs']} {{")
+        for keyword, rows, offset in [("equation", "equations", "rhs"), ("project", "project", "offset"),
+                                      ("observe", "observe", "bias")]:
+            op = "=" if keyword == "equation" else "xor"
+            lines.extend(f"{keyword} {row} {op} {bit};" for row, bit in zip(b[rows], b[offset], strict=True))
+        lines.append("}")
+    lines.extend(["compose result using agree over branches;", "conclude result;"])
+    return "\n".join(lines) + "\n"
+
+
 def tiny(*, observed):
     """All one-row systems, projections, observations and proposed answers.
 

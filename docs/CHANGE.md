@@ -62,11 +62,14 @@ Keep the same `work` and `app` variables. Here the reviewer asks about the [case
 ```sh
 loss="$app/registry/two/goal.json"
 bin/entalith-repair contracts/changes/registry-loss.ent --prepared "$work/frontend" \
-  --expect "$loss" --generate --counterexample "$work/pair.json"
+  --expect "$loss" --previous "$prior" --previous-expect "$old" \
+  --generate --counterexample "$work/pair.json"
 python3 -m json.tool "$work/pair.json"
 bin/entalith verify "$work/pair.json" --claim conflict --expect "$loss" --bundle "$work/pair.vproof"
 bin/entalith audit "$work/pair.vproof" --source "$work/pair.json" --claim conflict --expect "$loss"
 ```
+
+Look for `bit 0 used prior rows [4]` in the preview. [Trace this bit](../experiments/maintenance/DIAGNOSIS.md) to the fifth equation of the earlier proof. The two inputs give different values on its left side. No combination of current equations can distinguish them. Only the new conflict goes into the packet.
 
 The inputs `01000010` and `01000110` satisfy the same retained conditions but read `010` and `110`. The positive statement requesting a unique `010` is false. The accepted statement is **Two permitted readings differ at 811**. To test the boundary, omit `--claim conflict` on audit. The packet must be refused against the ordinary question. A missing proof, unsupported request, stale binding or failed search never suffices for a negative verdict.
 

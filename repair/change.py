@@ -140,6 +140,30 @@ def transfer(prior, problem: Problem, positions, retain):
                 original=bits, transformed=mixes)
 
 
+def lost_premises(before, after, mixes, samples):
+    """Trace a same-branch conflict back through valid earlier observation mixes.
+
+    The solver has evaluated both current samples and transfer has checked
+    the old digits. Compare equal linear parts per bit. Both affine offsets
+    cancel in a difference. See experiments/maintenance/Dependency.lean.
+    """
+    left, right = samples
+    if (before["id"] != after["id"] or before["inputs"] != after["inputs"]
+            or any(s["branch"] != after["id"] for s in samples)
+            or len(before["observe"]) != len(after["observe"])):
+        return []
+    separating = [j for j, row in enumerate(before["equations"])
+                  if dot(row, left["input"]) != dot(row, right["input"])]
+    losses = []
+    for i, (old, new, mix) in enumerate(zip(readings(before), readings(after), mixes, strict=True)):
+        if old[0] != new[0] or left["reading"][i] == right["reading"][i]:
+            continue
+        rows = [j for j in separating if mix[j] == "1"]
+        if len(rows) % 2:
+            losses.append(dict(bit=i, previous_rows=rows))
+    return losses
+
+
 class Evolution:
     """One request. This object is discarded on selection or invalidation."""
 
@@ -149,6 +173,7 @@ class Evolution:
         before, now = old_goal.description, goal.description
         previous = {p.branch["id"]: (name, p, rows) for name, p, rows in entries(old, before)}
         self.branches = {}
+        self._observations = {}
         self.notes = []
         meta = [{"field": k, "before": before[k], "after": now[k]} for k in ("epoch", "answer")
                 if before[k] != now[k]]
@@ -177,6 +202,8 @@ class Evolution:
                 item["unmatched_before"] = [i for i, j in enumerate(positions) if j is None]
                 item["unmatched_after"] = [j for j in range(len(branch["rhs"])) if j not in positions]
             item["carry"] = transfer((prior, digits), problem, item["positions"], retain)
+            if item["carry"] and prior.stage == "observation":
+                self._observations[key] = (name, prior.branch, branch)
             if rows and all(existing(problem, rows)):
                 item["action"] = "keep current"
             self.notes.append(describe(item))
@@ -187,6 +214,24 @@ class Evolution:
                            question_changed=before != now, route_changed=derived(old) != derived(src),
                            header=meta, branches=list(self.branches.values()), removed=removed,
                            root=src.data["root"], decision="fresh replay required")
+
+    def trace_conflict(self, evidence):
+        """Annotate only the advisory report. Leave the evidence packet input alone."""
+        if evidence["kind"] != "conflict":
+            return []
+        samples = evidence["samples"]
+        prior = self._observations.get(samples[0]["branch"])
+        if prior is None:
+            return []
+        name, before, after = prior
+        item = self.branches[name]
+        losses = lost_premises(before, after, item["carry"]["original"], samples)
+        if not losses:
+            return []
+        item["lost_premises"] = losses
+        details = ", ".join(f"bit {x['bit']} used prior rows {x['previous_rows']}" for x in losses)
+        return [f"{name} · {details}. The pair distinguishes each listed row. "
+                "No XOR of current rows can reproduce it on the same input columns."]
 
     def recover(self, name, problem):
         item = self.branches[name]

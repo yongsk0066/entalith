@@ -38,7 +38,7 @@ bin/entalith verify "$proof" --claim conflict --expect "$loss" --bundle "$work/l
 bin/entalith audit "$work/loss.vproof" --claim conflict --expect "$loss" --source "$proof"
 ```
 
-The proof establishes a conflict at epoch 811. Auditing the packet against the positive question without `--claim conflict` must fail. [Rebuild the program](experiments/application/registry/README.md#rebuild-and-compare) to check the measured inputs separately. A packet alone proves the claim about its selected model.
+The proof establishes a conflict at epoch 811. [Compare the previous proof](docs/CHANGE.md#audit-a-loss) to find the equation that once distinguished the two inputs. Auditing the packet against the positive question without `--claim conflict` must fail. [Rebuild the program](experiments/application/registry/README.md#rebuild-and-compare) to check the measured inputs separately. A packet alone proves the claim about its selected model.
 
 Two more applications use Qristal. [Recover the suffix of a selected hit](experiments/application/README.md#follow-the-hit-to-the-returned-bits) or [check which corner can move](docs/ADDRESS.md). The [release handoff](experiments/application/HANDOFF.md) covers all three applications.
 
