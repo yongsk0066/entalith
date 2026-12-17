@@ -166,6 +166,15 @@ Call the two readers `F y + u` and `G x + v`. Take `B` for `F` and set `D = B G`
 
 The same proof file gives three independent equivalences. A witness with factoring rows exists exactly for a true unique answer. A feasible witness with a changing direction exists exactly for conflicting readings. A row combination proving `0 = 1` exists exactly for an empty system. Apply this to the unrestricted reader at a proposed value to obtain a separating parity exactly when that value lies outside its range. Thus a true single-system guarantee always has a direct factor even when the earlier reader cannot represent it. These statements concern finite binary systems. They do not verify a Python search procedure, input parser, budget or physical observation. No verifier profile imports the converse proofs. [The audit](../tests/Change.lean) replays them separately.
 
+### Which prior premise did a conflict lose?
+
+**Proved in Lean.** Consider the same input coordinates and a single reading bit whose linear part stays fixed. The two systems can have different equations, right sides and reader offsets. For any checked prior factor, write `J` for the row **occurrences** selected by its mix for that bit. Compare two current inputs `x` and `y`.
+
+- [`differenceParity`](../experiments/maintenance/Dependency.lean) says the two readings differ at that bit exactly when an odd number of rows in `J` have different left sides on `x` and `y`. The affine constant cancels.
+- [`missingPremise`](../experiments/maintenance/Dependency.lean) assumes the inputs are both currently feasible and their readings differ at that bit. At least one such selected occurrence cannot be made from any XOR of current equation rows. Every combination of current left sides gives the same value on these two inputs. No old witness need survive.
+
+A renamed or absent row alone says little. Suppose the old equations were `u = 0` and `v = 0` and the reader was `u XOR v`. Replace both equations by `u XOR v = 0`. Neither original row is available by itself. Both distinguish the new inputs `00` and `11`, so the parity is even and agreement survives. With a changed reader or column interpretation, establish the correspondence first. The result identifies a dependency in that proof for that pair. It need not be the only cause or a minimal repair.
+
 ## Table observations
 
 An [encoder](CODEBOOK.md) can mix arbitrary byte substitution with a nonlinear spelling rule. A table `T` gives 256 mapped bytes, 256 fixed-width spellings and 256 measured returns. For every original input `i` let `j` be its mapped byte. The [provider proof](../library/codebook/Contract.lean) requires the first returned byte to equal `j` and all remaining bytes to equal spelling `j`. It covers even the inputs that a particular consumer never sees.

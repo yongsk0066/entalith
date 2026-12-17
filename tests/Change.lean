@@ -1,6 +1,7 @@
 import audit.Kernel
 import library.binary.Decision
 import experiments.maintenance.Range
+import experiments.maintenance.Dependency
 
 /- Replay the general lemmas even when a particular example can take a
    shorter path. Also keep failures of three tempting stronger statements. -/
@@ -34,13 +35,15 @@ example (f : Nat → Bool) (h : Unique (fun i => i = 0 ∨ i = 1) f false)
 def main : IO Unit := do
   initSearchPath (← findSysroot)
   let env ← importModules #[{module := `library.binary.Decision},
-                             {module := `experiments.maintenance.Range}] {}
+                             {module := `experiments.maintenance.Range},
+                             {module := `experiments.maintenance.Dependency}] {}
   let roots := #[
     ``Projection.Change.extend, ``Projection.Change.restrict, ``Projection.Change.empty,
     ``Projection.Change.conflict, ``Projection.Change.recode,
     ``Binary.Change.reorderRows, ``Binary.Change.carryFactor, ``Binary.Change.reuse,
     ``Binary.Change.factors, ``Binary.Change.directions, ``Binary.Change.contradictions,
     ``Binary.Change.separated, ``Binary.Change.representable,
+    ``Binary.Change.differenceParity, ``Binary.Change.missingPremise,
     ``Observation.Recode.apply, ``Observation.Decision.excludes,
     ``Observation.Decision.ambiguous, ``Observation.Decision.impossible,
     ``Observation.Decision.empty, ``Observation.Decision.conflict, ``Observation.Decision.different]
