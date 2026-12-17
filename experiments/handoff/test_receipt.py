@@ -3,6 +3,7 @@ import copy
 import json
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -12,6 +13,23 @@ from receipts import controls, historical, score
 
 
 class Receipt(unittest.TestCase):
+    def test_tables_follow_their_recording(self):
+        from timing_tables import check, seconds, table
+
+        with TemporaryDirectory() as tmp:
+            record = Path(tmp) / "trial.jsonl"
+            page = Path(tmp) / "study.md"
+            first = table("Edit | Time", [("Repair", seconds(1_000_000_000))])
+            second = table("Tool | Change", [("Lean", seconds(-500_000_000))])
+            source = f"[First](trial.jsonl)\n\n{first}\n\n{second}\n"
+            page.write_text(source, encoding="utf-8")
+            check(page, record, first, second)
+            for altered in (source.replace("1.000", "1.001"), source + source,
+                            source.replace(second, f"[Other](other.jsonl)\n\n{second}")):
+                page.write_text(altered, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "trial.jsonl"):
+                    check(page, record, first, second)
+
     def test_clock_inventory(self):
         folder = Path(__file__).resolve().parent
         prior = json.loads((folder / "matched.jsonl").read_bytes().splitlines()[0])

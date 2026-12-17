@@ -12,6 +12,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from time import monotonic_ns
+from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -235,23 +236,67 @@ def parts(path, setup_cost, elapsed):
     return totals, intervals
 
 
-def describe(path, *, selected=None):
+class RoundCosts(NamedTuple):
+    setup: int
+    clean: int
+    prepared: int
+    savings: list[int]
+    with_bases: list[int]
+
+
+def round_costs(setup_cost, elapsed, number, fresh, prepared):
+    setup = setup_cost[number, prepared]
+    clean, restored = 0, setup
+    bases = sum(elapsed[number, fresh, d, c]-elapsed[number, prepared, d, c] for d, c in TASKS[:2])
+    net = []
+    for d, c in TASKS[2:]:
+        clean += elapsed[number, fresh, d, c]
+        restored += elapsed[number, prepared, d, c]
+        net.append(clean - restored)
+    return RoundCosts(setup, clean, restored, net, [v + bases for v in net])
+
+
+def tables(setup_cost, elapsed, *, prefixes=False):
+    from timing_tables import seconds, table
+    rounds = {tool: [round_costs(setup_cost, elapsed, i, *arms) for i in range(4)]
+              for tool, arms in (("Entalith", "AC"), ("Lean", "BD"))}
+    if prefixes:
+        labels = "Tool | Round | Setup | Clean total | Prepared total | After 1 | After 2 | After 3 | After 4"
+        rows = ((tool, i, *map(seconds, [r.setup, r.clean, r.prepared, *r.savings]))
+                for tool, runs in rounds.items() for i, r in enumerate(runs, 1))
+        yield table(labels, rows)
+    else:
+        labels = "Round | Clean Entalith | Prepared Entalith | Saving | Clean Lean | Prepared Lean | Saving | Difference"
+        rows = []
+        for i, (a, b) in enumerate(zip(rounds["Entalith"], rounds["Lean"], strict=True), 1):
+            totals = [value for r in (a, b) for value in (r.clean, r.prepared, r.savings[-1])]
+            rows.append((i, *map(seconds, totals), seconds(a.prepared - b.prepared, signed=True)))
+        yield table(labels, rows, label=None)
+    first = "Task" if prefixes else "Mean seconds per edit, before setup"
+    names = ("Join base", "Literal base", "Join repair", "Literal loss", "Join loss", "Literal repair")
+    rows = []
+    for name, (domain, case) in zip(names, TASKS, strict=True):
+        if prefixes or case != "base":
+            rows.append((name, *(seconds(sum(elapsed[r, route, domain, case] for r in range(4))/4)
+                                 for route in "ACBD")))
+    yield table(first + " | Clean Entalith | Prepared Entalith | Clean Lean | Prepared Lean", rows)
+
+
+def describe(path, *, selected=None, check=False):
     setup_cost, elapsed, components = score(path, selected=selected)
+    if check:
+        import timing_tables
+        printed = tables(setup_cost, elapsed, prefixes=path.name == "matched.jsonl")
+        timing_tables.check(HERE / "RESULTS.md", path, *printed)
+
     def sec(t):
         return round(t/1e9, 3)
     print("Tool, round, preparation, clean edits, prepared edits, savings after each edit (s), with bases")
     for fresh, prepared in ("AC", "BD"):
         for number in range(4):
-            setup = setup_cost[number, prepared]
-            totals = {fresh: 0, prepared: setup}
-            bases = sum(elapsed[number, fresh, d, c]-elapsed[number, prepared, d, c] for d, c in TASKS[:2])
-            net = []
-            for d, c in TASKS[2:]:
-                for route in (fresh, prepared):
-                    totals[route] += elapsed[number, route, d, c]
-                net.append(totals[fresh]-totals[prepared])
-            print(TOOLS[fresh], number, sec(setup), *map(sec, totals.values()), list(map(sec, net)),
-                  list(map(lambda v: sec(v+bases), net)))
+            costs = round_costs(setup_cost, elapsed, number, fresh, prepared)
+            print(TOOLS[fresh], number, sec(costs.setup), sec(costs.clean), sec(costs.prepared),
+                  list(map(sec, costs.savings)), list(map(sec, costs.with_bases)))
         for d, c in TASKS:
             print(TOOLS[fresh], d, c, *[sec(sum(elapsed[r, route, d, c] for r in range(4))/4)
                                        for route in (fresh, prepared)])
@@ -274,7 +319,10 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--collect", action="store_true")
     mode.add_argument("--inventory", help="independent SHA-256 of the preparation inventory at measurement")
+    parser.add_argument("--check", action="store_true", help="compare both published tables for this recording")
     args = parser.parse_args()
+    if args.check and args.collect:
+        parser.error("check a published recording separately from collection")
     if args.collect:
         collect(args.record)
-    describe(args.record, selected=args.inventory)
+    describe(args.record, selected=args.inventory, check=args.check)

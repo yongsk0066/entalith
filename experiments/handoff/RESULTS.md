@@ -131,11 +131,13 @@ Use the [reference environment](README.md#repeat-on-the-same-review).
 For a repeat inspect both drivers and use a new path. Keep the
 preparation pin private to each local role. The recorded timing keys
 are identifiers for reproducing the experiment, never trusted inputs.
+The `--check` option also recomputes the two tables following each
+recording link. It applies rounding to the final differences.
 
 ```sh
 study=experiments/handoff
-python3 -ISB "$study/matched.py" "$study/matched.jsonl"
-python3 -ISB "$study/matched.py" "$study/repeated.jsonl"
+python3 -ISB "$study/matched.py" "$study/matched.jsonl" --check
+python3 -ISB "$study/matched.py" "$study/repeated.jsonl" --check
 work=$(mktemp -d)
 python3 -ISBu "$study/matched.py" "$work/again.jsonl" --collect
 ```

@@ -70,14 +70,38 @@ def savings(left, right):
     return diffs, wins, wins >= 5 and median(diffs) > 0 and sum(diffs) > 0
 
 
+FIELDS = {
+    "author_setup": "Author setup", "reader_setup": "Recipient setup", "issue": "Issue",
+    "deliver": "Delivery", "audit": "Audit", "gap": "Other", "total": "Series", "receipt": "One audit",
+    "cold": "One cold audit", "cpu": "Child CPU", "mib": "Peak child MiB",
+}
+
+
+def tables(results):
+    from timing_tables import seconds, table
+    rows = []
+    for i, order in enumerate(ORDERS):
+        a, b, c = (results[k][i]["total"] for k in "ABC")
+        rows.append((i + 1, order, *map(seconds, (a, b, c, a - b, b - c, a - c))))
+    yield table("Round | Order | A | B | C | A − B | B − C | A − C", rows, label=1)
+
+    def summary(field, runs):
+        values = [row.get(field, 0) for row in runs]
+        places = 4 if field in ("deliver", "gap") else 3
+        return " / ".join(f"{v:.1f}" if field == "mib" else seconds(v, places)
+                          for v in (median(values), max(values)))
+
+    yield table("Cost | A | B | C", ((name, *(summary(key, results[k]) for k in "ABC"))
+                                     for key, name in FIELDS.items()))
+
+
 def display(results):
     def seconds(numbers):
         return [round(x / 1e9, 3) for x in numbers]
 
     for arm, runs in results.items():
         print(arm, "seconds per round except MiB, then median and maximum")
-        for field in ("author_setup", "reader_setup", "issue", "deliver", "audit", "gap", "total",
-                      "receipt", "cold", "cpu", "mib"):
+        for field in FIELDS:
             values = [row.get(field, 0) for row in runs]
             stats = [*values, median(values), max(values)]
             print(field, [round(x, 1) for x in stats] if field == "mib" else seconds(stats))
@@ -93,5 +117,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("file", type=Path)
     parser.add_argument("--inventory", help="independent SHA-256 of the preparation inventory at measurement")
+    parser.add_argument("--check", action="store_true", help="compare both published tables for this recording")
     args = parser.parse_args()
-    display(validate(args.file.read_bytes().splitlines(), inventory=args.inventory))
+    data = validate(args.file.read_bytes().splitlines(), inventory=args.inventory)
+    if args.check:
+        import timing_tables
+        timing_tables.check(HERE / "BOARD.md", args.file, *tables(data))
+    display(data)
