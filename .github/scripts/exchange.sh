@@ -36,3 +36,8 @@ git -C "$RUNNER_TEMP/upstream" cat-file blob "$pin:formal/lean4/GraphFace.lean" 
 review=$(git show "$GITHUB_SHA:review/inputs.toml" | shasum -a 256 | cut -d' ' -f1)
 "${offline[@]}" sh experiments/distribution/offline.sh "$2" "$RUNNER_TEMP/packets" \
   "$review" "$prefix" "$RUNNER_TEMP/imports"
+if [ "$2" = issue ]; then
+  compare=(--prior "$RUNNER_TEMP/prior" --lean-prefix "$prefix" --packets "$RUNNER_TEMP/packets")
+  "${offline[@]}" python3 -ISBu experiments/handoff/compatibility.py "${compare[@]}"
+  "${offline[@]}" python3 -ISBu experiments/handoff/grid.py "${compare[@]}" --imports "$RUNNER_TEMP/imports"
+fi

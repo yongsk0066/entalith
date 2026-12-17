@@ -30,6 +30,12 @@ For successive edits, [start a review session](SESSION.md). Each line selects it
 
 For [projects](PROJECTS.md#hand-off-a-project), select a goal per public root independently. `selection_sha256` binds the profile, ordered root and contract names, canonical questions and permission to read modules. With `roots/1` that permission fixes the full module order. A [`roots/2` selection](PROJECTS.md#allow-a-helper-to-move) binds a finite permission set and separately reports `roots_sha256` and `reads_sha256`. `project_sha256` binds the precise manifest and ordered source texts. Compare these separately from the complete review, module-level derivations, source spans and `bundle_sha256`. Only `audit-project` accepts project evidence. Neither command treats the other format as a fallback.
 
+### Compare the development checkout with 0.9
+
+[Cross the two installations](COMPATIBILITY.md) before replacing a working one.
+The verifier package and packet formats still match 0.9. The experimental
+[preparation route](PREPARATION.md) and the editor require separate review.
+
 ### Upgrade from 0.8
 
 Keep the [previous review](VALIDATION-080.md) for old evidence. The [compatibility table](../experiments/distribution/README.md#compatibility) and [eight migrations](../tests/upgrade.py) describe which inputs to retain, which fields changed and where each review must refuse an old packet. Formats 1 and 2 retain their separate roles. To obtain a new decision, approve the new definitions and policy, check the intended source and goal and issue a new packet. Prepare an analyzer in a new directory.

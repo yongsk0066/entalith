@@ -80,6 +80,8 @@ For the sixteen-case rehearsal use `experiments/distribution/exchange.py` with
 0.9.0 release. The development cases use the same approved verifier archive
 and independent questions from the [escaped byte study](../handoff/escape/README.md).
 Keep each inventory in a separate directory when running different sets.
+The [cross-version comparison](../../docs/COMPATIBILITY.md#receiver-challenges)
+uses the sixteen-case set on both installations.
 
 To repeat the original twelve cases on your own machines, prepare the tools, `review`, `prefix` and `imports` on both sides as in the [handoff](../application/HANDOFF.md#prepare-the-inputs). Run [issuance](../application/HANDOFF.md#reissue-the-packets) at one end, transfer only the twelve data packets and run the audit below with `received` set to that directory. Reverse the roles and use new directories. Record the actual architecture, network restriction and tool versions separately. The Python command alone does not disable network access.
 
