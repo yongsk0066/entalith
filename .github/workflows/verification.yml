@@ -86,6 +86,9 @@ jobs:
           npm ci --prefix editors/vscode --ignore-scripts --no-audit --no-fund
           node --check editors/vscode/extension.cjs
           node --check experiments/editor/vscode.cjs
+      - name: Cross source and prepared verification and refuse damaged installations
+        if: matrix.suite == 'session'
+        run: python3 -ISBu tests/test_preparation.py
       - name: Exercise every measurement path once without ranking the timings
         if: matrix.suite == 'editor'
         run: python3 -ISB experiments/session/measure.py "$RUNNER_TEMP/trial.jsonl" --rounds 1

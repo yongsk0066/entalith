@@ -138,7 +138,7 @@ class Clock:
         self.log.flush()
 
 
-def trial(temp, domain, arm, case, review, log):
+def trial(temp, domain, arm, case, review, log, *, check_proof=proof):
     """Each side chooses its question before the source transfer."""
     author, reader = temp / "author", temp / "reader"
     author.mkdir()
@@ -171,7 +171,7 @@ def trial(temp, domain, arm, case, review, log):
     def check(path, phase):
         if case == "two":
             return check_pair(path, path / "answer", path / "goal.json")
-        return proof(path, domain, case, arm, path / "answer", path / "goal.json", review, phase)
+        return check_proof(path, domain, case, arm, path / "answer", path / "goal.json", review, phase)
 
     def deliver():
         shutil.copyfile(sent, incoming)
@@ -184,8 +184,8 @@ def trial(temp, domain, arm, case, review, log):
 
     first = clock.mark("author", "capture", lambda: capture(author))
     if case != "base":
-        clock.mark("author", "stale", lambda: proof(author, domain, case, arm, prior,
-                                                      author / "goal.json", review, "stale"))
+        clock.mark("author", "stale", lambda: check_proof(author, domain, case, arm, prior,
+                                                            author / "goal.json", review, "stale"))
     clock.mark("author", "materialize", materialize)
     explanation = clock.mark("author", "inspect", lambda: inspect(author))
     issue = clock.mark("author", "issue", lambda: check(author, "issue"))

@@ -1,0 +1,92 @@
+#!/usr/bin/env -S python3 -ISB
+"""Experimental reviewer-local preparation for offline observation and project replay."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import sys
+from time import monotonic_ns
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT)]
+from goals import CLAIMS
+from preparation.request import Request
+from preparation.store import Context, Installation, PROFILE, prepare, require
+from replay import CommandLine, Review, ReviewError, installation
+
+
+def arguments():
+    cli = CommandLine(description=__doc__, allow_abbrev=False)
+    actions = cli.add_subparsers(dest="command", required=True)
+    for name in ("prepare", "verify", "audit", "project", "audit-project"):
+        sub = actions.add_parser(name, allow_abbrev=False)
+        sub.add_argument("--build", type=Path, required=True, help="private directory for this reviewer")
+        sub.add_argument("--review", required=True, help="independently approved SHA-256 of review/inputs.toml")
+        sub.add_argument("--profiles", default="observation,change", help="comma-separated names from " + ", ".join(PROFILE))
+        sub.add_argument("--lean-prefix", type=Path)
+        sub.add_argument("--imports", type=Path)
+        sub.add_argument("--timing", action="store_true", help="report measured stages on stderr")
+        if name == "prepare":
+            continue
+        sub.add_argument("--pin", required=True, help="SHA-256 returned by your own preparation")
+        sub.add_argument("input", type=Path)
+        sub.add_argument("--expect", type=Path, required=True)
+        sub.set_defaults(audit=name.startswith("audit"), project=name.endswith("project"),
+                         claim=None, previous_expect=None, bundle=None, source=None, reuse=None)
+        if name.startswith("audit"):
+            sub.add_argument("--source", type=Path)
+        else:
+            sub.add_argument("--bundle", type=Path)
+        if name == "project":
+            sub.add_argument("--reuse", type=Path)
+        if not name.endswith("project"):
+            sub.add_argument("--claim", choices=tuple(CLAIMS))
+            sub.add_argument("--previous-expect", type=Path)
+    return cli.parse_args()
+
+
+def execute(args, stats):
+    review = Review.load()
+    require(review.identity == args.review, "different review selected")
+    start = monotonic_ns()
+    if args.command != "prepare":
+        if (args.claim == "preserve") != (args.previous_expect is not None):
+            raise ValueError("select an earlier question exactly for preservation")
+        if args.bundle and (args.bundle.suffix != ".vproof" or os.path.lexists(args.bundle)
+                            or not args.bundle.parent.is_dir()):
+            raise ValueError("select a new .vproof file")
+        request = Request.read(args, review)
+        stats["request_sha256"] = request.identity
+    read = monotonic_ns()
+    ctx = Context.select(review, installation(args.lean_prefix, review), tuple(args.profiles.split(",")), args.imports)
+    ready = monotonic_ns()
+    stats.update(acquire_ns=read-start, environment_ns=ready-read, runtime_entries=len(ctx.runtime))
+    if args.command == "prepare":
+        pin = prepare(ctx, args.build)
+        stats.update(prepare_ns=monotonic_ns()-ready)
+        return dict(status="PREPARED", pin=pin, modules=len(ctx.products), approved=False, code=0)
+    installed = Installation.load(args.build, ctx, args.pin)
+    loaded = monotonic_ns()
+    result, work, count = request.execute(args, installed)
+    stats.update(installation_ns=loaded-ready, replay_and_validation_ns=monotonic_ns()-loaded,
+                 restored=count, work=work)
+    return dict(result, work=work) if args.project else result
+
+
+def main():
+    args = arguments()
+    stats = dict(command=args.command)
+    start = monotonic_ns()
+    try:
+        result = execute(args, stats)
+    except (KeyError, TypeError, ValueError, OSError, ReviewError, RuntimeError, TimeoutError) as exc:
+        result = dict(status="INVALID", code=3, approved=False, reason=str(exc))
+    if args.timing:
+        print(json.dumps(dict(stats, total_ns=monotonic_ns()-start), sort_keys=True), file=sys.stderr)
+    print(json.dumps(result, sort_keys=True))
+    return result["code"]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

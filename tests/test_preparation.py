@@ -1,0 +1,179 @@
+"""Exercise a private reviewer installation and the unchanged source route."""
+from __future__ import annotations
+
+from dataclasses import replace
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT)]
+from preparation.request import Request
+from preparation.store import Context, Installation, Replay, prepare, product
+from replay import Review, ReviewError, installation
+
+APP = ROOT / "experiments/application"
+
+
+def command(*args, code=0):
+    result = subprocess.run(args, capture_output=True, timeout=300)
+    if result.returncode != code:
+        raise AssertionError((args, result.returncode, result.stderr[-800:], result.stdout[:800]))
+    reply = json.loads(result.stdout)
+    if reply["code"] != code or (code and reply["approved"]):
+        raise AssertionError(reply)
+    return reply
+
+
+def writable(folder):
+    for root, dirs, files in os.walk(folder):
+        Path(root).chmod(0o700)
+
+
+class Prepared(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory()
+        cls.home = Path(tmp.name)
+        cls.addClassCleanup(tmp.cleanup)
+        cls.addClassCleanup(writable, cls.home)
+        cls.review = Review.load()
+        cls.prefix = installation(None, cls.review)
+        cls.build = cls.home / "modules"
+        cls.ctx = Context.select(cls.review, cls.prefix, ("observation", "change", "project"), None)
+        cls.pin = prepare(cls.ctx, cls.build)
+        cls.cli = [ROOT / "bin/entalith-prepared"]
+        cls.options = ["--review", cls.review.identity, "--pin", cls.pin, "--build", cls.build,
+                       "--profiles", ",".join(cls.ctx.profiles)]
+
+    def test_products(self):
+        def load():
+            return Installation.load(self.build, self.ctx, self.pin)
+        installed = load()
+        for change in (dict(runtime_hash="0"*64), dict(host=[]), dict(profiles=("change",)),
+                       dict(drivers={}), dict(sources=dict(reversed(list(self.ctx.sources.items()))))):
+            with self.assertRaises(ReviewError):
+                Installation.load(self.build, replace(self.ctx, **change), self.pin)
+        with self.assertRaises(ReviewError):
+            Installation.load(self.build, self.ctx, "1"*64)
+        with self.assertRaises(FileExistsError):
+            prepare(self.ctx, self.build)
+        file = self.build / product(self.ctx.products[0])
+        raw = file.read_bytes()
+        file.chmod(0o600)
+        with self.assertRaises(ReviewError):
+            load()
+        file.write_bytes(raw[:-1] + bytes([raw[-1] ^ 1]))
+        file.chmod(0o400)
+        with self.assertRaisesRegex(ReviewError, "context"):
+            load()
+        file.chmod(0o600)
+        file.write_bytes(raw)
+        file.chmod(0o400)
+        with self.assertRaises(ReviewError):
+            installed.check()
+        outside = self.home / "copy"
+        file.parent.chmod(0o700)
+        file.rename(outside)
+        file.symlink_to(outside)
+        file.parent.chmod(0o500)
+        with self.assertRaises((OSError, ReviewError)):
+            load()
+        file.parent.chmod(0o700)
+        file.unlink()
+        file.hardlink_to(outside)
+        file.parent.chmod(0o500)
+        with self.assertRaises(ReviewError):
+            load()
+        outside.unlink()
+        self.build.chmod(0o700)
+        extra = self.build / "unapproved.olean"
+        extra.write_bytes(raw)
+        self.build.chmod(0o500)
+        with self.assertRaises(ReviewError):
+            load()
+        self.build.chmod(0o700)
+        extra.unlink()
+        self.build.chmod(0o500)
+        load().check()
+        # A copy, even byte-for-byte, is a different installation.
+        relocated = self.home / "relocated"
+        shutil.copytree(self.build, relocated)
+        with self.assertRaises(ReviewError):
+            Installation.load(relocated, self.ctx, self.pin)
+        unissued = self.home / "partial"
+        with patch("preparation.store.Workspace.compile", side_effect=InterruptedError):
+            with self.assertRaises(InterruptedError):
+                prepare(self.ctx, unissued)
+        with self.assertRaises((OSError, ReviewError)):
+            Installation.load(unissued, self.ctx, self.pin)
+        load().check()
+
+    def test_snapshot(self):
+        from types import SimpleNamespace
+        src = self.home / "source.ent"
+        src.write_bytes((APP / "submissions/join-ent-base/proof.ent").read_bytes())
+        out = self.home / "changed.vproof"
+        args = SimpleNamespace(audit=False, project=False, input=src, bundle=out,
+                               expect=APP / "join/base/goal.json", claim=None, previous_expect=None)
+        installed = Installation.load(self.build, self.ctx, self.pin)
+        request = Request.read(args, self.review)
+        original = Replay.invoke
+
+        def changed(workspace, *values):
+            data = original(workspace, *values)
+            old = src.read_bytes()
+            src.write_bytes(old + b" ")
+            src.write_bytes(old)
+            return data
+
+        with patch.object(Replay, "invoke", changed):
+            with self.assertRaisesRegex(ReviewError, "request bytes"):
+                request.execute(args, installed)
+        self.assertFalse(out.exists())
+        request = Request.read(args, self.review)
+        src.chmod(0o000)
+        with self.assertRaises((ReviewError, OSError)):
+            request.check(args, self.review)
+        src.chmod(0o600)
+        with self.assertRaises(ReviewError):
+            request.check(args, self.review)
+
+    def test_fresh_reconstruction(self):
+        source = APP / "submissions/join-ent-base/proof.ent"
+        tests = [
+            ("verify", source, APP / "join/base/goal.json", 0),
+            ("verify", source, APP / "join/one/goal.json", 1),
+            ("verify", ROOT / "contracts/changes/join-repair.ent", APP / "join/one/goal.json", 2),
+            ("project", ROOT / "contracts/board/project.json", ROOT / "goals/board/roots.json", 0),
+        ]
+        for i, (mode, src, goal, code) in enumerate(tests):
+            a, b = (self.home / f"{i}-{side}.vproof" for side in ("reference", "prepared"))
+            options = [mode, src, "--expect", goal]
+            expected = command(ROOT / "bin/entalith", *options, "--json", "--bundle", a, code=code)
+            actual = command(*self.cli, *options, *self.options, "--bundle", b, code=code)
+            self.assertEqual(expected, actual)
+            if code:
+                self.assertFalse(a.exists() or b.exists())
+                continue
+            self.assertEqual(a.read_bytes(), b.read_bytes())
+            audit = "audit" if mode == "verify" else "audit-project"
+            common = ["--source", src, "--expect", goal]
+            left = command(ROOT / "bin/entalith", audit, b, *common, "--json")
+            right = command(*self.cli, audit, a, *common, *self.options)
+            self.assertEqual(left, right)
+            self.assertEqual(right["status"], "AUDITED")
+            broken = self.home / "modified.vproof"
+            broken.write_bytes(a.read_bytes() + b" ")
+            refused = command(*self.cli, audit, broken, *common, *self.options, code=3)
+            self.assertIn("canonical fresh replay", refused["reason"])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
