@@ -84,9 +84,9 @@ def main():
         editor = Editor(args.editor, work / label, built, vsix=vsix, server=server, client_root=client)
         try:
             results.append(check(editor, label, client))
-            print(label, editor.version, sha256(results[-1].encode()).hexdigest(), flush=True)
         finally:
             editor.stop()
+        print(label, editor.version, sha256(results[-1].encode()).hexdigest(), flush=True)
     require(len(set(results)) == 1, "different proof reports under version skew")
 
 

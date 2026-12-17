@@ -14,7 +14,15 @@
   },
   "proof": "entalith.proof/1",
   "project_proof": "entalith.proof/2",
-  "selection": {"project": "entalith.project/1", "roots": "entalith.roots/2"},
+  "selection": {
+    "project": "entalith.project/1",
+    "exact_roots": "entalith.roots/1",
+    "roots": "entalith.roots/2",
+    "scope": "entalith.reads/1"
+  },
+  "single_profiles": ["change", "observation", "sampling", "wasm"],
+  "project_profiles": ["address", "codebook", "observation"],
+  "observation_claims": ["conflict", "different", "empty", "preserve"],
   "lean_commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
   "license": "Apache-2.0 OR MIT",
   "exit_codes": {"approved": 0, "rejected": 1, "open": 2, "invalid": 3},

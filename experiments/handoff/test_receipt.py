@@ -38,6 +38,24 @@ class Receipt(unittest.TestCase):
             with self.subTest(update=update), self.assertRaises(ValueError):
                 check(canonical(valid | update))
 
+    def test_interface_follows_review(self):
+        from compatibility import API, PIN, ROOT, approved, check_interface
+
+        files = approved(ROOT, PIN)
+        check_interface(API, files)
+        for field, mutation in (
+                ("format", "entalith.interfaces/2"),
+                ("status", "released"),
+                ("selection", API["selection"] | {"exact_roots": API["selection"]["roots"]}),
+                ("selection", API["selection"] | {"scope": "entalith.reads/99"}),
+                ("project_proof", API["proof"]),
+                ("exit_codes", API["exit_codes"] | {"approved": False}),
+                ("project_profiles", API["project_profiles"] + ["wasm"]),
+                ("single_profiles", API["single_profiles"] + ["address"]),
+                ("observation_claims", ["preserve"])):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "incompatible interface"):
+                check_interface(API | {field: mutation}, files)
+
     def test_historical(self):
         historical()
 

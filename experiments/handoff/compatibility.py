@@ -5,6 +5,7 @@ import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -13,25 +14,48 @@ import tomllib
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from goals import canonical
+from evidence import BUNDLE_FORMAT, STATUSES
+from goals import CLAIMS, canonical, decode
 from install import approved, check, require
+from profiles import Registry
+from project_files import PROJECT, READS, ROOTS, SCOPED, Selection
+from project_packet import FORMAT as PROJECT_FORMAT
 
-API = json.loads((HERE / "interfaces.json").read_bytes())
+API = decode((HERE / "interfaces.json").read_bytes())
 APP = Path("experiments/application")
 PIN = API["review_sha256"]
+
+
+def check_interface(api, files):
+    profiles = Registry.read(files).entries
+    observed = dict(
+        format="entalith.interfaces/1", status="development",
+        proof=BUNDLE_FORMAT, project_proof=PROJECT_FORMAT,
+        selection=dict(project=PROJECT, exact_roots=ROOTS, roots=SCOPED, scope=READS),
+        single_profiles=sorted(p.name for p in profiles if p.verifier),
+        project_profiles=sorted(p.name for p in profiles if p.project),
+        observation_claims=sorted(CLAIMS),
+        exit_codes={"approved" if code == 0 else status.lower(): code
+                    for code, status in enumerate(STATUSES)},
+    )
+    for field, value in observed.items():
+        require(canonical(api.get(field)) == canonical(value), ("incompatible interface", field))
 
 
 def invoke(script, *args, code=0, json_output=True):
     run = subprocess.run([sys.executable, "-ISB", script, *args], capture_output=True, timeout=600)
     require(run.returncode == code, (args, run.returncode, run.stdout[-600:], run.stderr[-300:]))
     if json_output:
-        msg = json.loads(run.stdout)
-        require(msg["code"] == code and msg["approved"] is (code == 0), "report and exit disagree")
+        msg = decode(run.stdout)
+        status = "AUDITED" if code == 0 and args[0] in ("audit", "audit-project") else STATUSES[code]
+        require(type(msg["code"]) is int and msg["code"] == code and msg["status"] == status
+                and msg["approved"] is (code == 0), "report and exit disagree")
         return msg
 
 
 def install(root, target):
     files = approved(root, PIN)
+    check_interface(API, files)
     lake = tomllib.loads(files["lakefile.toml"].decode())
     lock = tomllib.loads(files["review/inputs.toml"].decode())
     require(lake["version"] == API["verifier"] and lake["license"] == API["license"]
@@ -42,6 +66,64 @@ def install(root, target):
     invoke(root / "tools/install.py", "install", target, "--review", PIN, json_output=False)
     check(target, files)
     return files
+
+
+def permissions(folder, old, new, common):
+    """Change only the read permission while keeping questions, names and source fixed."""
+    src = ROOT / "contracts/board/project.json"
+    goals = folder / "board"
+    shutil.copytree(ROOT / "goals/board", goals)
+    exact, scoped = goals / "roots.json", goals / "scoped.json"
+    grant = goals / "reads.scope.json"
+    left = decode(exact.read_bytes())
+    names = left["modules"]
+
+    def allow(modules):
+        grant.write_bytes(canonical(dict(format=READS, modules=modules)))
+
+    allow(names)
+    a, b = Selection.read(exact), Selection.read(scoped)
+    require(a.questions() == b.questions() and set(a.scope.modules) == set(b.scope.modules)
+            and a.scope.exact and not b.scope.exact and a.identity != b.identity, "permission control")
+    prior = folder / "ordered.vproof"
+    fresh = folder / "permitted.vproof"
+
+    def issue(kit, question, destination):
+        report = invoke(kit / "bin/entalith", "project", src, "--expect", question,
+                        "--bundle", destination, *common)
+        require(report["bundle_sha256"] == sha256(destination.read_bytes()).hexdigest(), "issued bytes")
+        return report
+
+    sent = issue(old, exact, prior)
+    updated = issue(new, scoped, fresh)
+    require(sent["project_sha256"] == updated["project_sha256"]
+            and sent["modules"] == updated["modules"]
+            and sent["selection_sha256"] == a.identity and updated["selection_sha256"] == b.identity
+            and sent["bundle_sha256"] != updated["bundle_sha256"], "different scope or derivation")
+
+    def receive(kit, packet, question, report, reason=None):
+        reply = invoke(kit / "bin/entalith", "audit-project", packet, "--source", src,
+                       "--expect", question, *common, code=1 if reason else 0)
+        if reason:
+            require(reason in reply["reason"], reply["reason"])
+        else:
+            for key in ("bundle_sha256", "selection_sha256", "project_sha256", "modules", "policy", "lean"):
+                require(canonical(reply[key]) == canonical(report[key]), ("changed on receipt", key))
+
+    changed = "packet differs from the independent root selection"
+    receive(new, prior, scoped, None, changed)
+    receive(old, fresh, exact, None, changed)
+    exact.write_bytes(canonical(dict(left, modules=names[::-1])))
+    receive(new, prior, exact, None, "module names or order differ")
+    exact.write_bytes(canonical(left))
+    allow([*names, "Clock"])
+    receive(old, fresh, scoped, None, changed)
+    allow([name for name in names if name != "Board"])
+    receive(old, fresh, scoped, None, "outside the independent read scope")
+    allow(names[::-1])
+    receive(old, fresh, scoped, updated)
+    receive(new, prior, exact, sent)
+    print("Board permissions", a.identity, b.identity, "two issues, five refusals, two crossed audits")
 
 
 def cross(folder, prefix, prior, packets):
@@ -55,6 +137,7 @@ def cross(folder, prefix, prior, packets):
     require(files == install(ROOT, new), "the development verifier needs a separate review")
     print(len(files), "source files identical including notices, review", PIN)
     common = ["--lean-prefix", prefix, "--json"]
+    permissions(folder, old, new, common)
     for name in ("join-one", "literals"):
         project = name == "literals"
         issue, audit = ("project", "audit-project") if project else ("verify", "audit")

@@ -184,10 +184,13 @@ class Editor:
         (self.home / "hold").unlink(missing_ok=True)
         if self.process.poll() is None or self.kind == "vscode":
             self.call("stop")
-        if self.process.wait(timeout=20):
-            raise RuntimeError(f"{self.kind} exited with status {self.process.returncode}")
         if (self.home / "started").exists():
             wait_for((self.home / "stopped").exists, 20, "server did not exit")
+        # On macOS the outer Code process can outlive both the test host
+        # and the language server while it closes its private profile.
+        grace = 60 if sys.platform == "darwin" and self.kind == "vscode" else 20
+        if self.process.wait(timeout=grace):
+            raise RuntimeError(f"{self.kind} exited with status {self.process.returncode}")
         if self.short:
             # The CLI can finish while the GUI is still flushing its state.
             profile = Path(self.short.name) / "profile"

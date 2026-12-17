@@ -27,6 +27,8 @@ jobs:
           persist-credentials: false
       - name: Check both extension builds against separate inventories
         run: |
+          expected=$(python3 -ISB -c 'import json; print(json.load(open("experiments/handoff/interfaces.json"))["prior_revision"])')
+          test "$(git -C prior rev-parse HEAD)" = "$expected"
           mv prior "$RUNNER_TEMP/prior"
           python3 -ISB "$RUNNER_TEMP/prior/tools/vsix.py" "$RUNNER_TEMP/entalith-0.9.0.vsix"
           grep '[.]vsix$' experiments/application/SHA256SUMS | (cd "$RUNNER_TEMP" && shasum -a 256 -c -)

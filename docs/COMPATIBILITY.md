@@ -10,7 +10,8 @@ There is **no 1.0 compatibility promise**.
 
 The [interface inventory](../experiments/handoff/interfaces.json)
 names the exact earlier revision, Lean commit, reviewed verifier,
-policy, packet formats and editor capabilities. It is a development
+policy, single and project profiles, observation claims, selection
+and packet formats, exit codes and editor capabilities. It is a development
 test input. Authenticate a revision and review separately. A sender
 cannot choose those values.
 
@@ -61,10 +62,48 @@ all 153 installed files including both notices and the review. It
 reissues a join and the literal project under both installations,
 checks each on the other side, and compares complete replies. It
 changes schema, question, policy, Lean identity and review separately
-on each format and each installation. For both packet types it removes
+on each format and each installation. All twenty attempts were refused.
+For both packet types it removes
 the launcher from a temporary replacement, checks that installation
 fails, re-audits under the original tree and reinstalls in a new
 directory.
+
+### Read permission is part of a project question
+
+The [board controls](../experiments/handoff/compatibility.py) keep
+the project bytes, root contracts and allowed module names fixed.
+[Exact selection](../goals/board/roots.json) (`entalith.roots/1`)
+requires the listed order. [Scoped selection](../goals/board/scoped.json)
+(`entalith.roots/2`) reads a separate set (`entalith.reads/1`).
+The test first limits that set to the same four names as the exact
+selection. The module proofs agree. The two selections and packets
+have distinct identities.
+
+Each installation issues one packet. The other installation refuses
+to substitute the alternative permission. Reversing the exact order,
+adding an unused permission to the set or removing the helper also
+fails. Reversing the set's written order preserves its meaning. After
+these five refusals, both packets pass independent audit with the
+original permissions.
+
+### Change client and server separately
+
+On macOS arm64 the [client comparison](../experiments/editor/README.md#cross-the-090-boundary)
+ran in Neovim 0.13.0 and VS Code 1.150.0. The latter used independently
+installed 0.9.0 and 0.9.1 extensions. Each editor covered three cases.
+
+| Client | Server | Expected limit |
+| --- | --- | --- |
+| Development | 0.9.0 | Refresh unavailable. The original proof stays intact |
+| 0.9.0 | Development | Use the comparison operation common to both |
+| Development | Development test server without attachment delivery | Refuse the attachment. Leave the buffer unchanged |
+
+All six runs saved a regular repair and verified it against the same
+question. The complete verification reports agreed. On two earlier
+attempts the outer VS Code process exceeded the test's 20-second exit
+limit after the extension host had exited successfully. The final
+runs check server shutdown separately and allow up to 60 seconds for
+the macOS application to exit. No incomplete run counts as a pass.
 
 ## Receiver challenges
 
