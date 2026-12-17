@@ -48,7 +48,10 @@ def example(kind="R", duration=100, *, tools=None, form="fixture", arm="EG"):
                       decision=[True, True], scope=[True, True], premise=[True, False, True])]
     acts = [dict(kind=kind, role="author", begin=a, end=b)
             for kind, a, b in (("edit", 11, 13), ("waiting", 25, 27), ("inspection", 27, 30))]
+    predictions = {} if kind == "B" else dict(author=dict(at=5, guess="unknown"), reader=dict(at=6, guess="L"))
+    work = dict(declarations=2, accepted=int(arm == "EG"), edited=0, discarded=int(arm == "EG"))
     trace = dict(selection=seal(target), commands=commands, activity=acts, decisions=decisions,
+                 predictions=predictions, work=work, evidence_origin="generated" if arm == "EG" else "hand-edited",
                  elapsed=duration, assisted=False, comparable=True, false_approval=False,
                  cue=False, closure="complete")
     return target, trace
@@ -70,7 +73,7 @@ def registration():
                 forms[key] = {k: v for k, v in target.items() if k not in ("tools", "prior", "refusal")}
                 tasks.append(dict(task=key, trace=trace, exit_source=seal([base, kind, "proof"]),
                                   base_source=seal([base, "B", "proof"])))
-            trials[slot].append(dict(label=list(label), setup=40, tasks=tasks))
+            trials[slot].append(dict(label=list(label), setup=40, orientation=15, tasks=tasks))
     return (dict(forms=forms, tools=tools, rubric=seal("rubric"), dependencies=seal("dependencies"),
                  instructions=seal("practice")), trials)
 
@@ -94,6 +97,36 @@ class Rehearsal(unittest.TestCase):
         self.assertTrue(judgment([False, True, True]))
         with self.assertRaisesRegex(ValueError, "judgment"):
             judgment([False, True])
+
+    def test_roles_and_predictions(self):
+        target, trace = example()
+        result = trial(target, trace)
+        self.assertIsNone(result["predictions"]["author"]["correct"])
+        self.assertIs(result["predictions"]["reader"]["correct"], False)
+        self.assertEqual(result["gap"]["roles"]["author"]["commands"], 10)
+        self.assertEqual(result["gap"]["roles"]["reader"]["commands"], 0)
+        for role, late in (("author", 9), ("reader", 42)):
+            bad = deepcopy(trace)
+            bad["predictions"][role]["at"] = late
+            with self.assertRaisesRegex(ValueError, "prediction"):
+                trial(target, bad)
+        trace["work"]["edited"] = True
+        with self.assertRaisesRegex(ValueError, "work counts"):
+            trial(target, trace)
+
+    def test_opposite_approval_then_correct(self):
+        target, trace = example("L")
+        attempts = trace["commands"]
+        extra = deepcopy(attempts[-3])
+        sign(extra, stage="proof", begin=30, end=31)
+        attempts.insert(-3, extra)
+        for i, event in enumerate(attempts, 1):
+            sign(event, id=i)
+        for key in ("issue", "handoff", "receipt"):
+            trace["decisions"][0][key] += 1
+        result = trial(target, trace)
+        self.assertTrue(result["stop"])
+        self.assertFalse(result["eligible"])
 
     def test_attempt_integrity(self):
         for field in ("question", "observation", "source", "stage", "reason", "code", "tool"):
@@ -173,8 +206,11 @@ class Rehearsal(unittest.TestCase):
     def test_pair(self):
         self.assertEqual(recovery([5, 5, 5, 5], [10, 1, 1, 9]),
                          dict(delta=[5, 1, -3, 1], first=2, reversals=[3], sustained=None))
-        blocks = {arm: dict(order="LR", setup=5,
+        blocks = {arm: dict(order="LR", setup=5, orientation=0,
                   times={k: trial(*example(k, n)) for k in "BRL"}) for arm, n in (("LE", 100), ("EG", 90))}
+        self.assertTrue(compare(blocks)["win"])
+        blocks["EG"]["orientation"] = 35
+        self.assertEqual(compare(blocks)["cumulative"]["delta"], [25, 15, 5])
         self.assertTrue(compare(blocks)["win"])
         blocks["EG"]["times"]["L"]["elapsed"] = 91
         self.assertFalse(compare(blocks)["win"])
@@ -198,13 +234,25 @@ class Rehearsal(unittest.TestCase):
         self.assertEqual(len(result["cells"]), 4)
         self.assertEqual(result["pilot"]["pilot-join-00"]["EG-EE"], dict(B=-10, R=-10, L=-10))
         self.assertTrue(all(c["thresholds_met"] for c in result["cells"].values()))
+        primary = result["cells"]["primary-join"]
+        self.assertEqual(primary["possible_wins"], [32, 32])
+        for field in ("by_order", "by_eg_form"):
+            self.assertEqual([row["assigned"] for row in primary[field].values()], [16, 16])
         trials["primary-00"] = None
         entry = trials["primary-01"][0]["tasks"][1]
         entry["trace"]["assisted"] = True
+        for part in trials["primary-03"]:
+            part["tasks"][1]["trace"]["cue"] = True
         result = score(reg, trials, seal(reg))
         self.assertFalse(result["cells"]["primary-join"]["thresholds_met"])
         self.assertFalse(result["cells"]["primary-literal"]["thresholds_met"])
         self.assertEqual(result["cells"]["replication-join"]["wins"], 32)
+        for domain in ("join", "literal"):
+            main = result["cells"]["primary-" + domain]
+            self.assertEqual(main["possible_wins"], [main["wins"], main["wins"] + 1])
+            self.assertEqual(main["no_reported_cue"]["assigned"], 30)
+            for field in ("by_order", "by_eg_form"):
+                self.assertEqual(sum(v["missing"] for v in main[field].values()), 1)
         trials["primary-02"][0]["tasks"].reverse()
         with self.assertRaisesRegex(ValueError, "order"):
             score(reg, trials, seal(reg))

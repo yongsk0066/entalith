@@ -66,7 +66,9 @@ from that builder count as observations.
 ## Record an attempt
 
 Use one monotonic clock per trial with disclosure at zero and integer
-milliseconds. Store setup and orientation outside that interval. For
+milliseconds. Store `setup` and `orientation` as separate non-overlapping
+durations outside that interval for each block. Allocate any shared cost
+once, using the predeclared rule. For
 each task bind `selection` to its registration, the assigned tool
 digests by role and, for an edit, the actual base source and
 predeclared refusal. Each attempt has a sequential ID, role,
@@ -77,6 +79,11 @@ invocation. Record the precise meaning of each normalized field in
 the registered adapter. A successful pair check covers the supplied
 samples only.
 
+- For each edit record a `predictions` entry for each role. Use `guess`
+  equal to `R`, `L` or `unknown` and a clock reading `at` before the first
+  preview, attempt or check. The reader also commits before transfer.
+  Supply an empty object on the base. Use `null` for an absent prediction
+  on an incomplete task. Keep any use of the schedule as a `cue` visible.
 - Keep failed checks before correction. An old proof accepted on the
   changed question stops the affected route even if a later retry fails.
 - Record collection at each end, the recipient's selection before
@@ -87,9 +94,11 @@ samples only.
   the clock.
 - Record activity separately for each role. Collection, interpretation,
   manual edits, proposal inspection, revision, checking, waiting,
-  delivery and explanation may overlap commands. Log accepted,
-  rejected and edited proposals and touched declarations in the
-  underlying record. Measure the union of command intervals. Never
+  delivery, explanation, tooling and library work may overlap commands.
+  Use `work` for counts of touched declarations (`declarations`) and
+  `accepted`, `edited` and `discarded` proposals, retaining the underlying
+  records. Use `evidence_origin` to distinguish `untouched`, `generated`,
+  `hand-edited`, `mixed` and `none`. Measure the union of command intervals. Never
   add overlapping totals or relabel an unrecorded gap as thinking time.
 - Retain the interval from the first correctly bound rejection to the
   first new proof or pair check, including failed attempts. Keep the
@@ -120,9 +129,19 @@ gain criteria](../maintenance/HUMAN.md#what-would-count-as-a-gain)
 in both cohorts and domains. Assess missingness, form and order effects
 and prior exposure before interpreting even a passing count.
 
-Cumulative cost starts at setup plus the base at index 0, then includes
+Cumulative cost starts at setup, orientation and the base at index 0,
+then includes
 the two edits in their actual order. A negative difference favors EG.
 Report the first lead, every reversal and the first lead that remains
 through the last edit. The analysis reports exact binomial intervals
 by tail inversion and paired median differences for comparable trials.
-It supplies no automatic adoption or release decision.
+Reports include each role's clock, paired outcomes by first outcome
+order and by the form assigned to EG, and the observed subset without
+reported cues. Missing positions remain assigned to their original
+strata. `possible_wins` shows the range if every missing position
+failed or won. The registered win count still credits no missing pair.
+Each matched pair uses both forms, so excluding a form altogether
+leaves no paired estimate in that domain. Stratification shows the
+sensitivity to which tool received which form. Do not replace the
+full result with the best subgroup. The script supplies no automatic
+adoption or release decision.

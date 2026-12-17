@@ -5,7 +5,6 @@ The public tests use synthetic clocks. No participant data are included.
 from __future__ import annotations
 
 import argparse
-from collections import Counter
 import json
 from pathlib import Path
 from statistics import median
@@ -39,7 +38,7 @@ def assignments():
 def timing(block):
     """An arm's two elapsed times in disclosure order. B is the base."""
     rows = block["times"]
-    return [block["setup"] + rows["B"]["elapsed"], *(rows[k]["elapsed"] for k in block["order"])]
+    return [block["setup"] + block["orientation"] + rows["B"]["elapsed"], *(rows[k]["elapsed"] for k in block["order"])]
 
 
 def recovery(direct, assisted):
@@ -92,26 +91,38 @@ def interval(n, k):
     return [invert(k), 1 - invert(n-k)]
 
 
+def sensitivity(rows):
+    """Keep the direction of a paired difference visible in small or incomplete strata."""
+    valid = [r for r in rows if r["comparable"]]
+    wins = sum(r["win"] for r in rows)
+    missing = sum(r["missing"] for r in rows)
+    return dict(assigned=len(rows), wins=wins, comparable=len(valid), missing=missing,
+                possible_wins=[wins, wins + missing],
+                median_differences={k: median(r["differences"][k] for r in valid)
+                                    for k in "RL"} if valid else None)
+
+
 def cell(rows):
     require(len(rows) == 32, "retain all planned assignments")
     wins = sum(row["win"] for row in rows)
-    valid = [row for row in rows if row["comparable"]]
+    summary = sensitivity(rows)
     stop = any(row["stop"] for row in rows)
-    missing = sum(row["missing"] for row in rows)
-    medians = {k: median(row["differences"][k] for row in valid) for k in "RL"} if valid else None
-    return dict(wins=wins, total=len(rows), comparable=len(valid), missing=missing, stop=stop,
-                by_order={label: dict(Counter("win" if r["win"] else "no-win"
-                                   for r in rows if r.get("matched_order") is flag))
+    medians = summary["median_differences"]
+    return dict(**summary, total=len(rows), stop=stop,
+                by_order={label: sensitivity([r for r in rows if r["matched_order"] is flag])
                           for label, flag in (("same", True), ("opposite", False))},
-                interval=interval(len(rows), wins), median_differences=medians,
-                thresholds_met=bool(not missing and not stop and wins >= plan(32)[0]
+                by_eg_form={form: sensitivity([r for r in rows if r["eg_form"] == form]) for form in "AB"},
+                no_reported_cue=sensitivity([r for r in rows if r.get("signal") is False]),
+                interval=interval(len(rows), wins),
+                thresholds_met=bool(not summary["missing"] and not stop and wins >= plan(32)[0]
                                     and medians and max(medians.values()) < 0))
 
 
 def score_block(label, registration, entry):
     """Check actual tool, task, expected fork order and each trial before pairing."""
     phase, domain, arm, form, first = label
-    require(entry["label"] == list(label) and natural(entry["setup"]), "incorrect assignment")
+    require(entry["label"] == list(label) and natural(entry["setup"]) and natural(entry["orientation"]),
+            "incorrect assignment")
     order = "RL" if first == "R" else "LR"
     tasks = entry["tasks"]
     require(len(tasks) == 3, "incomplete task list")
@@ -133,7 +144,7 @@ def score_block(label, registration, entry):
         if arm != "EG" and any(k in record["attempts"] for k in ("preview", "apply")):
             record.update(eligible=False, assisted=True)
         result[kind] = record
-    return dict(setup=entry["setup"], order=order, times=result)
+    return dict(setup=entry["setup"], orientation=entry["orientation"], order=order, times=result)
 
 
 def validate(registration, inventory):
@@ -207,7 +218,13 @@ def score(registration, trials, pin):
             for d in DOMAINS:
                 by_arm = None if blocks is None else {label[2]: item for label, item in
                         zip(assignment, blocks, strict=True) if label[1] == d}
-                cells[f"{phase}-{d}"].append(compare(by_arm))
+                # Assignment is known even for a withdrawal. Keep those
+                # positions in both sensitivity denominators.
+                pair = compare(by_arm)
+                allocated = {a: (f, first) for _, domain, a, f, first in assignment if domain == d}
+                pair.update(slot=slot, eg_form=allocated["EG"][0],
+                            matched_order=allocated["EG"][1] == allocated["LE"][1])
+                cells[f"{phase}-{d}"].append(pair)
     return dict(stop=stopped, cells={k: cell(v) for k, v in cells.items()},
                 pilot=pilot, pairs=cells, records=records)
 

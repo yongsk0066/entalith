@@ -10,7 +10,8 @@ MINUTE = 60_000
 ROLES = ("author", "reader")
 KINDS = ("collect", "select", "stale", "preview", "apply", "check", "transfer", "replay", "other")
 ACTIVITIES = ("collection", "interpretation", "edit", "inspection", "revision", "checking",
-              "waiting", "delivery", "explanation", "other")
+              "waiting", "delivery", "explanation", "tooling", "library", "other")
+WORK = ("declarations", "accepted", "edited", "discarded")
 BINDINGS = ("source", "question", "observation", "tool", "raw")
 CLOSURES = ("complete", "cap", "unsupported", "abstained", "incomplete")
 
@@ -61,7 +62,7 @@ def intervals(events, end):
         yield a, b
 
 
-def activity_report(events, commands, low, high):
+def window(events, commands, low, high):
     require(low <= high, "inverted observation window")
     by_kind = {key: [] for key in ACTIVITIES}
     busy = [(event["begin"], event["end"]) for event in commands]
@@ -73,6 +74,40 @@ def activity_report(events, commands, low, high):
     return dict(elapsed=high-low, commands=duration(busy, low, high),
                 unobserved=high-low-duration(all_periods, low, high),
                 activity={k: duration(v, low, high) for k, v in by_kind.items()})
+
+
+def activity_report(events, commands, low, high):
+    # Measure both roles on the same clock. Their windows can overlap.
+    result = window(events, commands, low, high)
+    result["roles"] = {role: window([e for e in events if e["role"] == role],
+                                    [c for c in commands if c["role"] == role], low, high)
+                       for role in ROLES}
+    return result
+
+
+def predictions(trace, target, commands, end):
+    """Retain an explicit unknown. Never infer a prediction from the final result."""
+    guesses = trace["predictions"]
+    if target["kind"] == "B":
+        require(guesses == {}, "unexpected base prediction")
+        return {}
+    require(set(guesses) == set(ROLES), "report each prediction or its absence")
+    result = {}
+    for role in ROLES:
+        entry = guesses[role]
+        if entry is None:
+            require(trace["closure"] != "complete", "missing prediction")
+            result[role] = None
+            continue
+        start = min((c["begin"] for c in commands if c["role"] == role
+                     and c["kind"] in ("preview", "apply", "stale", "check", "replay")), default=end)
+        if role == "reader":
+            start = min(start, min((c["begin"] for c in commands if c["kind"] == "transfer"), default=end))
+        require(natural(entry["at"]) and entry["at"] <= start
+                and entry["guess"] in ("R", "L", "unknown"), "late or invalid prediction")
+        result[role] = dict(at=entry["at"], guess=entry["guess"],
+                            correct=None if entry["guess"] == "unknown" else entry["guess"] == target["kind"])
+    return result
 
 
 def check_commands(commands, target, end):
@@ -135,6 +170,11 @@ def trial(target, trace):
     cap = (120 if base else 60)*MINUTE
     commands, acts = trace["commands"], trace["activity"]
     ids = check_commands(commands, target, end)
+    prior_guesses = predictions(trace, target, commands, end)
+    work = trace["work"]
+    require(set(work) == set(WORK) and all(natural(n) for n in work.values()), "work counts")
+    require(trace["evidence_origin"] in ("untouched", "generated", "hand-edited", "mixed", "none"),
+            "evidence origin")
     latest = {}
     for e, (a, b) in zip(acts, intervals(acts, end), strict=True):
         require(e["kind"] in ACTIVITIES and a >= latest.get(e["role"], 0), "overlapping activity for one role")
@@ -151,6 +191,12 @@ def trial(target, trace):
                            and all(e[k] == target[k] for k in ("question", "observation"))
                            and all(e[k] == target["refusal"][k] for k in ("code", "stage", "reason"))]
     stop = trace["false_approval"] or any(e["approved"] or e["code"] == 0 for e in stale)
+    # Count contradictory approval reports and approvals of the opposite
+    # outcome even when a later, correct submission replaces them.
+    stop |= any(e["approved"] and (e["code"] != 0 or
+                (e["kind"] in ("check", "replay") and success(e, target)
+                 and e["stage"] in ("proof", "pair") and e["stage"] != target["endpoint"]))
+                for e in commands)
     if not base:
         stop |= any(e["kind"] in ("check", "replay") and e["approved"]
                     and e["question"] == target["question"] and e["source"] == target["prior"]
@@ -183,6 +229,7 @@ def trial(target, trace):
     return dict(valid=correct, evidence=evidence, eligible=correct and not trace["assisted"] and trace["comparable"],
                 stop=stop, cue=trace["cue"], assisted=trace["assisted"], closure=trace["closure"],
                 elapsed=elapsed, capped=min(elapsed, cap), observed=end, gap=gap,
+                predictions=prior_guesses, work=work, evidence_origin=trace["evidence_origin"],
                 phases=activity_report(acts, commands, 0, elapsed),
                 attempts=dict(Counter(e["kind"] for e in commands_used)),
                 extra_stale=len(extra), refusals=len(old),
