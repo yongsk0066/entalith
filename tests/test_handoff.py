@@ -12,12 +12,13 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT), str(ROOT / "tests")]
+from evidence import Packet, Submission, pack, run
 from goals import Goal, canonical
 from observation_oracle import bits, outcomes, project, worlds
 from repair.affine import Problem
 from repair.correspondence import correspondence, coverage, obligation
 from repair.diagnosis import dependencies, omit
-from replay import digest
+from replay import Review, Workspace, digest, installation
 
 APP = ROOT / "experiments/application"
 TRIAL = ROOT / "experiments/maintenance"
@@ -53,6 +54,67 @@ class Handoff(unittest.TestCase):
                         self.assertEqual(test["bypass"][j], "0")
                     count += 1
         print(count, "single-occurrence deletions compared with exhaustive worlds and factors")
+
+    def test_each_observation_row(self):
+        # Keep epoch, reader and answer fixed. Compute the result before
+        # asking the CLI to choose a proof or a pair.
+        groups = {False: [], True: []}
+        stale = []
+        for domain, necessary in (("join", range(8)), ("registry", range(4, 7))):
+            old = APP / f"submissions/{domain}-ent-base/proof.ent"
+            prior = APP / domain / "base/goal.json"
+            saved = old.read_bytes()
+            base = json.loads(prior.read_bytes())
+            branch, = base["branches"]
+            problem = Problem(branch, base["answer"], "observation", None)
+            equations = list(zip(branch["equations"], branch["rhs"], strict=True))
+            for index, row in enumerate(equations):
+                required = {bit for bit in range(len(base["answer"])) if omit(problem, bit, index)["necessary"]}
+                self.assertEqual(bool(required), index in necessary)
+                for copies in (0, 2):
+                    rows = equations[:index] + [row]*copies + equations[index+1:]
+                    changed = dict(branch, equations=[m for m, _ in rows], rhs="".join(b for _, b in rows))
+                    data = dict(base, branches=[changed])
+                    possible = set(outcomes(data))
+                    self.assertIn(base["answer"], possible)
+                    lost = {i for reading in possible for i, b in enumerate(reading) if b != base["answer"][i]}
+                    self.assertEqual(lost, set() if copies else required)
+                    current = Goal.from_file(canonical(data))
+                    stale.append(Submission(current, saved.decode("ascii")))
+                    with tempfile.TemporaryDirectory() as folder:
+                        goal, ent, pair = [Path(folder) / name for name in ("now.json", "now.ent", "pair.json")]
+                        goal.write_bytes(canonical(data))
+                        cli = [ROOT / "bin/entalith-repair", old, "--prepared", PREPARED, "--refresh",
+                               "--previous-expect", prior, "--expect", goal, "--review",
+                               "--out", ent, "--counterexample", pair]
+                        reply = subprocess.run(cli, input=b"1\n", capture_output=True, timeout=120)
+                        self.assertEqual(reply.returncode, 0, (domain, index, copies, reply.stderr))
+                        self.assertEqual((ent.exists(), pair.exists()), (not lost, bool(lost)))
+                        self.assertEqual(old.read_bytes(), saved)
+                        question = current.assess("conflict") if lost else current
+                        groups[bool(lost)].append(Submission(question, (pair if lost else ent).read_text("ascii")))
+
+        self.assertEqual([len(groups[k]) for k in (False, True)], [19, 11])
+        review = Review.load()
+        prefix = installation(None, review)
+        with tempfile.TemporaryDirectory() as folder:
+            ws = Workspace(review, Path(folder), installed=prefix)
+            for item, answer in zip(stale, run(ws, stale), strict=True):
+                self.assertEqual((answer["status"], answer["approved"]), ("REJECTED", False))
+                self.assertEqual(answer["source_sha256"], digest(item.source.encode("ascii")))
+                self.assertEqual(answer["goal_sha256"], item.goal.identity)
+            packets = []
+            for group in groups.values():
+                issued = run(ws, group)
+                packets.append([Packet.read(review, s.goal, pack(s, r), source=s.source)
+                                for s, r in zip(group, issued, strict=True)])
+        with tempfile.TemporaryDirectory() as folder:
+            ws = Workspace(review, Path(folder), installed=prefix)
+            for group in packets:
+                replies = run(ws, [p.item for p in group])
+                for packet, report in zip(group, replies, strict=True):
+                    self.assertEqual(packet.compare(report)["status"], "AUDITED")
+        print("30 stale refusals, 19 repairs and 11 conflicts audited")
 
     def test_coverage(self):
         # Compare affine ranks with the set of all odd XOR combinations.
@@ -90,6 +152,36 @@ class Handoff(unittest.TestCase):
             obligation(current, mapping, [points[1]] * 33)
         with self.assertRaisesRegex(ValueError, "width"):
             obligation(current, mapping, [("0", "01")])
+
+    def test_pair_block_boundaries(self):
+        # The feasible words have leading zero. Exercise both an incomplete
+        # last projection and the last constraint in a separate block.
+        def case(width, rows, images):
+            unit = ["0"*i + "1" + "0"*(width-i-1) for i in range(width)]
+            branch = dict(id=0, inputs=width, equations=["0"*width]*(rows-1) + [unit[0]],
+                          rhs="0"*rows, project=[unit[0]], offset="0", observe=["0"], bias="0")
+            goal = Goal.from_file(canonical(dict(format="entalith.observation/1", epoch=2,
+                                                 branches=[branch], answer="0")))
+            matrix = [unit[i % width] for i in range(images)]
+            shift = "0"*(images-1) + "1"
+            mapping = dict(columns=matrix, shift=shift)
+            words = ["0"*width, unit[-1], unit[1], unit[0]]
+            return goal, mapping, [(x, project(matrix, shift, x)) for x in words]
+
+        for dims in ((13, 7, 14), (15, 3, 5)):
+            goal, mapping, points = case(*dims)
+            x, y = points[2]
+            wrong = (x, y[:-1] + str(1-int(y[-1])))
+            for last, valid in ((points[2], True), (wrong, False), (points[3], False)):
+                test = obligation(goal, mapping, [*points[:2], last]).goal.description
+                self.assertEqual(len(test["branches"]), 8)
+                self.assertEqual(set(outcomes(test)) == {test["answer"]}, valid)
+            full = obligation(goal, mapping, [points[0]]*31 + [points[1]]).goal.description
+            self.assertTrue(all(b["inputs"] == 32 for b in full["branches"]))
+        for dims, reason in (((15, 4, 5), "branches"), ((9, 16, 32), "normalized records"),
+                             ((16, 1, 1), "16-bit projection")):
+            with self.assertRaisesRegex(ValueError, reason):
+                obligation(*case(*dims))
 
     def test_duplicate(self):
         prior = dict(inputs=2, id=7, equations=["10", "10", "01"], rhs="000",

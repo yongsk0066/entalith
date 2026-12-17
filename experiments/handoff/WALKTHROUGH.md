@@ -74,6 +74,26 @@ git archive 6e04511a582b9576d052da63bcd96ec3515e001c | tar -xf - -C "$work/prior
 python3 -ISBu experiments/handoff/authoring.py --prior "$work/prior" --prepared "$work/earlier"
 ```
 
+## What happens if one equation changes?
+
+The [row test](../../tests/test_handoff.py) starts from the two public
+bases. It keeps the epoch, answer and reader fixed. For each equation
+it makes two independent edits, removing the occurrence or inserting
+a second copy next to it. These are edits of the declared model.
+They do not claim that another execution produced those observations.
+
+| Base | Deleted rows that keep the answer | Deleted rows that allow two readings | Duplications that keep the answer |
+| --- | --- | --- | ---: |
+| Join | None | 0 through 7 | 8 |
+| Literal | 0 through 3 | 4 through 6 | 7 |
+
+Before asking for a proposal, the test enumerates the changed model
+and compares **each output bit** with the [deletion criterion](../../docs/SEMANTICS.md#which-prior-premise-did-a-conflict-lose).
+The old submission failed on all 30 new questions, even where the
+answer survived. The test ran `--refresh --review` without telling
+the generator which result to expect. All 19 repaired contracts and
+11 conflicts passed fresh issue and independent packet audit.
+
 ## Check the record
 
 [Recorded fields](workflow.json) retain the bindings, refusal reasons
@@ -88,6 +108,7 @@ and challenge a proposal yourself.
 work=$(mktemp -d)
 bin/entalith-lsp prepare --prepared "$work/front"
 python3 -ISBu experiments/handoff/workflow.py --prepared "$work/front"
+python3 -ISBu tests/test_handoff.py --prepared "$work/front" Handoff.test_each_observation_row
 ```
 
 The two participants used the same host, instructions, pinned tools
