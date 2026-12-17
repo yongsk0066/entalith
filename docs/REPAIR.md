@@ -111,7 +111,10 @@ bin/entalith-explain "$work/conflict.vproof" --previous "$prior" --previous-expe
 
 The [explanation command](../bin/entalith-explain) checks each source or
 audits each packet against its own question in a clean verifier workspace.
-It then tests an advisory explanation. Indices start at zero.
+It captures both questions and both submissions together, then checks
+their bytes, file identities and access again before returning. A
+replacement during replay leaves the explanation `UNRESOLVED`.
+The explanation remains advisory. Indices start at zero.
 Here the old combination for bit 2 used rows 2 and 6. Each is required by every
 factor of that bit. Only row 6 separates these two inputs. Repeat with
 `--check 2 7 cause`. Both inputs still verify, but the explanation fails.

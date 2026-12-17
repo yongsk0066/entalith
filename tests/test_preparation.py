@@ -32,7 +32,7 @@ def command(*args, code=0):
 
 
 def writable(folder):
-    for root, dirs, files in os.walk(folder):
+    for root, _, _ in os.walk(folder):
         Path(root).chmod(0o700)
 
 
@@ -188,6 +188,32 @@ class Prepared(unittest.TestCase):
         src.chmod(0o600)
         with self.assertRaises(ReviewError):
             request.check(args, self.review)
+
+    def test_project_read_refusals(self):
+        goals = ROOT / "goals/board/roots.json"
+        source = ROOT / "contracts/board/project.json"
+        private = self.home / "partial-input"
+        private.mkdir()
+        unselected = private / "outside.json"
+        unselected.write_text(source.read_text("ascii").replace('"Board"', '"Unselected"'), "ascii")
+        malformed = private / "malformed.json"
+        malformed.write_bytes(b"{")
+        missing = private / "project.json"
+        missing.write_bytes(source.read_bytes())
+        invalid = private / "malformed.vproof"
+        invalid.write_bytes(b"{")
+        for path, code, extra in ((unselected, 1, ()), (malformed, 3, ()), (missing, 3, ()),
+                                  (source, 3, ("--reuse", invalid))):
+            with self.subTest(path=path):
+                dst = private / "unissued.vproof"
+                args = ["project", path, "--expect", goals, "--bundle", dst, *extra]
+                expected = command(ROOT / "bin/entalith", *args, "--json", code=code)
+                restored = command(*self.cli, *args, *self.options, code=code)
+                self.assertEqual(restored, expected)
+                self.assertIn("manifest_sha256", restored)
+                self.assertIn("selection_sha256", restored)
+                self.assertEqual("reuse_sha256" in restored, bool(extra))
+                self.assertFalse(dst.exists())
 
     def test_fresh_reconstruction(self):
         source = APP / "submissions/join-ent-base/proof.ent"

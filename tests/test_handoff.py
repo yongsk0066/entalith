@@ -138,6 +138,31 @@ class Handoff(unittest.TestCase):
             invoke(3, *options, "--transport", evidence, choice="1\n")
             self.assertFalse(out.exists() or evidence.exists())
 
+    def test_explanation_rechecks_both_inputs(self):
+        from runpy import run_path
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from replay import ReviewError
+        explain = run_path(str(ROOT / "bin/entalith-explain"))["explain"]
+        attribute = explain.__globals__["attribute"]
+        with tempfile.TemporaryDirectory() as tmp:
+            old = Path(tmp) / "base.ent"
+            raw = (APP / "submissions/join-ent-base/proof.ent").read_bytes()
+            old.write_bytes(raw)
+            args = SimpleNamespace(previous=old, conflict=ROOT / "contracts/changes/join-conflict.json",
+                                   previous_expect=APP / "join/base/goal.json", expect=APP / "join/two/goal.json",
+                                   lean_prefix=None, check=[("2", "6", "cause")])
+
+            def edited(*values):
+                # Replace the earlier source with identical bytes during the second check.
+                old.unlink()
+                old.write_bytes(raw)
+                return attribute(*values)
+
+            with patch.dict(explain.__globals__, attribute=edited):
+                with self.assertRaisesRegex(ReviewError, "explanation inputs"):
+                    explain(args)
+
     def test_conflict_attribution(self):
         # Reuse the exact two *submitted* points, even when search would
         # choose another pair. Only the accompanying explanation changes.
@@ -151,7 +176,7 @@ class Handoff(unittest.TestCase):
             table = {word: value for word, _, value in worlds(branch)}
             samples = [dict(branch=point["id"], input=point["bits"], reading=table[point["bits"]])
                        for point in (points["left"], points["right"])]
-            bit = next(i for i, (a, b) in enumerate(zip(*(s["reading"] for s in samples))) if a != b)
+            bit = next(i for i, (a, b) in enumerate(zip(*(s["reading"] for s in samples), strict=True)) if a != b)
             with tempfile.TemporaryDirectory() as tmp:
                 evidence = Path(tmp) / "pair.json"
                 evidence.write_bytes(canonical(dict(format="entalith.obstruction/1", kind="conflict",

@@ -5,24 +5,26 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import sys
+from subprocess import TimeoutExpired
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT)]
 from evidence import BUNDLE_LIMIT, Packet, Submission, run
 from goals import GOAL_LIMIT, OBSERVATION, Goal, decode
+from preparation.request import capture
 from repair.diagnosis import attribute, challenge
 from replay import (PLAN_LIMIT, POLICY, CommandLine, Review, ReviewError,
-                    Workspace, bounded_read, installation)
+                    Workspace, installation)
 
 
-def replay(workspace, source, goal, suffix):
+def replay(workspace, source, raw, goal, suffix):
     if source.suffix == ".vproof":
-        packet = Packet.read(workspace.review, goal, bounded_read(source, "bundle", BUNDLE_LIMIT))
+        packet = Packet.read(workspace.review, goal, raw)
         item = packet.item
     elif source.suffix == suffix:
         packet = None
-        item = Submission(goal, bounded_read(source, "source", PLAN_LIMIT).decode("ascii"))
+        item = Submission(goal, raw.decode("ascii"))
     else:
         raise ValueError(f"select a {suffix} file or matching .vproof")
     report, = run(workspace, [item])
@@ -38,18 +40,23 @@ def decision(report):
                                          "bundle_sha256", "axioms") if key in report}
 
 
-def explain(args, output):
+def explain(args):
     review = Review.load()
     prefix = installation(args.lean_prefix, review)
-    output.update(review_sha256=review.identity, policy=POLICY)
-    previous, current = (Goal.from_file(bounded_read(path, "goal", GOAL_LIMIT), schema=OBSERVATION)
+    files = {p: BUNDLE_LIMIT if p.suffix == ".vproof" else PLAN_LIMIT for p in (args.previous, args.conflict)}
+    files.update({args.previous_expect: GOAL_LIMIT, args.expect: GOAL_LIMIT})
+    snapshot = capture(files)
+    body = {path: raw for path, _, raw in snapshot}
+    output = dict(review_sha256=review.identity, policy=POLICY)
+    previous, current = (Goal.from_file(body[path], schema=OBSERVATION)
                          for path in (args.previous_expect, args.expect))
     output.update(previous_question=previous.identity, current_question=current.identity)
     with tempfile.TemporaryDirectory() as directory:
         workspace = Workspace(review, Path(directory), installed=prefix)
-        _, prior = replay(workspace, args.previous, previous, ".ent")
+        _, prior = replay(workspace, args.previous, body[args.previous], previous, ".ent")
         output["previous"] = decision(prior)
-        evidence, conflict = replay(workspace, args.conflict, current.assess("conflict"), ".json")
+        evidence, conflict = replay(workspace, args.conflict, body[args.conflict],
+                                    current.assess("conflict"), ".json")
         output["conflict"] = decision(conflict)
     data = decode(evidence.source.encode("ascii"))
     detail = attribute(prior, previous, current, data["samples"])
@@ -64,7 +71,10 @@ def explain(args, output):
         claims.append(dict(bit=int(bit), row=int(row), role=role, matches=matched))
     matches = all(c["matches"] for c in claims)
     output.update(checks=claims, status="EXPLAINED" if matches else "MISATTRIBUTED")
-    return 0 if matches else 1
+    if (review != Review.load() or prefix != installation(args.lean_prefix, review)
+            or snapshot != capture(files)):
+        raise ReviewError("explanation inputs or review changed during replay")
+    return (0 if matches else 1), output
 
 
 def main():
@@ -80,8 +90,9 @@ def main():
     args = cli.parse_args()
     output = dict(format="entalith.explanation/1", approved=False)
     try:
-        code = explain(args, output)
-    except (KeyError, TypeError, ValueError, ReviewError, OSError, RuntimeError, TimeoutError) as exc:
+        code, final = explain(args)
+        output.update(final)
+    except (KeyError, TypeError, ValueError, ReviewError, OSError, RuntimeError, TimeoutError, TimeoutExpired) as exc:
         output.update(status="UNRESOLVED", reason=str(exc))
         code = 3
     if args.json:

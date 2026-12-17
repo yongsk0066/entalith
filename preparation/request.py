@@ -6,11 +6,12 @@ from dataclasses import dataclass
 from pathlib import Path
 import stat
 import tempfile
+from types import SimpleNamespace
 
 import evidence
-from goals import GOAL_LIMIT, OBSERVATION, Goal, canonical
+from goals import GOAL_LIMIT, Goal, canonical
 import project_packet
-from project_files import MANIFEST_LIMIT, SCOPE_FILE, Project, Selection
+from project_files import MANIFEST_LIMIT, SCOPE_FILE, Selection
 import projects
 from replay import ARTIFACT_LIMIT, PLAN_LIMIT, POLICY, Review, ReviewError, digest, regular_bytes
 from preparation.store import Replay, require, stamp
@@ -20,12 +21,12 @@ def read(path, limit):
     return regular_bytes(path, limit, nofollow=True)
 
 
-def paths(args, review):
+def paths(args, discovered):
     """Resolve file names through the independently authorized scope first."""
     files = {args.expect: GOAL_LIMIT}
     source = args.source if args.audit else args.input
     if args.project:
-        selection = Selection.read(args.expect, review)
+        selection = discovered.selected
         files[args.expect] = MANIFEST_LIMIT
         if not selection.scope.exact:
             files[args.expect.with_name(SCOPE_FILE)] = MANIFEST_LIMIT
@@ -33,8 +34,7 @@ def paths(args, review):
             files[args.expect.with_name(root.module + ".json")] = GOAL_LIMIT
         if source:
             files[source] = MANIFEST_LIMIT
-            order, _ = Project._manifest(read(source, MANIFEST_LIMIT), selection)
-            for name in order:
+            for name in discovered.project.order:
                 files[source.with_name(name + ".ent")] = PLAN_LIMIT
         if args.reuse:
             files[args.reuse] = project_packet.LIMIT
@@ -119,14 +119,29 @@ class Attempt:
     hashes: dict
     command: str
 
+    def failure(self, error):
+        code = 1 if isinstance(error, ReviewError) else 3
+        return Refusal(evidence.refusal(self.review, self.goal, self.command, code,
+                                        str(error), self.hashes))
+
     @contextmanager
     def submitted(self):
         try:
             yield
         except (ReviewError, ValueError) as error:
-            code = 1 if isinstance(error, ReviewError) else 3
-            raise Refusal(evidence.refusal(self.review, self.goal, self.command, code,
-                                           str(error), self.hashes)) from error
+            raise self.failure(error) from error
+
+
+def discover(args, review):
+    """Authorize names with the ordinary reader, retaining its exact partial bindings."""
+    inputs = projects.Capture()
+    command = SimpleNamespace(command=args.command, inputs=(args.input,), source=args.source,
+                              expect=args.expect, reuse=args.reuse)
+    try:
+        inputs.read(command, review)
+    except (OSError, ReviewError, ValueError) as error:
+        raise Attempt(review, None, inputs.hashes(), args.command).failure(error) from error
+    return inputs
 
 
 @dataclass(frozen=True)
@@ -147,7 +162,8 @@ class Request:
                     raise ValueError("expected a goal .json file")
             if args.artifact is not None and args.claim:
                 raise ValueError("select a change claim only on an observation")
-        files = paths(args, review)
+        discovered = discover(args, review) if args.project else None
+        files = paths(args, discovered)
         snapshot = capture(files)
         body = {path: raw for path, _, raw in snapshot}
         incoming = body[args.input] if args.audit else None
@@ -156,6 +172,7 @@ class Request:
             fileset = projects.Capture(incoming=incoming, previous=body.get(args.reuse))
             selection, project = frozen_project(args, review, source, body, fileset.supplied)
             fileset.selected, fileset.project = selection, project
+            require(fileset == discovered, "project changed during acquisition")
             attempt = Attempt(review, None, fileset.hashes(), args.command)
             if incoming is not None:
                 with attempt.submitted(), projects.reading(f"audit input {ascii(args.input.name)}"):
@@ -167,7 +184,7 @@ class Request:
             with Attempt(review, None, {}, args.command).submitted():
                 goal = Goal.from_file(body[args.expect])
                 if args.claim:
-                    earlier = (Goal.from_file(body[args.previous_expect], schema=OBSERVATION)
+                    earlier = (Goal.from_file(body[args.previous_expect])
                                if args.previous_expect else None)
                     goal = goal.assess(args.claim, earlier)
             image = body.get(args.artifact)
@@ -185,8 +202,9 @@ class Request:
         return result
 
     def check(self, args, review):
-        if (SelectionKey.capture(args, review) != self.selection or paths(args, review) != self.files
-                or capture(self.files) != self.snapshot):
+        # The selection, scope and manifest that determine the complete file
+        # set are themselves in the snapshot. Never follow a changed manifest.
+        if SelectionKey.capture(args, review) != self.selection or capture(self.files) != self.snapshot:
             raise ReviewError("request bytes, permissions or identity changed")
 
     @property
@@ -204,7 +222,11 @@ class Request:
         # Audits use the clean reference's independent, inline reconstruction.
         data = work = None
         if isinstance(self.item, projects.Submission):
-            (report, work), = projects.run(workspace, [self.item], share=self.packet is None)
+            # Keep malformed submitted recipes distinct from a bad installation.
+            scope = project_packet.dependencies(workspace.review, self.item.selected, upstream=workspace.reader())
+            with self.attempt.submitted():
+                prepared = projects._prepare(scope, [self.item], self.packet is None, True)
+            (report, work), = projects._verify(workspace, [self.item], scope, *prepared)
             if self.packet is not None:
                 if not report["approved"]:
                     report.update(mode="audit-project", status="REJECTED", replay_code=report["code"], code=1)

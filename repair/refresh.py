@@ -40,7 +40,7 @@ def stage(old: Source, previous, goal) -> str:
     for name, after in zip(old.data["model"]["branches"], goal.description["branches"], strict=True):
         equations = list(zip(after["equations"], after["rhs"], strict=True))
         spans = old.graph.locations[name, "equation"]
-        for span, (mask, value) in zip(spans, equations):
+        for span, (mask, value) in zip(spans, equations, strict=False):
             tokens = old.records[span["line"]]["tokens"]
             update(tokens[1], mask)
             update(tokens[3], value)

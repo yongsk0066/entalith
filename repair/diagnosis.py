@@ -12,10 +12,9 @@ def changes(a, b):
         yield dict(field="inputs", before=a["inputs"], after=b["inputs"])
     for field, rows, bits in (("equation", "equations", "rhs"), ("project", "project", "offset"),
                               ("observe", "observe", "bias")):
-        def values(branch):
-            return zip(branch[rows], branch[bits], strict=True)
-
-        for i, (old, new) in enumerate(zip_longest(values(a), values(b))):
+        left = zip(a[rows], a[bits], strict=True)
+        right = zip(b[rows], b[bits], strict=True)
+        for i, (old, new) in enumerate(zip_longest(left, right)):
             if old != new:
                 yield dict(field=field, row=i, before=old, after=new)
 
