@@ -84,8 +84,8 @@ def address(run, trace):
         costs_by_vertex = directed(costs)
         masks.append([1, *(int(min(pair) > 5) for pair in costs_by_vertex)])
 
-        def energy(z):
-            return sum(w * abs(z[v] - z[u] - (dx, dy)[axis]) for _, u, v, dx, dy, w in edges)
+        def energy(z, direction=axis):
+            return sum(w * abs(z[v] - z[u] - (dx, dy)[direction]) for _, u, v, dx, dy, w in edges)
 
         moved = labels.copy()
         moved[3] -= 1

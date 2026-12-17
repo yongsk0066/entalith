@@ -7,6 +7,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from measure import APP, POLICY, Goal, Review, canonical, digest, expected, solution, validate_attempt
+from matched import bound_stages
 from receipts import controls, historical, score
 
 
@@ -39,6 +40,40 @@ class Receipt(unittest.TestCase):
 
     def test_historical(self):
         historical()
+
+    def test_endpoint_agreement(self):
+        lines = Path(__file__).with_name("reference.jsonl").read_bytes().splitlines()
+        changed = 0
+        for i, e in enumerate(map(json.loads, lines)):
+            if e.get("task") == ["join", "lean", "base"] and e["operation"] in ("issue", "receive"):
+                # Both sides agree within this arm. The two tools now differ.
+                e["details"]["axioms"].remove("propext")
+                del e["id"]
+                e["id"] = digest(canonical(e))
+                lines[i] = canonical(e)
+                changed += 1
+        self.assertEqual(changed, 2)
+        with self.assertRaisesRegex(ValueError, "different endpoints"):
+            score(lines)
+
+    def test_stage_timing(self):
+        setups = dict(total_ns=10, acquire_ns=1, environment_ns=3, prepare_ns=6)
+        bound_stages(setups, 12)
+        for changed in (dict(prepare_ns=7), dict(acquire_ns=True), dict(other_ns=0)):
+            with self.assertRaisesRegex(ValueError, "stage timing"):
+                bound_stages(setups | changed, 12)
+        rows = Path(__file__).with_name("matched.jsonl").read_bytes().splitlines()
+        handoff = next(r for r in map(json.loads, rows) if r.get("route") == "C")
+        by_name = {e["operation"]: e for e in handoff["entries"]}
+        for name in ("issue", "receive"):
+            event = by_name[name]
+            elapsed = event["end"] - event["start"]
+            stats = handoff["timing"][name]["stats"]
+            bound_stages(stats, elapsed, event=event)
+            with self.assertRaisesRegex(ValueError, "stage report"):
+                bound_stages(stats | dict(installation_ns=0), elapsed, event=event)
+            with self.assertRaisesRegex(ValueError, "stage timing"):
+                bound_stages(stats, stats["total_ns"] - 1, event=event)
 
     def test_attempt_boundaries(self):
         lines = Path(__file__).with_name("reference.jsonl").read_bytes().splitlines()

@@ -1,10 +1,12 @@
-"""Choose questions, evidence and review variants independently at both installations."""
+"""Cross 16 packets against prior, current and separately prepared local verifiers."""
 from collections import Counter
 from hashlib import sha256
 import argparse
 import json
+import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
@@ -62,6 +64,22 @@ def challenges(folder, packets, choices):
         yield tag, tag, "valid", path, selected
 
 
+def prepare(args, temp):
+    """Only trust compiler products built here, never any part of the incoming directory."""
+    build = temp / "private"
+    launcher = ROOT / "bin/entalith-prepared"
+    for line in (ROOT / "review/preparation.sha256").read_text("ascii").splitlines():
+        expected, path = line.split()
+        require(sha256((ROOT / path).read_bytes()).hexdigest() == expected, path)
+    opts = ["--build", build, "--review", PIN, "--lean-prefix", args.lean_prefix,
+            "--profiles", "observation,change,address,codebook,wasm", "--imports", args.imports]
+    run = subprocess.run([sys.executable, "-ISB", launcher, "prepare", *opts],
+                         check=True, timeout=600, capture_output=True)
+    setup = json.loads(run.stdout)
+    require(setup["approved"] is False and setup["status"] == "PREPARED" and setup["code"] == 0, setup)
+    return launcher, opts + ["--pin", setup["pin"]]
+
+
 def run(args, temp):
     packets = args.packets.resolve()
     choices = dict(exchange.tasks(temp, True))
@@ -82,19 +100,22 @@ def run(args, temp):
     require(prior != ROOT, "separate checkouts required")
     files = install(prior, sides[0])
     require(files == install(ROOT, sides[1]), "separate review required")
+    subject, pinned = prepare(args, temp)
     counts, results = Counter(), []
     for tag, goal, kind, packet, spec in challenges(temp, packets, choices):
         verb = "audit-project" if "project" in spec else "audit"
-        cmd = [verb, packet, "--lean-prefix", args.lean_prefix, "--json"]
+        cmd = [verb, packet]
+        clean = ["--lean-prefix", args.lean_prefix, "--json"]
         if goal == "address":
-            cmd.extend(["--imports", args.imports])
+            clean.extend(["--imports", args.imports])
         for key, value in spec.items():
             label = "source" if key == "project" else key.replace("_", "-")
             cmd.extend(["--" + label, value])
         code = 0 if kind == "valid" else 3 if kind == "format" else 1
-        replies = [invoke(side / "bin/entalith", *cmd, code=code) for side in sides]
-        reply, other = replies
+        reply, other = [invoke(side / "bin/entalith", *cmd, *clean, code=code) for side in sides]
         require(canonical(reply) == canonical(other), (tag, goal, kind, "cross-version disagreement"))
+        prepared = invoke(subject, *cmd, *pinned, code=code)
+        require(canonical(reply) == canonical(prepared), (tag, goal, kind, "prepared disagreement"))
         require(reply["review_sha256"] == PIN and reply["bundle_sha256"] == sha256(packet.read_bytes()).hexdigest(),
                 (tag, goal, kind, "packet or review identity"))
         require(reply["status"] == {0: "AUDITED", 1: "REJECTED", 3: "INVALID"}[code],
@@ -129,4 +150,8 @@ if __name__ == "__main__":
         parser.add_argument("--" + name, type=Path, required=True)
     options = parser.parse_args()
     with TemporaryDirectory() as directory:
-        run(options, Path(directory))
+        try:
+            run(options, Path(directory))
+        finally:
+            for path, _, _ in os.walk(Path(directory) / "private"):
+                Path(path).chmod(0o700)

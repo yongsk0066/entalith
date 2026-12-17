@@ -101,7 +101,10 @@ was chosen. It does not establish its provenance.
 
 [Acquisition](../preparation/request.py) captures regular files,
 permissions, file identities and raw bytes, including the independent
-project selection and optional prior evidence. It binds the command,
+project selection and optional prior evidence. Project discovery uses the reviewed reader
+to authorize each module name before opening the source. A refusal retains
+only the inputs actually read. On success the host checks that the frozen
+selection and submission still match discovery. It binds the command,
 claim, role of each input, question and review. The driver reads fresh
 copies of the selected products and runs once. The launcher rechecks
 the installation and inputs before returning a verdict or writing a

@@ -10,6 +10,8 @@ The base runs are separate. See the [protocol](PROTOCOL.md) for the
 endpoint and the [older AI comparison](../maintenance/PILOT.md) for a
 different workload. [Repeated handoffs and the algebra trials](RESULTS.md)
 separate installation savings from the cost of making and checking a candidate.
+The [change matrix](MATRIX.md) compares clean and prepared replies on
+thirteen kinds of edit and tests independent receipt.
 
 These measurements include copying completed solutions and rebuilding
 Rust at both ends. They provide no estimate of editing or human effort.
@@ -38,8 +40,12 @@ checking both tables. The interval between commands includes recording
 and local setup. All durations are wall time on one monotonic clock.
 The event digest detects changes to a record. [The scorer](receipts.py)
 also checks the schedule, identities, clocks, results, explanation and
-refusal stage against the original questions and evidence. It cannot
-authenticate the original clock or replace a new run.
+refusal stage against the original questions and evidence. Across tools
+it also compares the question, names used by the statement and recorded
+axioms, or the conflicting readings. The names alone cannot identify
+a question. In the [repeated runs](RESULTS.md) the scorer re-encodes
+each prepared command's timing report and checks its digest against the
+same attempt. These checks cannot authenticate the original clock or replace a new run.
 
 ## Repeat on the same review
 

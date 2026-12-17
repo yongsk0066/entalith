@@ -99,10 +99,15 @@ def compare(group, workspace, prior, prepared):
                     require(not replaced["report"]["code"] and
                             parent["export_sha256"][label] == replaced["export_sha256"][label],
                             "different export after fresh replay")
+                    step, = (s for s in parent["report"]["derivation"] if s["label"] == label)
+                    # Every publication has a fact. Only an inferred projection
+                    # also offers a recipe to a subsequent verification.
                     for block in ("exports", "recipes"):
-                        def records(m):
-                            return [r for r in m[block] if r["label"] == label]
-                        require(canonical(records(parent)) == canonical(records(replaced)), "different public evidence")
+                        old_rows, new_rows = ([r for r in m[block] if r["label"] == label]
+                                              for m in (parent, replaced))
+                        count = 1 if block == "exports" or step["rule"] == "infer" else 0
+                        require(len(old_rows) == count and canonical(old_rows) == canonical(new_rows),
+                                (case.label, module, label, block, "different public evidence"))
                     equal.append(module + "." + label)
             rows.append(dict(edit=case.label, forecast=digest(canonical(exact)), status=codes(report),
                              affected=new["affected"], whole_module=coarse["predicted"], predicted=exact["predicted"],

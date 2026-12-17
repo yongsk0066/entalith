@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [local, upstream, editor, repair, sampling, precision, session, projects, callers, application, maintenance, handoff, upgrade]
+        suite: [local, upstream, editor, repair, sampling, precision, session, projects, callers, application, maintenance, handoff, replay-matrix, upgrade]
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
@@ -232,10 +232,19 @@ jobs:
           python3 -ISBu experiments/handoff/escape.py "$RUNNER_TEMP/tables"
           python3 -ISBu "$study/registry/erasures.py" "$RUNNER_TEMP/tables"
           python3 -ISBu "$study/registry/erasures.py" "$RUNNER_TEMP/tables" --layout
+      - name: Compare restored imports with full replay after each kind of change
+        if: matrix.suite == 'replay-matrix'
+        run: |
+          study=experiments/handoff
+          sha256sum -c review/preparation.sha256
+          python3 -ISB "$study/matrix_report.py"
+          python3 -ISBu "$study/replay_matrix.py" "$RUNNER_TEMP/fresh.jsonl"
+          python3 -ISB "$study/matrix_report.py" "$RUNNER_TEMP/fresh.jsonl"
       - name: Validate the published comparisons and forecast each export before full replay
         if: matrix.suite == 'handoff'
         run: |
           study=experiments/handoff
+          python3 -ISBu "$study/receipts.py"
           python3 -ISBu "$study/algebra.py"
           python3 -ISBu "$study/strategies.py"
           python3 -ISBu "$study/rows.py"

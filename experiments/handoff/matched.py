@@ -106,12 +106,29 @@ def collect(path):
                             entries = [json.loads(line) for line in record.getvalue().splitlines()]
                             append(log, dict(round=number, route=route, task=task, timing=timing, entries=entries))
                     validate(task, entries)
-                for root, dirs, files in os.walk(temp):
+                for root, _, _ in os.walk(temp):
                     Path(root).chmod(0o700)
 
 
 def signature(events):
     return [{k: v for k, v in row["details"].items() if k != "stderr"} for row in events]
+
+
+def bound_stages(stats, elapsed, *, event=None):
+    """Check the internal clock against the outer phase and the emitted timing stream."""
+    fields = ["acquire_ns", "environment_ns"]
+    if event is None:
+        fields.append("prepare_ns")
+    else:
+        fields.extend(("installation_ns", "replay_and_validation_ns"))
+        raw = (json.dumps(stats, sort_keys=True) + "\n").encode("ascii")
+        require(digest(raw) == event["details"]["stderr"], "stage report differs from this attempt")
+    require({k for k in stats if k.endswith("_ns")} == {*fields, "total_ns"} and
+            type(elapsed) is int and type(stats["total_ns"]) is int and
+            0 < stats["total_ns"] <= elapsed and
+            all(type(stats[k]) is int and stats[k] >= 0 for k in fields) and
+            sum(stats[k] for k in fields) <= stats["total_ns"], "invalid stage timing")
+    return {k: stats[k] for k in fields}
 
 
 def score(path):
@@ -138,8 +155,8 @@ def score(path):
                 data = first["setup"]
                 require(first["round"] == r and data["role"] == label and data["route"] == route and
                         fingerprint(data["pin"]) and data["pin"] not in pins and
-                        data["total"] >= data["phases"]["total_ns"] > 0 and
                         data["phases"]["command"] == "prepare" and data["modules"] == 31, "wrong setup")
+                bound_stages(data["phases"], data["total"])
                 pins.add(data["pin"])
                 builds[route, label] = data["pin"]
                 setup_cost[r, route] += data["total"]
@@ -160,19 +177,45 @@ def score(path):
             for name, timing in row["timing"].items():
                 stats = timing["stats"]
                 require(timing["pin"] == builds[route, "reader" if name == "receive" else "author"]
-                        and stats["restored"] == (31 if route == "C" else 25)
-                        and 0 < stats["total_ns"] <= phases[name], "setup binding")
+                        and stats["restored"] == (31 if route == "C" else 25), "setup binding")
                 if route == "C":
                     require(stats["command"] == ("audit" if name == "receive" else "verify")
                             and fingerprint(stats["request_sha256"]), "wrong prepared operation")
-                spent = 0
-                for field in ("acquire_ns", "environment_ns", "installation_ns", "replay_and_validation_ns"):
-                    require(type(stats[field]) is int and stats[field] >= 0, "invalid timing")
-                    components[route, field] += stats[field]
-                    spent += stats[field]
-                require(spent <= stats["total_ns"], "unaccounted stage time")
+                attempt, = (e for e in row["entries"] if e["operation"] == name)
+                for field, ns in bound_stages(stats, phases[name], event=attempt).items():
+                    components[route, field] += ns
     require(not rows and len(verified) == 12, "incomplete comparison")
     return setup_cost, elapsed, components
+
+
+def parts(path, setup_cost, elapsed):
+    """Partition the four paid edits exactly once. Report overlapping subintervals separately."""
+    totals, intervals = defaultdict(int), defaultdict(int)
+    for raw in path.read_bytes().splitlines():
+        row = json.loads(raw)
+        if "entries" not in row or row["task"][2] == "base":
+            continue
+        route, entries = row["route"], row["entries"]
+        role_cost = defaultdict(int)
+        last = 0
+        for e in entries:
+            role_cost[e["role"]] += e["end"] - e["start"]
+            role_cost["between"] += e["start"] - last
+            last = e["end"]
+        domain, _, change = row["task"]
+        require(sum(role_cost.values()) == elapsed[row["round"], route, domain, change], "role clocks")
+        for key, amount in role_cost.items():
+            totals[route, key] += amount
+        events = {e["operation"]: e for e in entries}
+        intervals[route, "stale"] += events["stale"]["end"] - events["stale"]["start"]
+        intervals[route, "until_check"] += events["issue"]["start"] - events["stale"]["end"]
+        for timing in row["timing"].values():
+            stats = timing["stats"]
+            for name in ("acquire_ns", "environment_ns", "installation_ns", "replay_and_validation_ns"):
+                intervals[route, name] += stats[name]
+    for route in TOOLS:
+        totals[route, "setup"] = sum(setup_cost.get((r, route), 0) for r in range(4))
+    return totals, intervals
 
 
 def describe(path):
@@ -195,7 +238,17 @@ def describe(path):
         for d, c in TASKS:
             print(TOOLS[fresh], d, c, *[sec(sum(elapsed[r, route, d, c] for r in range(4))/4)
                                        for route in (fresh, prepared)])
-    print({key: sec(value) for key, value in components.items()})
+    print("All prepared commands, including bases", {key: sec(value) for key, value in components.items()})
+    print("Prepared Entalith minus prepared Lean by round, including both setups, excluding bases (s)")
+    for r in range(4):
+        edits = [elapsed[r, "C", d, c] - elapsed[r, "D", d, c] for d, c in TASKS[2:]]
+        build = setup_cost[r, "C"] - setup_cost[r, "D"]
+        print(r + 1, sec(build), list(map(sec, edits)), sec(build + sum(edits)))
+    total, costs = parts(path, setup_cost, elapsed)
+    for title, data in (("Partition", total), ("Subintervals", costs)):
+        print(title, "mean over four rounds of four edits without bases (s)")
+        for route in TOOLS:
+            print(route, {key: sec(v / 4) for (arm, key), v in data.items() if arm == route})
 
 
 if __name__ == "__main__":

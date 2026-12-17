@@ -92,9 +92,9 @@ def cross(folder, prefix, prior, packets):
         require(canonical(issued[0]) == canonical(issued[1])
                 and canonical(received[0]) == canonical(received[1]), "full reports differ")
 
-        def refuse(packet, expected, code, message):
-            for kit, tree in ((old, prior), (new, ROOT)):
-                report = invoke(kit / "bin/entalith", audit, packet, "--expect", tree / expected,
+        def refuse(packet, expected, code, message, *, command=audit, candidate=new):
+            for kit, tree in ((old, prior), (candidate, ROOT)):
+                report = invoke(kit / "bin/entalith", command, packet, "--expect", tree / expected,
                                 *common, code=code)
                 require(message in report["reason"], report["reason"])
 

@@ -70,6 +70,17 @@ A loss used the same explicit pair check on both sides. A separate
 [packet audit](../distribution/README.md) covers kernel-checked
 conflicts. No row estimates authoring or editor effort.
 
+Across the four edits per round, the prepared Entalith path spent
+31.875 s on the issuer and 18.358 s on the recipient on average. The
+direct path spent 33.632 s and 18.415 s with the same preparation.
+Those figures exclude setup, transfer and gaps outside commands.
+Checking the Lean installation and host environment cost 12.339 s
+and 12.224 s respectively, already included in those role times.
+The gap after rejection and before checking the known answer totaled
+0.158 s per four edits on each prepared path. It excludes discovery
+and manual editing by design. Compare the [AI intervals](../maintenance/PILOT.md)
+separately.
+
 ### Repeat or rescore
 
 Use the [reference environment](README.md#repeat-on-the-same-review).

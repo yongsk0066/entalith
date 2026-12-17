@@ -267,6 +267,8 @@ def check(files):
         "experiments/handoff/README.md",
         "experiments/handoff/PROTOCOL.md",
         "experiments/handoff/RESULTS.md",
+        "experiments/handoff/MATRIX.md",
+        "experiments/handoff/matrix.jsonl",
         "experiments/handoff/PREPARATION.md",
         "experiments/handoff/BUILDERS.md",
         "experiments/handoff/WALKTHROUGH.md",

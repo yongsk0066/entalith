@@ -62,8 +62,8 @@ def boundaries():
         def flip(v, bit):
             return [v[0] ^ (1 << bit), *v[1:]]
 
-        def ok(x=a, witness=w, selected=mix, value=answer):
-            return passes(n, m, k, x, witness, selected, f, value, shift)
+        def ok(x=a, witness=w, selected=mix, value=answer, *, shape=(n, m, k), reading=f, offset=shift):
+            return passes(*shape, x, witness, selected, reading, value, offset)
 
         cases = [ok(), ok(witness=w ^ (1 << (n-1))), ok(x=flip(a, n)), ok(x=flip(a, n+1)),
                  ok(value=flip(answer, 0)), ok(selected=flip(mix, m)), ok(witness=w | 1 << n),

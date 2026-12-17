@@ -2,7 +2,7 @@
 from collections import defaultdict
 from datetime import datetime
 import argparse
-from itertools import groupby
+from itertools import groupby, pairwise
 from pathlib import Path
 import re
 import sys
@@ -32,7 +32,7 @@ def historical():
                 and a[1]["source"] == records[row["label"], "base", row["arm"]]["source"]
                 and a[-1]["mode"] in ("proof", "pair")
                 and all(c["mode"] in ("preview", "apply") for c in a[2:-1])
-                and all(ms(x["end"]) <= ms(y["start"]) for x, y in zip(a, a[1:])), "unexpected sequence")
+                and all(ms(x["end"]) <= ms(y["start"]) for x, y in pairwise(a)), "unexpected sequence")
         commands = sum(ms(c["end"])-ms(c["start"]) for c in a[2:-1])
         return (ms(row["end"])-ms(row["released"]), ms(row["submitted"])-ms(row["released"]),
                 ms(a[-1]["start"])-ms(a[1]["end"])-commands)
@@ -44,7 +44,7 @@ def historical():
         ent, lean = (durations(records[label, case, key]) for key in ("GE", "LG"))
         require(ent[2] > lean[2], "direction changed")
         parts.append((ent[0], lean[0], ent[0]-lean[0], ent[1]-lean[1], ent[2]-lean[2]))
-    totals = list(map(sum, zip(*parts)))
+    totals = list(map(sum, zip(*parts, strict=True)))
     require(len(parts) == 8 and totals == [813245, 737214, 76031, 72914, 46338], "pilot timing")
     return totals
 
@@ -110,8 +110,10 @@ def validate(task, events):
                         "wrong refusal")
             else:
                 require(d["code"] == 0 and d["stage"] == ("issue" if name == "issue" else "audit")
-                        and fingerprint(d["statement"]) and set(d["axioms"]) <= {"propext", "Quot.sound"}
-                        and d["declarations"] > 0, "invalid proof result")
+                        and fingerprint(d["statement"]) and isinstance(d["axioms"], list)
+                        and len(d["axioms"]) == len(set(d["axioms"]))
+                        and set(d["axioms"]) <= {"propext", "Quot.sound"}
+                        and type(d["declarations"]) is int and d["declarations"] > 0, "invalid proof result")
     require(all(data["receive"][k] == v for k, v in data["issue"].items()
                 if k not in ("stage", "stdout", "stderr")), "receipt differs")
     require(sum(elapsed.values()) == end, "unaccounted time")
@@ -122,10 +124,19 @@ def score(lines):
     header, *events = (decode(line) for line in lines)
     require(header["format"] == "entalith.handoff/1" and header["clock"] == "monotonic_ns"
             and header["review"] == REFERENCE, "wrong series")
-    result = {}
+    result, endpoints = {}, {}
     for (actual, group), task in zip(groupby(events, lambda e: tuple(e["task"])), order(), strict=True):
         require(actual == task, "different task order")
+        group = list(group)
         result[task] = validate(task, group)
+        domain, _, case = task
+        receipt, = (e["details"] for e in group if e["operation"] == "receive")
+        # The statement field hashes the names used by the statement.
+        # It cannot replace the separately selected question.
+        answer = (tuple(sorted(receipt["readings"])) if case == "two" else
+                  (receipt["statement"], tuple(sorted(receipt["axioms"]))))
+        claim = (receipt["goal_sha256"], answer)
+        require(endpoints.setdefault((domain, case), claim) == claim, "different endpoints across tools")
     return result
 
 

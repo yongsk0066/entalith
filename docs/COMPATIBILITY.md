@@ -87,10 +87,13 @@ when an incoming packet has a different format.
 | Earlier question for preservation | 2 | Rejected |
 | Executable bytes | 2 | Rejected |
 
-All 319 replies matched across installations in the local run.
+Each of 319 trials ran under the prior source installation, the
+development source installation and a [separately prepared local
+verifier](PREPARATION.md). All three replies agreed in the local run.
 The upper three rows cover all 16 × 16 combinations with thirteen
-single claims and three projects. The two installations use the same
-reviewed code. Agreement tests the migration boundary and cannot
+single claims and three projects. The two source installations use the
+same reviewed code. Preparation adds a host and local import inventory.
+Agreement tests the migration and preparation boundaries. It cannot
 detect all shared verifier defects.
 
 The [reporting policy](../SECURITY.md) points to a private channel.
