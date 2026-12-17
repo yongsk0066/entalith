@@ -11,7 +11,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "tools")]
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "experiments/address")]
+import chart
 from address import AddressGoal
 from goals import Goal
 import project_packet as packet
@@ -154,6 +155,44 @@ class Proofs(unittest.TestCase):
                                     capture_output=True, timeout=240)
             self.assertEqual(result.returncode, 0, result.stdout or result.stderr)
             self.assertEqual(json.loads(result.stdout)["status"], "AUDITED")
+
+    def test_synthetic_star(self):
+        # Same profile dimensions, different graph. Each leaf contributes
+        # its own weight times the absolute change from its relative optimum.
+        pin = self.item.selected.roots[0].goal.description["revision"]
+
+        def star(weight, revision=pin):
+            points = [[int(i == 3)] * 2 for i in range(25)]
+            rows = [[i, 0, v, *points[v], weight if v == 3 else 8, 0, 0]
+                    for i, v in enumerate([*range(1, 25), 1, 2, 4])]
+            # Only leaf 3 has a single edge of weight 5 or 6. The
+            # budget is 5. At cost 5 the origin is a rival on either axis.
+            fixed = weight > 5
+            mask = "1" * 25 if fixed else "1110" + "1" * 21
+            axis = dict(groups=[2 if i == 3 else 1 for i in range(25)], mask=mask,
+                        arcs=[[0, 4, 1, 2, weight], [3, 5, 2, 1, weight]])
+            data = dict(positions=points, rows=rows, revision=revision, build="0" * 64,
+                        x=axis, y=axis, both=mask, erasures=[] if fixed else [210, 211, 239, 240],
+                        run=0, anchor=0, excess=5)
+            selected = question(self.item, **data, vertex=3, fixed=fixed).selected
+            with tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp) / "star"
+                chart.project(folder, data, 3, fixed)
+                return Submission(selected, Project.read(folder / "project.json", selected))
+
+        movable, fixed, other_pin = star(5), star(6), star(6, "1" * 40)
+        trials = [movable, fixed, other_pin]
+        reports = [r for r, _ in run(self.ws, trials)]
+        self.assertEqual([r["approved"] for r in reports], [True, True, False])
+        self.assertIn("invalid revision", reports[-1]["reason"])
+        for item, other, report in zip(trials[:2], [fixed, movable], reports[:2], strict=True):
+            wire = packet.pack(item.selected, item.project, report)
+            for mismatch in (other.selected, self.item.selected):
+                with self.assertRaises(ReviewError):
+                    packet.for_audit(wire, self.review, mismatch, None)
+            submitted = packet.for_audit(wire, self.review, item.selected, None)
+            (fresh, _), = run(self.ws, [Submission(item.selected, submitted)], share=False, intern=False)
+            self.assertEqual(packet.pack(item.selected, submitted, fresh), wire)
 
     def test_direction_and_scope(self):
         base = self.item

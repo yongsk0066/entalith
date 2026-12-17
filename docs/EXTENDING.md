@@ -16,6 +16,12 @@ Would an extra observation, branch or codebook filter express what the recipient
 
 All three separate independent questions from proof data. For the address, a proposed alternative placement helps prove a vertex movable. It must never decide which vertex or answer the recipient meant.
 
+### How much of an address is variable?
+
+The [current adapter](../adapters/qristal/Address.lean) fixes the reviewed revision, 25 vertices, 27 row occurrences and three group labels per axis. The graph itself is data. The [star test](../tests/test_address.py) connects each leaf directly to the anchor. Only one edge serves vertex 3. With an excess budget of five per axis, changing its weight from five to six changes that vertex from movable to fixed. The two packets cannot substitute for each other or for the captured chart. Both synthetic requests use an all-zero build identifier. A mathematical certificate cannot authenticate a build.
+
+Changing both the contract and question to name a different revision still fails. Changing the dimensions would require updates to both readers, the checked construction, the theorem and the approved profile. The [cut argument](../adapters/qristal/Reduction.lean) already works over general vertex and group types. Test a second shape against it before choosing bounds for a wider format. Keep revision and build in the independently selected request.
+
 ## Integrate a profile
 
 1. Define the model, domain and quantifiers. Prove the checker implication in Lean with the [strict assumptions](../SECURITY.md). Include existence when ruling out ambiguity. State what an unmarked result means on interrupted or incomplete data. Keep application adapters and upstream proofs out of Core.
@@ -40,7 +46,7 @@ Counts below are physical lines in the tagged sources, including comments and bl
 | Host | 67 lines in `tools/address.py`. Three address-specific lines in `tools/goals.py`. Across `project_files`, `project_packet`, `projects` and `replay` the change was +42/−23 |
 | Shared Lean readers | `GoalJSON`, `ObservationGoal`, `CodebookGoal` and `Codebook` changed by +20/−35. The dedicated codebook files fell from 411 lines to 389 |
 | Analysis and editors | `Analysis` and `Index` changed by +15/−1 including two codebook lines. Each offline grammar changed by +3/−3. Neither client needs address-specific semantic logic |
-| Independent checks | 205 lines of profile tests, 190 of proposition readback, 226 to extract and cross-check the captured data. Shared editor, impact and integration tests are additional |
+| Independent checks | 244 lines of profile tests, 190 of proposition readback, 226 to extract and cross-check the captured data. Shared editor, impact and integration tests are additional |
 | User material | [Address guide](ADDRESS.md), two modules and manifest (2,346 bytes), two selection files (1,577 bytes). The first movable packet occupies 189,493 bytes |
 
 The eight dedicated model, theorem, reader, host, construction and driver files account for 699 lines before the moved `Directed` and `Reduction` proofs. There were no Core or kernel replay edits. [The driver census](../experiments/projects/extension.py) staged 27 local or pinned modules, loaded 19 imports for the address entry point and linked 20 modules including the entry point. The semantic closure comprises eight modules, including `GraphFace` loaded for the theorem. The native driver has no static link to `GraphFace`. Each of the [six issued answers](../experiments/address/results.json) reports its own kernel dependency count.
