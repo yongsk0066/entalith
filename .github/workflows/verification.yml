@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [local, upstream, editor, repair, sampling, precision, session, projects, callers, application, maintenance, upgrade]
+        suite: [local, upstream, editor, repair, sampling, precision, session, projects, callers, application, maintenance, handoff, upgrade]
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
@@ -194,6 +194,7 @@ jobs:
           python3 -ISB experiments/callers/check.py --qristal "$RUNNER_TEMP/qristal" \
             --replay "$capture" --expect "$expected"
           python3 -ISB experiments/callers/controls.py "$capture" "$expected"
+          python3 -ISB experiments/handoff/calls.py "$capture" --expect "$expected"
           python3 -ISB experiments/address/check.py --capture "$capture" --expect "$expected" \
             --qristal "$RUNNER_TEMP/qristal"
           second="$RUNNER_TEMP/repeated"
@@ -228,8 +229,20 @@ jobs:
           python3 -ISB "$study/connect.py" --registry --transport contracts/changes/registry-map.json
           python3 -ISB "$study/registry/handoff.py" "$RUNNER_TEMP/tables"
           python3 -ISB "$study/registry/link.py"
+          python3 -ISBu experiments/handoff/escape.py "$RUNNER_TEMP/tables"
           python3 -ISBu "$study/registry/erasures.py" "$RUNNER_TEMP/tables"
           python3 -ISBu "$study/registry/erasures.py" "$RUNNER_TEMP/tables" --layout
+      - name: Validate the published comparisons and forecast each export before full replay
+        if: matrix.suite == 'handoff'
+        run: |
+          study=experiments/handoff
+          python3 -ISBu "$study/algebra.py"
+          python3 -ISBu "$study/strategies.py"
+          python3 -ISBu "$study/rows.py"
+          python3 -ISBu "$study/rows.py" "$RUNNER_TEMP/kernels.jsonl" --collect
+          python3 -ISBu "$study/matched.py" "$study/matched.jsonl"
+          bin/entalith-lsp prepare --prepared "$RUNNER_TEMP/frontend"
+          python3 -ISBu "$study/exports.py" --prepared "$RUNNER_TEMP/frontend"
       - name: Recompute maintenance costs and independently replay both trial conditions
         if: matrix.suite == 'maintenance'
         run: |

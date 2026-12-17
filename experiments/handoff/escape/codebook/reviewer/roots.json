@@ -1,0 +1,9 @@
+{
+  "format":"entalith.roots/2",
+  "profile":"codebook",
+  "roots":[
+    {"module":"High","contract":"bank"},
+    {"module":"AllBits","contract":"octet"},
+    {"module":"Moved","contract":"bank"}
+  ]
+}

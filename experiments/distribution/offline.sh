@@ -82,4 +82,4 @@ PY
 fi
 
 python3 -ISBu experiments/distribution/exchange.py "$mode" "$packets" \
-  --review "$review" --lean-prefix "$prefix" --imports "$imports" "$@"
+  --escape --review "$review" --lean-prefix "$prefix" --imports "$imports" "$@"

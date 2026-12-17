@@ -71,11 +71,17 @@ python3 -ISB tools/install.py check-native "$home/native" --review "$review" --i
 
 ## Cross-platform rehearsal
 
-The [workflow](../../.github/workflows/exchange.yml) schedules four separate hosted jobs. The two issuers target Linux x86-64 and macOS arm64. Each rebuilds the client before disconnecting. Each [offline phase](offline.sh) checks network denial, rebuilds the source archive and local native products, changes the analyzer and manifest as negative controls, extracts the authenticated archive and issues twelve packets. The two new receivers fetch only the other platform's packets, install the verifier from the approved source tree, compare all packet hashes and run independent audits.
+The [workflow](../../.github/workflows/exchange.yml) schedules four separate hosted jobs. The two issuers target Linux x86-64 and macOS arm64. Each rebuilds the client before disconnecting. Each [offline phase](offline.sh) checks network denial, rebuilds the source archive and local native products, changes the analyzer and manifest as negative controls, extracts the authenticated archive and issues the twelve release packets plus [four development cases](../handoff/escape/SHA256SUMS). The two new receivers fetch only the other platform's packets, install the verifier from the approved source tree, compare all packet hashes and run independent audits.
 
 The [runner setup](../../.github/scripts/exchange.sh) checks platform and architecture. Tools, Git sources and job artifacts are obtained before network denial. Linux uses a separate network namespace with only loopback and no routes. macOS uses process sandboxing and a failed loopback bind as a control. The launcher gets a temporary home and explicit compiler path. These disposable environments provide no physical hardware attestation or supply-chain signature. See the [run history](https://github.com/yongsk0066/entalith/actions/workflows/exchange.yml) for actual outcomes at a particular commit.
 
-To repeat on your own machines, prepare the tools, `review`, `prefix` and `imports` on both sides as in the [handoff](../application/HANDOFF.md#prepare-the-inputs). Run [issuance](../application/HANDOFF.md#reissue-the-packets) at one end, transfer only the twelve data packets and run the audit below with `received` set to that directory. Reverse the roles and use new directories. Record the actual architecture, network restriction and tool versions separately. The Python command alone does not disable network access.
+For the sixteen-case rehearsal use `experiments/distribution/exchange.py` with
+`--escape` at both ends. Only the twelve original packets belong to the
+0.9.0 release. The development cases use the same approved verifier archive
+and independent questions from the [escaped byte study](../handoff/escape/README.md).
+Keep each inventory in a separate directory when running different sets.
+
+To repeat the original twelve cases on your own machines, prepare the tools, `review`, `prefix` and `imports` on both sides as in the [handoff](../application/HANDOFF.md#prepare-the-inputs). Run [issuance](../application/HANDOFF.md#reissue-the-packets) at one end, transfer only the twelve data packets and run the audit below with `received` set to that directory. Reverse the roles and use new directories. Record the actual architecture, network restriction and tool versions separately. The Python command alone does not disable network access.
 
 ```sh
 python3 -ISBu experiments/distribution/exchange.py audit "$received" \

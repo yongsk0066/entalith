@@ -1,32 +1,13 @@
 import experiments.application.Literal
 import experiments.application.Archive
 import experiments.callers.Audit
-import language.Codebook
-import language.ObservationGoal
-import language.Terms
+import experiments.application.BookProof
 
 /- Rebuild each provider and consumer as a project. The connection itself
    takes the resulting proof term and the question from the original trial. -/
 open Lean Entalith Entalith.Language Entalith.Audit CallerAudit
 
-private structure Test where
-  data : String
-  plan : String
-  question : String
-  original : String
-  deriving FromJson
-
-private def checked (verifier : GraphVerifier) (src : String) (prior : ModuleTable Unit)
-    (root : Option Codebook.Expectation) (exports : Array String) :
-    IO (ModuleTable Unit × Expr) := do
-  let .ok doc := parseDocument src | throw (IO.userError "invalid source")
-  let .ok item := Book.link doc root prior exports #[] | throw (IO.userError "invalid project")
-  let result ← verifier.check item.goal item.assembly
-  let some accepted := result.accepted | throw (IO.userError "failed project")
-  let (next, _) ← IO.ofExcept (prior.add doc.name (some accepted)
-    (item.offers.map fun o => (o.label, o.recipe)))
-  let .ok term := item.assembly.root | throw (IO.userError "missing proof")
-  return (next, term)
+open Application.BookProof
 
 private structure LiteralProof where
   table : Codebook.Table
@@ -34,17 +15,8 @@ private structure LiteralProof where
   term : Expr
 
 private def prepare (env : Environment) (input : Test) : IO LiteralProof := do
-  let (_, table) ← IO.ofExcept (Book.read input.question.toUTF8)
-  let (_, obs) ← IO.ofExcept (RawGoal.read input.original.toUTF8)
-  unless obs.branches.length == 1 && obs.epoch == table.table.epoch &&
-      obs.width == 3 && obs.answer == 2 do throw (IO.userError "different primary task")
-  let verifier ← graphVerifier env false
-  let (prior, _) ← checked verifier input.data .empty none #["correct"]
-  let (_, term) ← checked verifier input.plan prior (some table) #[]
-  let branches := (Terms.goal obs).type.appArg!
-  let branch := branches.appFn!.appArg!
-  let target := (Book.goal table).type
-  let params := #[target.appFn!.appArg!, target.appArg!, branch]
+  let (table, obs, params, term) ← derive env input
+  unless obs.width == 3 && obs.answer == 2 do throw (IO.userError "different primary task")
   return ⟨table.table, params, mkAppN (mkConst ``Application.Literal.link) (params ++ #[term, Terms.reflTrue])⟩
 
 /- Generate compact decoder candidates outside the proof. All 256 entries

@@ -24,7 +24,7 @@ def cases():
 
 def link(ws):
     modules = ("callers.Audit", "application.Reading", "application.Translation",
-               "application.Literal", "application.Archive")
+               "application.Literal", "application.Archive", "application.BookProof")
     return run_study(ws, "application.LiteralMain", modules, list(cases()))
 
 

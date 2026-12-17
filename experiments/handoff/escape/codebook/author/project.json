@@ -1,0 +1,10 @@
+{
+  "format":"entalith.project/1",
+  "modules":[
+    {"name":"Original","exports":["correct"]},
+    {"name":"High","exports":[]},
+    {"name":"AllBits","exports":[]},
+    {"name":"Reverse","exports":["correct"]},
+    {"name":"Moved","exports":[]}
+  ]
+}

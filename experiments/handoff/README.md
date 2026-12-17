@@ -17,6 +17,9 @@ An initial harness check stopped when the question file lacked the
 required extension. That input error never counted as a stale proof.
 The complete recording uses a fresh run with the correct file names.
 
+For actual builds and the additional independent contract, see the
+[three caller reproductions](BUILDERS.md).
+
 ## Check the record
 
 From the repository root with Python 3.11 or later run the following commands.

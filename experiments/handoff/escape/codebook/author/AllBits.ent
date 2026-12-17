@@ -1,0 +1,9 @@
+module AllBits;
+import codebook;
+contract octet = conflict under 255 at 1217;
+filter hex mask fffffffffffeff value 62275c78443627 {
+  witness 214 215;
+}
+claim encoded using borrow(Original, correct, hex);
+compose collision using refute(encoded);
+conclude collision;

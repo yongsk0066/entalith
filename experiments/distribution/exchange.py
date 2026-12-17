@@ -13,11 +13,12 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 STUDY = ROOT / "experiments/application"
+ESCAPE = ROOT / "experiments/handoff/escape"
 sys.path.insert(0, str(STUDY / "registry"))
 from components import images
 
 
-def tasks(work):
+def tasks(work, escape=False):
     """The receiving checkout selects every source, image, import and question."""
     changes = ROOT / "contracts/changes"
     for app in ("join", "registry"):
@@ -33,6 +34,13 @@ def tasks(work):
     for project in ("literals", "address"):
         yield project, dict(project=ROOT / "contracts" / project / "project.json",
                             expect=ROOT / "goals" / project / "roots.json")
+    if escape:
+        yield "bank", dict(source=ESCAPE / "Digit.ent", expect=ESCAPE / "bank.json")
+        for name in ("reverse", "exact"):
+            yield name, dict(source=ESCAPE / f"{name}-conflict.json", claim="conflict",
+                             expect=ESCAPE / f"{name}.json")
+        yield "escaped", dict(project=ESCAPE / "codebook/author/project.json",
+                              expect=ESCAPE / "codebook/reviewer/roots.json")
     for image in images(work):
         yield image.stem, dict(source=ROOT / "contracts/filter" / (image.stem + ".ent"),
                                expect=ROOT / "goals/filter" / (image.stem + ".json"), artifact=image)
@@ -66,8 +74,17 @@ def run(args, work):
     cli = kit / "bin/entalith"
     common = ["--json", "--lean-prefix", args.lean_prefix]
     imports = ["--imports", args.imports]
-    cases = dict(tasks(work))
+    cases = dict(tasks(work, args.escape))
     packets = {name: args.folder / (name + ".vproof") for name in cases}
+    inventories = [STUDY, ESCAPE] if args.escape else [STUDY]
+    pins = {}
+    for inventory in inventories:
+        for line in (inventory / "SHA256SUMS").read_text().splitlines():
+            digest, name = line.split()
+            if name.endswith(".vproof"):
+                require(name not in pins, "repeated packet")
+                pins[name] = digest
+    require(set(pins) == {p.name for p in packets.values()}, "wrong packet inventory")
     if args.action == "issue":
         args.folder.mkdir(mode=0o700)
         data = b"".join(json.dumps(dict(spec, bundle=packets[name]), default=str).encode() + b"\n"
@@ -77,10 +94,9 @@ def run(args, work):
             reply = json.loads(raw)
             require(reply["sequence"] == seq and reply["closed"] is False, name)
             check(packets[name], reply["report"], args.review)
+            require(reply["report"]["bundle_sha256"] == pins[packets[name].name], "unexpected issue")
     else:
-        pins = {name: digest for digest, name in (line.split() for line in
-                (STUDY / "SHA256SUMS").read_text().splitlines()) if name.endswith(".vproof")}
-        require(set(pins) == {p.name for p in packets.values()}, "wrong release inventory")
+        require(set(args.folder.glob("*.vproof")) == set(packets.values()), "unexpected packet set")
         for name, spec in cases.items():
             packet = packets[name]
             require(not packet.is_symlink() and packet.is_file()
@@ -115,6 +131,7 @@ if __name__ == "__main__":
     parser.add_argument("action", choices=("issue", "audit"))
     parser.add_argument("folder", type=Path)
     parser.add_argument("--installed", type=Path, help="check an extracted verifier before and after use")
+    parser.add_argument("--escape", action="store_true", help="include four development packets")
     parser.add_argument("--review", required=True)
     parser.add_argument("--lean-prefix", required=True, type=Path)
     parser.add_argument("--imports", required=True, type=Path)

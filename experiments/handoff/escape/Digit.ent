@@ -1,0 +1,27 @@
+module HexEscape;
+import affine;
+contract group = unique bits 011 at 1217;
+branch original id 46 inputs 8 {
+  equation 01000000 = 1;
+  equation 00100000 = 1;
+  equation 00010000 = 0;
+  equation 00001000 = 1;
+  equation 00000100 = 0;
+  equation 00000010 = 1;
+  equation 00000001 = 1;
+  project 00000100 xor 0;
+  project 00000010 xor 0;
+  project 00000001 xor 0;
+  observe 100 xor 0;
+  observe 010 xor 0;
+  observe 001 xor 0;
+}
+certificate high for original at 1217 observes 011 {
+  witness 01101011;
+  mix 0000100;
+  mix 0000010;
+  mix 0000001;
+}
+claim projected using factor(high);
+compose recovered using agree(projected);
+conclude recovered;
