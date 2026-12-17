@@ -15,7 +15,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT)]
 from preparation.request import Request
-from preparation.store import Context, Installation, Replay, prepare, product, recipe
+from preparation.store import HOST, Context, Installation, Replay, host_identity, prepare, product, recipe
 from replay import PLAN_LIMIT, Review, ReviewError, installation
 
 APP = ROOT / "experiments/application"
@@ -48,6 +48,35 @@ class Acquisition(unittest.TestCase):
                         "--build", self.home / "unused", "--pin", "0"*64])]
         self.src = APP / "submissions/join-ent-base/proof.ent"
         self.goal = APP / "join/base/goal.json"
+
+    def test_host_inventory(self):
+        review = Review.load()
+        baseline = host_identity(review)
+        inventory = "review/preparation.sha256"
+        for name in (*HOST, inventory):
+            path = self.home / name
+            path.parent.mkdir(exist_ok=True)
+            shutil.copyfile(ROOT / name, path)
+        with patch("preparation.store.ROOT", self.home):
+            self.assertEqual(host_identity(review), baseline)
+            for name in HOST:
+                path = self.home / name
+                raw = path.read_bytes()
+                path.write_bytes(raw + b"\n")
+                with self.subTest(name=name), self.assertRaisesRegex(ReviewError, "preparation inventory"):
+                    Context.select(review, self.home, ("observation",), None)
+                path.write_bytes(raw)
+            path = self.home / inventory
+            first, *rest = path.read_bytes().splitlines(keepends=True)
+            bad = first.replace(review.identity.encode("ascii"), b"0"*64)
+            for lines in ([bad, *rest], [first, *rest[:-1]], [first, *rest, rest[0]], [first, *reversed(rest)]):
+                path.write_bytes(b"".join(lines))
+                with self.assertRaisesRegex(ReviewError, "preparation inventory"):
+                    host_identity(review)
+            path.unlink()
+            path.symlink_to(ROOT / inventory)
+            with self.assertRaises((ValueError, ReviewError, OSError)):
+                host_identity(review)
 
     def test_incomplete_attempts(self):
         missing = self.home / "missing"

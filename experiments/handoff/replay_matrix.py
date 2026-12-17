@@ -17,7 +17,7 @@ from time import monotonic_ns
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from edits import APP, ROOT, binary, boards, canonical, digest, reviewing, save, traces
+from edits import APP, ROOT, binary, boards, canonical, digest, edit, reviewing, save, traces
 from install import approved, install, require
 from preparation.store import HOST
 
@@ -108,6 +108,10 @@ def alternate(temp, original, wide, receipt, out, label):
         path.parent.mkdir(exist_ok=True)
         shutil.copyfile(ROOT / name, path)
     reviewing(directory, label)
+    # Authorize exactly the test review without re-signing any launcher code.
+    inventory = ROOT / "review/preparation.sha256"
+    changed = digest((directory / "review/inputs.toml").read_bytes())
+    (directory / "review/preparation.sha256").write_text(edit(inventory, REFERENCE, changed), "ascii")
     pair = Pair(directory, temp, "observation", label, out)
     require(pair.review != REFERENCE, "expected an independent review")
     pair.stale_install(original, wide)
@@ -167,8 +171,8 @@ def collect(temp, stream):
             if packet:
                 require(packet.read_bytes() == artifact.read_bytes(), "proposal changed proof bytes")
     first = next(c for c in cases if c.label == "wide")
-    for edit in ("proof-body", "handler", "strict"):
-        alternate(temp, common, first, packets["wide"], stream, edit)
+    for label in ("proof-body", "handler", "strict"):
+        alternate(temp, common, first, packets["wide"], stream, label)
     boundaries(temp, common, first, packets["wide"])
 
 

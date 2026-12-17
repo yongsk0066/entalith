@@ -21,8 +21,11 @@ installation. Only run code and load products that you trust. Verify the
 revision and its source inventory by an independent channel. The
 [preparation inventory](../review/preparation.sha256) lists the additional
 launcher and two host modules along with the [ordinary review](../review/inputs.toml).
-It detects unintended changes relative to those checksums. A matching
-list in an untrusted checkout cannot authenticate that checkout.
+The launcher checks the exact four lines before preparing or loading
+imports and again before returning a successful result. A changed
+host module, review or list requires investigation even on a first
+build with no saved pin. The check detects drift. A matching list in
+an untrusted checkout cannot authenticate the code already running.
 
 From the repository root after approval, use a new directory under a
 private, owner-controlled parent. The following example selects the

@@ -65,6 +65,17 @@ disposable test installations with separate review identities. See
 also the [different interpretation under an unchanged name](../../docs/REUSE.md#six-records-with-different-lifetimes)
 and the [migration controls](../../docs/COMPATIBILITY.md).
 
+### Vary the reviewed code
+
+For the proof-body, diagnostic and axiom controls the runner first
+stages an isolated copy. It changes one reviewed file, updates that
+file's checksum in the temporary review and selects the new review
+digest in the temporary preparation inventory. The three launcher
+checksums remain fixed. Each variant must refuse the old installation
+and the previous receipt. The [host tests](../../tests/test_preparation.py)
+also change the launcher or its inventory alone and require refusal
+before a build.
+
 ## Read the results
 
 The [record](matrix.jsonl) includes four setups and 87 pairs of

@@ -23,7 +23,7 @@ PROFILE = {"observation": ("observation", False), "change": ("change", False),
            "project": ("observation", True), "address": ("address", True),
            "codebook": ("codebook", True), "wasm": ("wasm", False),
            "sampling": ("sampling", False)}
-HOST = ("preparation/store.py", "preparation/request.py", "bin/entalith-prepared")
+HOST = ("bin/entalith-prepared", "preparation/store.py", "preparation/request.py")
 
 
 def require(value, reason):
@@ -86,8 +86,14 @@ def recipe(review, profiles, upstream):
     return drivers, sources, tuple(sorted(products))
 
 
-def host_identity():
+def host_identity(review):
+    # Detect drift even on the first build. The reviewer must authenticate
+    # the checkout independently before running any of this Python code.
     host = [(name, digest(regular_bytes(ROOT / name, LIMIT, nofollow=True))) for name in HOST]
+    files = [("review/inputs.toml", review.identity), *host]
+    expected = "".join(f"{sha}  {name}\n" for name, sha in files).encode("ascii")
+    require(regular_bytes(ROOT / "review/preparation.sha256", 4096, nofollow=True) == expected,
+            "preparation inventory differs from the selected review or launcher")
     with Path(sys.executable).open("rb") as stream:
         host.append(("python", file_digest(stream, "sha256").hexdigest()))
     return host
@@ -117,13 +123,14 @@ class Context:
     @classmethod
     def select(cls, review, prefix, profiles, upstream):
         prefix = prefix.resolve(strict=True)
+        host = host_identity(review)
         drivers, sources, products = recipe(review, profiles, upstream)
         runtime = tree(prefix)
         return cls(review, prefix, profiles, upstream, drivers, sources, products, runtime,
-                   fingerprint(prefix, runtime), host_identity())
+                   fingerprint(prefix, runtime), host)
 
     def check(self):
-        require(Review.load(self.review.root) == self.review and self.host == host_identity() and
+        require(Review.load(self.review.root) == self.review and self.host == host_identity(self.review) and
                 recipe(self.review, self.profiles, self.upstream) == (self.drivers, self.sources, self.products),
                 "review, host or approved imports changed")
         require(tree(self.prefix) == self.runtime, "installed toolchain changed during use")
