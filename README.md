@@ -190,7 +190,7 @@ The [seven steps](contracts/product.ent) reconstruct a [contract for a 903-byte 
 
 ## Evidence and limits
 
-[Predict which proofs need attention](docs/PROJECTS.md#predict-an-edit). On [124 module visits](experiments/projects/README.md#predict-before-checking) the analyzer flagged all 53 affected modules and two others. The verifier still rechecked every module. Reusing a previous packet remains optional.
+[Predict which proofs need attention](docs/PROJECTS.md#predict-an-edit). On [124 module visits](experiments/projects/README.md#predict-before-checking), the 0.9 analyzer flagged all 53 affected visits and two others. The development analyzer follows individual exports. It found the same 53 and, in a separate case, 12 affected visits out of 24, with no extra flags in either sample. The verifier still rechecked every module. Reusing a previous packet remains optional.
 
 [Four AI pairs](experiments/maintenance/PILOT.md) reproduced all 48 decisions. On eight new edits the Entalith workflow with generation took 76.031 seconds longer in total than direct Lean, including independent review. The [earlier trial](experiments/application/EFFORT.md) used 0.7 tools and different tasks. [Machine timings](experiments/maintenance/COSTS.md) and participant effort answer different questions. A benefit to human maintainers remains untested.
 

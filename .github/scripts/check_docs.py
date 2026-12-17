@@ -132,12 +132,30 @@ def check_measurements(files):
         ("experiments/callers/results.json", None),
         ("experiments/application/comparison.json", None),
         ("experiments/address/results.json", None),
+        ("experiments/handoff/reference.jsonl", None),
+        ("experiments/handoff/matched.jsonl", None),
+        ("experiments/handoff/repeated.jsonl", None),
+        ("experiments/handoff/project.jsonl", None),
+        ("experiments/handoff/exports.json", None),
+        ("experiments/handoff/matrix.jsonl", "result"),
     ):
         require(name in files, f"Missing {name}")
         data = json.loads(files[name].partition("\n")[0] if name.endswith(".jsonl") else files[name])
         row = data.get(field) if field and isinstance(data, dict) else data
         require(isinstance(row, dict) and row.get("review") == review,
                 f"{name} requires new measurements under the staged review lock")
+    name = "experiments/handoff/workflow.json"
+    require(name in files, f"Missing {name}")
+    tasks = json.loads(files[name])
+    require(isinstance(tasks, dict) and set(tasks) == {"join-one", "join-two", "registry-one", "registry-two"},
+            f"{name} requires all four edits")
+    for task, records in tasks.items():
+        expected = {"old", "issue", "audit", "wrong-claim", "wrong-goal", "wrong-source"}
+        if task.endswith("-two"):
+            expected.update(("cause", "misattributed"))
+        require(isinstance(records, dict) and set(records) == expected and
+                all(isinstance(row, dict) and row.get("review_sha256") == review for row in records.values()),
+                f"{name} requires complete records under the staged review lock for {task}")
     name = "experiments/callers/results.json"
     pin = tomllib.loads(files["review/inputs.toml"])["qristal"]["commit"]
     require(name in files and json.loads(files[name]).get("commit") == pin,
@@ -268,7 +286,8 @@ def check(files):
         "experiments/handoff/PROTOCOL.md",
         "experiments/handoff/RESULTS.md",
         "experiments/handoff/MATRIX.md",
-        "experiments/handoff/matrix.jsonl",
+        "experiments/handoff/BOARD.md",
+        "experiments/handoff/PROJECT.md",
         "experiments/handoff/PREPARATION.md",
         "experiments/handoff/BUILDERS.md",
         "experiments/handoff/WALKTHROUGH.md",
@@ -371,7 +390,8 @@ def main():
         for part in name.casefold().split("/"):
             require(part not in {".personal_docs", ".lake", "target", "node_modules", "__pycache__"}
                     and not part.startswith(".env"), f"Private or generated path {name}")
-        require(not name.lower().endswith((".zip", ".log", ".wasm", ".wat", ".olean", ".vproof")),
+        require(not name.lower().endswith((".zip", ".tar", ".tar.gz", ".tgz", ".vsix",
+                                           ".log", ".wasm", ".wat", ".olean", ".vproof")),
                 f"Unexpected artifact {name}")
         files[name] = git("cat-file", "blob", oid).decode()
     check(files)

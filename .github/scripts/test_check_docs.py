@@ -4,11 +4,20 @@ from hashlib import sha256
 from io import StringIO
 import json
 import unittest
+from unittest.mock import patch
 
 import check_docs as docs
 
 
 class DocumentationTests(unittest.TestCase):
+    def test_packages_stay_out_of_the_index(self):
+        for suffix in ("vsix", "VSIX", "tar", "tar.gz", "tgz"):
+            entry = f"100644 abcd 0\tbuild/extension.{suffix}\0".encode()
+            with self.subTest(suffix=suffix), patch.object(docs, "git", return_value=entry) as git:
+                with self.assertRaisesRegex(SystemExit, "Unexpected artifact"):
+                    docs.main()
+                git.assert_called_once_with("ls-files", "-s", "-z")
+
     def test_text_conventions(self):
         docs.check_text("empty", "")
         docs.check_text("sample", "line\n\n  indented\n")
@@ -109,13 +118,34 @@ class DocumentationTests(unittest.TestCase):
             "experiments/projects/scope.json": sample,
             "experiments/application/comparison.json": sample,
             "experiments/address/results.json": sample,
+            "experiments/handoff/reference.jsonl": sample,
+            "experiments/handoff/matched.jsonl": sample,
+            "experiments/handoff/repeated.jsonl": sample,
+            "experiments/handoff/project.jsonl": sample,
+            "experiments/handoff/exports.json": sample,
+            "experiments/handoff/matrix.jsonl": {"result": sample},
             "experiments/callers/results.json": dict(sample, commit="selected"),
         }
         files = {name: json.dumps(data) + ("\n{}\n" if name.endswith(".jsonl") else "")
                  for name, data in records.items()}
         files["review/inputs.toml"] = lock
         callers = "experiments/callers/results.json"
+        name = "experiments/handoff/workflow.json"
+        tasks = {}
+        for domain in ("join", "registry"):
+            steps = ["old", "issue", "audit", "wrong-claim", "wrong-goal", "wrong-source"]
+            for edit in ("one", "two"):
+                if edit == "two":
+                    steps.extend(("cause", "misattributed"))
+                tasks[f"{domain}-{edit}"] = {k: {"review_sha256": sample["review"]} for k in steps}
+        files[name] = json.dumps(tasks)
         docs.check_measurements(files)
+        tasks["registry-two"]["misattributed"]["review_sha256"] = "stale"
+        with self.assertRaisesRegex(SystemExit, name):
+            docs.check_measurements({**files, name: json.dumps(tasks)})
+        del tasks["registry-two"]["misattributed"]
+        with self.assertRaisesRegex(SystemExit, name):
+            docs.check_measurements({**files, name: json.dumps(tasks)})
         with self.assertRaisesRegex(SystemExit, callers):
             docs.check_measurements({**files, callers: json.dumps(dict(sample, commit="stale"))})
         for name in records:

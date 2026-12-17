@@ -44,13 +44,11 @@ The installed compiler, its libraries and the loader must remain trusted through
 
 ## Reviewer-local preparation
 
-The experimental [prepared verifier](docs/PREPARATION.md) adds a launcher and two host modules to the normal trust boundary. Inspect and authenticate the [additional inventory](review/preparation.sha256) separately. Build the imports yourself in a private directory and keep the resulting pin in a separate trusted location. Never take an installation, pin, policy or question from a proof packet. Discard a partial or altered installation. Return to clean source verification whenever ownership, runtime or input identity is uncertain.
+The experimental [prepared verifier](docs/PREPARATION.md) restores local Lean imports and runs the approved driver from source. It adds a launcher and two host modules to the normal trust boundary. Inspect and authenticate the [additional inventory](review/preparation.sha256) and runtime separately. Build the imports yourself in a private directory and keep the resulting pin in a separate trusted location. Never take an installation, pin, policy or question from a proof packet. Discard a partial or altered installation. Return to clean source verification whenever ownership, runtime or input identity is uncertain.
 
 Treat all proposals, predicted dependencies and explanations as untrusted. A valid counterexample can be accompanied by the wrong reason. Select the original and current questions independently and check the exact pair before relying on the [row diagnosis](experiments/handoff/WALKTHROUGH.md#challenge-the-same-packet).
 
 ## Editor installations
-
-The experimental [prepared verifier](docs/PREPARATION.md) loads local Lean imports and executes the approved driver from source. Verify the additional host code and runtime independently before setup. Keep the pin from your own build outside the installation. Never accept a sender's pin or compiled imports. If a check fails, retain the failed result and verify from a trusted clean installation.
 
 Use a trusted local checkout, Python search path, Lean installation, editor, clients and dependencies. Keep these and any [prepared analyzer](docs/EDITOR.md#prepare-the-analyzer) separate from untrusted workspaces. Preparation builds reviewed Lean modules and by default links a native executable. The manifest detects changed products relative to the saved manifest. It cannot authenticate itself or protect a directory writable by a different party. An analyzer can execute code with the privileges of your account. Use owner-controlled directories. Never load a cache received with a submission.
 
