@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from difflib import unified_diff
 
 from replay import PLAN_LIMIT
+from repair.graph import Graph
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,7 @@ class Source:
             raise ValueError("select an independent goal for the saved source")
         self.text = text
         self.data = analysis
+        self.graph = Graph.build(text, analysis)
         self.rows = analysis["index"]["records"]
         self.records = {r["span"]["line"]: r for r in self.rows}
         self.names = {s["name"] for s in analysis["index"]["symbols"]}

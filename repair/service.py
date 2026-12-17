@@ -38,11 +38,11 @@ class Preview:
         data = self.source.data
         open_slots = [dict(label=node["label"], rule=node["rule"],
                            providers=providers(data, node, slot["index"]), **slot)
-                      for node in data["applications"] for slot in node["premises"]
-                      if slot["state"] != "matched"]
+                      for node, slot in self.source.graph.gaps()]
         return dict(format="entalith.repair/1", approved=False, goal=data.get("goal"),
                     goal_sha256=self.goal.identity, source_sha256=digest(self.source.text.encode()),
                     review_sha256=self.review, policy=POLICY, inputs=self.inputs,
+                    obligations=self.source.graph.describe(self.goal, self.review),
                     generate=self.generate, slots=open_slots, notes=list(self.notes),
                     impact=self.impact, obstruction=self.obstruction, transport=self.transport,
                     proposals=[p.describe(self.source.text) for p in self.proposals])

@@ -79,16 +79,7 @@ def changes(a, b):
 
 
 def consumers(src, name):
-    """Follow the old or current ordered proof including implicit steps."""
-    used = {c["name"] for c in src.data["model"]["certificates"] if c["for"] == name}
-    result = []
-    for app in src.data["applications"]:
-        if (used.intersection(app["arguments"]) or
-                (app["rule"] == "infer" and name in app["arguments"]) or
-                (app["rule"] == "agree" and any(p["slot"] == name for p in app["premises"]))):
-            used.add(app["label"])
-            result.append(app["label"])
-    return result
+    return list(src.graph.consumers(name))
 
 
 def validate(src, goal):
@@ -197,6 +188,10 @@ class Evolution:
             item.update(previous_name=prior_name, previous_consumers=consumers(old, prior_name),
                         previous_stage=prior.stage, changed=list(changes(prior.branch, branch)),
                         **relation(prior.branch, branch))
+            for delta in item["changed"]:
+                if "row" in delta:
+                    delta["previous_span"] = old.graph.at(prior_name, delta["field"], delta["row"])
+                    delta["current_span"] = src.graph.at(name, delta["field"], delta["row"])
             if item["positions"]:
                 positions = item["positions"]
                 item["unmatched_before"] = [i for i, j in enumerate(positions) if j is None]

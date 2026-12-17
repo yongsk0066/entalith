@@ -104,21 +104,18 @@ class Problem:
 
 def entries(src: Source, goal: dict):
     model = src.data["model"]
-    certs = {c["for"]: c for c in model["certificates"]}
+    certs = {c["for"]: c for c in src.graph.certificates}
     for name, branch in zip(model["branches"], goal["branches"], strict=True):
         cert = certs.get(name)
         stage = cert["stage"] if cert else "new"
         value = None
         rows = []
         if cert:
-            number = cert["span"]["line"]
             if stage == "projection":
                 value = format(cert["value"], f"0{len(branch['project'])}b")[::-1]
-            for r in src.rows:
-                if r["span"]["line"] > number:
-                    if r["block"] != "certificate":
-                        break
-                    rows.append(r["tokens"][1])
+            for kind in ("witness", "mix"):
+                rows.extend(src.records[span["line"]]["tokens"][1]
+                            for span in src.graph.locations.get((cert["name"], kind), ()))
         yield name, Problem(branch, goal["answer"], stage, value), rows
 
 
@@ -151,7 +148,7 @@ def extend_agreement(src, additions, facts, used, edits):
     if root["tokens"][4]["text"] == "over":
         edits.append(src.insert(src.proofs[0], additions))
         return []
-    app = src.data["applications"][-1]
+    app = src.graph.steps[-1].application
     slots = app["premises"]
     n = len(app["arguments"])
     if (app["rule"] != "agree" or app["span"] != root["span"] or n > len(slots)
@@ -187,7 +184,7 @@ def preserves(before: Source, after: Source) -> bool:
     suffix = after.proofs[len(before.proofs) - 1:]
     if len(suffix) < 2 or before.fixed(omit_steps=before.proofs[-1:]) != after.fixed(omit_steps=suffix):
         return False
-    old, new = (s.data["applications"][-1] for s in (before, after))
+    old, new = (s.graph.steps[-1].application for s in (before, after))
     args = old["arguments"]
     if (old["rule"] != "agree" or new["rule"] != "agree" or old["label"] != new["label"]
             or new["arguments"][:len(args)] != args):

@@ -9,6 +9,7 @@ from evidence import STATUSES
 from goals import canonical
 from project_files import Project, Selection, identifier, sequence
 import project_packet as packet
+from repair.graph import occurrences
 from replay import POLICY, Review, ReviewError, digest, regular_bytes
 
 
@@ -43,12 +44,8 @@ class Source:
         rows = [(row["span"], [t["text"] for t in row["tokens"]]) for row in index["records"]]
         # Both edges and words come from the same Lean reader used for
         # navigation. Partial syntax can expand the work, never reduce it.
-        providers = {}
-        for ref in index["references"]:
-            if ref["role"] in ("provider", "export"):
-                providers.setdefault(ref["span"]["line"], {})[ref["role"]] = ref["name"]
-        edges = [dict(line=i, **edge) for i, edge in providers.items() if "provider" in edge]
-        return cls(rows, edges, "root" in view and view["grammar"] == "contract")
+        _, edges = occurrences(index)
+        return cls(rows, list(edges), "root" in view and view["grammar"] == "contract")
 
     def difference(self, old):
         for before, after in zip_longest(old.rows, self.rows, fillvalue=(None, [])):

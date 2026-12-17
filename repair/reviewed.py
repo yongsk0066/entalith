@@ -69,13 +69,9 @@ def route(src: Source, node: dict, choice: dict, choices: dict) -> Draft | None:
 
     # The parser requires one connected derivation. Walk backwards from
     # conclude, preserving evidence shared with any other surviving step.
-    graph = {}
-    for r in src.proofs:
-        tokens = r["tokens"]
-        graph[tokens[1]["text"]] = (r, [t["text"] for t in tokens[5:-2:2]])
     needed = {src.rows[-1]["tokens"][1]["text"]}
     edits, retired = substitutions, []
-    for name, (record, old) in reversed(graph.items()):
+    for name, record, old in reversed(list(src.graph.written(src.proofs))):
         if name == node["label"]:
             needed.update(args)
             for _, inputs in introduced.values():
@@ -107,7 +103,7 @@ def alternatives(src: Source) -> list[Draft]:
     focus = data.get("focus")
     if not focus:
         return []
-    node = data["applications"][-1]
+    node = src.graph.steps[-1].application
     if node["label"] != focus["label"] or not node["premises"]:
         return []
     choices = {r["rule"]: r for r in focus["choices"]}
