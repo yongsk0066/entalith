@@ -223,9 +223,18 @@ def check_client(files, package):
     client = json.loads(files["editors/vscode/package.json"])
     lock = json.loads(files["editors/vscode/package-lock.json"])
     root = lock["packages"][""]
-    for field in ("name", "version"):
-        require(package[field] == client[field] == root[field] == lock[field],
-                f"VS Code {field} differs from Lake or npm")
+    require(package["name"] == client["name"] == root["name"] == lock["name"],
+            "VS Code name differs from Lake or npm")
+    # The client can add an opt-in capability without changing historical proof identities.
+    interface = json.loads(files["experiments/handoff/interfaces.json"])
+    require(interface["verifier"] == package["version"] and
+            interface["review_sha256"] == sha256(files["review/inputs.toml"].encode()).hexdigest(),
+            "Verifier differs from the selected interface")
+    require(interface["editor"] == client["version"] == root["version"] == lock["version"],
+            "VS Code version differs from the selected interface or npm")
+    name = f'entalith-{client["version"]}.vsix'
+    require(re.fullmatch(r"[0-9a-f]{64}  " + re.escape(name) + r"\n",
+                         files["experiments/handoff/editor.sha256"]), "Missing development VSIX digest")
     require(client["license"] == root["license"] == f'({package["license"]})',
             "VS Code license differs from Lake or npm")
     require(client["dependencies"] == root["dependencies"], "VS Code dependencies differ from npm")

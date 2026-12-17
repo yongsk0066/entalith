@@ -15,7 +15,7 @@ from frontend import Analyzer, Prepared
 from goals import Goal, canonical
 from repair.service import preview
 from repair.surface import Source
-from replay import Review, Workspace, installation
+from replay import Review, Workspace, digest, installation
 from server.submission import Runner, Selection
 
 APP = ROOT / "experiments/application"
@@ -75,7 +75,26 @@ class Obligations(unittest.TestCase):
                     self.assertEqual(effect["previous_consumers"], list(graph.consumers(branch)))
                     delta = effect["changed"][0]
                     self.assertEqual(delta["previous_span"], graph.at(branch, "equation", delta["row"]))
+                    spec = Selection.parse(self.review, "repair", dict(
+                        uri=base.as_uri(), expect=str(raw), previousExpect=str(before), refresh=True))
+                    inputs = self.runner.capture(spec, text)
+                    refreshed = await preview(worker, self.runner, inputs, generate=True)
+                    answer = refreshed.describe()
+                    self.assertEqual(answer["source_sha256"], digest(base.read_bytes()))
+                    self.assertEqual(answer["impact"]["origin"]["current_question_bytes_sha256"],
+                                     digest(raw.read_bytes()))
+                    self.assertEqual(answer["impact"]["origin"]["model_source_sha256"],
+                                     answer["obligations"]["source_sha256"])
+                    self.assertFalse(answer["approved"])
+                    self.assertEqual(answer["obstruction"], report["obstruction"])
                     if case == "one":
+                        replacement, = refreshed.proposals
+                        self.assertEqual(refreshed.resolve(replacement.key, inputs.identity), replacement)
+                        with self.assertRaises(ValueError):
+                            refreshed.resolve(replacement.key, capture.identity)
+                        updated = await visit(replacement.text, now, 0)
+                        self.assertEqual([s.application["label"] for s in updated.steps],
+                                         [s.application["label"] for s in graph.steps])
                         proposal, = result.proposals
                         new = await visit(proposal.text, now, 0)
                         self.assertGreaterEqual(len(new.steps), 2)
@@ -114,12 +133,13 @@ class Obligations(unittest.TestCase):
                 packets.append((item, pack(item, report)))
         with tempfile.TemporaryDirectory() as tmp:
             ws = Workspace(self.review, Path(tmp), installed=self.prefix)
-            for group in (packets[:4], packets[4:]):
+            split = len(packets) - len(conflicts)
+            for group in (packets[:split], packets[split:]):
                 decoded = [Packet.read(self.review, i.goal, p, source=i.source) for i, p in group]
                 replies = run(ws, [p.item for p in decoded])
                 for packet, report in zip(decoded, replies, strict=True):
                     self.assertEqual(packet.compare(report)["status"], "AUDITED")
-        self.assertEqual(len(packets), 6)
+        self.assertEqual(len(packets), 8)
         print(len(cases), "assembly comparisons,", len(packets), "packets audited")
 
 

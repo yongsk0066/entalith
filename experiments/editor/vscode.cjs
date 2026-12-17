@@ -61,6 +61,13 @@ async function perform(input) {
         listener.dispose()
       }
     }
+    case 'attachment': {
+      const copy = vs.window.activeTextEditor.document
+      if (copy === doc || copy.languageId !== 'json' || !copy.isUntitled) throw new Error('Expected new JSON')
+      const text = copy.getText()
+      await command('workbench.action.revertAndCloseActiveEditor')
+      return text
+    }
     case 'text': return doc.getText()
     case 'save': return doc.save()
     case 'close':

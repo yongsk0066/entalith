@@ -1,0 +1,17 @@
+{
+  "format": "entalith.interfaces/1",
+  "status": "development",
+  "verifier": "0.9.0",
+  "review_sha256": "19664103c2c47ba33c08c204e8058a4eb453d988a27a0ea88c75c8a4ed023c07",
+  "prior_revision": "6e04511a582b9576d052da63bcd96ec3515e001c",
+  "editor": "0.9.1",
+  "capabilities": {
+    "review": 1,
+    "changes": 1,
+    "impact": 1,
+    "refresh": 1,
+    "attachment": 1
+  },
+  "proof": "entalith.proof/1",
+  "policy": "strict-constructive"
+}

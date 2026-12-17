@@ -53,6 +53,10 @@ async function review(doc, command, selection, token) {
     throw new Error('Review protocol unavailable. Use the matching CLI or restart with a compatible server.')
   if (command === 'impact' && api.impact !== 1)
     throw new Error('Project analysis unavailable. Use entalith-repair --project.')
+  if (command === 'repair' && selection.refresh && api.refresh !== 1)
+    throw new Error('Refreshing observations requires a matching server. Use entalith-repair --refresh.')
+  if (command === 'resolveRepair' && selection.attachment && api.attachment !== 1)
+    throw new Error('Use entalith-repair to export evidence with this server.')
   if (command === 'repair' && (selection.previous || selection.previousExpect) && api.changes !== 1)
     throw new Error('Change analysis unavailable. Use a matching CLI or request an ordinary repair.')
   const version = doc.version
@@ -113,17 +117,26 @@ async function applyRepair(editor, offer, id, token) {
   if (!saved || offer !== saved.reply.offer || saved.editor !== editor ||
       editor !== vscode.window.activeTextEditor || saved.reply.version !== doc.version)
     throw new Error('Repair expired. Request a fresh preview.')
-  const chosen = saved.reply.report.proposals.find(p => p.id === id)
+  const separate = saved.reply.report.attachments?.find(p => p.id === id)
+  const chosen = separate || saved.reply.report.proposals.find(p => p.id === id)
   if (!chosen) throw new Error('Select a proposal from this preview.')
   offers.delete(doc)
-  const result = await review(doc, 'resolveRepair', { offer, proposal: id }, token)
+  const args = separate ? { offer, attachment: id } : { offer, proposal: id }
+  const result = await review(doc, 'resolveRepair', args, token)
   const r = result.report
   if (saved.before !== stamps(saved.reply.watched) || doc.version !== saved.reply.version ||
       editor !== vscode.window.activeTextEditor || result.opened !== saved.reply.opened ||
       result.inputs !== saved.reply.inputs || r.goal_sha256 !== saved.reply.report.goal_sha256 ||
+      Boolean(r.attachment) !== Boolean(separate) ||
       r.approved !== false || r.proposal !== id || r.proposed_sha256 !== chosen.proposed_sha256 ||
       createHash('sha256').update(r.text).digest('hex') !== chosen.proposed_sha256)
     throw new Error('Repair inputs or proposed bytes changed.')
+  if (separate) {
+    const copy = await vscode.workspace.openTextDocument({ language: 'json', content: r.text })
+    if (copy.getText() !== r.text) throw new Error('Inspect the new JSON document. Its bytes changed.')
+    await vscode.window.showTextDocument(copy, { preview: false })
+    return r.proposed_sha256
+  }
   const range = new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length))
   const changed = await editor.edit(edit => edit.replace(range, r.text))
   if (!changed || doc.getText() !== r.text) throw new Error('Inspect the buffer. Repair did not apply exactly.')
@@ -139,12 +152,18 @@ async function repairPrompt(editor, selection, output) {
       client?.initializeResult?.capabilities.experimental?.entalith?.changes === 1) {
     modes.push({ label: 'Compare with an earlier observation', compare: true, generate: false },
       { label: 'Compare and try carrying evidence', compare: true, generate: true })
+    if (client.initializeResult.capabilities.experimental.entalith.refresh === 1)
+      modes.push({ label: 'Refresh observations on this earlier proof', compare: true, generate: true, refresh: true })
   }
   const mode = await vscode.window.showQuickPick(modes, { title: 'Preview proof repairs' })
   if (!mode || vscode.window.activeTextEditor !== editor) return
   if (mode.compare) {
     for (const [field, title] of [['previous', 'Earlier contract (.ent)'],
       ['previousExpect', 'Earlier independent goal (.json)']]) {
+      if (mode.refresh && field === 'previous') {
+        selection.refresh = true
+        continue
+      }
       const value = await vscode.window.showInputBox({ title, prompt: 'Absolute path to the saved file' })
       if (!value || vscode.window.activeTextEditor !== editor) return
       selection[field] = value
@@ -157,14 +176,15 @@ async function repairPrompt(editor, selection, output) {
   output.clear()
   output.appendLine('Advisory only · ' + (r.goal || selection.expect) + '\n' + r.goal_sha256)
   for (const note of r.notes) output.appendLine(note)
-  for (const p of r.proposals) output.appendLine('\n' + p.route + '\n' + p.detail + '\n' + p.diff)
+  const options = [...r.proposals, ...(r.attachments || [])]
+  for (const p of options) output.appendLine('\n' + p.route + '\n' + p.detail + '\n' + p.diff)
   output.show(true)
-  if (!r.proposals.length) {
+  if (!options.length) {
     void vscode.window.showInformationMessage('No complete edit. ' + r.notes.join(' '))
     return
   }
   const item = await vscode.window.showQuickPick(
-    r.proposals.map(p => ({ label: p.route, description: p.detail.split('\n')[0], proposal: p })),
+    options.map(p => ({ label: p.route, description: p.detail.split('\n')[0], proposal: p })),
     { title: 'Compare the full changes in Entalith Repairs', placeHolder: 'Choose a change to inspect',
       ignoreFocusOut: true })
   if (!item) return
@@ -181,11 +201,16 @@ async function repairPrompt(editor, selection, output) {
       doc.isDirty || doc.version !== reply.version)
     throw new Error('Repair expired. Request a fresh preview.')
   const p = item.proposal
-  const confirm = await vscode.window.showWarningMessage('Apply ' + p.route + ' to the current buffer?',
-    { modal: true, detail: [r.goal, r.goal_sha256, p.detail, p.diff].join('\n') }, 'Apply to buffer')
-  if (confirm !== 'Apply to buffer') return
+  const separate = r.attachments?.includes(p)
+  const action = separate ? 'Open new JSON' : 'Apply to buffer'
+  const confirm = await vscode.window.showWarningMessage(
+    separate ? 'Open ' + p.route + ' in a new document?' : 'Apply ' + p.route + ' to the current buffer?',
+    { modal: true, detail: [r.goal, r.goal_sha256, p.detail, p.diff].join('\n') }, action)
+  if (confirm !== action) return
   await applyRepair(editor, reply.offer, p.id)
-  void vscode.window.showInformationMessage('Review and save the edits, then verify with the same independent goal.')
+  void vscode.window.showInformationMessage(separate
+    ? 'Review and save as a new .json, then verify with --claim ' + p.route + ' and the current goal.'
+    : 'Review and save the edits, then verify with the same independent goal.')
 }
 
 async function impactPrompt(editor, output) {

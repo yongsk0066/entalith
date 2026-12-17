@@ -75,7 +75,8 @@ class Protocol(unittest.TestCase):
                          tomllib.loads((ROOT / "lakefile.toml").read_text())["version"])
         self.assertEqual(caps["capabilities"]["positionEncoding"], "utf-16")
         self.assertEqual(caps["capabilities"]["textDocumentSync"]["change"], 1)
-        self.assertEqual(caps["capabilities"]["experimental"]["entalith"]["impact"], 1)
+        interface = json.loads((ROOT / "experiments/handoff/interfaces.json").read_bytes())
+        self.assertEqual(caps["capabilities"]["experimental"]["entalith"], interface["capabilities"])
         self.s.notify("initialized", {})
 
     def open(self, text):
@@ -242,6 +243,47 @@ class Protocol(unittest.TestCase):
         partial = dict(args)
         del partial["previous"]
         self.assertEqual(self.s.receive(self.command("repair", **partial))["error"]["code"], -32602)
+
+    def test_refresh_contract(self):
+        app = ROOT / "experiments/application"
+        old = (app / "submissions/join-ent-base/proof.ent").read_bytes()
+        self.path.write_bytes(old)
+        self.open(old.decode("ascii"))
+        question = self.cwd / "earlier.json"
+        question.write_bytes((app / "join/base/goal.json").read_bytes())
+        args = dict(refresh=True, previousExpect=str(question), generate=True)
+        now = str(app / "join/one/goal.json")
+        for extra in (dict(refresh=1), dict(previous=str(self.path)), dict(artifact=str(self.path))):
+            msg = self.s.receive(self.command("repair", expect=now, **{**args, **extra}))
+            self.assertEqual(msg["error"]["code"], -32602)
+        offer = self.offer(now, **args)
+        self.assertEqual(offer["watched"].count(str(self.path)), 1)
+        repaired = self.choose(offer)["result"]["report"]
+        self.assertFalse(repaired["approved"])
+        self.assertFalse(repaired["attachment"])
+        self.assertIn("at 802", repaired["text"])
+        self.assertEqual(self.path.read_bytes(), old)
+        for change in (True, False):
+            offer = self.offer(str(app / "join/two/goal.json"), **args)
+            info = offer["report"]
+            self.assertFalse(info["proposals"])
+            attachment, = info["attachments"]
+            if change:
+                data = question.read_bytes()
+                question.write_bytes(data + b" ")
+                question.write_bytes(data)
+            msg = self.s.receive(self.command("resolveRepair", offer=offer["offer"], attachment=attachment["id"]))
+            if change:
+                self.assertEqual(msg["error"]["code"], -32801)
+                continue
+            result = msg["result"]["report"]
+            self.assertTrue(result["attachment"])
+            self.assertFalse(result["approved"])
+            self.assertEqual(json.loads(result["text"]), info["obstruction"])
+            self.assertEqual(digest(result["text"].encode()), attachment["proposed_sha256"])
+            self.assertEqual(self.path.read_bytes(), old)
+            msg = self.s.receive(self.command("resolveRepair", offer=offer["offer"], attachment=attachment["id"]))
+            self.assertEqual(msg["error"]["code"], -32801)
 
     def test_saved_project_impact(self):
         project = self.cwd / "input"

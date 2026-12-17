@@ -27,13 +27,14 @@ Both editors highlight [codebook](CODEBOOK.md) tables, filters and [address](ADD
 
 ### VS Code
 
-Install the `.vsix` from the [GitHub release](https://github.com/yongsk0066/entalith/releases/tag/v0.9.0) or build it from the checkout. Authenticate the release and check the file against the [digest list](../experiments/application/SHA256SUMS) before installation. The archive includes the client dependencies and their licenses. The server still requires the trusted checkout, Python and Lean. The narrow verifier archive alone cannot serve editor requests.
+Build the development extension from this checkout and compare it with the [0.9.1 build digest](../experiments/handoff/editor.sha256). For the [0.9.0 release](https://github.com/yongsk0066/entalith/releases/tag/v0.9.0), authenticate the release and check its extension against the [original digest list](../experiments/application/SHA256SUMS). The older extension lacks the refresh picker. The archive includes the client dependencies and their licenses. The server still requires the trusted checkout, Python and Lean. The narrow verifier archive alone cannot serve editor requests.
 
 To try an isolated profile, the following commands build with Node.js and npm. If the pinned dependencies are already cached, append `--offline` to the build command. To use the downloaded archive instead, set `vsix` to its absolute path and skip the build.
 
 ```sh
-vsix="$work/entalith-0.9.0.vsix"
+vsix="$work/entalith-0.9.1.vsix"
 python3 -ISB tools/vsix.py "$vsix"
+(cd "$work" && shasum -a 256 -c "$OLDPWD/experiments/handoff/editor.sha256")
 code --user-data-dir "$work/profile" --extensions-dir "$work/extensions" --install-extension "$vsix"
 code --user-data-dir "$work/profile" --extensions-dir "$work/extensions" --new-window "$work/reader.ent"
 ```
@@ -86,6 +87,25 @@ You can undo the entire change in one operation. Request a new preview after any
 Reopen the reader and change the new line to `claim branchB using later;` as in the [wrong exposure example](../contracts/stale.ent). The supplied type `Reader.RightLater` cannot close the slot. No previous approval carries over.
 
 For a [finite trace](LANGUAGE.md#write-an-execution-trace) supply the independent goal and the image to check or verify. Auditing with no image checks embedded bytes. Supplying a local file also compares its exact contents. For a reviewed challenge with a built-in image, see [how to bind a file](AUDIT.md#bind-executable-bytes). No image is executed by the language server. For an end-to-end exercise, [test a ready flag](../experiments/editor/flag/README.md) against two different programs while keeping the required observations fixed.
+
+## Refresh an earlier contract
+
+Open a working copy of the [earlier proof](../experiments/application/submissions/registry-ent-base/proof.ent).
+Select **Preview Proof Repairs** in VS Code or **EntalithRepair** in Neovim.
+Give the [current question](../experiments/application/registry/one/goal.json),
+leave the image empty and choose to update observations on this earlier proof.
+Give the [previous question](../experiments/application/registry/base/goal.json).
+Use absolute paths. Inspect the differences and apply the chosen edit to the
+buffer. Save it separately before verification. For the [loss](../experiments/application/registry/two/goal.json)
+start again with the earlier proof. Choosing the conflict opens a new JSON
+buffer. Save that buffer to a new file, then [verify and challenge the explanation](REPAIR.md#keep-the-contract-and-revise-the-facts).
+
+Both clients require `experimental.entalith.refresh` equal to 1 for the
+new input mode. The request carries `refresh: true`, `generate: true`,
+`previousExpect` and `expect` alongside the saved document identity.
+An attachment requires `experimental.entalith.attachment` equal to 1.
+Resolve its ID with `attachment` in place of `proposal`. The server
+accepts no output path and consumes the offer once.
 
 ## Compare two saved observations
 

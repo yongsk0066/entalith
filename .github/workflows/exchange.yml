@@ -18,10 +18,20 @@ jobs:
         if: runner.os == 'macOS'
         with:
           python-version: '3.12'
-      - name: Rebuild the extension and verify its release bytes
+      - name: Get the earlier installation by revision
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: yongsk0066/entalith
+          ref: 6e04511a582b9576d052da63bcd96ec3515e001c
+          path: prior
+          persist-credentials: false
+      - name: Check both extension builds against separate inventories
         run: |
-          python3 -ISB tools/vsix.py "$RUNNER_TEMP/entalith-0.9.0.vsix"
+          mv prior "$RUNNER_TEMP/prior"
+          python3 -ISB "$RUNNER_TEMP/prior/tools/vsix.py" "$RUNNER_TEMP/entalith-0.9.0.vsix"
           grep '[.]vsix$' experiments/application/SHA256SUMS | (cd "$RUNNER_TEMP" && shasum -a 256 -c -)
+          python3 -ISB tools/vsix.py "$RUNNER_TEMP/entalith-0.9.1.vsix"
+          (cd "$RUNNER_TEMP" && shasum -a 256 -c "$GITHUB_WORKSPACE/experiments/handoff/editor.sha256")
       - name: Rebuild this host's native product and issue from a new source installation
         run: bash .github/scripts/exchange.sh "${{ matrix.host }}" issue
         env:

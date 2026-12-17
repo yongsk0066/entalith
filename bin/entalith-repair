@@ -14,6 +14,7 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT)]
 from frontend import Analyzer, Prepared, catalogue, default_dir
 from goals import canonical
 from repair.service import preview
+from repair.surface import difference
 from replay import PLAN_LIMIT, CommandLine, Review, ReviewError, bounded_read, installation
 from server.submission import Runner, Selection
 
@@ -23,6 +24,9 @@ def arguments():
     p.add_argument("source", type=Path)
     p.add_argument("--expect", required=True, help="independent goal .json or registered challenge")
     p.add_argument("--generate", action="store_true", help="try the untrusted affine producer")
+    p.add_argument("--refresh", action="store_true",
+                   help="stage the selected observations on the open previous proof and generate evidence")
+    p.add_argument("--review", action="store_true", help="inspect and choose in this process, blank cancels")
     p.add_argument("--previous", type=Path, help="earlier observation source or project packet")
     p.add_argument("--project", action="store_true", help="forecast impact using a prior .vproof")
     p.add_argument("--compare", type=Path, nargs=2, metavar=("FORECAST", "RESULT"),
@@ -57,7 +61,8 @@ def project(args, review):
     from replay import installed_reader, regular_bytes
 
     if (not args.previous or any((args.previous_expect, args.retain, args.generate, args.out,
-                                  args.choose, args.artifact, args.counterexample, args.transport))):
+                                  args.choose, args.artifact, args.counterexample, args.transport,
+                                  args.refresh, args.review))):
         raise ValueError("use --project with a previous packet and no proof edits")
 
     def capture():
@@ -87,7 +92,12 @@ def run(args):
         return project(args, Review.load())
     if args.compare:
         raise ValueError("--compare requires --project")
-    if (args.choose is None) != (args.out is None):
+    if args.refresh:
+        args.generate = True
+    if args.review:
+        if args.json or args.choose is not None or not (args.out or args.counterexample or args.transport):
+            raise ValueError("use --review with one output path and without --choose or --json")
+    elif (args.choose is None) != (args.out is None):
         raise ValueError("--choose and --out must be supplied together")
     if args.choose is not None and not re.fullmatch("[a-f0-9]{64}", args.choose):
         raise ValueError("--choose requires the full 64-character proposal ID from a matching preview")
@@ -108,6 +118,8 @@ def run(args):
     runner = Runner(review, prefix, args.imports)
     expect = args.expect if args.expect in review.challenges else str(Path(args.expect).absolute())
     arg = dict(uri=args.source.absolute().as_uri(), expect=expect)
+    if args.refresh:
+        arg["refresh"] = True
     if args.previous:
         arg["previous"] = str(args.previous.absolute())
     if args.previous_expect:
@@ -125,6 +137,37 @@ def run(args):
     response = result.describe()
     if not runner.matches(data, text):
         raise ReviewError("inputs changed, request a fresh preview")
+    if args.review:
+        candidates = response["proposals"]
+        if evidence:
+            item = result.transport if args.transport else result.obstruction
+            candidates = ([dict(id=item["kind"], route=item["kind"],
+                                detail=json.dumps(item, indent=2),
+                                diff=difference(text, result.source.text))] if item else [])
+        if candidates:
+            print("Advisory only · verify the proposed evidence separately")
+            print("Question", response["goal_sha256"])
+            for message in response["notes"]:
+                print(message)
+            for i, option in enumerate(candidates, 1):
+                print(f"\n[{i}] {option['route']}")
+                print(option["detail"])
+                print(option["diff"])
+            print("Select a number to write a new file, or press Enter to cancel: ", end="", flush=True)
+            choice = sys.stdin.readline(32)
+            if len(choice) == 32:
+                raise ValueError("selection too long, no file written")
+            choice = choice.strip()
+            if not choice:
+                response["cancelled"] = True
+                return response
+            if choice not in {str(i) for i in range(1, len(candidates) + 1)}:
+                raise ValueError("invalid selection, no file written")
+            args.choose = candidates[int(choice) - 1]["id"]
+            if not runner.matches(data, text):
+                raise ReviewError("inputs changed during selection, request a fresh preview")
+        elif not evidence:
+            return response
     if evidence:
         candidate = result.transport if args.transport else result.obstruction
         if not candidate:
@@ -153,6 +196,12 @@ def main():
     except (KeyError, TypeError, ValueError, OSError, ReviewError, RuntimeError, TimeoutError) as exc:
         result = dict(format="entalith.repair/1", approved=False, notes=[str(exc)], proposals=[])
         code = 3
+    if result.get("cancelled"):
+        print("Cancelled. No file written.")
+        return 2
+    if args.review and ("selected" in result or "written" in result):
+        print(f"Wrote {args.out or args.counterexample or args.transport}. Verify the new file separately.")
+        return code
     if args.json:
         print(json.dumps(dict(result, code=code), sort_keys=True))
     else:

@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from evidence import Submission
 from goals import OBSERVATION, Goal, canonical
 from replay import PLAN_LIMIT, POLICY, ReviewError, digest
-from repair import affine, reviewed, sampling
+from repair import affine, refresh, reviewed, sampling
 from repair.surface import Draft, Source, apply, difference, providers
 
 
@@ -33,24 +33,44 @@ class Preview:
     impact: dict | None = None
     obstruction: dict | None = None
     transport: dict | None = None
+    saved: str | None = None
+
+    @property
+    def original(self):
+        return self.saved if self.saved is not None else self.source.text
+
+    def attachment(self):
+        if not self.obstruction:
+            return None
+        text = canonical(self.obstruction).decode("ascii") + "\n"
+        key = digest(canonical(["entalith.obstruction/1", self.inputs, self.goal.identity, POLICY, text]))
+        kind = self.obstruction["kind"]
+        return Proposal(key, Draft(kind, f"Review a new .json file with --claim {kind}.", ()), text)
 
     def describe(self) -> dict:
+        attachment = self.attachment()
         data = self.source.data
         open_slots = [dict(label=node["label"], rule=node["rule"],
                            providers=providers(data, node, slot["index"]), **slot)
                       for node, slot in self.source.graph.gaps()]
         return dict(format="entalith.repair/1", approved=False, goal=data.get("goal"),
-                    goal_sha256=self.goal.identity, source_sha256=digest(self.source.text.encode()),
+                    goal_sha256=self.goal.identity, source_sha256=digest(self.original.encode()),
                     review_sha256=self.review, policy=POLICY, inputs=self.inputs,
                     obligations=self.source.graph.describe(self.goal, self.review),
                     generate=self.generate, slots=open_slots, notes=list(self.notes),
                     impact=self.impact, obstruction=self.obstruction, transport=self.transport,
-                    proposals=[p.describe(self.source.text) for p in self.proposals])
+                    attachments=[attachment.describe("")] if attachment else [],
+                    proposals=[p.describe(self.original) for p in self.proposals])
 
-    def resolve(self, key: str, identity: str) -> Proposal:
+    def resolve(self, key: str, identity: str, *, attachment=False) -> Proposal:
         if self.inputs == identity:
+            if attachment:
+                item = self.attachment()
+                if item is not None and key == item.key:
+                    return item
+                raise ValueError("stale or unknown attachment, request a fresh preview")
             for p in self.proposals:
-                if p.key == key and apply(self.source.text, p.draft.edits) == p.text:
+                if p.key == key and apply(self.original, p.draft.edits) == p.text:
                     return p
         raise ValueError("stale or unknown repair, request a fresh preview")
 
@@ -69,8 +89,6 @@ async def preview(analyzer, runner, data, *, generate: bool, transport: bool = F
         request = Submission(selected, source, files.artifact, True).request(review)
         return Source(source, await analyzer.query(source, request))
 
-    src = await inspect(text)
-    view = src.data
     notes = []
     evolution = obstruction = mapped = None
     if type(transport) is not bool or (transport and not (generate and data.previous)):
@@ -80,7 +98,15 @@ async def preview(analyzer, runner, data, *, generate: bool, transport: bool = F
         raw, question = data.previous
         old_goal = Goal.from_file(question, schema=OBSERVATION)
         old = await inspect(raw.decode("ascii"), old_goal)
+    staged = refresh.stage(old, old_goal, goal) if selection.refresh else text
+    src = await inspect(staged)
+    view = src.data
+    if data.previous:
         evolution = Evolution(old, old_goal, src, goal, selection.retain)
+        evolution.report["origin"] = refresh.provenance(data, src)
+        if selection.refresh:
+            notes.append("Review the selected observations and proposed evidence together. "
+                         "The saved source has not changed.")
         notes.extend(evolution.notes)
         if transport:
             from repair.transport import propose
@@ -130,9 +156,15 @@ async def preview(analyzer, runner, data, *, generate: bool, transport: bool = F
                 notes.append("Supply evidence by hand or request certificate generation.")
         except ValueError as exc:
             notes.append(f"No complete certificate. {exc}")
+    if selection.refresh and not drafts and staged != text and affine.complete(src, goal.description):
+        drafts = [Draft("refresh", "Recheck the existing digits against the revised facts.", ())]
     for draft in drafts:
         try:
-            changed = apply(text, draft.edits)
+            changed = apply(staged, draft.edits) if draft.edits else staged
+            if selection.refresh:
+                draft = replace(draft, edits=(refresh.rebase(text, changed),))
+                if apply(text, draft.edits) != changed:
+                    raise ValueError("could not bind the proposal to the saved source")
             after = await inspect(changed)
             if (after.data["state"] != "assembled" or after.data["grammar"] != "contract"
                     or after.data["profile"] != view["profile"]):
@@ -181,4 +213,4 @@ async def preview(analyzer, runner, data, *, generate: bool, transport: bool = F
     if not runner.matches(data, text):
         raise ReviewError("saved inputs changed during preview")
     return Preview(src, goal, identity, data.review, generate, tuple(offered), tuple(notes),
-                   evolution.report if evolution else None, obstruction, mapped)
+                   evolution.report if evolution else None, obstruction, mapped, text)

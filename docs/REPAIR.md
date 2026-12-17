@@ -57,6 +57,75 @@ Check for `ACCEPTED` and `AUDITED`. Coverage checks seven steps. Exclusion check
 
 The repair CLI always reports `approved: false`. Exit 0 means it found a preview, wrote the chosen copy or wrote explicitly requested counterexample data. Exit 2 means no complete edit was offered. Exit 3 indicates an invalid request, stale selection or setup error. No repair command creates a proof packet or overwrites an existing file.
 
+## Keep the contract and revise the facts
+
+Prepare the analyzer as [above](#see-both-routes). Keep the saved [join proof](../experiments/application/submissions/join-ent-base/proof.ent)
+and select both questions yourself. A collector can propose measured rows.
+Check their origin and interpretation separately. An answer copied from the
+collector would defeat this comparison.
+
+```sh
+app=experiments/application
+old="$app/join/base/goal.json"
+prior="$app/submissions/join-ent-base/proof.ent"
+new="$app/join/one/goal.json"
+bin/entalith-repair "$prior" --prepared "$work/frontend" --refresh \
+  --previous-expect "$old" --expect "$new" --review --out "$work/revised.ent"
+bin/entalith verify "$work/revised.ent" --expect "$new" --bundle "$work/revised.vproof"
+bin/entalith audit "$work/revised.vproof" --source "$work/revised.ent" --expect "$new"
+```
+
+Inspect the diff, then enter the route number. Enter alone cancels. Each
+output must be new. The [staging step](../repair/refresh.py) uses the Lean
+reader's token ranges to revise the epoch and equation occurrences.
+A width adjustment to a mix is temporary. Recheck every digit and the
+witness before offering an edit. The server binds the choice to the
+original saved bytes and both question files. Only verification decides
+the claim. To inspect without writing, omit `--review` and `--out` and
+add `--json`. The report includes an [obligation graph](../repair/graph.py)
+for the staged model. Its source digest can differ from the saved file
+digest. The ordered premises and matches come from Lean assembly.
+
+Refresh requires a complete earlier source with explicit evidence. It
+preserves branch identities and order, input widths, projection, reading
+and required answer. Review changes to those choices independently. For
+an already edited model or a different goal use the [two-source comparison](#compare-two-observation-goals).
+
+For a loss, keep the same earlier proof and ask a second question.
+
+```sh
+loss="$app/join/two/goal.json"
+bin/entalith-repair "$prior" --prepared "$work/frontend" --refresh \
+  --previous-expect "$old" --expect "$loss" --review --counterexample "$work/conflict.json"
+bin/entalith verify "$work/conflict.json" --claim conflict --expect "$loss" --bundle "$work/conflict.vproof"
+bin/entalith-explain "$work/conflict.vproof" --previous "$prior" --previous-expect "$old" \
+  --expect "$loss" --check 2 6 cause --check 2 2 required
+```
+
+The [explanation command](../bin/entalith-explain) checks each source or
+audits each packet against its own question in a clean verifier workspace.
+It then tests an advisory explanation. Indices start at zero.
+Here the old combination for bit 2 used rows 2 and 6. Each is required by every
+factor of that bit. Only row 6 separates these two inputs. Repeat with
+`--check 2 7 cause`. Both inputs still verify, but the explanation fails.
+
+| Role | What the selected row must do |
+| --- | --- |
+| `first` | Occupy the first differing equation position in this branch |
+| `used` | Have coefficient 1 in the earlier proof of this bit |
+| `separating` | Take different values on the two current inputs |
+| `cause` | Be both used and separating |
+| `required` | Be used by every valid earlier factor of this bit |
+
+Use a same-branch conflict on common input columns with the same linear
+reading and an earlier observation certificate used by the final agreement.
+The [diagnosis](../repair/diagnosis.py) supplies a bypass or a pair after
+[deleting just that occurrence](../experiments/handoff/Deletion.lean).
+An unused occurrence already has a bypass in the previous combination.
+An explanation returns 0 on agreement, 1 on misattribution and 3 if
+unresolved. It always reports `approved: false`. Approval belongs to the
+independent proof checks.
+
 ## Compare two observation goals
 
 A reviewer selects both questions independently. Here a writer reverses the stored bits of a [Rust literal](../experiments/application/registry/README.md). Keep only the declaration from the published revision. Use the same `work` directory as above.
@@ -88,7 +157,7 @@ The [comparison](../repair/change.py) matches branch IDs and assumes equal-width
 
 For each equal pair of coefficients and right-hand side, match its occurrences in order. A changed count disables that class. A combination using an unmatched equation must be rebuilt. Recheck each translated row against the current coefficients and affine constants. Check the witness independently. Never replace a written `gives` obligation with `observes`. Generate missing evidence only on request and check the assembled result again. Old inputs supply data, never a decision. [Rebuild the prior theorem or check a refutation](CHANGE.md) to send a separate proof. [Inference in projects](PROJECTS.md) has a separate canonical form.
 
-If an old certificate has the wrong epoch or size, first finish a declaration for the new question. For a new branch family you can start with `compose result using agree over branches;` and `conclude result;`. The service neither edits the reviewer’s JSON nor migrates malformed headers.
+For this two-source mode, first finish declarations with the new epoch and sizes. For a new branch family you can start with `compose result using agree over branches;` and `conclude result;`. The service neither edits the reviewer’s JSON nor migrates malformed headers.
 
 ## Repair one narrowing step
 

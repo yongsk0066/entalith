@@ -18,7 +18,7 @@ COMMANDS = {f"entalith.{name}": name for name in ("check", "verify", "audit", "r
 SYNC = {"textDocument/" + name for name in ("didOpen", "didChange", "didSave", "didClose")}
 QUERIES = {"textDocument/" + name for name in ("hover", "definition", "documentSymbol", "completion")}
 CAPABILITIES = {
-    "experimental": {"entalith": {"review": 1, "changes": 1, "impact": 1}},
+    "experimental": {"entalith": {"review": 1, "changes": 1, "impact": 1, "refresh": 1, "attachment": 1}},
     "positionEncoding": "utf-16",
     "textDocumentSync": {"openClose": True, "change": 1, "save": {"includeText": True}},
     "hoverProvider": True, "definitionProvider": True, "documentSymbolProvider": True,
@@ -99,17 +99,19 @@ class Session:
 
     def resolve(self, doc, arg):
         """Consume an opaque offer synchronously. Never accept text, paths or a new goal."""
-        if set(arg) != {"uri", "version", "offer", "proposal"}:
+        attachment = "attachment" in arg
+        key = "attachment" if attachment else "proposal"
+        if set(arg) != {"uri", "version", "offer", key}:
             raise RpcError(-32602, "choose a proposal from a saved preview")
         if (not self.docs.health() or not self.fresh(doc, full=True)
                 or not doc.offer or doc.offer[0] != arg["offer"]):
             raise RpcError(-32801, "repair expired, request a fresh preview")
         _, result = doc.offer
-        proposal = result.resolve(arg["proposal"], doc.inputs.identity)
+        proposal = result.resolve(arg[key], doc.inputs.identity, attachment=attachment)
         identity = doc.inputs.identity
         self.invalidate(doc)
         return dict(uri=doc.uri, version=doc.version, opened=doc.opened, command="resolveRepair",
-                    inputs=identity, report=dict(approved=False, proposal=proposal.key,
+                    inputs=identity, report=dict(approved=False, proposal=proposal.key, attachment=attachment,
                     source_sha256=digest(doc.text.encode()), proposed_sha256=digest(proposal.text.encode()),
                     goal_sha256=result.goal.identity, text=proposal.text))
 

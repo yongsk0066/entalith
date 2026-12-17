@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict, deque
-from itertools import zip_longest
 
 from goals import OBSERVATION, canonical
 from repair.affine import Problem, dot, entries, existing
+from repair.diagnosis import changes, dependencies
 from repair.producer import Basis, equations, readings
 from replay import digest
 
@@ -65,19 +65,6 @@ def relation(previous, current):
                 previous_empty=a.contradiction is not None, current_empty=b.contradiction is not None)
 
 
-def changes(a, b):
-    if a["inputs"] != b["inputs"]:
-        yield dict(field="inputs", before=a["inputs"], after=b["inputs"])
-    for field, rows, bits in (("equation", "equations", "rhs"), ("project", "project", "offset"),
-                              ("observe", "observe", "bias")):
-        def values(branch):
-            return zip(branch[rows], branch[bits], strict=True)
-
-        for i, (old, new) in enumerate(zip_longest(values(a), values(b))):
-            if old != new:
-                yield dict(field=field, row=i, before=old, after=new)
-
-
 def consumers(src, name):
     return list(src.graph.consumers(name))
 
@@ -132,27 +119,9 @@ def transfer(prior, problem: Problem, positions, retain):
 
 
 def lost_premises(before, after, mixes, samples):
-    """Trace a same-branch conflict back through valid earlier observation mixes.
-
-    The solver has evaluated both current samples and transfer has checked
-    the old digits. Compare equal linear parts per bit. Both affine offsets
-    cancel in a difference. See experiments/maintenance/Dependency.lean.
-    """
-    left, right = samples
-    if (before["id"] != after["id"] or before["inputs"] != after["inputs"]
-            or any(s["branch"] != after["id"] for s in samples)
-            or len(before["observe"]) != len(after["observe"])):
-        return []
-    separating = [j for j, row in enumerate(before["equations"])
-                  if dot(row, left["input"]) != dot(row, right["input"])]
-    losses = []
-    for i, (old, new, mix) in enumerate(zip(readings(before), readings(after), mixes, strict=True)):
-        if old[0] != new[0] or left["reading"][i] == right["reading"][i]:
-            continue
-        rows = [j for j in separating if mix[j] == "1"]
-        if len(rows) % 2:
-            losses.append(dict(bit=i, previous_rows=rows))
-    return losses
+    """Project just the rows used by the selected combination that separate the pair."""
+    return [dict(bit=d["bit"], previous_rows=d["previous_rows"])
+            for d in dependencies(before, after, None, mixes, samples)]
 
 
 class Evolution:
@@ -198,7 +167,7 @@ class Evolution:
                 item["unmatched_after"] = [j for j in range(len(branch["rhs"])) if j not in positions]
             item["carry"] = transfer((prior, digits), problem, item["positions"], retain)
             if item["carry"] and prior.stage == "observation":
-                self._observations[key] = (name, prior.branch, branch)
+                self._observations[key] = (name, prior.branch, branch, prior.answer)
             if rows and all(existing(problem, rows)):
                 item["action"] = "keep current"
             self.notes.append(describe(item))
@@ -218,14 +187,18 @@ class Evolution:
         prior = self._observations.get(samples[0]["branch"])
         if prior is None:
             return []
-        name, before, after = prior
+        name, before, after, answer = prior
         item = self.branches[name]
-        losses = lost_premises(before, after, item["carry"]["original"], samples)
+        detail = dependencies(before, after, answer, item["carry"]["original"], samples)
+        losses = [dict(bit=d["bit"], previous_rows=d["previous_rows"]) for d in detail]
         if not losses:
             return []
         item["lost_premises"] = losses
+        item["diagnosis"] = detail
         details = ", ".join(f"bit {x['bit']} used prior rows {x['previous_rows']}" for x in losses)
-        return [f"{name} · {details}. The pair distinguishes each listed row. "
+        return [*(f"Earlier bit {d['bit']} · used {d['used']}, required by every factor {d['required']}."
+                  for d in detail),
+                f"{name} · {details}. The pair distinguishes each listed row. "
                 "No XOR of current rows can reproduce it on the same input columns."]
 
     def recover(self, name, problem):

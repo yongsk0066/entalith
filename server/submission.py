@@ -42,12 +42,13 @@ class Selection:
     previous: Path | None = None
     previous_expect: Path | None = None
     retain: str = "evidence"
+    refresh: bool = False
 
     @classmethod
     def parse(cls, review: Review, command: str, arg: dict) -> Selection:
         allowed = {"uri", "version", "expect", "artifact", "bundle"}
         if command == "repair":
-            allowed.update(("previous", "previousExpect", "retain"))
+            allowed.update(("previous", "previousExpect", "retain", "refresh"))
         if set(arg) - allowed:
             raise ValueError("unsupported command option")
         expect = arg.get("expect")
@@ -66,11 +67,17 @@ class Selection:
         old = path(arg["previous"]) if "previous" in arg else None
         question = path(arg["previousExpect"]) if "previousExpect" in arg else None
         retain = arg.get("retain", "evidence")
+        refresh = arg.get("refresh", False)
+        if type(refresh) is not bool or (refresh and (old or not question)):
+            raise ValueError("refresh uses the open source and requires a previous goal")
+        source = local(arg["uri"])
+        if refresh:
+            old = source
         if old or question or "retain" in arg:
             if (old is None or question is None or old.suffix != ".ent" or question.suffix != ".json"
                     or expect in review.challenges or artifact or retain not in ("witness", "evidence")):
                 raise ValueError("select previous .ent and .json together for two observation goals")
-        return cls(command, local(arg["uri"]), expect, artifact, bundle, old, question, retain)
+        return cls(command, source, expect, artifact, bundle, old, question, retain, refresh)
 
 
 def stamps(paths: tuple[Path, ...]) -> tuple:
@@ -100,7 +107,8 @@ class Inputs:
                                  self.supplied.hashes(), None if self.goal is None else digest(self.goal),
                                  [(name, digest(data)) for name, data in self.imports],
                                  None if self.previous is None else
-                                 [self.selection.retain, *(digest(b) for b in self.previous)]]))
+                                 [self.selection.retain, *(digest(b) for b in self.previous)],
+                                 *(["refresh"] if self.selection.refresh else [])]))
 
     def unchanged(self) -> bool:
         try:
@@ -134,7 +142,7 @@ class Runner:
         approved = self.review.lock["qristal"]["modules"]
         extra = tuple((n, self.upstream / (n + ".lean")) for n in approved) if self.upstream else ()
         files = self.environment + tuple(p for p in (s.source, goal_path, s.artifact, packet) if p)
-        files += tuple(p for p in (s.previous, s.previous_expect) if p)
+        files += tuple(p for p in (None if s.refresh else s.previous, s.previous_expect) if p)
         files += tuple(p for _, p in extra)
         before = stamps(files)
         if Review.load(self.review.root).identity != self.review.identity:
@@ -145,7 +153,7 @@ class Runner:
         goal = bounded_read(goal_path, "goal", GOAL_LIMIT) if goal_path else None
         previous = None
         if s.previous is not None:
-            previous = (SuppliedFiles.read((s.previous,), None, None).sources[0],
+            previous = (supplied.sources[0] if s.refresh else SuppliedFiles.read((s.previous,), None, None).sources[0],
                         bounded_read(s.previous_expect, "previous goal", GOAL_LIMIT))
         installed = tuple((n, bounded_read(p, "import", 4_194_304)) for n, p in extra)
         if any(digest(b) != approved[n] for n, b in installed):

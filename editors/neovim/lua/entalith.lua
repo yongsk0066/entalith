@@ -38,6 +38,11 @@ function M.review(buf, command, selection, done)
     done({ code = -32601, message = 'Project analysis unavailable. Use entalith-repair --project.' })
     return
   end
+  if (command == 'repair' and selection.refresh and api.refresh ~= 1) or
+      (command == 'resolveRepair' and selection.attachment and api.attachment ~= 1) then
+    done({ code = -32601, message = 'This feature requires a matching server. Use entalith-repair.' })
+    return
+  end
   if command == 'repair' and (selection.previous or selection.previousExpect) and api.changes ~= 1 then
     done({ code = -32601, message = 'Change analysis unavailable. Use the CLI or an ordinary repair.' })
     return
@@ -129,20 +134,42 @@ function M.apply_repair(buf, offer, id, done)
   for _, p in ipairs(saved.reply.report.proposals) do
     if p.id == id then chosen = p end
   end
+  local separate = false
+  for _, p in ipairs(saved.reply.report.attachments or {}) do
+    if p.id == id then chosen, separate = p, true end
+  end
   assert(chosen, 'Select a proposal from this preview')
   offers[buf] = nil
-  return M.review(buf, 'resolveRepair', {offer = offer, proposal = id}, function(err, result)
+  local args = separate and {offer = offer, attachment = id} or {offer = offer, proposal = id}
+  return M.review(buf, 'resolveRepair', args, function(err, result)
     if err then done(err) return end
     local r = result.report
     if not vim.deep_equal(stamps(saved.reply.watched), saved.before) or result.version ~= saved.reply.version
         or vim.api.nvim_get_current_buf() ~= buf or result.opened ~= saved.reply.opened
         or result.inputs ~= saved.reply.inputs or r.goal_sha256 ~= saved.reply.report.goal_sha256
+        or (r.attachment == true) ~= separate
         or r.approved ~= false or r.proposal ~= id or r.proposed_sha256 ~= chosen.proposed_sha256
         or vim.fn.sha256(r.text) ~= chosen.proposed_sha256 then
       done({code = -32801, message = 'Repair inputs or proposed bytes changed'})
       return
     end
     local text = r.text:gsub('\r\n', '\n'):gsub('\n$', '')
+    if separate then
+      local copy = vim.api.nvim_create_buf(true, false)
+      vim.bo[copy].modeline = false
+      vim.bo[copy].filetype = 'json'
+      vim.bo[copy].fileformat = 'unix'
+      vim.bo[copy].endofline = true
+      vim.api.nvim_buf_set_lines(copy, 0, -1, true, vim.split(text, '\n', {plain = true}))
+      vim.api.nvim_set_current_buf(copy)
+      if source_digest(copy) ~= chosen.proposed_sha256 then
+        done({code = -32801, message = 'Inspect the new JSON buffer. Its bytes changed.'})
+        return
+      end
+      vim.notify('Save as a new .json, then verify with --claim ' .. chosen.route .. ' and the current goal.')
+      done(nil, r.proposed_sha256)
+      return
+    end
     local ok = pcall(vim.api.nvim_buf_set_lines, buf, 0, -1, true, vim.split(text, '\n', {plain = true}))
     if not ok or source_digest(buf) ~= chosen.proposed_sha256 then
       done({code = -32801, message = 'Inspect the buffer. Repair did not apply exactly.'})
@@ -166,7 +193,7 @@ local function compare(buf, result)
                             r.forecast.project_sha256}
     or {'Advisory only. Press q to close or a route number to review and apply.',
         tostring(r.goal ~= vim.NIL and r.goal or 'Incomplete goal'), r.goal_sha256}
-  local proposals = impact and {} or r.proposals
+  local proposals = impact and {} or vim.list_extend(vim.deepcopy(r.proposals), r.attachments or {})
   for _, note in ipairs(r.notes) do
     vim.list_extend(lines, vim.split(note, '\n', {plain = true}))
   end
@@ -187,13 +214,17 @@ local function compare(buf, result)
   vim.keymap.set('n', 'q', close, {buffer = scratch})
   for i, p in ipairs(proposals) do
     vim.keymap.set('n', tostring(i), function()
-      if vim.fn.confirm('Apply ' .. p.route .. ' to the current buffer?', '&Apply\n&Cancel', 2) ~= 1 then
+      local prompt = i > #r.proposals and ('Open ' .. p.route .. ' in a new JSON buffer?') or
+                     ('Apply ' .. p.route .. ' to the current buffer?')
+      if vim.fn.confirm(prompt, '&Apply\n&Cancel', 2) ~= 1 then
         return
       end
       close()
       M.apply_repair(buf, result.offer, p.id, function(err)
         if err then vim.notify(err.message, vim.log.levels.WARN) return end
-        vim.notify('Review and save the edits, then verify with the same independent goal.')
+        if i <= #r.proposals then
+          vim.notify('Review and save the edits, then verify with the same independent goal.')
+        end
       end)
     end, {buffer = scratch})
   end
@@ -227,15 +258,20 @@ local function prompt(buf, command)
       vim.tbl_get(c.server_capabilities, 'experimental', 'entalith', 'changes') == 1
     local choices = '&Reviewed rules only\n&Include affine generation'
     if compare_ok then choices = choices .. '\n&Compare observations\nCompare and &carry evidence' end
+    local refresh_ok = compare_ok and vim.tbl_get(c.server_capabilities, 'experimental', 'entalith', 'refresh') == 1
+    if refresh_ok then choices = choices .. '\n&Update observations on this earlier proof' end
     local mode = vim.fn.confirm('Preview proof repairs', choices .. '\n&Cancel', 1)
-    if mode < 1 or mode > (compare_ok and 4 or 2) then return end
-    if mode > 2 then
+    if mode < 1 or mode > (refresh_ok and 5 or compare_ok and 4 or 2) then return end
+    if mode == 5 then args.refresh = true end
+    if mode == 3 or mode == 4 then
       args.previous = vim.fn.input('Earlier contract (.ent), absolute path: ', '', 'file')
       if args.previous == '' then return end
+    end
+    if mode > 2 then
       args.previousExpect = vim.fn.input('Earlier independent goal (.json), absolute path: ', '', 'file')
       if args.previousExpect == '' then return end
     end
-    args.generate = mode == 2 or mode == 4
+    args.generate = mode == 2 or mode == 4 or mode == 5
     M.preview(buf, args, function(err, result)
       if err then vim.notify(err.message, vim.log.levels.WARN) return end
       compare(buf, result)

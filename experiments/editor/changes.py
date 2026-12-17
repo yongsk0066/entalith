@@ -126,6 +126,41 @@ def repair(editor, prepared):
     return source, selection["expect"], verified["report"]
 
 
+def refresh(editor, prepared):
+    for step in ("one", "two"):
+        name = "refresh" + step
+        source = editor.cases / (name + ".ent")
+        base = (APP / "submissions/join-ent-base/proof.ent").read_bytes()
+        source.write_bytes(base)
+        editor.call("open", name=name)
+        editor.call("symbols")
+        selection = dict(expect=str(APP / "join" / step / "goal.json"), refresh=True,
+                         previousExpect=str(APP / "join/base/goal.json"), generate=True)
+        offer = preview(editor, selection)["result"]
+        report = offer["report"]
+        cli = subprocess.run([ROOT / "bin/entalith-repair", source, "--refresh",
+                              "--previous-expect", selection["previousExpect"], "--expect", selection["expect"],
+                              "--prepared", prepared, "--json"], check=False, capture_output=True)
+        require(cli.returncode == (0 if step == "one" else 2), cli)
+        reference = json.loads(cli.stdout)
+        del reference["code"]
+        require(report == reference, "full CLI and editor reports differ on " + step)
+        if step == "one":
+            result = apply(editor, offer)
+            require("result" in result and source.read_bytes() == base, result)
+            editor.call("save")
+            require(sha256(source.read_bytes()).hexdigest() == report["proposals"][0]["proposed_sha256"],
+                    "different refresh bytes")
+        else:
+            item, = report["attachments"]
+            result = editor.result(editor.request_edit("apply", offer=offer["offer"], proposal=item["id"]))
+            require("result" in result and source.read_bytes() == base, result)
+            raw = editor.call("attachment")
+            require(sha256(raw.encode()).hexdigest() == item["proposed_sha256"] and
+                    json.loads(raw) == report["obstruction"], "different JSON buffer")
+    print("Full refresh reports match CLI. Repair saved and conflict opened separately.", flush=True)
+
+
 def check_installation(editor):
     if editor.kind == "vscode":
         info = editor.call("installation")
@@ -143,6 +178,7 @@ def run(args, name, prepared, root):
             check_installation(editor)
             impact(editor, prepared)
             source, expect, report = repair(editor, prepared)
+            refresh(editor, prepared)
         else:
             if name == "without-changes":
                 (editor.home / name).touch()

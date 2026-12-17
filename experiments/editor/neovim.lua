@@ -63,6 +63,10 @@ local function perform(input)
   elseif op == 'undo' then
     vim.cmd('silent undo')
     return vim.api.nvim_buf_get_changedtick(b)
+  elseif op == 'attachment' then
+    local copy = vim.api.nvim_get_current_buf()
+    assert(copy ~= b and vim.bo[copy].filetype == 'json' and vim.api.nvim_buf_get_name(copy) == '')
+    return table.concat(vim.api.nvim_buf_get_lines(copy, 0, -1, true), '\n') .. '\n'
   elseif op == 'text' then
     local sep = vim.bo[b].fileformat == 'dos' and '\r\n' or '\n'
     return table.concat(vim.api.nvim_buf_get_lines(b, 0, -1, false), sep) .. (vim.bo[b].endofline and sep or '')

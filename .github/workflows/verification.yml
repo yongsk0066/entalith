@@ -94,6 +94,7 @@ jobs:
         run: |
           python3 -ISB experiments/repair/check.py
           python3 -ISBu tests/test_obligations.py --prepared "$RUNNER_TEMP/frontend"
+          python3 -ISBu tests/test_handoff.py --prepared "$RUNNER_TEMP/frontend"
           python3 -ISB tests/test_repair.py --prepared "$RUNNER_TEMP/frontend"
           python3 -ISB experiments/repair/stripe.py "$RUNNER_TEMP/stripe" --prepared "$RUNNER_TEMP/frontend"
       - name: Install pinned Neovim

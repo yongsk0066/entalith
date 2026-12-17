@@ -76,6 +76,19 @@ class Change(unittest.TestCase):
                     pack(item, report)
         return results
 
+    def test_handoff_closure(self):
+        ws = self.ws
+        ws.stage("audit.Kernel")
+        ws.stage("library.binary.Decision")
+        names = ["maintenance.Range", "handoff.Deletion"]
+        ws.compile({f"experiments.{key}":
+                    (ROOT / "experiments" / (key.replace(".", "/") + ".lean")).read_bytes()
+                    for key in names}, main=None)
+        data = call([ws.lean, "-DautoImplicit=false", "-DwarningAsError=true", "--run",
+                     ROOT / "tests/Handoff.lean"], ws.work, ws.env)
+        self.assertIn(b"3 handoff theorems", data)
+        print(data.decode().strip())
+
     def test_strict_closure(self):
         ws = self.ws
         ws.stage("audit.Kernel")
