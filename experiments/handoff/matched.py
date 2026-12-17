@@ -17,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from measure import (ROOT, REFERENCE, Review, Goal, canonical, digest, proof, require,
                      trial, validate_attempt)
-from receipts import validate
+from receipts import fingerprint, score as reference, validate
 
 ORDERS = ("ABDC", "BCAD", "CDBA", "DACB")
 TASKS = (("join", "base"), ("registry", "base"), ("join", "one"),
@@ -115,7 +115,13 @@ def signature(events):
 
 
 def score(path):
+    known = (HERE / "reference.jsonl").read_bytes().splitlines()
+    reference(known)
+    comparisons = defaultdict(list)
+    for entry in map(json.loads, known[1:]):
+        comparisons[tuple(entry["task"])].append(entry)
     rows = [json.loads(line) for line in path.read_bytes().splitlines()]
+    require(len(rows) == 113, "expected a header, 16 installations and 96 handoffs")
     for row in rows:
         require(row.pop("id") == digest(canonical(row)), "trial digest")
     header, *rows = rows
@@ -131,8 +137,9 @@ def score(path):
                 first = rows.pop(0)
                 data = first["setup"]
                 require(first["round"] == r and data["role"] == label and data["route"] == route and
-                        data["pin"] not in pins and data["total"] >= data["phases"]["total_ns"] > 0 and
-                        data["modules"] > 0, "wrong setup")
+                        fingerprint(data["pin"]) and data["pin"] not in pins and
+                        data["total"] >= data["phases"]["total_ns"] > 0 and
+                        data["phases"]["command"] == "prepare" and data["modules"] == 31, "wrong setup")
                 pins.add(data["pin"])
                 builds[route, label] = data["pin"]
                 setup_cost[r, route] += data["total"]
@@ -144,7 +151,8 @@ def score(path):
             domain, tool, case = task
             elapsed[r, route, domain, case] = phases["total"]
             sig = signature(row["entries"])
-            require(verified.setdefault(task, sig) == sig, "different response or evidence within a tool")
+            require(verified.setdefault(task, sig) == sig == signature(comparisons[task]),
+                    "different response or evidence within a tool")
             expected = {"stale"} if case != "base" else set()
             if case != "two":
                 expected.update(("issue", "receive"))
@@ -152,10 +160,17 @@ def score(path):
             for name, timing in row["timing"].items():
                 stats = timing["stats"]
                 require(timing["pin"] == builds[route, "reader" if name == "receive" else "author"]
-                        and stats["restored"] > 0 and 0 < stats["total_ns"] <= phases[name], "setup binding")
+                        and stats["restored"] == (31 if route == "C" else 25)
+                        and 0 < stats["total_ns"] <= phases[name], "setup binding")
+                if route == "C":
+                    require(stats["command"] == ("audit" if name == "receive" else "verify")
+                            and fingerprint(stats["request_sha256"]), "wrong prepared operation")
+                spent = 0
                 for field in ("acquire_ns", "environment_ns", "installation_ns", "replay_and_validation_ns"):
                     require(type(stats[field]) is int and stats[field] >= 0, "invalid timing")
                     components[route, field] += stats[field]
+                    spent += stats[field]
+                require(spent <= stats["total_ns"], "unaccounted stage time")
     require(not rows and len(verified) == 12, "incomplete comparison")
     return setup_cost, elapsed, components
 

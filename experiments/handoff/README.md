@@ -8,7 +8,8 @@ ran once per edit on macOS arm64 with Python 3.15.3, Lean 4.36.0 and
 Rust 1.100.0, starting from installed tools and cached crate sources.
 The base runs are separate. See the [protocol](PROTOCOL.md) for the
 endpoint and the [older AI comparison](../maintenance/PILOT.md) for a
-different workload.
+different workload. [Repeated handoffs and the algebra trials](RESULTS.md)
+separate installation savings from the cost of making and checking a candidate.
 
 These measurements include copying completed solutions and rebuilding
 Rust at both ends. They provide no estimate of editing or human effort.

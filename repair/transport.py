@@ -5,7 +5,7 @@ and a new witness after rebuilding the previous proof.
 """
 from __future__ import annotations
 
-from repair.affine import Problem, combine, dot, evaluate
+from repair.affine import Problem, combine, digits, dot, evaluate
 from repair.change import mapping
 from repair.producer import Basis, equations, readings
 
@@ -15,7 +15,11 @@ def outputs(branch):
         yield format(row, f"0{branch['inputs']}b"), bias
 
 
-class RangeGap(ValueError):
+class NoSubstitution(ValueError):
+    """No compatible affine map was found. This does not reject the new answer."""
+
+
+class RangeGap(NoSubstitution):
     """A current reader value outside the previous unrestricted image."""
 
     def __init__(self, word, value, mix, parity):
@@ -83,7 +87,7 @@ def solve_map(old, now):
     if basis.contradiction is not None:
         if gap := range_gap(old, now):
             raise gap
-        raise ValueError("no affine substitution of this form")
+        raise NoSubstitution("no affine substitution of this form")
     # Prefer positional identity and matching occurrences on free columns.
     # This recovers a pure permutation exactly when it is a solution.
     seed = 0
@@ -97,6 +101,16 @@ def solve_map(old, now):
     d = [solution[i:i+q] for i in range(0, n*q, q)]
     c = [solution[i:i+p] for i in range(n*q, shift, p)]
     z = solution[shift:]
+    validate_map(old, now, d, c, z)
+    return d, c, z
+
+
+def validate_map(old, now, d, c, z):
+    """Check both affine identities, independently of how the matrices were found."""
+    if (len(d) != old["inputs"] or not digits(z, old["inputs"])
+            or not all(digits(row, now["inputs"]) for row in d)
+            or len(c) != len(old["rhs"]) or not all(digits(row, len(now["rhs"])) for row in c)):
+        raise ValueError("invalid substitution shape")
     for weights, (row, rhs) in zip(c, equations(old), strict=True):
         if (combine(row, d) != combine(weights, now["equations"])
                 or dot(weights, now["rhs"]) ^ dot(row, z) != int(rhs)):
@@ -104,7 +118,6 @@ def solve_map(old, now):
     for (a, u), (b, v) in zip(outputs(old), outputs(now), strict=True):
         if combine(a, d) != b or dot(a, z) ^ u != v:
             raise ValueError("invalid observation mapping")
-    return d, c, z
 
 
 def propose(source, previous, current, *, prior_word=None):

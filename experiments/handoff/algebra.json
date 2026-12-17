@@ -1,0 +1,60 @@
+{
+  "boundaries": 90112,
+  "fixed_reader": {
+    "by_class": {
+      "direct": {
+        "fails": 4176,
+        "holds": 4824
+      },
+      "other": {
+        "fails": 1440,
+        "holds": 1152
+      },
+      "span": {
+        "fails": 6984,
+        "holds": 1080
+      }
+    },
+    "outputs": {
+      "occurrence": {
+        "occurrence": 25104,
+        "solve": 14208
+      },
+      "recheck": {
+        "occurrence": 6336,
+        "recheck": 21744,
+        "solve": 11232
+      },
+      "residual": {
+        "occurrence": 6336,
+        "recheck": 21744,
+        "restore": 9312,
+        "solve": 1920
+      },
+      "restore": {
+        "occurrence": 6336,
+        "recheck": 21744,
+        "restore": 9312,
+        "solve": 1920
+      }
+    },
+    "pairs": 19656
+  },
+  "joint": {
+    "groups": 352,
+    "instances": 40000,
+    "outcomes": {
+      "affine relation": 1152,
+      "individual point": 30720,
+      "possible": 8128
+    }
+  },
+  "two_bits": {
+    "accepted": 4096,
+    "affine": 414268,
+    "checks": 1048576,
+    "disjoint": 279720,
+    "pairs": 835396,
+    "products": 3874816
+  }
+}

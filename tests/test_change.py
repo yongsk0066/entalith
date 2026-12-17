@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import Counter
 from itertools import product
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests"), str(ROOT)]
 from evidence import Packet, Submission, pack, run
+from experiments.handoff.rebuild import STRATEGIES, Incompatible, construct, prescribe
 from goals import Goal, canonical, decode
 from observation_oracle import outcomes, pairs, project, tiny, unsolved, worlds
 from repair import obstruction, transport
@@ -102,6 +104,92 @@ class Change(unittest.TestCase):
                      ROOT / "tests/Change.lean"], ws.work, ws.env)
         self.assertIn(b"27 change theorems", data)
         print(data.decode().strip())
+
+    def test_standalone_factors(self):
+        # Each strategy sees only the old factor, the models and the public answer.
+        # Fill the same source skeleton and audit without the old proof or map.
+        issued = []
+        for domain in ("join", "registry"):
+            before, current, loss = (question(domain, case) for case in ("base", "one", "two"))
+            previous, now, missing = [g.description["branches"][0] for g in (before, current, loss)]
+            answer = before.description["answer"]
+            old = earlier(domain)
+            prior = re.search(r"witness ([01]+);", old)[1], re.findall(r"mix ([01]+);", old)
+            template = (APP / f"submissions/{domain}-ent-one/proof.ent").read_text("ascii")
+            for strategy in STRATEGIES:
+                candidate = construct(previous, now, answer, prior, strategy)
+                self.assertIsNone(candidate.fallback)
+                body = "\n".join([f"witness {candidate.word};", *(f"  mix {row};" for row in candidate.mix)])
+                updated, count = re.subn(r"witness [01]+;(?:\s+mix [01]+;)+", body, template)
+                self.assertEqual(count, 1)
+                issued.append(Submission(current, updated))
+                with self.assertRaisesRegex(ValueError, "Feasible input"):
+                    construct(previous, missing, answer, prior, strategy)
+        issued_reports = run(self.ws, issued)
+        replay = []
+        for item, report in zip(issued, issued_reports, strict=True):
+            self.assertTrue(report["approved"], report.get("reason"))
+            packet = pack(item, report)
+            domain = "join" if "JoinSuffix" in item.source else "registry"
+            goal = question(domain, "one")
+            selected = goal.assess("preserve", question(domain, "base"))
+            with self.assertRaises(ReviewError):
+                Packet.read(self.review, selected, packet)
+            replay.append(Packet.read(self.review, goal, packet))
+        fresh = run(self.ws, [p.item for p in replay])
+        for packet, result in zip(replay, fresh, strict=True):
+            self.assertEqual(packet.compare(result)["status"], "AUDITED")
+        self.assertEqual(len(replay), 12)
+
+    def test_rebuild_boundaries(self):
+        # The old unrestricted reader is constant. A new reader has the
+        # same value at every feasible point, but a larger unrestricted image.
+        old = branch(2, ["10", "01"], "00", "00")
+        changed = branch(2, ["10", "01"], "00", "10")
+        old_factor = ("00", ["00"])
+        self.assertEqual(construct(old, changed, "0", old_factor, "affine").fallback, "range gap")
+        with self.assertRaisesRegex(ValueError, "previous evidence"):
+            construct(old, changed, "0", ("00", ["10"]), "residual")
+        # The first old equation remains, the second flips its right
+        # side and moves. A new offset preserves the answer.
+        origin = branch(2, ["10", "01"], "00", "11")
+        new = dict(origin, equations=["10", "00", "01"], rhs="001", bias="1")
+        candidate = construct(origin, new, "0", ("00", ["11"]), "residual")
+        self.assertEqual((candidate.word, candidate.mix, candidate.route), ("01", ["101"], ("residual",)))
+        self.assertEqual(candidate.used, ((0,),))
+        # Whole combination survives, individual old rows no longer do.
+        new = branch(2, ["11", "00"], "00", "11")
+        candidate = construct(origin, new, "0", ("00", ["11"]), "recheck")
+        self.assertEqual((candidate.route, candidate.used), (("recheck",), ((0, 1),)))
+        # No reuse of a current word or row under an unrelated branch.
+        moved = dict(new, id=7)
+        for method in ("restore", "affine"):
+            self.assertEqual(construct(origin, moved, "0", ("00", ["11"]), method).fallback,
+                             "different coordinates")
+
+    def test_prescribe_multiple(self):
+        empty = branch(2, ["00"], "0", "00")
+        identity = (["10", "01"], ["1"], "00")
+        samples = [("00", "01"), ("10", "10"), ("01", "01")]
+        d, c, z = prescribe(empty, empty, identity, "00", samples)
+        self.assertEqual(c, identity[1])
+        for x, y in samples:
+            self.assertEqual(project(d, z, x), y)
+        for extra in (("00", "11"), ("11", "01")):
+            prescribe(empty, empty, identity, "00", [extra])
+            with self.assertRaisesRegex(Incompatible, "affine relation"):
+                prescribe(empty, empty, identity, "00", [*samples, extra])
+        restricted = dict(empty, equations=["10"])
+        with self.assertRaisesRegex(ValueError, "outside current feasible"):
+            prescribe(restricted, restricted, identity, "00", [("10", "00")])
+        with self.assertRaisesRegex(Incompatible, "individual point"):
+            prescribe(restricted, restricted, identity, "00", [("00", "10")])
+        with self.assertRaisesRegex(ValueError, "current witness"):
+            prescribe(restricted, restricted, identity, "10", [])
+        for malformed in ((["10"], ["1"], "00"), (identity[0], ["x"], "00"),
+                          (identity[0], ["1"], "000")):
+            with self.assertRaisesRegex(ValueError, "substitution shape"):
+                prescribe(empty, empty, malformed, "00", [])
 
     def test_domain_oracle(self):
         # Commit to each expected verdict from enumeration before consulting
