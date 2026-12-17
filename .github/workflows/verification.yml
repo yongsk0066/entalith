@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [local, upstream, editor, repair, sampling, precision, session, projects, callers, application, upgrade]
+        suite: [local, upstream, editor, repair, sampling, precision, session, projects, callers, application, maintenance, upgrade]
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
@@ -28,19 +28,26 @@ jobs:
         if: matrix.suite == 'upgrade' || matrix.suite == 'upstream'
         run: |
           previous="$RUNNER_TEMP/previous"
-          pin=d1d3dd594c54c5cab27b43c8ef2a2e00cce81e01
+          pin=9bae2a298100e87841dce753d14cc041df60980e
           git init -q "$previous"
           git -C "$previous" fetch --no-tags --depth=1 https://github.com/yongsk0066/entalith.git "$pin"
           git -C "$previous" checkout -q --detach "$pin"
-      - name: Reissue seven public handoffs and refuse stale reviews in both directions
+      - name: Reissue eight public handoffs and refuse stale reviews in both directions
         if: matrix.suite == 'upgrade'
         run: |
           previous="$RUNNER_TEMP/previous"
           python3 -ISBu tests/upgrade.py "$previous"
-          cp -R experiments/application "$previous/experiments/"
+          python3 -ISB experiments/maintenance/baseline.py "$previous" --check
           python3 -ISBu "$previous/experiments/application/comparison.py"
-          cp experiments/projects/scope.py experiments/projects/scope-pilot.json "$previous/experiments/projects/"
-          python3 -ISBu "$previous/experiments/projects/scope.py" --pilot
+          baseline="$RUNNER_TEMP/baseline"
+          pin=d1d3dd594c54c5cab27b43c8ef2a2e00cce81e01
+          git init -q "$baseline"
+          git -C "$baseline" fetch --no-tags --depth=1 https://github.com/yongsk0066/entalith.git "$pin"
+          git -C "$baseline" checkout -q --detach "$pin"
+          cp -R "$previous/experiments/application" "$baseline/experiments/"
+          python3 -ISBu "$baseline/experiments/application/comparison.py"
+          cp "$previous/experiments/projects/scope.py" "$previous/experiments/projects/scope-pilot.json" "$baseline/experiments/projects/"
+          python3 -ISBu "$baseline/experiments/projects/scope.py" --pilot
       - name: Check the standalone library and local cases
         if: matrix.suite == 'local'
         run: sh tools/check.sh --individual
@@ -105,6 +112,8 @@ jobs:
       - name: Compare matched repairs, stale selections and fresh audits
         if: matrix.suite == 'repair'
         run: |
+          python3 -ISBu experiments/editor/changes.py neovim "$RUNNER_TEMP/changes" \
+            --prepared "$RUNNER_TEMP/frontend"
           python3 experiments/repair/guards.py neovim "$RUNNER_TEMP/guards" --prepared "$RUNNER_TEMP/frontend"
           python3 experiments/repair/run.py neovim "$RUNNER_TEMP/repair" --prepared "$RUNNER_TEMP/frontend"
           python3 -ISB experiments/repair/report.py --check --compare "$RUNNER_TEMP/repair/results.json"
@@ -152,6 +161,7 @@ jobs:
           report="$RUNNER_TEMP/full.json"
           python3 tests/test_replay.py --individual --qristal "$q" --report "$report"
           python3 tests/test_language.py --individual --qristal "$q" --report "$report.contracts.json"
+          python3 -ISB tests/test_address.py --qristal "$q"
       - name: Check all plan and contract reports against the previous release
         if: matrix.suite == 'upstream'
         run: |
@@ -167,17 +177,22 @@ jobs:
         if: matrix.suite == 'callers'
         run: |
           rustup toolchain install 1.100.0 --profile minimal --no-self-update
+          bin/entalith-lsp prepare --prepared "$RUNNER_TEMP/caller-front"
+          python3 -ISB tests/test_impact.py --prepared "$RUNNER_TEMP/caller-front" --qristal "$RUNNER_TEMP/qristal"
+          python3 -ISB experiments/projects/extension.py --qristal "$RUNNER_TEMP/qristal"
           capture="$RUNNER_TEMP/calls"
           python3 -ISB experiments/callers/check.py --qristal "$RUNNER_TEMP/qristal" --capture "$capture"
           expected=$(sha256sum "$capture/manifest.json" | cut -d' ' -f1)
           python3 -ISB experiments/callers/check.py --qristal "$RUNNER_TEMP/qristal" \
             --replay "$capture" --expect "$expected"
           python3 -ISB experiments/callers/controls.py "$capture" "$expected"
+          python3 -ISB experiments/address/check.py --capture "$capture" --expect "$expected" \
+            --qristal "$RUNNER_TEMP/qristal"
           second="$RUNNER_TEMP/repeated"
           python3 -ISB experiments/callers/check.py --qristal "$RUNNER_TEMP/qristal" --capture "$second"
           again=$(sha256sum "$second/manifest.json" | cut -d' ' -f1)
           python3 -ISB experiments/callers/compare.py "$capture" "$second" --expect "$expected" "$again"
-          python3 -ISB experiments/application/connect.py --replay "$capture" --expect "$expected"
+          python3 -ISB experiments/application/connect.py --replay "$capture" --expect "$expected" --transport contracts/changes/join-map.json
       - name: Reproduce the independent submissions and check the two observed programs
         if: matrix.suite == 'application'
         run: |
@@ -198,15 +213,30 @@ jobs:
           python3 -ISBu "$study/comparison.py" --emit "$packets"
           bin/entalith project contracts/literals/project.json --expect goals/literals/roots.json \
             --bundle "$packets/literals.vproof"
-          grep '[.]vproof$' "$study/SHA256SUMS" | (cd "$packets" && sha256sum -c -)
+          grep -E ' ((join|registry)-(base|one)|literals)[.]vproof$' "$study/SHA256SUMS" | (cd "$packets" && sha256sum -c -)
           python3 -ISB "$study/join/check.py"
           cargo +1.100.0 fetch --locked --manifest-path "$study/registry/Cargo.toml"
           python3 -ISBu "$study/registry/check.py" --emit "$RUNNER_TEMP/tables"
-          python3 -ISB "$study/connect.py" --registry
+          python3 -ISB "$study/connect.py" --registry --transport contracts/changes/registry-map.json
           python3 -ISB "$study/registry/handoff.py" "$RUNNER_TEMP/tables"
           python3 -ISB "$study/registry/link.py"
           python3 -ISBu "$study/registry/erasures.py" "$RUNNER_TEMP/tables"
           python3 -ISBu "$study/registry/erasures.py" "$RUNNER_TEMP/tables" --layout
+      - name: Recompute maintenance costs and independently replay both trial conditions
+        if: matrix.suite == 'maintenance'
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --no-self-update
+          cargo +1.100.0 fetch --locked --manifest-path experiments/application/registry/Cargo.toml
+          study=experiments/maintenance
+          python3 -ISB "$study/test_pilot.py"
+          python3 -ISB "$study/human.py"
+          python3 -ISBu "$study/affine_pairs.py" --check
+          python3 -ISBu "$study/design.py" --collect
+          python3 -ISB "$study/costs.py" --check
+          python3 -ISB "$study/feedback_report.py" --check
+          python3 -ISB "$study/phases.py" --check
+          python3 -ISB "$study/pilot.py" --check
+          python3 -ISBu "$study/reproduce.py"
       - name: Rebuild the probes and bind both compiled images
         if: matrix.suite == 'upstream'
         run: |

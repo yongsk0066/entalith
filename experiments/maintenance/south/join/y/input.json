@@ -1,0 +1,8 @@
+{
+  "capture": "negative",
+  "domain": "join",
+  "input": 3730,
+  "negative": 3729,
+  "negative_record": "0306",
+  "record": "0305"
+}

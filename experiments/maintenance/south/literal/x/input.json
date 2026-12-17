@@ -1,0 +1,7 @@
+{
+  "domain": "literal",
+  "input": 214,
+  "mask": "fffffbffffffff",
+  "negative": 10,
+  "retained": "62276a27000000"
+}

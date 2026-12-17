@@ -1,0 +1,86 @@
+{
+  "north/join/base": {
+    "bytes": 8192,
+    "matches": 16,
+    "question": "db2bcb5d1c5014ee860cde9b6977e2aafc49425f700a41c50843e91f7377b3df",
+    "rows": 4096,
+    "table": "fcb2243b1ad9c9a06baebaac2f76a156bbb077c4936e998abd5b76bbf3f4ad28"
+  },
+  "north/join/x": {
+    "bytes": 8192,
+    "matches": 8,
+    "question": "b109451eb52a62948f69df9897a7fd13fa5f4889334b55d1b3da453597c41887",
+    "rows": 4096,
+    "table": "b4a4f0eccfb7f9751849b18b197e0172effbb0253de9d3da17fe2eaba34afdb9"
+  },
+  "north/join/y": {
+    "bytes": 8192,
+    "matches": 32,
+    "question": "4c74097c87d9e363db17043b66ff18a4689541833a6dac93a3882b955eb55de0",
+    "rows": 4096,
+    "table": "5bd8bcb5a9237c6646c0aa5e91e8422c65404d66acb52f4e28c156aae96bb8ca"
+  },
+  "north/literal/base": {
+    "bytes": 2048,
+    "matches": 2,
+    "question": "181ec349f9c7c7377476f0f0d975098c0aac3e851eccba1dd84b11c127df47cc",
+    "rows": 256,
+    "table": "3d5e463d83726a67fe10ae1298e753651ccfdcdbc21e39c1c32947f75db3c8be"
+  },
+  "north/literal/x": {
+    "bytes": 2048,
+    "matches": 2,
+    "question": "4a92ec627ca60eeca5fe20c3f2a064b2e4dbcacf3d424437ea88436942671ceb",
+    "rows": 256,
+    "table": "f63b57d4b86850efdf60e66eee99ba37c68b8f2e8360b2d5d882c391c4873873"
+  },
+  "north/literal/y": {
+    "bytes": 2048,
+    "matches": 2,
+    "question": "2906ffa54cdd1c11dd403d46a178d5cbc10cdf47e19f894f1feb975ec247c53e",
+    "rows": 256,
+    "table": "c2244e8c63e86eaeeb64c57d2c8800cc7abd6e397657736476bf644c8bbb741b"
+  },
+  "south/join/base": {
+    "bytes": 8192,
+    "matches": 16,
+    "question": "4c8cb2117539cae0077e159727a1a7930f380f70d4896693ccb5642e273d4cf8",
+    "rows": 4096,
+    "table": "83bf76aaa22d7a875bd74c6a14d18995f00b52fd93b4b15330bf68d85fe6af82"
+  },
+  "south/join/x": {
+    "bytes": 8192,
+    "matches": 32,
+    "question": "e9b6b288b0c7a4aa406b1d590c6a9c7261934b3c3359aeda8879180a663299b4",
+    "rows": 4096,
+    "table": "2fd1a9b3fd73335f2f706e4fa6d58b129aad9c34b5642c0e769e7dc9f1d908cb"
+  },
+  "south/join/y": {
+    "bytes": 8192,
+    "matches": 16,
+    "question": "87879f1abd33df00d56e53a92a5342648a03738e6f14896f9bfcbbe6f8f33935",
+    "rows": 4096,
+    "table": "498e3e990732b8b0ee809edde5cafde20dc0bbe276b764eb3c15babcf144f8e5"
+  },
+  "south/literal/base": {
+    "bytes": 2048,
+    "matches": 2,
+    "question": "f4dfc5ce7a146260c2eda00511b42e0da276bfe08cc156414c637ebc48022e1b",
+    "rows": 256,
+    "table": "8bae011fc6f134ae53819c9f483c0bb0c451be6ca54302ea247bfed7950393ac"
+  },
+  "south/literal/x": {
+    "bytes": 2048,
+    "matches": 2,
+    "question": "4769b02cdaa4e8ae8aa373e4f642934db6cdcaff146628f344929791fbc5c97a",
+    "rows": 256,
+    "table": "3f4ca58060c9d61ef2cc750ff8b6d062dcfac1b8876c42f89550f918fb83eab0"
+  },
+  "south/literal/y": {
+    "bytes": 2048,
+    "matches": 2,
+    "question": "e8a799744a4f6e1f1b668c4a9473cac6b07641b880d182ba86ab72ff895c96d6",
+    "rows": 256,
+    "table": "000d86d658a8898cb0e145b8cff4e8016167fe0bfc34b7da7234694eef09eb1d"
+  }
+}

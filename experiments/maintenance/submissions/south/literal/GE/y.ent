@@ -1,0 +1,27 @@
+module LiteralBank;
+import affine;
+contract bank = unique bits 011 at 942;
+
+branch token id 94 inputs 8 {
+  equation 00000011 = 0;
+  equation 00000001 = 1;
+  equation 01100000 = 0;
+  equation 00110000 = 1;
+  equation 00011000 = 1;
+  equation 00001100 = 1;
+  equation 00000110 = 1;
+  project 00000100 xor 0;
+  project 00000010 xor 0;
+  project 00000001 xor 0;
+  observe 100 xor 0;
+  observe 010 xor 0;
+  observe 001 xor 0;
+}
+certificate evidence for token at 942 observes 011 {
+  witness 01101011;
+  mix 1100001;
+  mix 1100000;
+  mix 0100000;
+}
+compose result using agree over branches;
+conclude result;

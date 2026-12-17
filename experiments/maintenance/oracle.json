@@ -1,0 +1,290 @@
+{
+  "north/join": {
+    "base": {
+      "assignments": [
+        65,
+        353,
+        513,
+        801,
+        1217,
+        1505,
+        1665,
+        1953,
+        2129,
+        2417,
+        2577,
+        2865,
+        3281,
+        3569,
+        3729,
+        4017
+      ],
+      "decision": "unique",
+      "first_binding": null,
+      "first_equation": null,
+      "readings": {
+        "1000": 16
+      },
+      "relation": "same",
+      "retained": 16
+    },
+    "x": {
+      "assignments": [
+        65,
+        513,
+        1217,
+        1665,
+        2129,
+        2577,
+        3281,
+        3729
+      ],
+      "decision": "unique",
+      "first_binding": "epoch",
+      "first_equation": 0,
+      "readings": {
+        "1000": 8
+      },
+      "relation": "restriction",
+      "retained": 8
+    },
+    "y": {
+      "assignments": [
+        65,
+        190,
+        353,
+        414,
+        513,
+        766,
+        801,
+        990,
+        1086,
+        1217,
+        1310,
+        1505,
+        1662,
+        1665,
+        1886,
+        1953,
+        2129,
+        2222,
+        2417,
+        2446,
+        2577,
+        2798,
+        2865,
+        3022,
+        3118,
+        3281,
+        3342,
+        3569,
+        3694,
+        3729,
+        3918,
+        4017
+      ],
+      "decision": "conflict",
+      "first_binding": "epoch",
+      "first_equation": 4,
+      "readings": {
+        "0111": 16,
+        "1000": 16
+      },
+      "relation": "extension",
+      "retained": 16
+    }
+  },
+  "north/literal": {
+    "base": {
+      "assignments": [
+        172,
+        175
+      ],
+      "decision": "unique",
+      "first_binding": null,
+      "first_equation": null,
+      "readings": {
+        "101": 2
+      },
+      "relation": "same",
+      "retained": 2
+    },
+    "x": {
+      "assignments": [
+        171,
+        172
+      ],
+      "decision": "unique",
+      "first_binding": "epoch",
+      "first_equation": 0,
+      "readings": {
+        "101": 2
+      },
+      "relation": "overlap",
+      "retained": 1
+    },
+    "y": {
+      "assignments": [
+        147,
+        172
+      ],
+      "decision": "conflict",
+      "first_binding": "epoch",
+      "first_equation": 0,
+      "readings": {
+        "001": 1,
+        "101": 1
+      },
+      "relation": "overlap",
+      "retained": 1
+    }
+  },
+  "south/join": {
+    "base": {
+      "assignments": [
+        226,
+        354,
+        754,
+        882,
+        1218,
+        1346,
+        1746,
+        1874,
+        2210,
+        2338,
+        2738,
+        2866,
+        3202,
+        3330,
+        3730,
+        3858
+      ],
+      "decision": "unique",
+      "first_binding": null,
+      "first_equation": null,
+      "readings": {
+        "0100": 16
+      },
+      "relation": "same",
+      "retained": 16
+    },
+    "x": {
+      "assignments": [
+        29,
+        226,
+        354,
+        413,
+        525,
+        754,
+        882,
+        909,
+        1085,
+        1218,
+        1346,
+        1469,
+        1581,
+        1746,
+        1874,
+        1965,
+        2141,
+        2210,
+        2338,
+        2525,
+        2637,
+        2738,
+        2866,
+        3021,
+        3197,
+        3202,
+        3330,
+        3581,
+        3693,
+        3730,
+        3858,
+        4077
+      ],
+      "decision": "conflict",
+      "first_binding": "epoch",
+      "first_equation": 4,
+      "readings": {
+        "0100": 16,
+        "1011": 16
+      },
+      "relation": "extension",
+      "retained": 16
+    },
+    "y": {
+      "assignments": [
+        34,
+        354,
+        674,
+        994,
+        1074,
+        1394,
+        1714,
+        2034,
+        2050,
+        2370,
+        2690,
+        3010,
+        3090,
+        3410,
+        3730,
+        4050
+      ],
+      "decision": "unique",
+      "first_binding": "epoch",
+      "first_equation": 0,
+      "readings": {
+        "0100": 16
+      },
+      "relation": "overlap",
+      "retained": 2
+    }
+  },
+  "south/literal": {
+    "base": {
+      "assignments": [
+        213,
+        214
+      ],
+      "decision": "unique",
+      "first_binding": null,
+      "first_equation": null,
+      "readings": {
+        "011": 2
+      },
+      "relation": "same",
+      "retained": 2
+    },
+    "x": {
+      "assignments": [
+        214,
+        233
+      ],
+      "decision": "conflict",
+      "first_binding": "epoch",
+      "first_equation": 0,
+      "readings": {
+        "011": 1,
+        "111": 1
+      },
+      "relation": "overlap",
+      "retained": 1
+    },
+    "y": {
+      "assignments": [
+        214,
+        215
+      ],
+      "decision": "unique",
+      "first_binding": "epoch",
+      "first_equation": 0,
+      "readings": {
+        "011": 2
+      },
+      "relation": "overlap",
+      "retained": 1
+    }
+  }
+}

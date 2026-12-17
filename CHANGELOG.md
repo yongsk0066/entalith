@@ -9,7 +9,7 @@
 - [Check a corner address](docs/ADDRESS.md) against a selected graph, vertex and budget. The third project profile shares the graph driver with projections and codebooks.
 - [Connect two small executable modules](experiments/application/registry/README.md#verify-the-consumer-of-the-measured-bytes) to the measured literal records. Execution of the full Syn wrapper remains unsupported.
 - [Install and audit offline](experiments/distribution/README.md), reissue eight earlier examples and [exchange twelve packets](experiments/application/HANDOFF.md). The archive includes reviewed sources. Install the optional VSIX separately. Both packet formats retain their versions and refuse the other review.
-- Compare [machine costs](experiments/maintenance/COSTS.md) and [independent maintenance](experiments/maintenance/PROTOCOL.md) on distinct tasks. The [1.0 criteria](docs/ROADMAP.md#10--demonstrate-reuse-and-maintenance) remain open.
+- Compare [machine costs](experiments/maintenance/COSTS.md) with [48 AI decisions](experiments/maintenance/PILOT.md) on separate tasks. The main comparison found higher recurring costs in both domains. The [1.0 criteria](docs/ROADMAP.md#10--demonstrate-reuse-and-maintenance) remain open.
 
 ## 0.8.0
 

@@ -46,7 +46,7 @@ Repeat [sampling with rebuilt bytes](../experiments/sampling/README.md#repeat-th
 | S20 | [Coverage under interrupted search](SEMANTICS.md#coverage-at-a-pause) and [direct exclusion](SAMPLING.md#change-the-evidence-or-the-question) | A declared finite universe. No elapsed-time guarantee |
 | S21 · partial | [Forecast 124 module visits](#project-controls), [share a proof](../experiments/projects/README.md#what-paid-for-itself) and [carry evidence](#change-controls) | Two excess predictions. No complete change matrix or robust benefit from previous packets |
 | S22 · partial | [Three caller handoffs](#application-controls) with independently selected questions and packets | The builds, tables and capture links still need separate review. Independent reproduction of the full collection remains open |
-| S23 · unmet | [Prior trial](../experiments/application/EFFORT.md) and the [paired protocol](../experiments/maintenance/PROTOCOL.md) | No outside human comparison or demonstrated recurring savings in both domains |
+| S23 · unmet | [Prior trial](../experiments/application/EFFORT.md) and [48 AI decisions](#independent-maintenance) | No outside human comparison or demonstrated recurring savings in both domains |
 | S24 · partial | [Eight reissues](#compare-with-08), [offline installation and packet exchange](../experiments/distribution/README.md) | Experimental versions, interfaces and diagnostics. No long-term compatibility promise |
 | S25 | [Bind every decoded request](AUDIT.md#identify-a-submission) and [reverse the two event cases](VALIDATION-030.md#compare-with-02) | The installed tools, lock and hash function remain trusted |
 | S26 | [Compare assembly to strict reports](#analysis-and-replay) and inspect four public examples | No proof approval by analysis |
@@ -78,6 +78,12 @@ Repeat [sampling with rebuilt bytes](../experiments/sampling/README.md#repeat-th
 | Total | 134,008 | 280,260 | 421,128 | 835,396 |
 
 The independent integer tables, the range criterion and the producer agreed on every pair. All 421,128 failed transfers gave a current input and a parity of the previous output that rules out its unrestricted reading. The enumerator checked that parity on **all** previous inputs. These are tests of search and explanation, without a kernel call per pair. They give no estimate of prevalence or speed on application changes. Even equal solution sets can fail this rule, and disjoint sets can admit it. Reproduce with `python3 -ISB experiments/maintenance/affine_pairs.py --check`.
+
+## Independent maintenance
+
+**Measured.** Four author and recipient pairs used the [published protocol](../experiments/maintenance/PROTOCOL.md). All 48 decisions were correct, including the diagnosis, with no external proof assistance, false approvals or timeouts. The primary Entalith workflow took longer through independent review in both domains. The secondary result for joins is [sensitive to a delay](../experiments/maintenance/PILOT.md#sensitivity-to-interruptions). There were no human participants.
+
+**Replayed.** [Rebuild and check](../experiments/maintenance/PILOT.md#reproduce-the-decisions) twelve Rust program tables covering 26,112 rows, then inspect the submissions. All 16 Lean theorems and 16 Entalith proofs agreed on the selected questions within each task. All 32 stale controls failed at the intended binding. The original 16 conflict pairs produced separate negative proofs after timing. A different workspace audited 16 positive and 16 negative packets. This does not authenticate historical clocks or formalize the Rust executions.
 
 ## Application controls
 

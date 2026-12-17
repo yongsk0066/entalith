@@ -1,0 +1,33 @@
+module Join;
+import affine;
+contract suffix = unique bits 1000 at 911;
+
+branch record id 91 inputs 12 {
+  equation 000011001001 = 0;
+  equation 000001101100 = 1;
+  equation 000000110110 = 1;
+  equation 000000010010 = 0;
+  equation 000001000000 = 0;
+  equation 100010000001 = 1;
+  equation 010001001000 = 0;
+  equation 001000100100 = 1;
+  equation 000100010010 = 0;
+  project 100000000000 xor 0;
+  project 010000000000 xor 0;
+  project 001000000000 xor 0;
+  project 000100000000 xor 0;
+  observe 1000 xor 0;
+  observe 0100 xor 0;
+  observe 0010 xor 0;
+  observe 0001 xor 0;
+}
+certificate selected for record at 911 observes 1000 {
+  witness 100010010111;
+  mix 111101000;
+  mix 011100100;
+  mix 001100010;
+  mix 000100001;
+}
+claim known using factor(selected);
+compose result using agree(known);
+conclude result;

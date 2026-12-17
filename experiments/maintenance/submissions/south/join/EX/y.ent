@@ -1,0 +1,32 @@
+module StoredSuffix;
+import affine;
+contract suffix = unique bits 0100 at 932;
+
+branch chart id 92 inputs 12 {
+  equation 000011000011 = 1;
+  equation 000001101001 = 1;
+  equation 000000111100 = 0;
+  equation 000000010100 = 0;
+  equation 100010000010 = 0;
+  equation 010001000001 = 0;
+  equation 001000101000 = 0;
+  equation 000100010100 = 0;
+  project 100000000000 xor 0;
+  project 010000000000 xor 0;
+  project 001000000000 xor 0;
+  project 000100000000 xor 0;
+  observe 1000 xor 0;
+  observe 0100 xor 0;
+  observe 0010 xor 0;
+  observe 0001 xor 0;
+}
+certificate suffixProof for chart at 932 observes 0100 {
+  witness 010010010111;
+  mix 11111000;
+  mix 01110100;
+  mix 00110010;
+  mix 00010001;
+}
+claim fixedSuffix using factor(suffixProof);
+compose result using agree(fixedSuffix);
+conclude result;

@@ -16,7 +16,7 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 | [Audit the release handoffs](../experiments/application/HANDOFF.md) | Check twelve packets and a numeric capture, then challenge a stale result |
 | [Install offline](../experiments/distribution/README.md) | Rebuild a verifier from a reviewed archive and compare native product receipts |
 | [Compare change costs](../experiments/maintenance/COSTS.md) | Recalculate original timings, then isolate generator and editor work |
-| [Independent study](../experiments/maintenance/PROTOCOL.md) | Compare two task sets with four pairs of AI participants |
+| [Independent study](../experiments/maintenance/PILOT.md) | Inspect four AI pairs, all 48 decisions and the effect of interruptions |
 | [Study a program change](../experiments/application/README.md) | Reproduce the initial guarantee, repair and counterexample in each application |
 | [Carry or refute a guarantee](CHANGE.md) | Recheck a prior theorem, prove its relation to a new model and audit a counterexample |
 | [Check an encoder](CODEBOOK.md) | Share a complete table proof across readers with different filters and questions |

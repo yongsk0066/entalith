@@ -190,7 +190,7 @@ The [seven steps](contracts/product.ent) reconstruct a [contract for a 903-byte 
 
 [Predict which proofs need attention](docs/PROJECTS.md#predict-an-edit). On [124 module visits](experiments/projects/README.md#predict-before-checking) the analyzer flagged all 53 affected modules and two others. The verifier still rechecked every module. Reusing a previous packet remains optional.
 
-[Compare maintenance costs](experiments/maintenance/COSTS.md) and inspect the [study design](experiments/maintenance/PROTOCOL.md). The [original AI trial](experiments/application/EFFORT.md) found higher recurring times for Entalith in both domains. A benefit to human maintainers remains untested.
+[Four AI pairs](experiments/maintenance/PILOT.md) reproduced all 48 decisions. On eight new edits the Entalith workflow with generation took 76.031 seconds longer in total than direct Lean, including independent review. The [earlier trial](experiments/application/EFFORT.md) used 0.7 tools and different tasks. [Machine timings](experiments/maintenance/COSTS.md) and participant effort answer different questions. A benefit to human maintainers remains untested.
 
 The [paired edit study](experiments/authoring/README.md) checks direct Lean and `.ent` at the same goals. Explicit contracts cost more lines to extend on these fixtures. [Branch expansion](contracts/family.ent) removes repeated proof wiring. A broader authoring advantage remains an [open research question](docs/RESEARCH.md#authoring-and-repair).
 

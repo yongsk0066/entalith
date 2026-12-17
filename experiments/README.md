@@ -8,7 +8,7 @@ Run from the Entalith root. The [measurement record](../docs/MEASUREMENTS.md) gi
 
 ## Compare maintenance
 
-Start with [the original costs](maintenance/COSTS.md#what-was-already-possible). Repeat the [machine comparisons](maintenance/COSTS.md#repeat-the-comparisons) separately from the [independent study](maintenance/PROTOCOL.md) and the [human study proposal](maintenance/HUMAN.md). Use the [distribution guide](distribution/README.md) to rebuild the source archive and inspect the cross-platform checks.
+Start with [the original costs](maintenance/COSTS.md#what-was-already-possible). Repeat the [machine comparisons](maintenance/COSTS.md#repeat-the-comparisons) separately from the [independent study](maintenance/PILOT.md) and the [human study proposal](maintenance/HUMAN.md). Use the [distribution guide](distribution/README.md) to rebuild the source archive and inspect the cross-platform checks.
 
 ## Review a change
 

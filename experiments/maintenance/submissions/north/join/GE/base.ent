@@ -1,0 +1,31 @@
+module Archive;
+import affine;
+contract suffix = unique bits 1000 at 910;
+
+branch chart id 91 inputs 12 {
+  equation 100010000001 = 1;
+  equation 010001001000 = 0;
+  equation 001000100100 = 1;
+  equation 000100010010 = 0;
+  equation 000010000001 = 0;
+  equation 000001001000 = 0;
+  equation 000000100100 = 1;
+  equation 000000010010 = 0;
+  project 100000000000 xor 0;
+  project 010000000000 xor 0;
+  project 001000000000 xor 0;
+  project 000100000000 xor 0;
+  observe 1000 xor 0;
+  observe 0100 xor 0;
+  observe 0010 xor 0;
+  observe 0001 xor 0;
+}
+certificate evidence for chart at 910 observes 1000 {
+  witness 100000100000;
+  mix 10001000;
+  mix 01000100;
+  mix 00100010;
+  mix 00010001;
+}
+compose result using agree over branches;
+conclude result;

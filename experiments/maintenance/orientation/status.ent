@@ -1,0 +1,16 @@
+module Pulse;
+import affine;
+contract alive = unique bits 1 at 6;
+
+branch clock id 20 inputs 2 {
+  equation 11 = 1;
+  project 11 xor 0;
+  observe 1 xor 0;
+}
+certificate clockProof for clock at 6 observes 1 {
+  witness 10;
+  mix 1;
+}
+claim tick using factor(clockProof);
+compose status using agree(tick);
+conclude status;
