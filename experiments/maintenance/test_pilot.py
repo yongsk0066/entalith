@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import human
 import pilot
 
 
@@ -101,6 +102,32 @@ class Statistic(unittest.TestCase):
         calls[-1].update(code=0, binding_checked=False)
         with self.assertRaisesRegex(ValueError, "stale acceptance"):
             pilot.review(data, *args)
+
+    def test_first_edit_uses_the_outcome(self):
+        groups = pilot.read("order.json")
+        controls = pilot.read("oracle.json")
+        original = pilot.first_edits(groups, controls)
+        self.assertEqual(original.count("3/3"), 4)
+        # Reversing the first forks of two tasks preserves the mix of
+        # labels but changes the outcome order.
+        a, b = groups["1"][0], groups["1"][2]
+        a[2], b[2] = b[2], a[2]
+        changed = pilot.first_edits(groups, controls)
+        self.assertIn("| 1 | yx xy xy yx | L R L R | 1/3 |", changed)
+        self.assertEqual(changed.count("3/3"), 3)
+
+    def test_primary_order_checks_the_pair(self):
+        orders = [list(human.positions(i)) for i in range(8)]
+        primary = [row for order in orders for row in human.primary_edits(order)]
+        human.check_primary(primary)
+        with self.assertRaisesRegex(AssertionError, "position"):
+            human.check_primary(primary[1:])
+        # This earlier design has equal marginal counts in every slot.
+        # Within any one pair, the tool alone reveals which outcome comes first.
+        old = [[(*item, k) for item, k in zip(row, sequence, strict=True)]
+               for row in orders for sequence in ("RLLR", "LRRL") * 2]
+        with self.assertRaisesRegex(AssertionError, "within pair"):
+            human.check_primary(old)
 
     def test_attempts(self):
         data = pilot.read("trials.json")["trials"]

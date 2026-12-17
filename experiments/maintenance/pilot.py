@@ -221,6 +221,19 @@ def activity(blocks):
     return "\n".join(rows)
 
 
+def first_edits(orders, controls):
+    """How informative was the first outcome without inspecting the later code?"""
+    rows = [cell("Pair", "Forks in block order", "First outcomes", "Same as block 1 in blocks 2–4"),
+            cell("---:", "---", "---", "---:")]
+    for pair, group in orders.items():
+        kinds = [controls[label][edits[0]]["decision"] for label, _, edits in group]
+        matches = kinds[1:].count(kinds[0])
+        rows.append(cell(pair, " ".join(e for _, _, e in group),
+                         " ".join({"unique": "R", "conflict": "L"}[k] for k in kinds),
+                         f"{matches}/{len(kinds) - 1}"))
+    return "\n".join(rows)
+
+
 def attempts(trials):
     """Summarize the historical commands separately from scoring the decisions."""
     modes = ("observe", "arithmetic", "stale", "preview", "apply", "proof", "pair")
@@ -351,9 +364,11 @@ if __name__ == "__main__":
     if args.kit:
         print(check_kit(args.kit, read("kit.json")), "study files matched")
     data = read("trials.json")
-    blocks = review(data, read("oracle.json"), verify())
+    controls = read("oracle.json")
+    blocks = review(data, controls, verify())
     result = "\n\n".join((tables(blocks), activity(blocks), sensitivity(blocks),
-                          loss_costs(blocks), attempts(data["trials"])))
+                          loss_costs(blocks), attempts(data["trials"]),
+                          first_edits(read("order.json"), controls)))
     if args.check:
         page = (HERE / "PILOT.md").read_text()
         for block in result.split("\n\n"):

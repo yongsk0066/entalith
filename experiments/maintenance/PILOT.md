@@ -33,6 +33,21 @@ An [independent check](design.py) enumerates all 4,096 input words for each Qris
 
 There were four new author sessions and four other new recipient sessions. Each pair saw every task once across four blocks. Conditions and tasks rotated across positions. A matched edit compares different pairs on the **same** inputs, question and edit order. Each author and recipient could learn across blocks. The two changes in one block share their base. An independent role here means a separate session, submission and working directory. The roles share model training and hardware.
 
+### Was the order of outcomes balanced?
+
+The [assigned orders](order.json) give each pair two blocks starting with x and two starting with y. They do not balance the **outcome** of that first edit within a pair. R means repair first and L means loss first. The last column compares each later block with the pair's own first block, using the [sealed answers](oracle.json).
+
+| Pair | Forks in block order | First outcomes | Same as block 1 in blocks 2–4 |
+| ---: | --- | --- | ---: |
+| 1 | xy xy yx yx | R R R R | 3/3 |
+| 2 | yx yx xy xy | L L L L | 3/3 |
+| 3 | yx yx xy xy | R R R R | 3/3 |
+| 4 | xy xy yx yx | L L L L | 3/3 |
+
+Simply repeating that first outcome would predict 12 of 12 later first edits without reading the changes. Each tool saw both orders equally often across pairs, and each matched comparison used the same order. The pilot cannot separate a participant effect from an effect of seeing repairs first throughout. A guess supplies neither a proof nor an explanation of the changed premise. The [recorded predictions](trials.json) discuss the changed equations or encodings. They cannot establish whether this pattern influenced anyone's prediction or time. This post hoc check leaves every time and score intact. The [proposed follow-up](HUMAN.md#separate-assistance-from-language) varies the first outcome under each tool.
+
+### Which evidence did each workflow need?
+
 - **LG and LX** use direct Lean and the [observation driver](Direct.lean). The independent recipient inspects executable source, compiles it and replays the theorem.
 - **EX** uses explicit Entalith certificates at the command line. The recipient audits the packet with a separately supplied goal and the exact source.
 - **GE** adds optional generation and repair to the Entalith CLI. The author still selects the question, inspects the proposal and submits the evidence for verification.
