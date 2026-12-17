@@ -88,7 +88,16 @@ def explain(args):
                 if (proof["code"] != (0 if matches else 1) or proof["approved"] is not matches
                         or proof["goal_sha256"] != item.goal.identity):
                     raise ReviewError("pair proof and direct evaluation disagree")
-                output["point_proof"] = dict(decision(proof), question=item.goal.description, source=item.source)
+                # Preserve the construction inputs next to the generated question.
+                # This context is a cross-check for readers, never a kernel premise.
+                context = dict(review_sha256=review.identity, policy=POLICY,
+                               current_question_sha256=current.identity, previous_question_sha256=previous.identity,
+                               previous_source_sha256=prior["source_sha256"],
+                               transport_source_sha256=report["source_sha256"],
+                               transport_bundle_sha256=report.get("bundle_sha256"),
+                               pairs=[dict(current=x, earlier=y) for x, y in points])
+                output["point_proof"] = dict(decision(proof), question=item.goal.description,
+                                             source=item.source, context=context)
         else:
             detail = attribute(prior, previous, current, data["samples"])
             output.update(pair=data["samples"], diagnosis=detail)
@@ -133,6 +142,7 @@ def main():
                 print(label, output[label]["status"], output[label]["source_sha256"])
         if proof := output.get("point_proof"):
             print("Derived observation", proof["status"], proof["goal_sha256"])
+            print("Recheck the transport and selected pairs together. The derived proof covers its own question.")
         if "diagnosis" in output:
             d = output["diagnosis"]
             print("Branch", d["branch"], "earliest difference", d["first"])

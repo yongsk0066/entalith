@@ -116,10 +116,16 @@ covers arbitrary widths. Constructing the finite question and relating
 its bit positions to the selected files remain part of the reader's work.
 
 With `--json` the `point_proof` field includes the generated `source`,
-`question`, their digests and the separate verdict. Inspect those inputs
-before relying on the calculation. In particular, the question must
-contain the exact chosen words and map rows. The proof does not certify
-the rank reported in `coverage`. The derivation needs 1–32 pairs, at
+`question`, their digests and the separate verdict. Its `context` records
+the review, policy, both question digests, earlier proof and transport
+source digests, ordered pairs and transport packet digest (`null` for
+a raw map). These fields help the reader compare files. They carry no
+proof authority. Never use the derived observation alone to establish
+preservation. Replay the transport and regenerate the question from
+your own selections. Check the exact words and map rows. The proof
+does not certify the rank reported in `coverage`.
+
+The derivation needs 1–32 pairs, at
 most 15 current input bits, and room for the resulting blocks in the
 [observation limits](LANGUAGE.md#contract-grammar) of eight branches
 and 256 normalized records. If it cannot fit or

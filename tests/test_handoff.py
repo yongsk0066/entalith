@@ -308,9 +308,18 @@ class Handoff(unittest.TestCase):
             self.assertEqual(proof["status"], "ACCEPTED")
             self.assertEqual(proof["source_sha256"], digest(proof["source"].encode("ascii")))
             self.assertEqual(proof["goal_sha256"], Goal(proof["question"]).identity)
+            context = dict(review_sha256=result["review_sha256"], policy=result["policy"],
+                           current_question_sha256=after_goal.identity, previous_question_sha256=before_goal.identity,
+                           previous_source_sha256=digest(old.read_bytes()), transport_source_sha256=digest(output.read_bytes()),
+                           transport_bundle_sha256=digest(packet.read_bytes()), pairs=offered["requested_pairs"])
+            self.assertEqual(proof["context"], context)
+            direct = call(inspect[0], output, *inspect[2:], *select, "--prove-pairs", code=0)
+            self.assertEqual(direct["point_proof"], dict(proof, context=dict(context, transport_bundle_sha256=None)))
             self.assertEqual([row["image"] for row in result["checks"]], [z, x])
             wrong = call(*inspect, *select, "--map-input", y, z, "--prove-pairs", code=1)
             self.assertEqual(wrong["point_proof"]["status"], "REJECTED")
+            self.assertEqual(wrong["point_proof"]["context"],
+                             dict(context, pairs=[*context["pairs"], dict(current=y, earlier=z)]))
             self.assertEqual(wrong["status"], "MISATTRIBUTED")
             self.assertEqual(result["transport"], wrong["transport"])
             self.assertEqual(wrong["transport"]["status"], "AUDITED")
