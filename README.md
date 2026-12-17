@@ -9,6 +9,8 @@ Entalith is an experimental verification language for composing evidence about e
 
 **New in [0.9.0](CHANGELOG.md#090)** · A Rust writer reverses the bits of its input. Your original witness fails. Can the reader still recover the same field? [Carry the old theorem to the new model](docs/CHANGE.md) and check the result against all 256 recorded inputs. Change the writer again and [hand off a proof of conflict](#check-a-loss-of-information).
 
+**In development** · [Review only the changed observations](docs/REPAIR.md#keep-the-contract-and-revise-the-facts) and ask for either a proof or a conflicting pair. A [second reader](experiments/handoff/WALKTHROUGH.md) checked four handoffs and caught two incorrect explanations of valid conflicts. [Local preparation](docs/PREPARATION.md) reduced repeated verification time in a machine study. [The comparison with direct Lean](experiments/handoff/RESULTS.md) was mixed. Human maintenance time remains unmeasured.
+
 [Language](docs/LANGUAGE.md) · [Projects](docs/PROJECTS.md) · [Proof repair](docs/REPAIR.md) · [Editor setup](docs/EDITOR.md) · [Offline installation](experiments/distribution/README.md) · [Validation](docs/VALIDATION.md) · [Roadmap](docs/ROADMAP.md) · [All documentation](docs/README.md)
 
 ## Verify a contract

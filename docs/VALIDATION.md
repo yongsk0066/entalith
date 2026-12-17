@@ -1,8 +1,10 @@
-# Validation for 0.9.0
+# Validation during development toward 1.0
+
+The released verifier remains [0.9.0](https://github.com/yongsk0066/entalith/blob/v0.9.0/docs/VALIDATION.md). The [development checks](#development-checks) use its same review and packet formats. They add independent AI reproductions, local preparation and new controls. No external human trial has run.
 
 **Can a reviewer keep a claim after the input changes?** [Carry a proof to a new model](CHANGE.md) and [check a conflict](CHANGE.md#audit-a-loss). [Predict the effect on a project](../experiments/projects/README.md#predict-before-checking), check every selected module and compare the results. [Install the verifier](../experiments/distribution/README.md) and [audit twelve packets](../experiments/application/HANDOFF.md).
 
-The [milestone table](#milestone-evidence) separates these tests from the four open 1.0 conditions. The [0.8 record](VALIDATION-080.md) preserves the earlier lock, measurements, comparisons and links to the previous releases. For old evidence keep the original verifier. See [migration from 0.8](#compare-with-08). The [0.9.0 release notes](https://github.com/yongsk0066/entalith/releases/tag/v0.9.0) are the place to check the exact main and tag workflow runs once published.
+The [milestone table](#milestone-evidence) separates these tests from the four open 1.0 conditions. The [0.8 record](VALIDATION-080.md) preserves the earlier lock, measurements, comparisons and links to the previous releases. For old evidence keep the original verifier. See [migration from 0.8](#compare-with-08). The [0.9.0 release notes](https://github.com/yongsk0066/entalith/releases/tag/v0.9.0) are the place to check the main and tag workflow runs for the last release.
 
 ## Repeat the checks
 
@@ -20,6 +22,20 @@ The [review lock](../review/inputs.toml) has SHA-256 `19664103c2c47ba33c08c204e8
 [The runner](../tools/check.sh) builds the library, checks [Core](../tests/Core.lean) with `leanchecker --fresh` and exercises the plan, contract, sampling, session, project, scheduler and application controls. The two full reports are `full.json` and `full.json.contracts.json`. The plan suite uses 16 public plans locally and 19 with upstream. Both runs add five `--artifact` invocations including a match and a mismatch. [Check Core separately](CORE.md#build-and-check) without a second package or a neighboring project.
 
 Repeat [sampling with rebuilt bytes](../experiments/sampling/README.md#repeat-the-checks), [the two clients](../experiments/editor/README.md#repeat-the-checks), [project measurements](../experiments/projects/README.md#repeat-the-checks), [session controls](../experiments/session/README.md#repeat-the-checks) and [the independent application builds](../experiments/application/HANDOFF.md) separately. The [test workflow](../.github/workflows/verification.yml) also uses short timing runs to check that each path works. The longer trials on an Apple M2 Max with macOS 27.3, Python 3.15.3 and Lean 4.36.0 include other desktop activity. Pairing and rotation limit some order effects. Timing comparisons remain local observations.
+
+## Development checks
+
+| Question | Measured evidence | Remaining limit |
+| --- | --- | --- |
+| Can an author update just the observations? | [Four edits and a separate recipient](../experiments/handoff/WALKTHROUGH.md). Four fresh audits, twelve incorrect selections refused, two misleading explanations detected | Public examples, one AI pair. The recipient chose questions before delivery |
+| Can a client reuse analysis? | [Ordered obligations](../tests/test_obligations.py) and [two client checks](EDITOR.md). The [forecast](PROJECTS.md#predict-an-edit) found exactly 53 of 124 and 12 of 24 affected visits in the two matrices | All 148 visits still replay. A forecast cannot authorize a proof |
+| What work was saved? | [Repeated handoffs](../experiments/handoff/RESULTS.md#compare-repeated-decisions) charge independent setup, failed submissions and fresh verification | Known solutions. The comparison with prepared direct Lean changed sign across rounds |
+| Do the algebraic shortcuts hold? | [24 theorem roots](../tests/Handoff.lean), 2,356 declarations, only `propext` and `Quot.sound`. [Finite and timed controls](../experiments/handoff/RESULTS.md#build-a-candidate) test separate implementations | No default solver or wire format change |
+| Which calls were rebuilt? | [Three application builds](../experiments/handoff/BUILDERS.md), a new [seven-byte contract](../experiments/handoff/escape/README.md) and [consumer theorem](../experiments/handoff/Token.lean) | The instruments, compilers, complete Rust writers, caller selection and field interpretation remain assumptions |
+| Can the study distinguish a wrong diagnosis? | [Assignment, attempt and scoring tests](../experiments/handoff/REHEARSAL.md) using synthetic clocks and records | Registration, recruitment and timing remain open |
+| Which installations can receive evidence? | [Migration, rollback and crossed questions](COMPATIBILITY.md) under the same review. The [change matrix](../experiments/handoff/MATRIX.md) includes separately modified reviews | Development interfaces remain experimental |
+
+For the [reproducible controls](../experiments/handoff/README.md), keep the 0.9 measurements and their inputs unchanged. Use separate output files for fresh runs. The [proof workflow](../.github/workflows/verification.yml) and [offline exchange](../.github/workflows/exchange.yml) show the individual commands. The remaining sections below retain the earlier measurements unless a newer result is explicitly identified.
 
 ## Milestone evidence
 
@@ -44,10 +60,10 @@ Repeat [sampling with rebuilt bytes](../experiments/sampling/README.md#repeat-th
 | S17–S18 | [Fixed-point error bounds](SEMANTICS.md#a-bound-in-eighths-of-a-code), a sharp example and a two-way link from an actual return to feasibility | Two calibrated byte inputs. No physical completeness or floating-point claim |
 | S19 | [Simulation of the scheduling transition](SEMANTICS.md#the-reservation-invariant) and retirement after cancellation, with an independent finite comparison | One serialized history, one outstanding ticket and a fixed epoch |
 | S20 | [Coverage under interrupted search](SEMANTICS.md#coverage-at-a-pause) and [direct exclusion](SAMPLING.md#change-the-evidence-or-the-question) | A declared finite universe. No elapsed-time guarantee |
-| S21 · partial | [Forecast 124 module visits](#project-controls), [share a proof](../experiments/projects/README.md#what-paid-for-itself) and [carry evidence](#change-controls) | Two excess predictions. No complete change matrix or robust benefit from previous packets |
-| S22 · partial | [Three caller handoffs](#application-controls) with independently selected questions and packets | The builds, tables and capture links still need separate review. Independent reproduction of the full collection remains open |
-| S23 · unmet | [Prior trial](../experiments/application/EFFORT.md) and [48 AI decisions](#independent-maintenance) | No outside human comparison or demonstrated recurring savings in both domains |
-| S24 · partial | [Eight reissues](#compare-with-08), [offline installation and packet exchange](../experiments/distribution/README.md) | Experimental versions, interfaces and diagnostics. No long-term compatibility promise |
+| S21 · bounded | [Change matrix](../experiments/handoff/MATRIX.md), [individual exports](PROJECTS.md#predict-an-edit), [shared proof](../experiments/projects/README.md#what-paid-for-itself) and [measured setup](../experiments/handoff/RESULTS.md) | Savings on repeated local builds. No authority to skip kernel checks or demonstrated net saving from cross-request proof reuse |
+| S22 · reproduced within scope | [Independent AI builds of three calls](../experiments/handoff/BUILDERS.md) and an [additional Syn contract](../experiments/handoff/escape/README.md) | Two builders on one host. The executable links cover bounded consumers. Full Rust compilation and collection remain trusted |
+| S23 · unmet | [48 earlier AI decisions](#independent-maintenance), [four new walkthroughs](../experiments/handoff/WALKTHROUGH.md) and [synthetic rehearsal](../experiments/handoff/REHEARSAL.md) | No outside human comparison or demonstrated recurring savings in both domains |
+| S24 · partial | [Eight earlier reissues](#compare-with-08) and [0.9 compatibility, offline exchange and rollback](COMPATIBILITY.md) | No interface freeze, end-to-end reporting exercise or long-term compatibility promise |
 | S25 | [Bind every decoded request](AUDIT.md#identify-a-submission) and [reverse the two event cases](VALIDATION-030.md#compare-with-02) | The installed tools, lock and hash function remain trusted |
 | S26 | [Compare assembly to strict reports](#analysis-and-replay) and inspect four public examples | No proof approval by analysis |
 | S27 | [Two clients](#editor-controls) exercise syntax, recovery, diagnostics, navigation and review during edits | Full document updates on local desktop clients |
@@ -112,7 +128,7 @@ The [handoff](../experiments/application/HANDOFF.md) separates three actions. Au
 
 ## Project controls
 
-[The prospective test](../experiments/projects/README.md#predict-before-checking) freezes predictions before replay. In 31 comparisons, 53 of 124 visits changed, including 39 without a current proof, eight changed statements and six changed derivations. The forecast flagged 55, missed none and included two extra consumers. Six visits carried an unknown status. These categories and the [post-replay dependency comparison](../experiments/projects/README.md#check-the-predictions) answer different questions. Strict replay still visited all 71 unchanged modules.
+**0.9 baseline.** [The prospective test](../experiments/projects/README.md#predict-before-checking) freezes predictions before replay. In 31 comparisons, 53 of 124 visits changed, including 39 without a current proof, eight changed statements and six changed derivations. The forecast flagged 55, missed none and included two extra consumers. Six visits carried an unknown status. These categories and the [post-replay dependency comparison](../experiments/projects/README.md#check-the-predictions) answer different questions. Strict replay still visited all 71 unchanged modules.
 
 [Additional controls](../tests/test_impact.py) change a projection, encoder and relative address. [Change the review](../experiments/projects/README.md#change-the-review) to test the environment separately. [Compare entry points](../experiments/projects/README.md#measure-the-entry-points) before adding a new profile. [The seven-request comparison](../experiments/projects/README.md#what-paid-for-itself) charges the first build and records memory, transfer and independent review. Shared terms saved time over shared declarations alone in four of five successive comparisons and in all five batches. The one loss outweighed the four successive savings. Decoding a previous packet remains optional.
 

@@ -168,9 +168,17 @@ All four conditions are required. Link each decision to its tested scope, contro
 
 **Release test.** Using the public repository, documented revisions, approved toolchain and an independent challenge, a reviewer reproduces all three results without an editor or private files. Change one dependency, locate the broken obligation and audit a repair. Then remove information and independently check the conflicting readings. Require successful positive controls and zero false approvals in the published negative suite. Passing a finite suite does not establish general soundness.
 
+### Development evidence
+
+The [reference run](../experiments/handoff/README.md) now covers all four disclosed edits. [A separate author and reader](../experiments/handoff/WALKTHROUGH.md) used the new workflow and checked both correct and misleading explanations. [Independent AI builders](../experiments/handoff/BUILDERS.md) reproduced the three calls. The [compatibility exercise](COMPATIBILITY.md) keeps the 0.9 verifier fixed while changing the tools around it.
+
+Continue to recheck every proof. [Per-export forecasts](PROJECTS.md#predict-an-edit) have reduced excess predictions on two observed projects. [Local preparation](PREPARATION.md) saved time in repeated machine runs. Keep the simpler candidate solver and ordinary row checks while [their alternatives](../experiments/handoff/RESULTS.md) lack a recurring advantage through receipt. Stop using an optimization on any false approval, missed dependency or unexplained difference.
+
+The [outside study](../experiments/handoff/REHEARSAL.md) is at the instrument rehearsal stage. There are no human results. The interface freeze, a recurring maintenance advantage in both domains and final release remain open. See [current gate decisions](VALIDATION.md#milestone-evidence).
+
 ### Next experiments
 
-Begin with one repair and one loss in each of the published join and literal examples. Record both tools from disclosure through the recipient's decision and diagnosis with the proposed optimizations off. For each rejection of old evidence, bind the submitted proof, current question and reason to the same attempt. Keep the [original study](../experiments/maintenance/PROTOCOL.md) intact and reserve unseen cases for the effort comparison. Check the feasibility of the outside study early.
+Use one repair and one loss in each of the published join and literal examples as repeatable controls. Record both tools from disclosure through the recipient's decision and diagnosis with the proposed optimizations off. For each rejection of old evidence, bind the submitted proof, current question and reason to the same attempt. Keep the [original study](../experiments/maintenance/PROTOCOL.md) intact and reserve unseen cases for the effort comparison. Check the feasibility of the outside study early.
 
 #### Follow one contract through an edit
 

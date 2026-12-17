@@ -121,6 +121,12 @@ Include a practical Lean editor baseline when evaluating the assisted workflow. 
 
 **Decision rule for [S23](ROADMAP.md#10--demonstrate-reuse-and-maintenance).** Require a repeatable reduction in the prespecified paired wall times through independent diagnosis in each domain. Show the individual pairs, uncertainty and participant counts. Failed, timed-out or externally assisted attempts cannot establish a saving. Report false approvals, abstentions and coverage, including unsupported inputs. Reject weaker guarantees. Show cumulative cost after each edit including setup, the break-even point if any and regressions in code size or trust. Treat line counts, machine timings and results on the published tasks as explanatory measures only.
 
+### What remains after preparation
+
+[Four disclosed changes](../experiments/handoff/README.md) now have paired command traces, complete input bindings and a deliberate wrong diagnosis. The [repeated comparison](../experiments/handoff/RESULTS.md) charges each reviewer for their own setup. Both tools can benefit. Copying known solutions leaves editing effort unmeasured.
+
+The [separate author and recipient](../experiments/handoff/WALKTHROUGH.md) could follow the updated workflow in both domains. The [outside study rehearsal](../experiments/handoff/REHEARSAL.md) tests a different question. Can the instrument preserve each attempted judgment and its reasons through balanced assignment, interruptions and retries? Synthetic timings can exercise that instrument. The human comparison still requires independent registration, consent, new tasks and actual results.
+
 ## First decisions to challenge
 
 - Can an independent user close a missing branch using a reviewed summary without changing Lean? If not, identify the missing operation before generalizing the grammar.

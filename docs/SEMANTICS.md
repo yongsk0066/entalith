@@ -115,6 +115,12 @@ python3 tools/replay.py inconsistent examples/inconsistent.ent
 
 A [control](../tests/Binary.lean) restricts the physical set to 100. Every physical assignment then satisfies the relaxed equations, even though two physical outputs are impossible. The numbers 17–19 identify toy branches. They carry no implicit transfer to camera exposures. The [independent oracle](../tests/affine_oracle.py) checks each candidate in the smaller [finite study](MEASUREMENTS.md) by enumerating assignments. General soundness leaves completeness and efficient witness generation open.
 
+### Repair an equation combination
+
+[Repair of a factor](../experiments/handoff/Factor.lean) works on augmented rows. Both coefficients and the right side must agree. A correction for the residual can be added to a partial solution. To preserve a particular combination, only earlier rows selected by its nonzero coefficients need individual reconstructions. A checked substitution with equation map `C` lets an earlier factor `M` produce `M C`. Check the current witness, current indices and both observation offsets. A valid current certificate on its own says nothing about the substitution used to find it.
+
+[Packed checks](../experiments/handoff/Packed.lean) place coefficient `i` in bit `i` and the affine value in bit `n` for `n` inputs. The development proofs relate bounded codes, printed order, products, parity, witnesses, factors, directions and contradictions to the ordinary checks. External dimensions and high bits still require validation. [Kernel timings](../experiments/handoff/RESULTS.md#pack-a-row) include the extra declarations needed by the packed route.
+
 ## Public observations
 
 In [the parity example](../contracts/parity.ent), `10` and `01` are both feasible. The projected word cannot be constant. Every feasible word still has parity one. The [direct proofs](../proofs/Observation.lean) establish both the failure of raw uniqueness for every proposed word and the public contract. They also prove that the western raw claim in [recovery](../contracts/recovery.ent) is equivalent to the original `Affine.Fixed`.
@@ -181,7 +187,13 @@ On the [literal example](../contracts/changes/registry-map.json), `01000010` can
 
 The theorem prescribes **one** image. For example, take unrestricted two-bit inputs and constant equal readings. Any one pair is possible. Sending `00`, `01` and `10` to zero forces `11` to zero as well. The four individual choices need not fit one map.
 
+### Can one map explain several records?
+
+Fix a valid affine substitution, an equation map and a current witness. To prescribe images for a list of feasible current inputs, first check feasibility of the requested images and equality of the readings. Append a trailing 1 to each input. Every linear relation among the augmented current inputs must hold among their images. [Simultaneous interpolation](../experiments/handoff/History.lean) proves the joint criterion. In a [finite comparison](../experiments/handoff/RESULTS.md#what-the-algebra-permits) 1,152 lists passed the individual checks and failed the joint one. Even a common map needs separate provenance to establish an actual recorded history.
+
 ### Which prior premise did a conflict lose?
+
+A new [deletion theorem](../experiments/handoff/Deletion.lean) starts with a checked earlier factor and one output bit. Every valid combination for that bit must use a given equation occurrence exactly when deleting that occurrence admits two feasible inputs with different values of the bit. The criterion counts occurrences, including duplicates. This differs from asking which rows separate a particular pair. In the [join example](../experiments/handoff/WALKTHROUGH.md#challenge-the-same-packet) the earlier proof needs rows 2 and 6, and the submitted pair differs on row 6 alone.
 
 **Proved in Lean.** Consider the same input coordinates and a single reading bit whose linear part stays fixed. The two systems can have different equations, right sides and reader offsets. For any checked prior factor, write `J` for the row **occurrences** selected by its mix for that bit. Compare two current inputs `x` and `y`.
 

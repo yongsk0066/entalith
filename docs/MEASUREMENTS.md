@@ -6,6 +6,8 @@ Can a checked theorem about a model, a successful run of a compiled checker and 
 
 The [architecture comparison](COMPARISON.md) reports the separate Why3 and Loom studies. The [validation record](VALIDATION.md) covers current kernel replay and plan mutations. All external inputs on this page come from [Qristal 0.5.0 at 32a1f7a](https://github.com/yongsk0066/qristal/tree/32a1f7aeb52f8fdc4203a1220038c009104d770a). The experiments ran on Apple Silicon with Lean 4.36.0, Python 3.15.3, Rust 1.100.0, Node 26.15.0 and OpenJDK 27.0.1.1. LLVM 22.1.8 provided the disassembler. The Rust compiler reports LLVM 23.1.5. There are no latency or comparative prover performance claims here.
 
+For later results see the [repeated handoffs](../experiments/handoff/RESULTS.md) and [independent builds](../experiments/handoff/BUILDERS.md). Those studies have their own inputs and measurements.
+
 ## A fixed graph in Lean
 
 **Proved.** The [bridge study](../experiments/lean/Bridge.lean) imports the upstream GraphFace and Recovery files as separate modules. It uses their actual definitions. We checked seven named conclusions and inspected their transitive axiom lists.

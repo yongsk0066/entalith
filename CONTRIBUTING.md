@@ -12,6 +12,7 @@ Write public documentation in English. Use a short example before introducing no
 | How do I change a sampled decision? | [Contract walkthrough](docs/SAMPLING.md), [application boundaries](docs/ARCHITECTURE.md#a-decision-across-three-boundaries) and [precision study](experiments/sampling/README.md) |
 | How do I change repair or generation? | [Proof edits](docs/REPAIR.md), [preservation and selection](docs/ARCHITECTURE.md#repair-boundary) and [matched tasks](experiments/repair/README.md) |
 | How do I add a project case? | [Project language](docs/PROJECTS.md), [impact protocol](experiments/projects/PROTOCOL.md) and [fresh comparison](experiments/projects/matrix.py) |
+| How do I reproduce an edit? | [Handoff protocol](experiments/handoff/PROTOCOL.md), [four changes](experiments/handoff/README.md), [receiver controls](docs/COMPATIBILITY.md#receiver-challenges) |
 | How do I change the verifier lifetime? | [Session contract](docs/SESSION.md), [compilation boundary](docs/ARCHITECTURE.md#reuse-compilation-within-a-review) and [matched controls](experiments/session/README.md) |
 | How do I change the editor integration? | [Setup and protocol](docs/EDITOR.md), [component boundaries](docs/ARCHITECTURE.md#editor-and-verifier) and [editor controls](experiments/editor/README.md) |
 | How do I run, repair and audit a contract? | [Contract workflow](docs/AUDIT.md), [plan replay](docs/REPLAY.md), [Core](docs/CORE.md) and [validation](docs/VALIDATION.md) |
@@ -73,6 +74,8 @@ python3 -ISB experiments/application/report.py --check
 ```
 
 For a frontend change, compare analysis with strict elaboration on the [same inputs](docs/VALIDATION.md#analysis-and-replay). For a server or client change, repeat the [delivery model and editor checks](experiments/editor/README.md). Keep both syntax definitions usable offline. For a repair change, repeat the [edit model, finite oracle and two clients](experiments/repair/README.md#repeat-the-checks). Check the actual saved text, the independent goal, every distinct proposal and the two required stops. Keep generated suggestions out of the acceptance path. Recheck any timing or comparison that changed its inputs. Use disposable directories for transcripts and never commit editor profiles, caches or dependency directories.
+
+For development work, keep the [0.9 packet and extension inventory](experiments/application/SHA256SUMS) intact. Review changes to the [prepared launcher](docs/PREPARATION.md), its host code and [inventory](review/preparation.sha256) together. Run `python3 -ISBu tests/test_preparation.py` and compare with [source replay](experiments/handoff/MATRIX.md). For changes to the [outside study](experiments/handoff/REHEARSAL.md), use synthetic records only in public tests. Never commit participant information.
 
 ## Review the public tree
 

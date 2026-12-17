@@ -72,6 +72,12 @@ Use tagged, versioned encodings. A hash finds a candidate. Compare the full obje
 
 **Regression control.** The [changed population test](../tests/test_language.py) creates a second local review in a temporary directory. The reader accepts `left` and `twin` in place of `left` and `right`. Separate Lean checks establish the changed membership. The same contract still verifies with the same goal digest, declaration names and derivation report. The review and input digests change, and the old packet is refused. A future impact predictor must flag this change even though the displayed verdict stays the same.
 
+## Across separate invocations
+
+A [reviewer-local build](PREPARATION.md) extends the lifetime of compiled imports across processes under a separately retained pin. Reconstruct the statement, derivation, decision and source locations for each request. When an editor presents a result, it must also check that the delivery is still current. The issuer may propose an earlier recipe. A recipient supplies their own installation and independently reconstructs the proof. Changing an approved proof body invalidates the build even when every declaration name and every client-visible statement survives.
+
+For the four published edits, [repeated handoffs](../experiments/handoff/RESULTS.md#compare-repeated-decisions) paid both setup costs within three edits in each measured Entalith series. The comparator benefited from the same opportunity to prepare. No general break-even point follows. [Retesting combinations](../experiments/handoff/RESULTS.md#build-a-candidate) and [packing rows](../experiments/handoff/RESULTS.md#pack-a-row) remain research paths. Require a net saving through receipt before changing the default.
+
 ## Build once within a review session
 
 [The opt-in CLI session](SESSION.md) serves successive requests. The default verification and offline audit still start from source. [The measured comparison](../experiments/session/README.md#successive-reviews) also exercises the same-goal batch and a single clean build across goals. The latter is an internal control. A release path with shared imports would need to preserve name resolution, policy and proof dependencies across arbitrary allowed inputs.

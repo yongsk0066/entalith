@@ -1,5 +1,7 @@
 # Reproducing the studies
 
+For current development start with [four public edits](handoff/README.md), [new caller builds](handoff/BUILDERS.md) and the [independent reader](handoff/WALKTHROUGH.md). [Compare setup with recurring costs](handoff/RESULTS.md) and [repeat a migration](../docs/COMPATIBILITY.md). The [outside comparison](handoff/REHEARSAL.md) has only been rehearsed on synthetic data.
+
 Run from the Entalith root. The [measurement record](../docs/MEASUREMENTS.md) gives tool versions, expected counts and exclusions. These commands reproduce research fixtures. For contract and Core checks, start with [audit](../docs/AUDIT.md) and [validation](../docs/VALIDATION.md). The [authoring study](authoring/README.md) includes the first paired comparison, a separate candidate generator and a repeatable timing harness.
 
 ## Reproduce a handoff

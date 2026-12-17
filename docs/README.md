@@ -13,6 +13,10 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 
 | Document | Purpose |
 | --- | --- |
+| [Follow a changed observation](REPAIR.md#keep-the-contract-and-revise-the-facts) | Select the facts, inspect the diff and challenge the explanation of a loss |
+| [Rebuild the callers](../experiments/handoff/BUILDERS.md) | Check two Qristal callers and an independently authored Syn contract |
+| [Measure maintenance](../experiments/handoff/README.md) | Separate costs of preparation and checking from editing and diagnosis |
+| [Check compatibility](COMPATIBILITY.md) | Cross the earlier and development installations and exercise rollback |
 | [Audit the release handoffs](../experiments/application/HANDOFF.md) | Check twelve packets and a numeric capture, then challenge a stale result |
 | [Install offline](../experiments/distribution/README.md) | Rebuild a verifier from a reviewed archive and compare native product receipts |
 | [Compare change costs](../experiments/maintenance/COSTS.md) | Recalculate original timings, then isolate generator and editor work |

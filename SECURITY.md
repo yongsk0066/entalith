@@ -42,6 +42,12 @@ The [session parent](tools/review_session.py) retains compiler products only in 
 
 The installed compiler, its libraries and the loader must remain trusted throughout. The metadata checks do not authenticate the whole installation. Same-user writes, hostile filesystems, concurrent substitution between checks and privileged interference are outside the model. Use a trusted local filesystem and user account. A new recipient still runs [independent source replay](docs/AUDIT.md).
 
+## Reviewer-local preparation
+
+The experimental [prepared verifier](docs/PREPARATION.md) adds a launcher and two host modules to the normal trust boundary. Inspect and authenticate the [additional inventory](review/preparation.sha256) separately. Build the imports yourself in a private directory and keep the resulting pin in a separate trusted location. Never take an installation, pin, policy or question from a proof packet. Discard a partial or altered installation. Return to clean source verification whenever ownership, runtime or input identity is uncertain.
+
+Treat all proposals, predicted dependencies and explanations as untrusted. A valid counterexample can be accompanied by the wrong reason. Select the original and current questions independently and check the exact pair before relying on the [row diagnosis](experiments/handoff/WALKTHROUGH.md#challenge-the-same-packet).
+
 ## Editor installations
 
 The experimental [prepared verifier](docs/PREPARATION.md) loads local Lean imports and executes the approved driver from source. Verify the additional host code and runtime independently before setup. Keep the pin from your own build outside the installation. Never accept a sender's pin or compiled imports. If a check fails, retain the failed result and verify from a trusted clean installation.

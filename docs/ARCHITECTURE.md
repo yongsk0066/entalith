@@ -78,6 +78,17 @@ The [observation adapter](../language/ProjectionGroup.lean) also supports a conj
 
 The [study](../experiments/projects/README.md) also runs the checker with declaration sharing alone, without a previous recipe and without any sharing. The proof calculus and Core have no project names, profile dispatch, file IO or session lifetimes.
 
+### From saved source to fresh evidence
+
+The development workflow separates three inputs. The author keeps an interpretation, the collector supplies observations, and the recipient supplies a question. During [refresh](REPAIR.md#keep-the-contract-and-revise-the-facts), the earlier source must agree with its earlier question. Only epoch and equation occurrences can change. The editor stages them against the saved bytes, then asks Lean to elaborate the resulting source. Review a changed branch identity, output field or answer separately.
+
+The [obligation graph](../repair/graph.py) projects Lean's [assembled applications](../audit/Assemble.lean) into a per-document view. Each premise keeps its position, required judgment, argument, match state and provider ordinal if present. Source occurrences include repeated rows and lookups beyond a failed prefix. This supports two different uses.
+
+- [Repair](../repair/change.py) follows consumers and proposes evidence against current inputs. A source reference beyond the assembled prefix can locate an edit. It cannot establish a premise.
+- [Project analysis](../repair/exports.py) traces consumed labels through earlier reported exports. A stable local projection requires a supported complete shape, matching derivation, checked witness and combinations, and equal dependency records. Unknowns require renewed review. Inter-module type matching stays with the Lean linker.
+
+The CLI, editor server and tests use that same projection. The [differential checks](../tests/test_obligations.py) compare ordered applications to a fresh verifier report. The projection is outside the reviewed verifier. On receipt [replay](../audit/Replay.lean) builds a new graph of checked steps, including the selected dependencies, even when a forecast would leave one unchanged. A [local build](PREPARATION.md) can save compilation across invocations. No saved analysis graph, digest or explanation is an input to kernel approval.
+
 ### One decision for each change
 
 The first question is **what may be selected independently**. An [observation](../language/ObservationGoal.lean) fixes the allowed inputs and the field a recipient wants to recover. The [change rule](../language/Change.lean) can also ask whether a specific answer fails, whether two answers occur, whether there is no possible input, or whether a recovered answer follows from another model. The question includes both models for the last case. A sender may choose how to support that question. Only the reviewer can choose a different one.
@@ -106,6 +117,9 @@ language/       Contract grammar, typed applications, analysis, expansion and di
 bin/entalith    Public command line for contracts and analysis
 bin/entalith-lsp  Explicit analysis preparation and local stdio server
 bin/entalith-repair  Advisory CLI for previews and new source copies
+bin/entalith-explain  Fresh source or packet checks followed by advisory attribution
+bin/entalith-prepared  Experimental verification with reviewer-built imports
+preparation/    Local installation binding, immutable capture and fresh replay
 bin/entalith-search  Optional source generator for sampling decisions
 producer/       Drafting algorithms outside the approval path
 repair/         Proof edits, optional row reduction and independent checks of candidate digits
@@ -277,6 +291,8 @@ Keep three kinds of records. Use versioned encodings and store full objects for 
 | Unknown schema, missing environment or toolchain change | Reviewed intent and source material | Fail closed and perform a supported migration or clean replay |
 
 **Coverage in 0.9.** [Substitution and objection controls](VALIDATION.md#change-controls) exercise the first four rows with finite inputs and general theorems. [Project changes](VALIDATION.md#project-controls) exercise source, proof and dependency edits. [Component traces](../tests/test_components.py), [scheduling](VALIDATION.md#sampling-controls), [earlier captures](QRISTAL.md) and [policy tests](VALIDATION.md#kernel-controls) cover specific instances of the other rows. Only the measured project edits have a forecast scored against a complete replay for every module. No aggregate miss rate over the matrix is known. S21 requires the full comparison.
+
+**Development comparison.** The [prepared verifier trials](../experiments/handoff/MATRIX.md) use concrete edits from each row. They measure the consequences of restoring approved imports while still replaying every proof. [Project forecasts](PROJECTS.md#predict-an-edit) score a different decision, namely which clients might be affected by a changed export.
 
 Track attempted and detached proofs for repair. A similar goal may suggest a script. Compare incremental results against a fresh audit with caches removed after every controlled edit. A release bundle needs a schema version, root, definitions, target manifest, rules, proof data, dependencies, environment lock and an assumption report. Trusted policy and challenge inputs come from outside the bundle.
 
