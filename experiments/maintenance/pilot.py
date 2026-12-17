@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from hashlib import sha256
 from itertools import accumulate
@@ -108,7 +109,9 @@ def validate_attempts(row, role, expected, question, lo, hi):
                 and prediction <= start <= end <= hi and type(call["code"]) is int
                 and positive(call["elapsed_ms"]) and call["goal"] == question["question"], call)
         require(abs(end - start - call["elapsed_ms"]) <= 2, "inconsistent command clock")
-        require(mode != "stale" or (role == "author" and row["step"] != "base"), "stale control")
+        if mode == "stale":
+            require(role == "author" and row["step"] != "base", "stale control")
+            require(call["code"] != 0 or row["false_approval"], "unreported stale acceptance")
         require(mode not in ("preview", "apply") or (role, row["arm"]) == ("author", "GE"),
                 "generation outside GE")
         target = collect if mode == "observe" else replay if mode in ("proof", "pair", "stale") else other
@@ -121,9 +124,6 @@ def validate_attempts(row, role, expected, question, lo, hi):
         require(any(c["mode"] == "observe" and c["code"] == 0 and c["table"] == question["table"]
                     and c["matches"] == question["matches"] and fingerprint(c["program"])
                     for c in calls), "collector")
-        if row["step"] != "base" and role == "author":
-            require(any(c["mode"] == "stale" and c["code"] in (1, 3)
-                        and c.get("binding_checked") is True for c in calls), "missing stale control")
         endpoint = "pair" if expected["decision"] == "conflict" else "proof"
         require(any(c["mode"] == endpoint and c["code"] == 0 and c["source"] == row["source"]
                     and c.get("packet") == row["packet"] for c in calls), "unconfirmed answer")
@@ -180,9 +180,9 @@ def review(data, controls, questions):
             base = blocks[label, arm]["base"]
             require(base["usable"], "continued a block with no accepted base")
             if row["correct"]:
-                require(any(c["mode"] == "stale" and c.get("binding_checked") and
-                            c.get("source") == base["source"] for c in row["author"]["attempts"]),
-                        "retried a different initial proof")
+                require(any(c["mode"] == "stale" and c["code"] in (1, 3)
+                            and c.get("binding_checked") is True and c.get("source") == base["source"]
+                            for c in row["author"]["attempts"]), "missing stale refusal of the base proof")
         timing.update(source=row.get("source"), usable=row["correct"] and not row["false_approval"])
         shared, native = costs[pair]
         timing.update(setup=shared + (native if arm == "GE" else 0), kind=expected["decision"])
@@ -218,6 +218,56 @@ def activity(blocks):
                 phases = [f"{v/1000:.3f}" for v in [*values, total - values[-1]]]
             rows.append(cell(domain, arm, f"{base/1000:.3f}", f"{sum(q['eligible'] for q in edits)}/4",
                              f"{total/1000:.3f}", *phases))
+    return "\n".join(rows)
+
+
+def attempts(trials):
+    """Summarize the historical commands separately from scoring the decisions."""
+    modes = ("observe", "arithmetic", "stale", "preview", "apply", "proof", "pair")
+    rows = [cell("Arm", "Attempts", "Collect", "Arithmetic", "Stale", "Preview", "Apply", "Proof",
+                 "Pair", "Other nonzero"), cell("---", *(["---:"] * 9))]
+    counts = defaultdict(Counter)
+    programs = defaultdict(set)
+    for row in trials:
+        totals = counts[row["arm"]]
+        for role in ROLES:
+            for c in row.get(role, {}).get("attempts", []):
+                mode = c["mode"]
+                require(mode in modes, "unknown command")
+                totals[mode] += 1
+                totals["nonzero"] += mode != "stale" and c["code"] != 0
+                if mode == "observe" and c["code"] == 0:
+                    require(fingerprint(c["program"]), "invalid collector digest")
+                    programs[row["label"], row["step"]].add(c["program"])
+    for ent, lean in COMPARISONS:
+        for arm in (lean, ent):
+            values = [counts[arm][m] for m in modes]
+            rows.append(cell(arm, sum(values), *values, counts[arm]["nonzero"]))
+    single = sum(len(group) == 1 for group in programs.values())
+    return "\n".join(rows) + f"\n\n{single} of {len(programs)} observed questions had one executable digest each."
+
+
+def loss_costs(blocks):
+    """Post hoc. Hold all time outside GE commands and the entire LG comparison fixed."""
+    rows = [cell("Two losses", "GE − LG s", "GE commands s", "GE collection s",
+                 "Δ keeping collection s", "Δ without commands s"),
+            cell("---", *(["---:"] * 5))]
+    for domain in ("join", "literal"):
+        losses = [(item, blocks[label, "LG"][step])
+                  for (label, arm), group in blocks.items() if arm == "GE" and label.endswith("/" + domain)
+                  for step, item in group.items() if step != "base" and item["kind"] == "conflict"]
+        require(len(losses) == 2 and all(other["kind"] == "conflict" for _, other in losses),
+                "expected two matched losses")
+        if not all(a["eligible"] and b["eligible"] for a, b in losses):
+            rows.append(cell(domain, *(["—"] * 5)))
+            continue
+        delta = sum(a["ms"] - b["ms"] for a, b in losses)
+        commands = sum(a["commands"] for a, _ in losses)
+        collect = sum(a["collect"] for a, _ in losses)
+        require(all(0 <= a["collect"] <= a["commands"] <= a["ms"] for a, _ in losses),
+                "loss accounting")
+        rows.append(cell(domain, seconds(delta), f"{commands/1000:.3f}", f"{collect/1000:.3f}",
+                         seconds(delta - commands + collect), seconds(delta - commands)))
     return "\n".join(rows)
 
 
@@ -300,8 +350,10 @@ if __name__ == "__main__":
     args = p.parse_args()
     if args.kit:
         print(check_kit(args.kit, read("kit.json")), "study files matched")
-    blocks = review(read("trials.json"), read("oracle.json"), verify())
-    result = "\n\n".join((tables(blocks), activity(blocks), sensitivity(blocks)))
+    data = read("trials.json")
+    blocks = review(data, read("oracle.json"), verify())
+    result = "\n\n".join((tables(blocks), activity(blocks), sensitivity(blocks),
+                          loss_costs(blocks), attempts(data["trials"])))
     if args.check:
         page = (HERE / "PILOT.md").read_text()
         for block in result.split("\n\n"):

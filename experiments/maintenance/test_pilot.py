@@ -1,4 +1,4 @@
-"""Synthetic checks for the decision rule. These data never enter a measurement."""
+"""Synthetic checks and mutations of copies. These data never enter a measurement."""
 from hashlib import sha256
 from pathlib import Path
 import sys
@@ -68,6 +68,49 @@ class Statistic(unittest.TestCase):
         self.blocks.pop(("north/join", "GE"))
         with self.assertRaisesRegex(ValueError, "denominator"):
             pilot.activity(self.blocks)
+
+    def test_loss_costs(self):
+        for block in self.blocks.values():
+            block["y"].update(collect=20, commands=25)
+        self.assertIn("| join | -0.020 | 0.050 | 0.040 | -0.030 | -0.070 |",
+                      pilot.loss_costs(self.blocks))
+        failed = self.blocks["south/join", "GE"]["y"]
+        failed.update(commands=15)
+        with self.assertRaisesRegex(ValueError, "accounting"):
+            pilot.loss_costs(self.blocks)
+        failed.update(eligible=False)
+        self.assertIn("| join | — | — | — | — | — |", pilot.loss_costs(self.blocks))
+        failed.update(kind="unique")
+        with self.assertRaisesRegex(ValueError, "two matched"):
+            pilot.loss_costs(self.blocks)
+
+    def test_stale_attempts(self):
+        data = pilot.read("trials.json")
+        args = (pilot.read("oracle.json"), pilot.verify())
+        row = data["trials"][1]
+        calls = row["author"]["attempts"]
+        stale, = [c for c in calls if c["mode"] == "stale"]
+        # Neither a different file with the right exit nor the right file
+        # with an unrelated exit establishes the required refusal.
+        calls.append(dict(stale, source="0" * 64))
+        stale["code"] = 2
+        with self.assertRaisesRegex(ValueError, "stale refusal"):
+            pilot.review(data, *args)
+        stale["code"] = 1
+        pilot.review(data, *args)
+        calls[-1].update(code=0, binding_checked=False)
+        with self.assertRaisesRegex(ValueError, "stale acceptance"):
+            pilot.review(data, *args)
+
+    def test_attempts(self):
+        data = pilot.read("trials.json")["trials"]
+        self.assertIn("12 of 12 observed questions", pilot.attempts(data))
+        calls = data[0]["author"]["attempts"]
+        success = next(c for c in calls if c["mode"] == "observe")
+        success["program"] = "0" * 64
+        self.assertIn("11 of 12 observed questions", pilot.attempts(data))
+        calls.append(dict(mode="arithmetic", code=1))
+        self.assertIn("| LG | 57 | 24 | 1 | 8 | 0 | 0 | 16 | 8 | 1 |", pilot.attempts(data))
 
     def test_diagnosis(self):
         note = "conflict 10 01 row 7\nMeasurement.\n"

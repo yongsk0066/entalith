@@ -8,6 +8,10 @@ Recruit an author and a separate recipient per pair from outside both projects. 
 
 Use new programs linked to real calls in **each** domain. Make two fresh forms A and B per domain per cohort. Also reserve separate material for practice and feasibility. Each form has a baseline, a repair and a loss, both starting from its baseline. Freeze source, collection recipes, versioned interpretation, questions, stale controls, input sets, first affected premises, permitted assistance and answer keys by hash. Confirm the scopes and difficulty match in a separate dry run. Use the same evidence obligations, constructive kernel policy, library facts and explicit counterexample checker on both routes. A new program cannot select the question. The author and recipient must each reproduce the measurement link.
 
+Before disclosing any version, publish separate commitments to the task set and to the exact study tools, instructions and dependencies. Give a separate coordinator the inventory and a way to check the installed versions before each block. Log and disclose differences without replacing a participant's earlier work.
+
+Screen for shortcuts between forms. In the [AI pilot](PILOT.md#what-changed), row number alone separated all four join outcomes. Vary the mechanism of loss across forms. Within each domain include a repair and a loss sharing the first changed row, input count and edit size. Check that the fork label, edit position and file naming cannot predict the answer either. Have the feasibility team try these shortcuts on different tasks before registration. Retain a separate record of excluded task designs and the reason for each exclusion.
+
 ## Separate assistance from language
 
 | Arm | Tools available |

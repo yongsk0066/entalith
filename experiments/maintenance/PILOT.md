@@ -4,6 +4,8 @@
 
 The [protocol](PROTOCOL.md) and [52 hashes](COMMITMENTS.sha256) were [published before implementation](https://github.com/yongsk0066/entalith/commit/4ab6aaf2c08087449800c276708cd97e1fc7e69e). They fix the programs, independent questions, procedures, order, observations and reference decisions. See the [task](TASK.md), [participant guide](GUIDE.md), [question schedule](order.json), [reference outputs](oracle.json) and [observations](numbers.json). The [earlier experiment](../application/EFFORT.md) used different changes and the 0.7 verifier.
 
+The task hashes above predate the work. The coordinator fixed a separate [inventory of 197 tool and guide files](kit.json) locally before the first assignment. Its first public record accompanies the results. A checkout at [the study revision](https://github.com/yongsk0066/entalith/tree/88cbefcdba8c2b9b89bc4481776e109efc6b73ab) can reproduce the files. The Git history alone cannot establish which bytes were in use throughout the trial.
+
 ## What changed
 
 All input bit positions and equation numbers start at zero. Each task begins with a base. Changes x and y are separate forks of that base. The following table uses **all** inputs admitted by the measured filter. Two nonempty filters can determine the same public reading even when they have no accepted input in common. A loss here means two compatible inputs give different readings. A rejected packet alone establishes neither proposition.
@@ -22,6 +24,8 @@ All input bit positions and equation numbers start at zero. Each task begins wit
 | south/literal | base | base | 2 | — | — | `011` × 2 |
 | south/literal | x | overlap | 2 | 1 | 0 | `011` × 1, `111` × 1 |
 | south/literal | y | overlap | 2 | 1 | 0 | `011` × 2 |
+
+One feature of these packs could reveal a pattern. Both join losses first changed row 4 and doubled the permitted count to 32. Both join repairs first changed row 0. A participant seeing a second join could guess the outcome from the first changed row alone. All four literal edits first changed row 0 and kept two inputs. Neither feature distinguishes the two outcomes there. We cannot tell from the timings whether anyone relied on this pattern.
 
 An [independent check](design.py) enumerates all 4,096 input words for each Qristal question and all 256 bytes for each literal question. The [collector](observe.py) also compiles and runs the reviewed Rust code, checks both supplied inputs and compares the whole table. Across twelve programs this covers 26,112 rows per complete pass. The captures, compilers and attribution to the running applications remain assumptions. The tasks change code downstream of real calls. They share the former upstream sources. They do not sample twelve unrelated libraries.
 
@@ -106,6 +110,17 @@ Each row covers two bases and four changes. Only **Base** includes initial autho
 
 Across all eight GE versus LG edits, authors added 72.914 s, delivery saved 5.043 s and recipients added 8.160 s. These sum to +76.031 s. Measured commands account for +29.346 s. This includes +10.772 s retrying stale evidence, +14.448 s on successful proofs and audits, −0.070 s on pair checks, −1.496 s collecting observations and 5.692 s previewing or applying proposals. There was no overlap. Even removing the GE preview and application times entirely while holding all else fixed would leave +70.339 s. This is an accounting bound on that one optimization. It cannot predict how a changed workflow would affect what participants do.
 
+### Could faster commands alone have reversed the result?
+
+For each domain, sum the two losses from the main comparison. Hold the entire LG run and all time outside GE commands fixed. First remove all GE command time except collection. Then remove even collection. This post hoc calculation changes no score. It bounds the time available to save on these executions.
+
+| Two losses | GE − LG s | GE commands s | GE collection s | Δ keeping collection s | Δ without commands s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| join | +21.577 | 20.301 | 1.633 | +2.909 | +1.276 |
+| literal | +21.029 | 37.941 | 20.167 | +3.255 | -16.912 |
+
+With collection still required, even instant checks and previews leave both totals positive. Removing every GE command leaves the join losses 1.276 s slower in total. With two matched differences the median is half their sum, so that part of the [decision rule](PROTOCOL.md#what-counts) would still fail. This does not identify the cause of the remaining time. A different workflow might change reading, queueing, editing or discussion.
+
 The trials suggest testing the whole handoff next. An author could inspect one change report with the proposed evidence, reasons and compact reproducible checks. The recipient would still select the question, rebuild the program comparison and verify the submitted evidence independently. Measure both roles and keep the same stale controls.
 
 ### Attempts and proposals
@@ -118,6 +133,12 @@ Counts include both roles, bases, changes and retries. A required stale rejectio
 | GE | 76 | 24 | 0 | 8 | 12 | 8 | 16 | 8 | 4 |
 | LX | 56 | 24 | 0 | 8 | 0 | 0 | 16 | 8 | 0 |
 | EX | 56 | 24 | 0 | 8 | 0 | 0 | 16 | 8 | 0 |
+
+12 of 12 observed questions had one executable digest each.
+
+There were eight builds per question across the two roles and four arms. The digest compares builds within this trial. A repeat on the same machine using a different `CARGO_HOME` reproduced all twelve [committed tables](numbers.json). All six literal executables contained their registry path and changed digest. The six join executables were byte-identical. Compare the output tables when repeating the study on another installation.
+
+For each edit the [scorer](pilot.py) checks that a single attempt identifies the actual base submission, its refusal and the recorded binding check. [Reproduce the refusal](reproduce.py) independently of the logged outcome.
 
 The 16 bases, 16 repairs and 16 losses produced 96 independent program comparisons, 64 successful proof checks, 32 pair checks and 32 intended stale refusals. No trial failed, timed out, required help or produced a false approval. No proposals were discarded or corrected. GE offered one candidate on each base and repair. Its other four previews exited with code 2 and supplied conflict data. The authors submitted pairs and both sides checked them separately. All 244 recorded attempts are included.
 
