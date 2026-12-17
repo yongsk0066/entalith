@@ -264,6 +264,9 @@ jobs:
           python3 -ISBu "$study/rows.py"
           python3 -ISBu "$study/rows.py" "$RUNNER_TEMP/kernels.jsonl" --collect
           python3 -ISBu "$study/matched.py" "$study/matched.jsonl"
+          python3 -ISBu "$study/matched.py" "$study/repeated.jsonl"
+          python3 -ISB "$study/test_project_costs.py"
+          python3 -ISB "$study/project_costs.py" "$study/project.jsonl"
           bin/entalith-lsp prepare --prepared "$RUNNER_TEMP/frontend"
           python3 -ISBu "$study/exports.py" --prepared "$RUNNER_TEMP/frontend"
           python3 -ISBu "$study/workflow.py" --prepared "$RUNNER_TEMP/frontend"

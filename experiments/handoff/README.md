@@ -11,7 +11,9 @@ endpoint and the [older AI comparison](../maintenance/PILOT.md) for a
 different workload. [Repeated handoffs and the algebra trials](RESULTS.md)
 separate installation savings from the cost of making and checking a candidate.
 The [change matrix](MATRIX.md) compares clean and prepared replies on
-thirteen kinds of edit and tests independent receipt.
+thirteen kinds of edit and tests independent receipt. The [project
+comparison](BOARD.md) separates local preparation from the additional
+cost of providing an earlier packet across seven requests.
 
 These measurements include copying completed solutions and rebuilding
 Rust at both ends. They provide no estimate of editing or human effort.

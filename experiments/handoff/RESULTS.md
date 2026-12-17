@@ -81,6 +81,50 @@ The gap after rejection and before checking the known answer totaled
 and manual editing by design. Compare the [AI intervals](../maintenance/PILOT.md)
 separately.
 
+### Repeat after adding the request checks
+
+A [second recording](repeated.jsonl) used the same design on the
+[updated launcher](https://github.com/yongsk0066/entalith/tree/c9309bb708aa188dd84a5d1127cd89116f92a8ee).
+This includes the role binding and revised project input capture. It
+precedes a further [correction to error ordering](MATRIX.md#read-the-results).
+All 96 handoffs again matched the reference. Use the two recordings
+separately. Other work shared the host. A difference between recordings
+does not isolate the cost of the extra checks.
+
+Seconds for the same four edits with both installations charged and
+both base proofs already available. The last column is prepared
+Entalith minus prepared direct Lean for the whole series in that round.
+Differences use unrounded values.
+
+| Round | Clean Entalith | Prepared Entalith | Saving | Clean Lean | Prepared Lean | Saving | Difference |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 95.176 | 72.720 | 22.456 | 80.972 | 70.956 | 10.015 | +1.764 |
+| 2 | 96.182 | 67.121 | 29.060 | 81.160 | 68.044 | 13.116 | −0.922 |
+| 3 | 95.363 | 68.197 | 27.167 | 79.825 | 69.406 | 10.418 | −1.210 |
+| 4 | 97.699 | 67.464 | 30.235 | 81.758 | 69.214 | 12.544 | −1.750 |
+
+Preparation recovered its cost on edits 3, 2, 2 and 2 for Entalith
+and 4, 3, 4 and 3 for Lean. Savings remained positive thereafter.
+If the two bases also needed checking, each route saved time by the
+first edit. The final ranges were 48.239–54.998 s and 25.122–31.001 s
+respectively.
+
+| Mean seconds per edit, before setup | Clean Entalith | Prepared Entalith | Clean Lean | Prepared Lean |
+| --- | ---: | ---: | ---: | ---: |
+| Join repair | 28.604 | 10.419 | 23.250 | 11.030 |
+| Literal loss | 19.313 | 13.174 | 17.559 | 13.943 |
+| Join loss | 10.173 | 3.970 | 8.653 | 4.373 |
+| Literal repair | 38.015 | 19.696 | 31.467 | 19.902 |
+
+Across four edits, prepared Entalith averaged 30.112 s for the
+issuer, 17.138 s for the reader and 21.616 s for setup. Prepared
+Lean averaged 31.885 s, 17.355 s and 20.157 s respectively. Transfer
+and gaps added less than 0.010 s per series on average. The larger
+setup cost in round one reversed the small lead on the edits. The
+literal loss changed order between recordings. Use these figures to
+plan repeated checks, without drawing a conclusion about writing
+and diagnosing an edit.
+
 ### Repeat or rescore
 
 Use the [reference environment](README.md#repeat-on-the-same-review).
@@ -91,6 +135,7 @@ are identifiers for reproducing the experiment, never trusted inputs.
 ```sh
 study=experiments/handoff
 python3 -ISB "$study/matched.py" "$study/matched.jsonl"
+python3 -ISB "$study/matched.py" "$study/repeated.jsonl"
 work=$(mktemp -d)
 python3 -ISBu "$study/matched.py" "$work/again.jsonl" --collect
 ```
@@ -147,6 +192,16 @@ resulting map and all pairs together. In 40,000 [point tests](algebra.json),
 and 8,128 allowed a common map. Actual history needs evidence from
 the caller even where a map exists.
 
+[Check a real substitution](../../docs/CHANGE.md#check-several-inputs-against-one-map)
+with `--map-input`. For the literal writer the two eligible current
+inputs can each map to either of two earlier inputs. For the join,
+start at the one captured input and add four mathematical points.
+The [packet tests](../../tests/test_change.py) issue and audit all
+four literal choices and two join maps, the identity and a constant.
+They also check six separate observation proofs of the input pairs
+and flip one bit in each list. Changing a pairing can invalidate the
+extra observation while the original preservation proof remains valid.
+
 The [two-bit enumeration](algebra.py) compares 1,048,576 candidate
 checks with truth tables, including witnesses. Exactly 4,096 passed.
 Of 835,396 ordered pairs of live systems with the same unique answer,
@@ -195,8 +250,8 @@ from 528 to 2,094. At width 32, checking a valid term fell from
 
 The small difference on two valid large terms does not justify the
 cost of the refusals and small cases. Keep packing experimental.
-The [strict proof check](../../tests/Handoff.lean) covers 24 theorem
-roots with 2,356 declarations and only `propext` and `Quot.sound`.
+The [strict proof check](../../tests/Handoff.lean) covers 27 theorem
+roots with 2,360 declarations and only `propext` and `Quot.sound`.
 
 ```sh
 study=experiments/handoff

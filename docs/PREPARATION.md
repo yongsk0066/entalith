@@ -7,6 +7,13 @@ new proof in a fresh kernel. The normal [source verifier](REPLAY.md)
 remains available. This command has no dependency on the
 [editor analyzer](EDITOR.md#prepare-the-analyzer).
 
+**When is setup worthwhile?** In the [seven-request project comparison](../experiments/handoff/BOARD.md)
+a single cold audit took 3.657–7.404 s longer with setup. Preparing
+both roles saved time by the second request in all six rounds. This
+break-even point is specific to the workload and machine. See the
+[four observation edits](../experiments/handoff/RESULTS.md#repeat-after-adding-the-request-checks)
+for a different mix.
+
 ## Establish trust first
 
 Use an inspected checkout, Python 3.11 or later and the pinned Lean
