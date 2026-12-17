@@ -72,8 +72,9 @@ once, using the predeclared rule. For
 each task bind `selection` to its registration, the assigned tool
 digests by role and, for an edit, the actual base source and
 predeclared refusal. Each attempt has a sequential ID, role,
-operation, interval, hashes for source, question, observation, tool
-and raw record, stage, code, decision and actual reason. Seal the
+operation, interval, hashes for program, interpretation, evidence source,
+question, observation, tool and raw record, stage, code, decision and
+actual reason. Seal the
 entire event together. Do not borrow the input check from a different
 invocation. Record the precise meaning of each normalized field in
 the registered adapter. A successful pair check covers the supplied
@@ -88,7 +89,11 @@ samples only.
   changed question stops the affected route even if a later retry fails.
 - Record collection at each end, the recipient's selection before
   transfer, issuer check, transfer of exactly that evidence, independent
-  replay and every attempted decision. Two judges independently assess
+  replay and every attempted decision. Use `payload` for the digest of
+  the exact delivered bytes, including any packet. The issuer, transfer
+  and reader records must match on both `source` and `payload`. For a
+  single file these digests may coincide. Never set `approved` on an
+  advisory step. A preview that claims approval stops the route. Two judges independently assess
   the outcome, scope and premise. Resolve a disagreement explicitly and
   keep all votes. A decision without a correct explanation cannot end
   the clock.
@@ -111,8 +116,16 @@ samples only.
 
 ## Rehearse analysis
 
-With a separately approved registration, an independently obtained pin
-and a deidentified record, the offline command is as follows.
+Before collecting data, check the approved registration against an
+independently obtained pin. This prints only the commitment and counts.
+It does not disclose the assignment or assess the quality of a form.
+
+```sh
+python3 -ISB experiments/handoff/study.py --registration "$registration" \
+  --pin "$approved_pin"
+```
+
+To score a deidentified record locally, add the trials.
 
 ```sh
 python3 -ISB experiments/handoff/study.py --registration "$registration" \
@@ -130,8 +143,7 @@ in both cohorts and domains. Assess missingness, form and order effects
 and prior exposure before interpreting even a passing count.
 
 Cumulative cost starts at setup, orientation and the base at index 0,
-then includes
-the two edits in their actual order. A negative difference favors EG.
+then includes the two edits in their actual order. A negative difference favors EG.
 Report the first lead, every reversal and the first lead that remains
 through the last edit. The analysis reports exact binomial intervals
 by tail inversion and paired median differences for comparable trials.

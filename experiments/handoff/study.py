@@ -12,7 +12,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "maintenance"), str(HERE.parents[1] / "tools")]
-from effort import identity, natural, require, seal, trial
+from effort import SELECTION, identity, natural, refusal_criterion, require, seal, trial
 from goals import decode
 from human import check_primary, feasibility, feasibility_edits, plan, positions, primary_edits, tail
 
@@ -161,12 +161,10 @@ def validate(registration, inventory):
                 expected.add(key)
                 target = registration["forms"][key]
                 require(target["kind"] == k and target["endpoint"] == ("pair" if k == "L" else "proof")
-                        and all(identity(target[x]) for x in ("program", "question", "interpretation", "observation")),
+                        and all(identity(target[x]) for x in SELECTION),
                         "missing task commitments")
                 if k != "B":
-                    refusal = target["refusals"][arm]
-                    require(refusal["code"] == 1 and refusal["stage"] in ("binding", "proof")
-                            and refusal["reason"], "missing stale control")
+                    require(refusal_criterion(target["refusals"][arm]), "missing stale control")
     forms = registration["forms"]
     require(set(forms) == expected and len({forms[k]["program"] for k in expected}) == len(expected),
             "missing or repeated program")
@@ -195,10 +193,16 @@ def pilot_contrasts(phase, blocks):
     return result
 
 
-def score(registration, trials, pin):
+def preflight(registration, pin):
+    """Check the coordinator's commitments before any participant data exist."""
     require(identity(pin) and seal(registration) == pin, "registration differs from independent selection")
     roster = assignments()
     validate(registration, roster)
+    return roster
+
+
+def score(registration, trials, pin):
+    roster = preflight(registration, pin)
     require(set(trials) == set(roster), "report missing positions explicitly")
     cells = {f"{cohort}-{d}": [] for cohort in COHORTS for d in DOMAINS}
     records, stopped, pilot = {}, [], {}
@@ -242,8 +246,12 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.assignments and not any((args.registration, args.trials, args.pin)):
         data = assignments()
+    elif not args.assignments and args.registration and args.pin and args.trials is None:
+        registration = read(args.registration)
+        roster = preflight(registration, args.pin)
+        data = dict(registration=args.pin, planned_positions=len(roster), programs=len(registration["forms"]))
     elif not args.assignments and all((args.registration, args.trials, args.pin)):
         data = score(read(args.registration), read(args.trials), args.pin)
     else:
-        parser.error("choose assignments or a registration, pin and trials")
+        parser.error("choose assignments or a registration and pin, optionally with trials")
     print(json.dumps(data, sort_keys=True, indent=2, allow_nan=False))

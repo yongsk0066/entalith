@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from effort import MINUTE, attribution, judgment, seal, trial
-from study import assignments, cell, compare, interval, recovery, score, validate
+from study import assignments, cell, compare, interval, preflight, recovery, score, validate
 
 
 def example(kind="R", duration=100, *, tools=None, form="fixture", arm="EG"):
@@ -26,8 +26,11 @@ def example(kind="R", duration=100, *, tools=None, form="fixture", arm="EG"):
     def command(action, role, begin, end, **patch):
         row = dict(id=len(commands)+1, kind=action, role=role, begin=begin, end=end,
                    tool=tools[role], source=current, question=target["question"],
+                   program=target["program"], interpretation=target["interpretation"],
                    observation=target["observation"], code=0, stage=action, approved=False,
                    reason="", raw=seal([form, action, role, begin, end]))
+        if action in ("check", "transfer", "replay"):
+            row["payload"] = seal([form, kind, arm, "bytes sent"])
         row.update(patch)
         row["seal"] = seal(row)
         commands.append(row)
@@ -129,7 +132,8 @@ class Rehearsal(unittest.TestCase):
         self.assertFalse(result["eligible"])
 
     def test_attempt_integrity(self):
-        for field in ("question", "observation", "source", "stage", "reason", "code", "tool"):
+        for field in ("question", "observation", "program", "interpretation",
+                      "source", "stage", "reason", "code", "tool"):
             target, trace = example()
             attempt = trace["commands"][3]
             sign(attempt, **{field: 3 if field == "code" else seal("other")})
@@ -180,6 +184,33 @@ class Rehearsal(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "overlapping"):
             trial(target, trace)
 
+    def test_measurement_and_delivery(self):
+        for key in ("program", "interpretation", "payload"):
+            for index in (-3, -2, -1):
+                target, trace = example()
+                sign(trace["commands"][index], **{key: seal("different bytes")})
+                with self.subTest(key=key, operation=index), self.assertRaisesRegex(ValueError, "completion"):
+                    trial(target, trace)
+        target, trace = example("L")
+        for event in trace["commands"][-3:]:
+            sign(event, payload=None)
+        with self.assertRaisesRegex(ValueError, "completion"):
+            trial(target, trace)
+        target, trace = example()
+        sign(trace["commands"][4], approved=True)
+        result = trial(target, trace)
+        self.assertTrue(result["stop"])
+        self.assertFalse(result["eligible"])
+
+    def test_check_later_decisions_without_moving_the_endpoint(self):
+        target, trace = example()
+        trace["elapsed"] = 120
+        trace["decisions"].append(dict(trace["decisions"][0], at=120))
+        self.assertEqual(trial(target, trace)["elapsed"], 100)
+        trace["decisions"][-1]["at"] = 95
+        with self.assertRaisesRegex(ValueError, "decision clock"):
+            trial(target, trace)
+
     def test_censored(self):
         for kind, cap in (("B", 120), ("R", 60), ("L", 60)):
             target, trace = example(kind, cap*MINUTE+1)
@@ -225,6 +256,19 @@ class Rehearsal(unittest.TestCase):
         self.assertAlmostEqual(interval(32, 32)[0], .025**(1/32))
         with self.assertRaises(ValueError):
             cell([compare(None)])
+
+    def test_before_disclosure(self):
+        reg, _ = registration()
+        self.assertEqual(preflight(reg, seal(reg)), assignments())
+        with self.assertRaisesRegex(ValueError, "registration"):
+            preflight(reg, seal("other"))
+        refusal = reg["forms"]["primary/join/A/R"]["refusals"]["EG"]
+        for changes in (dict(code=True), dict(reason=1), dict(reason=" "), dict(stage="compiler")):
+            prior = refusal.copy()
+            refusal.update(changes)
+            with self.assertRaisesRegex(ValueError, "stale control"):
+                preflight(reg, seal(reg))
+            refusal.update(prior)
 
     def test_complete_schedule(self):
         reg, trials = registration()

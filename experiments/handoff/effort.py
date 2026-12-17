@@ -12,7 +12,8 @@ KINDS = ("collect", "select", "stale", "preview", "apply", "check", "transfer", 
 ACTIVITIES = ("collection", "interpretation", "edit", "inspection", "revision", "checking",
               "waiting", "delivery", "explanation", "tooling", "library", "other")
 WORK = ("declarations", "accepted", "edited", "discarded")
-BINDINGS = ("source", "question", "observation", "tool", "raw")
+SELECTION = ("program", "interpretation", "question", "observation")
+BINDINGS = (*SELECTION, "source", "tool", "raw")
 CLOSURES = ("complete", "cap", "unsupported", "abstained", "incomplete")
 
 
@@ -32,6 +33,11 @@ def identity(value):
 
 def natural(n):
     return type(n) is int and n >= 0
+
+
+def refusal_criterion(e):
+    return (type(e["code"]) is int and e["code"] == 1 and e["stage"] in ("binding", "proof")
+            and type(e["reason"]) is str and bool(e["reason"].strip()))
 
 
 def duration(intervals, low, high):
@@ -118,6 +124,7 @@ def check_commands(commands, target, end):
         require(event["seal"] == seal(body) and natural(event["id"]) and event["id"] == index,
                 "attempt changed, missing or repeated")
         require(all(identity(event[field]) for field in BINDINGS) and event["kind"] in KINDS
+                and (event.get("payload") is None or identity(event["payload"]))
                 and event["tool"] == target["tools"][event["role"]]
                 and type(event["code"]) is int and type(event["approved"]) is bool
                 and type(event["reason"]) is str and type(event["stage"]) is str, "attempt binding")
@@ -126,7 +133,7 @@ def check_commands(commands, target, end):
 
 
 def success(event, target):
-    return (event["code"] == 0 and all(event[k] == target[k] for k in ("question", "observation")))
+    return event["code"] == 0 and all(event[k] == target[k] for k in SELECTION)
 
 
 def delivered(ids, decision, target):
@@ -142,7 +149,9 @@ def delivered(ids, decision, target):
             and received["end"] <= decision["at"], "receipt order")
     if not all(success(e, target) for e in (issued, sent, received)):
         return False
-    if (len({e["source"] for e in (issued, sent, received)}) != 1 or
+    if (not identity(issued.get("payload")) or
+            any(e.get("payload") != issued["payload"] or e["source"] != issued["source"]
+                for e in (sent, received)) or
             any(not e["approved"] or e["stage"] != target["endpoint"] for e in (issued, received))):
         return False
 
@@ -157,8 +166,7 @@ def delivered(ids, decision, target):
 
 def trial(target, trace):
     """Use the first jointly valid endpoint. Keep failed commands and intervals."""
-    require(target["kind"] in ("B", "R", "L") and identity(target["question"])
-            and identity(target["observation"]) and identity(target["interpretation"])
+    require(target["kind"] in ("B", "R", "L") and all(identity(target[k]) for k in SELECTION)
             and set(target["tools"]) == set(ROLES) and all(map(identity, target["tools"].values()))
             and target["endpoint"] == ("pair" if target["kind"] == "L" else "proof"), "registration")
     require(trace["selection"] == seal(target) and trace["closure"] in CLOSURES, "wrong task")
@@ -183,20 +191,17 @@ def trial(target, trace):
     stale = [e for e in commands if e["kind"] == "stale"]
     require(not (base and stale), "unexpected stale test on base")
     if not base:
-        require(identity(target["prior"]) and target["refusal"]["code"] == 1
-                and target["refusal"]["stage"] in ("binding", "proof")
-                and bool(target["refusal"]["reason"]), "missing refusal criterion")
+        require(identity(target["prior"]) and refusal_criterion(target["refusal"]), "missing refusal criterion")
     old = [] if base else [e for e in stale if e["role"] == "author"
                            and e["source"] == target["prior"] and not e["approved"]
-                           and all(e[k] == target[k] for k in ("question", "observation"))
+                           and all(e[k] == target[k] for k in SELECTION)
                            and all(e[k] == target["refusal"][k] for k in ("code", "stage", "reason"))]
     stop = trace["false_approval"] or any(e["approved"] or e["code"] == 0 for e in stale)
     # Count contradictory approval reports and approvals of the opposite
     # outcome even when a later, correct submission replaces them.
-    stop |= any(e["approved"] and (e["code"] != 0 or
-                (e["kind"] in ("check", "replay") and success(e, target)
-                 and e["stage"] in ("proof", "pair") and e["stage"] != target["endpoint"]))
-                for e in commands)
+    stop |= any(e["approved"] and (e["code"] != 0 or e["kind"] not in ("check", "replay")
+                or e["stage"] not in ("proof", "pair")
+                or (success(e, target) and e["stage"] != target["endpoint"])) for e in commands)
     if not base:
         stop |= any(e["kind"] in ("check", "replay") and e["approved"]
                     and e["question"] == target["question"] and e["source"] == target["prior"]
@@ -214,10 +219,9 @@ def trial(target, trace):
         require(natural(at) and last <= at <= end, "decision clock")
         last = at
         accepted = [judgment(entry[k]) for k in ("decision", "scope", "premise")]
-        if delivered(ids, entry, target) and all(accepted) and (base or gap is not None):
+        if delivered(ids, entry, target) and decision is None and all(accepted) and (base or gap is not None):
             decision = at
             evidence = ids[entry["receipt"]]["source"]
-            break
     if trace["closure"] == "complete":
         require(decision is not None, "claimed completion lacks a checked decision and explanation")
     if trace["closure"] == "cap":
