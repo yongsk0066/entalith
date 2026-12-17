@@ -45,6 +45,7 @@ def main : IO Unit := do
     ``Binary.Change.reorderRows, ``Binary.Change.carryFactor, ``Binary.Change.reuse,
     ``Binary.Change.factors, ``Binary.Change.directions, ``Binary.Change.contradictions,
     ``Binary.Change.separated, ``Binary.Change.representable,
+    ``Binary.Change.prescribe, ``Binary.Change.linearMap,
     ``Binary.Change.differenceParity, ``Binary.Change.missingPremise,
     ``Projection.Premises.sufficient, ``Projection.Premises.selectable,
     ``Projection.Premises.irredundant,

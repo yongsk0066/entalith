@@ -66,7 +66,7 @@ Repeat [sampling with rebuilt bytes](../experiments/sampling/README.md#repeat-th
 
 ### Coverage of the substitution rule
 
-**Proved.** The [range criterion](SEMANTICS.md#exactly-when-a-substitution-exists) characterizes representability for arbitrary dimensions given an earlier guarantee. This includes separate existence results for ordinary factors, directions and contradictions. The [strict audit](../tests/Change.lean) also checks [lost premises](SEMANTICS.md#which-prior-premise-did-a-conflict-lose) and [selection of additional premises](SEMANTICS.md#when-could-extra-premises-restore-an-answer). It replays 25 roots with 1,982 declarations, using only `propext` and `Quot.sound`. Use `python3 -ISB tests/test_change.py Change.test_strict_closure`.
+**Proved.** The [range criterion](SEMANTICS.md#exactly-when-a-substitution-exists) characterizes representability for arbitrary dimensions given an earlier guarantee. This includes separate existence results for ordinary factors, directions and contradictions. The [strict audit](../tests/Change.lean) also checks [lost premises](SEMANTICS.md#which-prior-premise-did-a-conflict-lose) and [selection of additional premises](SEMANTICS.md#when-could-extra-premises-restore-an-answer). It replays 27 roots with 1,989 declarations, using only `propext` and `Quot.sound`. Use `python3 -ISB tests/test_change.py Change.test_strict_closure`.
 
 **Exhaustive for a finite family.** [The two-bit check](../experiments/maintenance/affine_pairs.py) uses all 64 affine functions from two bits to two bits, both as equation residuals and as public readers. Of 4,096 systems, 457 per answer admit an input and determine that answer uniquely. Take all ordered pairs within each answer, including self-pairs. The second system is the current one. Compare all four inputs for each of 64 input substitutions and 16 linear combinations of the residuals.
 
@@ -78,6 +78,17 @@ Repeat [sampling with rebuilt bytes](../experiments/sampling/README.md#repeat-th
 | overlap | 3,240 | 2,808 | 7,776 | 13,824 |
 | restriction | 7,512 | 3,888 | 45,720 | 57,120 |
 | Total | 134,008 | 280,260 | 421,128 | 835,396 |
+
+For the 414,268 pairs admitting a substitution, [the zero-input test](SEMANTICS.md#can-a-map-send-a-chosen-input-to-a-chosen-predecessor) separates linear maps from those requiring a shift. For each pair, compare all 16 choices of one current input and one earlier input with the images attained by the passing maps.
+
+| Reading at zero differs | Current zero permitted but earlier zero excluded | Pairs |
+| --- | --- | ---: |
+| no | no | 134,008 |
+| no | yes | 11,016 |
+| yes | no | 188,568 |
+| yes | yes | 80,676 |
+
+Of 6,628,288 individual input correspondences, 2,144,128 are attainable.
 
 The independent integer tables, the range criterion and the producer agreed on every pair. All 421,128 failed transfers gave a current input and a parity of the previous output that rules out its unrestricted reading. The enumerator checked that parity on **all** previous inputs. These are tests of search and explanation, without a kernel call per pair. They give no estimate of prevalence or speed on application changes. Even equal solution sets can fail this rule, and disjoint sets can admit it. Reproduce with `python3 -ISB experiments/maintenance/affine_pairs.py --check`.
 

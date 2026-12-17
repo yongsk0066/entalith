@@ -166,6 +166,21 @@ Call the two readers `F y + u` and `G x + v`. Take `B` for `F` and set `D = B G`
 
 The same proof file gives three independent equivalences. A witness with factoring rows exists exactly for a true unique answer. A feasible witness with a changing direction exists exactly for conflicting readings. A row combination proving `0 = 1` exists exactly for an empty system. Apply this to the unrestricted reader at a proposed value to obtain a separating parity exactly when that value lies outside its range. Thus a true single-system guarantee always has a direct factor even when the earlier reader cannot represent it. These statements concern finite binary systems. They do not verify a Python search procedure, input parser, budget or physical observation. No verifier profile imports the converse proofs. [The audit](../tests/Change.lean) replays them separately.
 
+### Can a map send a chosen input to a chosen predecessor?
+
+Suppose some substitution passes `checkMap`. Fix one current input `s` and one earlier input `t`. [`prescribe`](../experiments/maintenance/Range.lean) proves that a passing substitution with `D s + z = t` exists exactly when the following tests hold.
+
+1. Both inputs give the same reading, even if their equations fail.
+2. If `s` is permitted now, `t` was permitted earlier.
+
+Let `w` be the image of `s` under the given map. Equal readings make `w + t` invisible to the old reader. If `s` is permitted, `w` and `t` both satisfy the old equations, so adding `w + t` everywhere preserves them. Otherwise pick a current equation that fails at `s`. Add `w + t` multiplied by that equation's residual. The correction is affine, vanishes on every permitted input and takes `s` to `t`. The proof also updates the coefficients that express old residuals in terms of current ones.
+
+Take `s = 0` and `t = 0`. An affine map fixes zero exactly when it is linear. [`linearMap`](../experiments/maintenance/Range.lean) adds two tests to the range criterion. The reader offsets must agree. If the new right side is zero, the old one must also be zero. Either test can fail on its own.
+
+On the [literal example](../contracts/changes/registry-map.json), `01000010` can map to itself or to the author's earlier witness `01010010`. Changing just the shift to `00010000` realizes the second choice. Both give bank `010`. A [packet test](../tests/test_change.py) audits both and rejects each packet against the other source. A preservation claim does not determine the history of a particular input.
+
+The theorem prescribes **one** image. For example, take unrestricted two-bit inputs and constant equal readings. Any one pair is possible. Sending `00`, `01` and `10` to zero forces `11` to zero as well. The four individual choices need not fit one map.
+
 ### Which prior premise did a conflict lose?
 
 **Proved in Lean.** Consider the same input coordinates and a single reading bit whose linear part stays fixed. The two systems can have different equations, right sides and reader offsets. For any checked prior factor, write `J` for the row **occurrences** selected by its mix for that bit. Compare two current inputs `x` and `y`.

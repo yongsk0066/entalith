@@ -72,14 +72,27 @@ def require(ok, context):
         raise ValueError(context)
 
 
+def images(values):
+    """Mark (current word, earlier word) for a single input map."""
+    return sum(1 << (4 * i + j) for i, j in enumerate(values))
+
+
 def study():
     require(len(set(VALUE)) == 64 and VALUE[9] == tuple(WORDS), "function encoding")
     groups = systems()
     require({k: len(v) for k, v in groups.items()} == dict.fromkeys(WORDS, 457), "family")
     counts = defaultdict(Counter)
+    origins = Counter()
+    possible_images = 0
     for systems_with_answer in groups.values():
         for old, xs, previous_range, left, _ in systems_with_answer:
             all_maps, linear = set(left), set(left[:16])
+            # Collect the images attainable by any map giving these exact
+            # residuals and readings on all four inputs. 9 encodes identity.
+            matches = defaultdict(int)
+            for signature, mapping in zip(left, VALUE, strict=True):
+                matches[signature] |= images(mapping)
+            previous = left[9][1]
             for new, ys, current_range, _, right in systems_with_answer:
                 context = old, new
                 domain = category(xs, ys)
@@ -89,6 +102,18 @@ def study():
                 possible = not all_maps.isdisjoint(right)
                 plain = not linear.isdisjoint(right)
                 require(possible == (current_range <= previous_range), context)
+                if possible:
+                    reached = 0
+                    for signature in right:
+                        reached |= matches.get(signature, 0)
+                    current = right[0][1]
+                    compatible = sum(1 << (4 * i + j) for i, j in product(WORDS, repeat=2)
+                                     if current[i] == previous[j] and (i not in ys or j in xs))
+                    require(reached == compatible, context)
+                    possible_images += reached.bit_count()
+                    obstacles = (current[0] != previous[0], 0 in ys and 0 not in xs)
+                    require(plain == (not any(obstacles)) == bool(reached & 1), context)
+                    origins[obstacles] += 1
                 try:
                     d, c, z = transport.solve_map(old, new)
                 except transport.RangeGap as gap:
@@ -108,6 +133,13 @@ def study():
            "| --- | ---: | ---: | ---: | ---: |"]
     for k, row in [*sorted(counts.items()), ("Total", total)]:
         out.append(f"| {k} | {row['linear']:,} | {row['shift']:,} | {row['none']:,} | {sum(row.values()):,} |")
+    require(sum(origins.values()) == total["linear"] + total["shift"], "missing origin tests")
+    out.extend(["", "| Reading at zero differs | Current zero permitted but earlier zero excluded | Pairs |",
+                "| --- | --- | ---: |"])
+    for a, b in product((False, True), repeat=2):
+        out.append(f"| {'yes' if a else 'no'} | {'yes' if b else 'no'} | {origins[a, b]:,} |")
+    out.extend(["", f"Of {16 * sum(origins.values()):,} individual input correspondences, "
+                    f"{possible_images:,} are attainable."])
     return "\n".join(out)
 
 
@@ -117,5 +149,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     result = study()
     if args.check:
-        require(result in (ROOT / "docs/VALIDATION.md").read_text(), "update two-bit comparison")
+        page = (ROOT / "docs/VALIDATION.md").read_text()
+        for block in result.split("\n\n"):
+            require(block in page, "update two-bit comparison")
     print(result)

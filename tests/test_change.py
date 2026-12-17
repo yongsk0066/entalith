@@ -86,7 +86,7 @@ class Change(unittest.TestCase):
                     for name in ("Range", "Dependency", "Premises")}, main=None)
         data = call([ws.lean, "-DautoImplicit=false", "-DwarningAsError=true", "--run",
                      ROOT / "tests/Change.lean"], ws.work, ws.env)
-        self.assertIn(b"25 change theorems", data)
+        self.assertIn(b"27 change theorems", data)
         print(data.decode().strip())
 
     def test_domain_oracle(self):
@@ -180,6 +180,25 @@ class Change(unittest.TestCase):
             self.assertIn("Entalith.Observation.Recode.apply", report["dependencies"])
             self.assertEqual(results[offset+1]["checked"], [])
             self.assertEqual(results[offset+2]["checked"], report["checked"][:-1])
+
+    def test_witness_image(self):
+        prior, current = (question("registry", step) for step in ("base", "one"))
+        selected = current.assess("preserve", prior)
+        proof = decode((ROOT / "contracts/changes/registry-map.json").read_bytes())
+        self.assertEqual(proof["witness"], "01000010")
+        shifts = [proof["shift"], "00010000", "00001000"]
+        inputs = [project(proof["columns"], z, proof["witness"]) for z in shifts]
+        self.assertEqual(inputs, ["01000010", "01010010", "01001010"])
+        self.assertEqual({x for x, _, _ in worlds(prior.description["branches"][0])}, set(inputs[:2]))
+        items = [submit(selected, proof, shift=z) for z in shifts]
+        reports = self.check(items, [0, 0, 1])
+        for item, other, report in zip(items[:2], [items[1], items[0]], reports[:2], strict=True):
+            packet = pack(item, report)
+            with self.assertRaisesRegex(ReviewError, "bundle differs from the supplied source"):
+                Packet.read(self.review, selected, packet, source=other.source)
+            received = Packet.read(self.review, selected, packet, source=item.source)
+            fresh, = self.check([received.item], [0])
+            self.assertEqual(received.compare(fresh)["status"], "AUDITED")
 
     def test_exhaustive_substitutions(self):
         # Independently enumerate D, C and all inputs. The equation residual

@@ -325,4 +325,108 @@ theorem representable (old : System m n k) (next : System p q k) (answer : Vec k
     exact ⟨⟨⟨⟨equalVec hx, (checkedRows _ _).mpr rows⟩, equalVec rhs⟩,
             (checkedRows _ _).mpr linear⟩, equalVec offset⟩
 
+private theorem inject (a b c : Vec n) : plus a b = plus a c ↔ b = c :=
+  ⟨fun h => plus_cancel ((commute b a).trans (h.trans (commute a c))), congrArg (plus a)⟩
+
+/-- With the linear parts known, compare the two affine identities at
+    any selected input instead of at zero. -/
+private theorem atPoint (old : System m n k) (next : System p q k)
+    (d : Matrix n q) (c : Matrix m p) (z : Vec n) (x u : Vec q) (v : Vec n)
+    (maps : plus (mul d u) z = v) :
+    checkMap old next d c z x = true ↔
+    next.feasible x ∧ compose old.a d = compose c next.a ∧ compose old.f d = next.f ∧
+    plus (mul old.a v) old.b = mul c (plus (mul next.a u) next.b) ∧
+    old.output v = next.output u := by
+  have rhs (rows : compose old.a d = compose c next.a) :
+      plus (mul old.a v) old.b = mul c (plus (mul next.a u) next.b) ↔
+      plus (mul c next.b) (mul old.a z) = old.b := by
+    rw [← maps, mul_plus, ← mul_compose, rows, mul_compose, mul_plus c, assoc, inject]
+    constructor
+    · intro h
+      rw [← h, commute (mul old.a z), cancel]
+    · intro h
+      rw [← h, commute (mul c next.b), ← assoc, self, commute zero, plus_zero]
+  have out (linear : compose old.f d = next.f) :
+      old.output v = next.output u ↔ plus (mul old.f z) old.offset = next.offset := by
+    rw [System.output, System.output, ← maps, mul_plus, ← mul_compose, linear, assoc, inject]
+  simp only [checkMap, Bool.and_eq_true_iff]
+  constructor
+  · rintro ⟨⟨⟨⟨live, deps⟩, value⟩, reading⟩, offset⟩
+    have rows := (checkedRows (compose old.a d) (compose c next.a)).mp deps
+    have linear := (checkedRows (compose old.f d) next.f).mp reading
+    exact ⟨equal live, rows, linear, (rhs rows).mpr (equal value), (out linear).mpr (equal offset)⟩
+  · rintro ⟨live, rows, linear, value, offset⟩
+    exact ⟨⟨⟨⟨equalVec live, (checkedRows _ _).mpr rows⟩, equalVec ((rhs rows).mp value)⟩,
+            (checkedRows _ _).mpr linear⟩, equalVec ((out linear).mp offset)⟩
+
+private theorem zeroOrTest (v : Vec p) : v = zero ∨ ∃ row, dot row v = true := by
+  rcases detect (fun _ => zero : Matrix p 0) (fun _ => zero) v with fixed | ⟨row, one, _⟩
+  · left
+    exact fixed.symm.trans (funext fun _ => dot_zero _)
+  · exact .inr ⟨row, one⟩
+
+/-- Prescribe the image of one input, even outside the feasible set.
+    The correction is constant for a permitted input. Otherwise a failed
+    equation supplies a switch that never fires on a permitted input. -/
+theorem prescribe (old : System m n k) (next : System p q k) (u : Vec q) (v : Vec n) :
+    (∃ d c z x, checkMap old next d c z x = true ∧ plus (mul d u) z = v) ↔
+    (∃ d c z x, checkMap old next d c z x = true) ∧
+    old.output v = next.output u ∧ (next.feasible u → old.feasible v) := by
+  constructor
+  · rintro ⟨d, c, z, x, ok, point⟩
+    obtain ⟨_, _, _, value, output⟩ := (atPoint old next d c z x u v point).mp ok
+    refine ⟨⟨d, c, z, x, ok⟩, output, fun hu => ?_⟩
+    rw [show mul next.a u = next.b from hu, self, atZero] at value
+    exact plus_cancel (value.trans (self _).symm)
+  · rintro ⟨⟨d, c, z, x, ok⟩, output, admissible⟩
+    let w := plus (mul d u) z
+    let delta := plus v w
+    let r := plus (mul next.a u) next.b
+    obtain ⟨live, rows, linear, value, reading⟩ := (atPoint old next d c z x u w rfl).mp ok
+    have silent : mul old.f delta = zero := by
+      rw [show delta = plus v w from rfl, mul_plus, plus_cancel (output.trans reading.symm), self]
+    obtain ⟨row, atInput⟩ : ∃ row, mul (update c (mul old.a delta) row) r =
+        plus (mul old.a v) old.b := by
+      rcases zeroOrTest r with zeroR | ⟨row, one⟩
+      · have hv := admissible (plus_cancel (zeroR.trans (self _).symm))
+        exact ⟨zero, by rw [zeroR, atZero, show mul old.a v = old.b from hv, self]⟩
+      · refine ⟨row, ?_⟩
+        rw [evaluate, one, ite_eq_left rfl, show mul c r = _ from value.symm,
+            show delta = plus v w from rfl, mul_plus old.a v w, commute, ← assoc, cancel]
+    let d' := update d delta (combine row next.a)
+    let c' := update c (mul old.a delta) row
+    let z' := plus v (mul d' u)
+    have point : plus (mul d' u) z' = v := by unfold z'; rw [commute, cancel]
+    refine ⟨d', c', z', x, (atPoint old next d' c' z' x u v point).mpr
+      ⟨live, ?_, ?_, atInput.symm, output⟩, point⟩
+    · apply byColumn
+      intro i
+      unfold d' c'
+      rw [mul_compose, evaluate, dot_combine, mul_compose, evaluate]
+      split <;> simp only [mul_plus, ← mul_compose, rows]
+    · apply byColumn
+      intro i
+      unfold d'
+      rw [mul_compose, evaluate]
+      split <;> simp only [mul_plus, silent, plus_zero, ← mul_compose, linear]
+
+/-- A linear substitution fixes zero. These two extra conditions
+    account for exactly the cases that need a shift. -/
+theorem linearMap (old : System m n k) (next : System p q k) (answer : Vec k)
+    (h : Unique old.feasible old.output answer) :
+    (∃ d c x, checkMap old next d c zero x = true) ↔
+    (Unique next.feasible next.output answer ∧ Covers old next) ∧
+      old.offset = next.offset ∧ (next.b = zero → old.b = zero) := by
+  have point := prescribe old next zero zero
+  rw [representable old next answer h] at point
+  simp only [System.feasible, System.output, atZero, commute zero, plus_zero] at point
+  constructor
+  · rintro ⟨d, c, x, ok⟩
+    obtain ⟨both, offset, rhs⟩ := point.mp ⟨d, c, zero, x, ok, rfl⟩
+    exact ⟨both, offset, fun hn => (rhs hn.symm).symm⟩
+  · rintro ⟨both, offset, rhs⟩
+    obtain ⟨d, c, z, x, ok, rfl⟩ :=
+      point.mpr ⟨both, offset, fun hn => (rhs hn.symm).symm⟩
+    exact ⟨d, c, x, ok⟩
+
 end Entalith.Binary.Change
