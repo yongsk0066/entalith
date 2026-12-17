@@ -7,11 +7,26 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from measure import APP, POLICY, Goal, Review, canonical, digest, expected, solution, validate_attempt
-from matched import bound_stages
+from matched import bound_stages, check_header, inventory
 from receipts import controls, historical, score
 
 
 class Receipt(unittest.TestCase):
+    def test_clock_inventory(self):
+        folder = Path(__file__).resolve().parent
+        prior = json.loads((folder / "matched.jsonl").read_bytes().splitlines()[0])
+        prior.pop("id")
+        check_header(prior)
+        pin = inventory()
+        header = dict(prior, format="entalith.preparation/2", host=pin)
+        check_header(header)
+        other = dict(header, host="0"*64)
+        check_header(other, "0"*64)
+        for data, choice in ((prior, pin), (other, None), (dict(prior, host=pin), None),
+                             (dict(header, format="future"), pin), (dict(header, host=""), "")):
+            with self.assertRaises(ValueError):
+                check_header(data, choice)
+
     def test_explanation(self):
         rows = controls()
         self.assertEqual(len(rows), 8)

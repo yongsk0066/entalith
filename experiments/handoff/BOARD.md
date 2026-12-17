@@ -104,14 +104,18 @@ This trial skipped no proof on the strength of an earlier decision.
 ## Recheck or repeat
 
 Use an approved revision and [installation](../../docs/PREPARATION.md).
-For new timings use an unused file. The final command prints the
+The historical comparison selects the checksum of
+`review/preparation.sha256` from the measured revision. Verify it
+independently. The scorer defaults to the current inventory for new
+records. For new timings use an unused file. The final command prints the
 cumulative differences at every request.
 
 ```sh
 study=experiments/handoff
 shasum -a 256 -c review/preparation.sha256
 python3 -ISB "$study/test_project_costs.py"
-python3 -ISB "$study/project_costs.py" "$study/project.jsonl"
+python3 -ISB "$study/project_costs.py" "$study/project.jsonl" \
+  --inventory 44127ae99ff1b7a3c04eca41f5ec5096e3c6e8b5313e27fb5ee3e1d117967df2
 work=$(mktemp -d)
 python3 -ISBu "$study/project_runs.py" --collect "$work/again.jsonl"
 python3 -ISB "$study/project_costs.py" "$work/again.jsonl"

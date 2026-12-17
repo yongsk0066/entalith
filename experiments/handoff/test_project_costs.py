@@ -19,8 +19,22 @@ class Costs(unittest.TestCase):
                            for j, r in enumerate(workload(cases, controls, arm))]
                 cls.data.append(dict(arm=arm, round=i, events=entries, child_cpu_us=1, child_maxrss=1024))
 
-    def score(self, data):
-        return validate(canonical(dict(row, id=digest(canonical(row)))) for row in data)
+    def score(self, data, **selection):
+        return validate((canonical(dict(row, id=digest(canonical(row)))) for row in data), **selection)
+
+    def test_past_inventory(self):
+        data = copy.deepcopy(self.data)
+        pin = "1"*64
+        data[0]["host"] = pin
+        with self.assertRaises(AssertionError):
+            self.score(data)
+        self.assertEqual(self.score(self.data), self.score(data, inventory=pin))
+        for value in ("", "x"*64, "0"*64):
+            with self.assertRaises(AssertionError):
+                self.score(data, inventory=value)
+        data[0]["review"] = pin
+        with self.assertRaises(AssertionError):
+            self.score(data, inventory=pin)
 
     def test_partition(self):
         totals = self.score(self.data)

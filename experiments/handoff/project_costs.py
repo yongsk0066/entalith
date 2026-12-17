@@ -41,12 +41,17 @@ def series(row, arm, expected, unit):
                 mib=row["child_maxrss"]/unit)
 
 
-def validate(lines):
+def validate(lines, *, inventory=None):
     meta, *rows = map(decode, lines)
     for row in (meta, *rows):
         require(row.pop("id") == digest(canonical(row)), "record digest")
     host = meta.pop("os")
-    require(host in ("Darwin", "Linux") and meta.pop("arch") and meta.pop("python") and meta == study(),
+    expected = study()
+    if inventory is not None:
+        # The analyst selects a historical revision separately from the raw clocks.
+        require(len(inventory) == 64 and all(x in "0123456789abcdef" for x in inventory), "inventory digest")
+        expected["host"] = inventory
+    require(host in ("Darwin", "Linux") and meta.pop("arch") and meta.pop("python") and meta == expected,
             "different study")
     cases, controls = reference()
     unit = 1024 ** 2 if host == "Darwin" else 1024
@@ -87,4 +92,6 @@ def display(results):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("file", type=Path)
-    display(validate(parser.parse_args().file.read_bytes().splitlines()))
+    parser.add_argument("--inventory", help="independent SHA-256 of the preparation inventory at measurement")
+    args = parser.parse_args()
+    display(validate(args.file.read_bytes().splitlines(), inventory=args.inventory))

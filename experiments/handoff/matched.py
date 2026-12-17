@@ -82,11 +82,28 @@ def append(log, value):
     log.flush()
 
 
+def inventory():
+    return digest((ROOT / "review/preparation.sha256").read_bytes())
+
+
+def check_header(header, selected=None):
+    require(header["review"] == REFERENCE and header["study"] == digest((HERE / "PREPARATION.md").read_bytes()),
+            "series design changed")
+    fields = {"format", "review", "study", "arch", "os", "python"}
+    if header["format"] == "entalith.preparation/1":
+        require(set(header) == fields and selected is None, "earlier clocks have no launcher inventory")
+    else:
+        pin = inventory() if selected is None else selected
+        require(header["format"] == "entalith.preparation/2" and set(header) == fields | {"host"}
+                and fingerprint(pin) and header["host"] == pin, "different preparation inventory")
+
+
 def collect(path):
     review = Review.load()
     require(review.identity == REFERENCE, "review changed")
+    host = inventory()
     with path.open("xb") as log:
-        append(log, dict(format="entalith.preparation/1", os=platform.system(), arch=platform.machine(),
+        append(log, dict(format="entalith.preparation/2", host=host, os=platform.system(), arch=platform.machine(),
                          python=platform.python_version(), review=review.identity,
                          study=digest((HERE / "PREPARATION.md").read_bytes())))
         for number in range(4):
@@ -106,6 +123,7 @@ def collect(path):
                             entries = [json.loads(line) for line in record.getvalue().splitlines()]
                             append(log, dict(round=number, route=route, task=task, timing=timing, entries=entries))
                     validate(task, entries)
+                    require(host == inventory(), "preparation inventory changed during run")
                 for root, _, _ in os.walk(temp):
                     Path(root).chmod(0o700)
 
@@ -131,7 +149,7 @@ def bound_stages(stats, elapsed, *, event=None):
     return {k: stats[k] for k in fields}
 
 
-def score(path):
+def score(path, *, selected=None):
     known = (HERE / "reference.jsonl").read_bytes().splitlines()
     reference(known)
     comparisons = defaultdict(list)
@@ -142,8 +160,7 @@ def score(path):
     for row in rows:
         require(row.pop("id") == digest(canonical(row)), "trial digest")
     header, *rows = rows
-    require(header["format"] == "entalith.preparation/1" and header["review"] == REFERENCE and
-            header["study"] == digest((HERE / "PREPARATION.md").read_bytes()), "series design changed")
+    check_header(header, selected)
     setup_cost, elapsed, verified = defaultdict(int), {}, {}
     pins = set()
     components = defaultdict(int)
@@ -218,8 +235,8 @@ def parts(path, setup_cost, elapsed):
     return totals, intervals
 
 
-def describe(path):
-    setup_cost, elapsed, components = score(path)
+def describe(path, *, selected=None):
+    setup_cost, elapsed, components = score(path, selected=selected)
     def sec(t):
         return round(t/1e9, 3)
     print("Tool, round, preparation, clean edits, prepared edits, savings after each edit (s), with bases")
@@ -254,8 +271,10 @@ def describe(path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("record", type=Path)
-    parser.add_argument("--collect", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--collect", action="store_true")
+    mode.add_argument("--inventory", help="independent SHA-256 of the preparation inventory at measurement")
     args = parser.parse_args()
     if args.collect:
         collect(args.record)
-    describe(args.record)
+    describe(args.record, selected=args.inventory)
