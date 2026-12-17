@@ -2,19 +2,22 @@
 from __future__ import annotations
 
 from dataclasses import replace
+import itertools
 import json
 import os
 from pathlib import Path
+from runpy import run_path
 import shutil
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT)]
-from preparation.request import Request
+from preparation.request import Refusal, Request, single
 from preparation.store import HOST, Context, Installation, Replay, host_identity, prepare, product, recipe
 from replay import PLAN_LIMIT, Review, ReviewError, installation
 
@@ -111,6 +114,49 @@ class Acquisition(unittest.TestCase):
                 self.assertIn("review_sha256", prepared)
         self.assertEqual(occupied.read_bytes(), b"retain")
         self.assertFalse(missing.exists())
+
+    def test_acquisition_order(self):
+        # Compare just the boundary before any packet decoding or compilation.
+        # A successful read here says nothing about the bytes being valid evidence.
+        with patch.object(sys, "path", sys.path.copy()):
+            reference = run_path(str(ROOT / "bin/entalith"))
+        review = Review.load()
+        absent = self.home / "absent.json"
+        bad = self.home / "invalid.json"
+        bad.write_bytes(b"{")
+        packet = self.home / "input.vproof"
+        packet.write_bytes(b"opaque bytes")
+        selectors = (self.goal, bad, absent)
+        options = [(None, x) for x in (None, self.src, absent)] + [(p, None) for p in selectors]
+        roles = [("verify", p, None) for p in (self.src, absent, self.home)]
+        roles.extend(("audit", p, s) for p in (packet, absent) for s in (None, self.src, absent))
+
+        def clean(args):
+            goal = files = None
+            first = SimpleNamespace(command=args.command, inputs=(args.input,), source=args.source,
+                                    expect=str(args.expect), artifact=args.artifact, claim=args.claim,
+                                    previous_expect=str(args.previous_expect) if args.claim else None)
+            try:
+                goal = reference["selected"](review, first)
+                files = reference["files_for"](first)
+                return goal, files
+            except reference["FAILURES"] as exc:
+                return reference["failure_report"](exc, review, args.command, goal, files)
+
+        completed = refused = 0
+        for expect, (previous, image), (mode, value, src) in itertools.product(selectors, options, roles):
+            args = SimpleNamespace(command=mode, audit=mode == "audit", input=value, source=src, expect=expect,
+                                   artifact=image, claim="preserve" if previous else None, previous_expect=previous)
+            with self.subTest(args=args):
+                try:
+                    goal, supplied, _, _ = single(args, review, src if args.audit else value)
+                    result = (goal, supplied)
+                    completed += 1
+                except Refusal as exc:
+                    result = exc.report
+                    refused += 1
+                self.assertEqual(result, clean(args))
+        self.assertEqual((completed, refused), (9, 153))
 
     def test_incompatible_flags(self):
         for extra in (["--claim", "preserve"], ["--claim", "conflict", "--artifact", self.src]):
@@ -230,7 +276,6 @@ class Prepared(unittest.TestCase):
         self.assertFalse(target.exists())
 
     def test_snapshot(self):
-        from types import SimpleNamespace
         src = self.home / "source.ent"
         src.write_bytes((APP / "submissions/join-ent-base/proof.ent").read_bytes())
         out = self.home / "changed.vproof"

@@ -113,6 +113,16 @@ order. Thirteen additional acquisition and destination controls compare
 the full structured errors. Two incompatible flag combinations are
 command-line errors on both paths. These cases are outside the 87 pairs.
 
+Before any decoding of a proof packet, the two paths also run a
+[comparison of input order](../../tests/test_preparation.py). It
+crosses three current questions, six choices for the earlier question
+or image and nine assignments of source and packet files. All nine
+complete reads returned the same question and raw bytes. All 153
+incomplete reads agreed on the first error and retained digests.
+Reading a file does not establish its validity. The source path can
+follow final symbolic links on individual claims. That case is outside
+the [prepared input policy](../../docs/PREPARATION.md).
+
 The [project prediction study](../../docs/PROJECTS.md#predict-an-edit)
 counts missed and excess visits against complete replay. This matrix
 measures a different boundary. All required proofs are reconstructed
