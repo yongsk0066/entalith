@@ -42,6 +42,38 @@ attributions returned `MISATTRIBUTED` with an `AUDITED` conflict.
 The two correct explanations returned `EXPLAINED`. The explanation
 itself has no approval authority.
 
+## What the author no longer supplies
+
+The 0.9.0 comparison command refused the unedited proof as the new
+model in all four cases. It required an independently matching
+declaration first. To give it the same starting information, a
+[small external script](authoring.py) edits those exact layouts. It
+copies the equations from the selected question, changes the epoch
+where needed and shortens the old combinations to fit deleted rows.
+The two join questions changed four and two row positions and the
+epoch. The two literal questions changed seven and three positions.
+These counts compare by index, so moving a row can affect several
+positions.
+
+The earlier generator with that script and the new `--refresh` route
+produced byte-identical sources or pairs, packets and matching
+canonical issue and audit replies for all four changes. Both use
+separate verification. The new route takes the saved proof and two
+questions directly. The author can review a single proposal without
+preparing another declaration. The comparison measures required
+inputs, with no estimate of keystrokes or time saved.
+
+From a trusted checkout with the 0.9.0 commit available locally,
+run the earlier generator and issuer with the current recipient.
+
+```sh
+work=$(mktemp -d)
+mkdir "$work/prior"
+git archive 6e04511a582b9576d052da63bcd96ec3515e001c | tar -xf - -C "$work/prior"
+"$work/prior/bin/entalith-lsp" prepare --prepared "$work/earlier"
+python3 -ISBu experiments/handoff/authoring.py --prior "$work/prior" --prepared "$work/earlier"
+```
+
 ## Check the record
 
 [Recorded fields](workflow.json) retain the bindings, refusal reasons

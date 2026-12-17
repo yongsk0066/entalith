@@ -124,6 +124,11 @@ jobs:
           "$prior/bin/entalith-lsp" prepare --prepared "$RUNNER_TEMP/previous-frontend"
           python3 -ISBu experiments/editor/versions.py neovim "$RUNNER_TEMP/skew" \
             --prepared "$RUNNER_TEMP/frontend" --prior "$prior" "$RUNNER_TEMP/previous-frontend"
+      - name: Check the same four packets from a scripted 0.9.0 author
+        if: matrix.suite == 'editor'
+        run: |
+          python3 -ISBu experiments/handoff/authoring.py --prior "$RUNNER_TEMP/previous" \
+            --prepared "$RUNNER_TEMP/previous-frontend"
       - name: Compare matched repairs, stale selections and fresh audits
         if: matrix.suite == 'repair'
         run: |
