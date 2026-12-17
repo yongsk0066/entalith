@@ -101,4 +101,4 @@ corrected their own measurement scripts, repeated those checks and
 verified that the supplied trees were unchanged. No proof, input
 or rule was loosened to accommodate the scripts. Each builder
 performed issuance and receipt for its own examples. A separate
-author and receiver repeated the four public edits.
+[author and receiver](WALKTHROUGH.md) repeated the four public edits.

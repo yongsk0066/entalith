@@ -18,7 +18,8 @@ required extension. That input error never counted as a stale proof.
 The complete recording uses a fresh run with the correct file names.
 
 For actual builds and the additional independent contract, see the
-[three caller reproductions](BUILDERS.md).
+[three caller reproductions](BUILDERS.md). A [separate author and reader](WALKTHROUGH.md)
+checked the new workflow and deliberately challenged its explanations.
 
 ## Check the record
 

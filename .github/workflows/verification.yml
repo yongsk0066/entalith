@@ -243,6 +243,7 @@ jobs:
           python3 -ISBu "$study/matched.py" "$study/matched.jsonl"
           bin/entalith-lsp prepare --prepared "$RUNNER_TEMP/frontend"
           python3 -ISBu "$study/exports.py" --prepared "$RUNNER_TEMP/frontend"
+          python3 -ISBu "$study/workflow.py" --prepared "$RUNNER_TEMP/frontend"
       - name: Recompute maintenance costs and independently replay both trial conditions
         if: matrix.suite == 'maintenance'
         run: |
