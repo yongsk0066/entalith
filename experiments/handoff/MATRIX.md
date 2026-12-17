@@ -92,7 +92,15 @@ Both had refused approval. The prepared path now uses the reviewed
 project reader for discovery, compares its input with the frozen copy
 and preserves partial input bindings. The retained comparison adds
 that probe and malformed manifest and recipe inputs. The [refusal tests](../../tests/test_preparation.py)
-also check a missing source.
+also check a missing project source.
+
+A later probe found that missing single inputs and occupied destinations
+could lose the review or question digest in the prepared refusal. If both
+the question and source were bad, the host could report the second error
+first. The corrected host completes each stage in source verification
+order. Thirteen additional acquisition and destination controls compare
+the full structured errors. Two incompatible flag combinations are
+command-line errors on both paths. These cases are outside the 87 pairs.
 
 The [project prediction study](../../docs/PROJECTS.md#predict-an-edit)
 counts missed and excess visits against complete replay. This matrix

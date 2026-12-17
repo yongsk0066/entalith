@@ -101,9 +101,14 @@ was chosen. It does not establish its provenance.
 
 [Acquisition](../preparation/request.py) captures regular files,
 permissions, file identities and raw bytes, including the independent
-project selection and optional prior evidence. Project discovery uses the reviewed reader
-to authorize each module name before opening the source. A refusal retains
-only the inputs actually read. On success the host checks that the frozen
+project selection and optional prior evidence. Single claims select the
+question first and capture the image, packet and source in the same order
+as the source verifier. Refusals identify the completed stages. For
+example, a missing plan retains the question digest, and an occupied
+output path also retains the supplied file digests. The prepared host
+requires regular input files and refuses a symbolic link at the last
+path component, including on a single claim. Project discovery uses the
+reviewed reader to authorize each module name before opening the source. On success the host checks that the frozen
 selection and submission still match discovery. It binds the command,
 claim, role of each input, question and review. The driver reads fresh
 copies of the selected products and runs once. The launcher rechecks

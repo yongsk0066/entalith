@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from dataclasses import dataclass
+import os
 from pathlib import Path
 import stat
 import tempfile
@@ -17,36 +18,23 @@ from replay import ARTIFACT_LIMIT, PLAN_LIMIT, POLICY, Review, ReviewError, dige
 from preparation.store import Replay, require, stamp
 
 
-def read(path, limit):
-    return regular_bytes(path, limit, nofollow=True)
-
-
-def paths(args, discovered):
+def project_paths(args, discovered):
     """Resolve file names through the independently authorized scope first."""
-    files = {args.expect: GOAL_LIMIT}
+    files = {args.expect: MANIFEST_LIMIT}
     source = args.source if args.audit else args.input
-    if args.project:
-        selection = discovered.selected
-        files[args.expect] = MANIFEST_LIMIT
-        if not selection.scope.exact:
-            files[args.expect.with_name(SCOPE_FILE)] = MANIFEST_LIMIT
-        for root in selection.roots:
-            files[args.expect.with_name(root.module + ".json")] = GOAL_LIMIT
-        if source:
-            files[source] = MANIFEST_LIMIT
-            for name in discovered.project.order:
-                files[source.with_name(name + ".ent")] = PLAN_LIMIT
-        if args.reuse:
-            files[args.reuse] = project_packet.LIMIT
-    else:
-        if source:
-            files[source] = PLAN_LIMIT
-        if args.previous_expect:
-            files[args.previous_expect] = GOAL_LIMIT
-        if args.artifact:
-            files[args.artifact] = ARTIFACT_LIMIT
+    selection = discovered.selected
+    if not selection.scope.exact:
+        files[args.expect.with_name(SCOPE_FILE)] = MANIFEST_LIMIT
+    for root in selection.roots:
+        files[args.expect.with_name(root.module + ".json")] = GOAL_LIMIT
+    if source:
+        files[source] = MANIFEST_LIMIT
+        for name in discovered.project.order:
+            files[source.with_name(name + ".ent")] = PLAN_LIMIT
+    if args.reuse:
+        files[args.reuse] = project_packet.LIMIT
     if args.audit:
-        files[args.input] = project_packet.LIMIT if args.project else evidence.BUNDLE_LIMIT
+        files[args.input] = project_packet.LIMIT
     return files
 
 
@@ -75,15 +63,24 @@ def frozen_project(args, review, source, body, supplied):
         return selection, supplied.read(manifest, selection)
 
 
-def capture(files):
-    entries = []
-    for path, limit in files.items():
+def acquire(path, limit, kind=""):
+    try:
         before = stamp(path)
-        require(stat.S_ISREG(before[4]) and before[4] & 0o444, "expected a readable regular input")
-        raw = read(path, limit)
+        if not stat.S_ISREG(before[4]):
+            raise ValueError(f"expected a regular {kind} file" if kind else "expected a regular input")
+        if not before[4] & 0o444:
+            raise ValueError("expected a readable regular input")
+        raw = regular_bytes(path, limit, nofollow=True, kind=kind)
         require(stamp(path) == before, "input changed during acquisition")
-        entries.append((path, before, raw))
-    return tuple(entries)
+        return path, before, raw
+    except (FileNotFoundError, NotADirectoryError) as exc:
+        if not kind:
+            raise
+        raise ValueError(f"expected a regular {kind} file") from exc
+
+
+def capture(files):
+    return tuple(acquire(path, limit) for path, limit in files.items())
 
 
 @dataclass(frozen=True)
@@ -128,8 +125,45 @@ class Attempt:
     def submitted(self):
         try:
             yield
-        except (ReviewError, ValueError) as error:
+        except (OSError, ReviewError, ValueError) as error:
             raise self.failure(error) from error
+
+    def destination(self, path):
+        if path:
+            with self.submitted():
+                if os.path.lexists(path):
+                    raise ValueError("bundle output already exists, supply a new path")
+                if not path.parent.is_dir():
+                    raise ValueError("bundle output directory does not exist")
+
+
+def single(args, review, source):
+    """Match goal selection and SuppliedFiles.read order without reopening an input by name."""
+    limits, entries = {}, {}
+
+    def take(path, limit, kind):
+        if path not in entries:
+            entries[path] = acquire(path, limit, kind)
+            limits[path] = limit
+        else:
+            limits[path] = min(limits[path], limit)
+        raw = entries[path][2]
+        if len(raw) > limit:
+            raise ValueError(f"{kind} exceeds {limit} bytes")
+        return raw
+
+    def question(path):
+        return Goal.from_file(take(path, GOAL_LIMIT, "goal"))
+
+    with Attempt(review, None, {}, args.command).submitted():
+        goal = question(args.expect)
+        if args.claim:
+            goal = goal.assess(args.claim, question(args.previous_expect) if args.previous_expect else None)
+    with Attempt(review, goal, {}, args.command).submitted():
+        image = take(args.artifact, ARTIFACT_LIMIT, "artifact") if args.artifact else None
+        packet = take(args.input, evidence.BUNDLE_LIMIT, "bundle") if args.audit else None
+        plans = (take(source, PLAN_LIMIT, "plan"),) if source else ()
+    return goal, evidence.SuppliedFiles(plans, image, packet), limits, tuple(entries.values())
 
 
 def discover(args, review):
@@ -156,24 +190,19 @@ class Request:
     @classmethod
     def read(cls, args, review):
         selected = SelectionKey.capture(args, review)
-        if not args.project:
-            for path in (args.expect, args.previous_expect):
-                if path is not None and not path.name.endswith(".json"):
-                    raise ValueError("expected a goal .json file")
-            if args.artifact is not None and args.claim:
-                raise ValueError("select a change claim only on an observation")
-        discovered = discover(args, review) if args.project else None
-        files = paths(args, discovered)
-        snapshot = capture(files)
-        body = {path: raw for path, _, raw in snapshot}
-        incoming = body[args.input] if args.audit else None
         source = args.source if args.audit else args.input
         if args.project:
+            discovered = discover(args, review)
+            files = project_paths(args, discovered)
+            snapshot = capture(files)
+            body = {path: raw for path, _, raw in snapshot}
+            incoming = body[args.input] if args.audit else None
             fileset = projects.Capture(incoming=incoming, previous=body.get(args.reuse))
             selection, project = frozen_project(args, review, source, body, fileset.supplied)
             fileset.selected, fileset.project = selection, project
             require(fileset == discovered, "project changed during acquisition")
             attempt = Attempt(review, None, fileset.hashes(), args.command)
+            attempt.destination(args.bundle)
             if incoming is not None:
                 with attempt.submitted(), projects.reading(f"audit input {ascii(args.input.name)}"):
                     project = project_packet.for_audit(incoming, review, selection, project)
@@ -181,17 +210,17 @@ class Request:
                 attempt = Attempt(review, None, fileset.hashes(), args.command)
             item = projects.Submission(selection, project, fileset.previous)
         else:
-            with Attempt(review, None, {}, args.command).submitted():
-                goal = Goal.from_file(body[args.expect])
-                if args.claim:
-                    earlier = (Goal.from_file(body[args.previous_expect])
-                               if args.previous_expect else None)
-                    goal = goal.assess(args.claim, earlier)
-            image = body.get(args.artifact)
-            fileset = evidence.SuppliedFiles((body[source],) if source else (), image, incoming)
+            for path in (args.expect, args.previous_expect):
+                if path is not None and not path.name.endswith(".json"):
+                    raise ValueError("expected a goal .json file")
+            if args.artifact is not None and args.claim:
+                raise ValueError("select a change claim only on an observation")
+            goal, fileset, files, snapshot = single(args, review, source)
+            incoming, image = fileset.packet, fileset.artifact
             attempt = Attempt(review, goal, fileset.hashes(), args.command)
+            attempt.destination(args.bundle)
             with attempt.submitted():
-                text = body[source].decode("ascii") if source else None
+                text = fileset.sources[0].decode("ascii") if source else None
                 if incoming is not None:
                     incoming = evidence.Packet.read(review, goal, incoming, source=text, artifact=image)
                     item = incoming.item
@@ -204,8 +233,12 @@ class Request:
     def check(self, args, review):
         # The selection, scope and manifest that determine the complete file
         # set are themselves in the snapshot. Never follow a changed manifest.
-        if SelectionKey.capture(args, review) != self.selection or capture(self.files) != self.snapshot:
-            raise ReviewError("request bytes, permissions or identity changed")
+        reason = "request bytes, permissions or identity changed"
+        try:
+            require(SelectionKey.capture(args, review) == self.selection and
+                    capture(self.files) == self.snapshot, reason)
+        except (ValueError, OSError) as error:
+            raise ReviewError(reason) from error
 
     @property
     def identity(self):

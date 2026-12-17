@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 import sys
 from subprocess import TimeoutExpired
@@ -45,7 +44,12 @@ def arguments():
             sub.add_argument("--artifact", type=Path)
             sub.add_argument("--claim", choices=tuple(CLAIMS))
             sub.add_argument("--previous-expect", type=Path)
-    return cli.parse_args()
+    args = cli.parse_args()
+    if args.command in ("verify", "audit") and (
+            (args.claim == "preserve") != (args.previous_expect is not None)
+            or (args.artifact is not None and args.claim)):
+        cli.error("use --claim on an observation, supplying --previous-expect only for preserve")
+    return args
 
 
 def execute(args, stats):
@@ -53,10 +57,7 @@ def execute(args, stats):
     require(review.identity == args.review, "different review selected")
     start = monotonic_ns()
     if args.command != "prepare":
-        if (args.claim == "preserve") != (args.previous_expect is not None):
-            raise ValueError("select an earlier question exactly for preservation")
-        if args.bundle and (args.bundle.suffix != ".vproof" or os.path.lexists(args.bundle)
-                            or not args.bundle.parent.is_dir()):
+        if args.bundle and args.bundle.suffix != ".vproof":
             raise ValueError("select a new .vproof file")
         request = Request.read(args, review)
         stats["request_sha256"] = request.identity

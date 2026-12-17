@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT)]
 from preparation.request import Request
 from preparation.store import Context, Installation, Replay, prepare, product, recipe
-from replay import Review, ReviewError, installation
+from replay import PLAN_LIMIT, Review, ReviewError, installation
 
 APP = ROOT / "experiments/application"
 
@@ -34,6 +34,62 @@ def command(*args, code=0):
 def writable(folder):
     for root, _, _ in os.walk(folder):
         Path(root).chmod(0o700)
+
+
+class Acquisition(unittest.TestCase):
+    """These errors precede compilation. No successful installation is needed to exercise them."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.routes = [(ROOT / "bin/entalith", ["--json"]),
+                       (ROOT / "bin/entalith-prepared", ["--review", Review.load().identity,
+                        "--build", self.home / "unused", "--pin", "0"*64])]
+        self.src = APP / "submissions/join-ent-base/proof.ent"
+        self.goal = APP / "join/base/goal.json"
+
+    def test_incomplete_attempts(self):
+        missing = self.home / "missing"
+        invalid = self.home / "malformed.json"
+        invalid.write_bytes(b"{")
+        bad = self.home / "encoding.ent"
+        bad.write_bytes(b"\xff")
+        large = self.home / "large.ent"
+        large.write_bytes(b"x" * (PLAN_LIMIT + 1))
+        occupied = self.home / "existing.vproof"
+        occupied.write_bytes(b"retain")
+        for mode, src, goal, extra in (
+            ("verify", missing, self.goal, []),
+            ("verify", self.src, missing.with_suffix(".json"), []),
+            ("verify", self.src, self.goal, ["--artifact", missing]),
+            ("audit", missing, self.goal, []),
+            ("verify", missing, invalid, []),
+            ("verify", self.src, invalid, []),
+            ("verify", self.src, self.goal, ["--claim", "preserve", "--previous-expect", invalid]),
+            ("verify", large, self.goal, []),
+            ("verify", self.home, self.goal, []),
+            ("verify", bad, self.goal, []),
+            ("verify", self.src, self.goal, ["--bundle", occupied]),
+            ("verify", self.src, self.goal, ["--bundle", missing / "out.vproof"]),
+            ("project", ROOT / "contracts/board/project.json", ROOT / "goals/board/roots.json",
+             ["--bundle", occupied]),
+        ):
+            with self.subTest(mode=mode, src=src, goal=goal, extra=extra):
+                clean, prepared = [command(cli, mode, src, "--expect", goal, *extra, *flags, code=3)
+                                   for cli, flags in self.routes]
+                self.assertEqual(prepared, clean)
+                self.assertIn("review_sha256", prepared)
+        self.assertEqual(occupied.read_bytes(), b"retain")
+        self.assertFalse(missing.exists())
+
+    def test_incompatible_flags(self):
+        for extra in (["--claim", "preserve"], ["--claim", "conflict", "--artifact", self.src]):
+            for cli, flags in self.routes:
+                result = subprocess.run([cli, "verify", self.src, "--expect", self.goal, *extra, *flags],
+                                        capture_output=True, timeout=30)
+                self.assertEqual((result.returncode, result.stdout), (3, b""))
+                self.assertIn(b"previous-expect only for preserve", result.stderr)
 
 
 class Prepared(unittest.TestCase):
