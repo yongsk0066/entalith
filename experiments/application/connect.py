@@ -10,29 +10,11 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(HERE), str(HERE.parent / "callers")]
+from drivers import run_study
 from goals import Goal, decode
 from records import records
 from pair import compare
-from replay import PLAN_LIMIT, Review, Workspace, bounded_read, call, installation, module_file
-
-
-def prepare(ws, domain):
-    names = ["callers.Audit", "application.Reading", "application.Translation", "application.Planes",
-             "application.Storage", "application.Measured"]
-    if domain == "join":
-        names += ["callers.Words", "callers.Chart", "callers.ChartInput",
-                  "application.Connection", "application.ConnectMain"]
-    else:
-        names += ["application.Consumer", "application.RegistryMain"]
-    sources = ws.sources_for("language.Change")
-    if domain == "registry":
-        sources.update(ws.sources_for("library.wasm.Contract"))
-    for name in names:
-        module = "experiments." + name
-        sources[module] = (ROOT / module_file(module)).read_bytes()
-    driver = "experiments." + names[-1]
-    ws.compile(sources, main=driver)
-    return driver
+from replay import PLAN_LIMIT, Review, Workspace, bounded_read, installation
 
 
 def questions(domain, hits=None):
@@ -63,11 +45,12 @@ def questions(domain, hits=None):
 
 
 def execute(ws, domain, data):
-    driver = prepare(ws, domain)
-    path = ws.work / "connection.json"
-    path.write_text(json.dumps(data))
-    cmd = [ws.lean, "-DwarningAsError=true", "-DautoImplicit=false", "--run", module_file(driver), path]
-    return json.loads(call(cmd, ws.work, ws.env, timeout=420))
+    common = ("callers.Audit", "application.Reading", "application.Translation",
+              "application.Planes", "application.Storage", "application.Measured")
+    if domain == "join":
+        modules = common + ("callers.Words", "callers.Chart", "callers.ChartInput", "application.Connection")
+        return run_study(ws, "application.ConnectMain", modules, data)
+    return run_study(ws, "application.RegistryMain", common + ("application.Consumer",), data)
 
 
 def main():

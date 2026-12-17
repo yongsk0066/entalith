@@ -1,17 +1,15 @@
 """Check both the original binary goals and the minimum shared archive layout."""
 from __future__ import annotations
 
-import json
 from pathlib import Path
 import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT / "tools"))
-from replay import Review, Workspace, call, installation, module_file
-
-DRIVER = "experiments.application.LiteralMain"
+sys.path[:0] = [str(ROOT / "tools"), str(HERE.parent)]
+from drivers import run_study
+from replay import Review, Workspace, installation
 
 
 def cases():
@@ -25,16 +23,9 @@ def cases():
 
 
 def link(ws):
-    sources = ws.sources_for("language.Terms", "language.ObservationGoal", "language.Codebook")
-    for name in ("callers.Audit", "application.Reading", "application.Translation",
-                 "application.Literal", "application.Archive", "application.LiteralMain"):
-        module = "experiments." + name
-        sources[module] = (ROOT / module_file(module)).read_bytes()
-    ws.compile(sources, main=DRIVER)
-    path = ws.work / "literal.json"
-    path.write_text(json.dumps(list(cases())))
-    cmd = [ws.lean, "-DwarningAsError=true", "-DautoImplicit=false", "--run", module_file(DRIVER), path]
-    return json.loads(call(cmd, ws.work, ws.env, timeout=420))
+    modules = ("callers.Audit", "application.Reading", "application.Translation",
+               "application.Literal", "application.Archive")
+    return run_study(ws, "application.LiteralMain", modules, list(cases()))
 
 
 if __name__ == "__main__":
