@@ -80,13 +80,14 @@ class Change(unittest.TestCase):
         ws = self.ws
         ws.stage("audit.Kernel")
         ws.stage("library.binary.Decision")
-        names = ["maintenance.Range", "handoff.Deletion"]
+        names = ["maintenance.Range", "handoff.Deletion", "handoff.Factor",
+                 "handoff.History", "handoff.Packed"]
         ws.compile({f"experiments.{key}":
                     (ROOT / "experiments" / (key.replace(".", "/") + ".lean")).read_bytes()
                     for key in names}, main=None)
         data = call([ws.lean, "-DautoImplicit=false", "-DwarningAsError=true", "--run",
                      ROOT / "tests/Handoff.lean"], ws.work, ws.env)
-        self.assertIn(b"3 handoff theorems", data)
+        self.assertIn(b"24 handoff theorems", data)
         print(data.decode().strip())
 
     def test_strict_closure(self):

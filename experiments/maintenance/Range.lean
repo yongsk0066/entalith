@@ -41,6 +41,10 @@ private theorem byColumn {a b : Matrix m n} (h : ∀ i, mul a (unit i) = mul b (
   funext i j
   exact (atUnit (a i) j).symm.trans ((congrFun (h j) i).trans (atUnit (b i) j))
 
+/-- Equality on arbitrary inputs includes every unit column. -/
+theorem matrix_ext {a b : Matrix m n} (h : ∀ x, mul a x = mul b x) : a = b :=
+  byColumn (fun _ => h _)
+
 private theorem cancel (x y : Vec n) : plus (plus x y) y = x :=
   funext fun i => (show ∀ a b : Bool, (a ^^ b ^^ b) = a by decide) (x i) (y i)
 
@@ -108,7 +112,7 @@ private theorem extend (a : Matrix m n) (b : Matrix n m) (x : Vec n) :
     rw [evaluate, rest w held, ite_eq_right Bool.false_ne_true]
     exact held
 
-private theorem sectionOnRange (a : Matrix m n) :
+theorem sectionOnRange (a : Matrix m n) :
     ∃ b : Matrix n m, ∀ x, mul a (mul b (mul a x)) = mul a x := by
   have cols (l : List (Fin n)) : ∃ b, ∀ i ∈ l, Fixes a b (mul a (unit i)) := by
     induction l with
@@ -130,7 +134,7 @@ private theorem sectionOnRange (a : Matrix m n) :
   refine ⟨b, fun x => ?_⟩
   rw [← mul_compose b, ← mul_compose a, aba]
 
-private theorem allTrue {f : Fin m → Bool} (h : ∀ i, f i = true) :
+theorem allTrue {f : Fin m → Bool} (h : ∀ i, f i = true) :
     Finite.all f = true := by
   suffices ∀ l, l ≤ m → Finite.below (fun i => if b : i < m then f ⟨i,b⟩ else false) l = true
     from this m (Nat.le_refl _)
@@ -142,18 +146,18 @@ private theorem allTrue {f : Fin m → Bool} (h : ∀ i, f i = true) :
     rw [Finite.below, dite_eq_left (Nat.lt_of_succ_le hi), h, ih (Nat.le_of_succ_le hi)]
     rfl
 
-private theorem checkedRows (a b : Matrix n m) :
+theorem checkedRows (a b : Matrix n m) :
     Finite.all (fun i => same (a i) (b i)) = true ↔ a = b := by
   constructor
   · exact fun h => funext fun i => equal (Finite.of_all h i)
   · rintro rfl
     exact allTrue (fun i => same_self (a i))
 
-private theorem equalVec {x y : Vec n} (e : x = y) : same x y = true := by
+theorem equalVec {x y : Vec n} (e : x = y) : same x y = true := by
   subst y
   exact same_self _
 
-private theorem sameIndex (idx : Index n) : matchesIndex idx idx = true :=
+theorem sameIndex (idx : Index n) : matchesIndex idx idx = true :=
   Bool.and_eq_true_iff.mpr ⟨Nat.beq_refl _, allTrue (fun _ => Nat.beq_refl _)⟩
 
 /-- Unrestricted output coverage. Neither input here must satisfy its system. -/
