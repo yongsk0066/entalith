@@ -55,6 +55,31 @@ class Handoff(unittest.TestCase):
                     count += 1
         print(count, "single-occurrence deletions compared with exhaustive worlds and factors")
 
+    def test_refresh_removes_whole_lines(self):
+        source = (ROOT / "contracts/parity.ent").read_bytes()
+        current = ROOT / "goals/parity.json"
+        previous = json.loads(current.read_bytes())
+        previous["branches"][0].update(equations=["11"]*3, rhs="111")
+        row = b"  equation 11 = 1;\n"
+        comment = b"\t-- Keep the recorded order.\n\n"
+        for newline in (b"\n", b"\r\n"):
+            with self.subTest(newline=newline), tempfile.TemporaryDirectory() as tmp:
+                base, goal, out = [Path(tmp) / f for f in ("base.ent", "old.json", "now.ent")]
+                expected = source.replace(row, row + comment)
+                raw = source.replace(row, row*2 + comment + b"\tequation 11 = 1; \t\n")
+                raw = raw.replace(b"mix 1;", b"mix 100;")
+                if newline == b"\r\n":
+                    raw = raw.rstrip(b"\n").replace(b"\n", newline)
+                    expected = expected.rstrip(b"\n").replace(b"\n", newline)
+                base.write_bytes(raw)
+                goal.write_bytes(canonical(previous))
+                reply = subprocess.run([ROOT / "bin/entalith-repair", base, "--prepared", PREPARED,
+                                        "--refresh", "--previous-expect", goal, "--expect", current,
+                                        "--review", "--out", out], input=b"1\n", capture_output=True, timeout=120)
+                self.assertEqual(reply.returncode, 0, (reply.stderr, reply.stdout[:240]))
+                self.assertEqual(base.read_bytes(), raw)
+                self.assertEqual(out.read_bytes(), expected)
+
     def test_each_observation_row(self):
         # Keep epoch, reader and answer fixed. Compute the result before
         # asking the CLI to choose a proof or a pair.
@@ -91,6 +116,8 @@ class Handoff(unittest.TestCase):
                         self.assertEqual(reply.returncode, 0, (domain, index, copies, reply.stderr))
                         self.assertEqual((ent.exists(), pair.exists()), (not lost, bool(lost)))
                         self.assertEqual(old.read_bytes(), saved)
+                        if ent.exists():
+                            self.assertNotRegex(ent.read_bytes(), rb"(?m)[ \t]+\r?$")
                         question = current.assess("conflict") if lost else current
                         groups[bool(lost)].append(Submission(question, (pair if lost else ent).read_text("ascii")))
 

@@ -45,9 +45,7 @@ def stage(old: Source, previous, goal) -> str:
             update(tokens[1], mask)
             update(tokens[3], value)
         for span in spans[len(equations):]:
-            start = old.offset(span)
-            fragment = old.text[start:start + span["end_column"] - span["column"]]
-            edits.append(Edit(start, fragment, ""))
+            edits.append(old.drop_equation(span["line"]))
         extra = equations[len(spans):]
         if extra:
             anchor = old.graph.locations[name, "project"][0]

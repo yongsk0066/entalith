@@ -69,10 +69,21 @@ class Source:
     def token(self, token: dict, new: str) -> Edit:
         return Edit(self.offset(token["span"]), token["text"], new)
 
+    def _remove_line(self, line: int) -> Edit:
+        # Lean records occupy a complete line. The token span omits both
+        # indentation and the terminator. Preserve the surrounding lines.
+        return Edit(self.offsets[line - 1], self.lines[line - 1], "")
+
     def drop(self, line: int) -> Edit:
         if not self.records[line]["proof"]:
             raise ValueError("expected an unused proof step")
-        return Edit(self.offsets[line - 1], self.lines[line - 1], "")
+        return self._remove_line(line)
+
+    def drop_equation(self, line: int) -> Edit:
+        row = self.records[line]
+        if row["block"] != "branch" or row["tokens"][0]["text"] != "equation":
+            raise ValueError("expected a branch equation")
+        return self._remove_line(line)
 
     def insert(self, row: dict, declarations: list[str]) -> Edit:
         index = row["span"]["line"] - 1

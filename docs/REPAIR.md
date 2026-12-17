@@ -78,6 +78,9 @@ bin/entalith audit "$work/revised.vproof" --source "$work/revised.ent" --expect 
 Inspect the diff, then enter the route number. Enter alone cancels. Each
 output must be new. The [staging step](../repair/refresh.py) uses the Lean
 reader's token ranges to revise the epoch and equation occurrences.
+When the new question has fewer equations, refresh removes surplus
+records with their indentation and line endings. Adjacent comments
+and blank lines stay in place.
 A width adjustment to a mix is temporary. Recheck every digit and the
 witness before offering an edit. The server binds the choice to the
 original saved bytes and both question files. Only verification decides
