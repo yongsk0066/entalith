@@ -1,0 +1,11 @@
+module Corner;
+import address;
+contract relative = movable run 0 anchor 0 excess 5;
+
+focus corner {
+  vertex 3;
+}
+
+claim chart using borrow(Seam, bound, corner);
+compose answer using locate(chart);
+conclude answer;

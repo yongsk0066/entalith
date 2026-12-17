@@ -2,9 +2,9 @@
 
 Open a [paused proof](../contracts/paused.ent). At the end of line 11, hover over the closing parenthesis. The missing slot is `join.branchB` and its required type is `Reader.Right`. You can inspect the surrounding proof even while a separate process checks the five earlier steps.
 
-The [VS Code](#vs-code) and [Neovim](#neovim) clients are experimental and run from a trusted source checkout. No editor is required to [verify and audit](AUDIT.md) evidence.
+The [VS Code](#vs-code) and [Neovim](#neovim) clients are experimental. Both use the language service from a trusted source checkout. No editor is required to [verify and audit](AUDIT.md) evidence.
 
-[Project manifests](PROJECTS.md) are a CLI feature. Open [Board](../contracts/board/Board.ent) and hover over `reading` to see the local projection calculated by `infer`. Changing `project 1111` to `project 1110` leaves its first row undetermined. The editor can locate the local branch in a `borrow` but does not open other files to resolve exports or select roots. Run `bin/entalith project` with an independent selection for imports and projection groups.
+For a [project](PROJECTS.md), start with one file. Open [Board](../contracts/board/Board.ent) and hover over `reading` to see the local projection calculated by `infer`. Changing `project 1111` to `project 1110` leaves its first row undetermined. The editor can locate the local branch in a `borrow` but does not open other files to resolve exports or select roots. Select [Analyze Project Changes](#inspect-a-project-change) for a saved graph, or use `bin/entalith project` with independent roots for a transferable result.
 
 ## Prepare the analyzer
 
@@ -23,18 +23,29 @@ Preparation refuses to overwrite an existing directory, including one left by an
 
 The default installation provides 13 registered challenges and three standalone data-driven profiles (`affine`, `wasm` and `sampling`). To include all 16 challenges, first [install the reviewed upstream sources](AUDIT.md#optional-reviewed-imports). Use `bin/entalith-lsp prepare --imports "$imports" --prepared "$work/full"` and set **both** the imports and prepared paths in the client. Use the same installed Lean prefix for preparation and serving.
 
-Both editors highlight [codebook](CODEBOOK.md) tables, filters and proof steps offline. The server offers local definitions and completions for the table in `certify` and the filter in `borrow`. It leaves the provider and export unresolved even when their names coincide with a local declaration. An individual module does not supply the public questions or the authorized sibling files. Use [project verification](PROJECTS.md) and `audit-project` for those results. The server cannot issue a project decision from the open buffer.
+Both editors highlight [codebook](CODEBOOK.md) tables, filters and [address](ADDRESS.md) records offline. In [Seam](../contracts/address/Seam.ent), follow `trace` in `certify` to its graph or try a noncanonical negative zero by writing `n0`. The server offers local definitions and completions for the table in `certify` and the filter in `borrow`. It leaves the provider and export unresolved even when their names coincide with a local declaration. An individual module does not supply the public questions or the authorized sibling files. Use [project verification](PROJECTS.md) and `audit-project` for those results. The server cannot issue a project decision from the open buffer.
 
 ### VS Code
 
-Install the pinned JavaScript dependencies with Node.js and npm. Start an [Extension Development Host](https://code.visualstudio.com/api/working-with-extensions/testing-extension) from this checkout.
+Install the `.vsix` from the [GitHub release](https://github.com/yongsk0066/entalith/releases/tag/v0.9.0) or build it from the checkout. Authenticate the release and check the file against the [digest list](../experiments/application/SHA256SUMS) before installation. The archive includes the client dependencies and their licenses. The server still requires the trusted checkout, Python and Lean. The narrow verifier archive alone cannot serve editor requests.
+
+To try an isolated profile, the following commands build with Node.js and npm. If the pinned dependencies are already cached, append `--offline` to the build command. To use the downloaded archive instead, set `vsix` to its absolute path and skip the build.
+
+```sh
+vsix="$work/entalith-0.9.0.vsix"
+python3 -ISB tools/vsix.py "$vsix"
+code --user-data-dir "$work/profile" --extensions-dir "$work/extensions" --install-extension "$vsix"
+code --user-data-dir "$work/profile" --extensions-dir "$work/extensions" --new-window "$work/reader.ent"
+```
+
+In the new window set the **user** setting `entalith.serverRoot` to the absolute path of the checkout root and reload the window. To develop the extension from source, start an [Extension Development Host](https://code.visualstudio.com/api/working-with-extensions/testing-extension) from this checkout.
 
 ```sh
 npm ci --prefix editors/vscode --ignore-scripts --no-audit --no-fund
 code --new-window --extensionDevelopmentPath="$PWD/editors/vscode" "$work/reader.ent"
 ```
 
-Use a trusted window for the example. In [Restricted Mode](https://code.visualstudio.com/api/extension-guides/workspace-trust) the grammar remains available while the service stays off. To use only highlighting, set `entalith.enableServer` to `false` and reload. An installed VSIX needs the absolute path of the trusted checkout in the user setting `entalith.serverRoot`. The development host can use the surrounding checkout. Optional user settings are `entalith.prepared`, `entalith.imports` and `entalith.leanPrefix`. Enter absolute paths and reload. The [client](../editors/vscode/extension.cjs) ignores workspace choices of installation paths.
+Use a trusted window for the example. In [Restricted Mode](https://code.visualstudio.com/api/extension-guides/workspace-trust) the grammar remains available while the service stays off. To use only highlighting, set `entalith.enableServer` to `false` and reload. The development host can use the surrounding checkout. Optional user settings are `entalith.prepared`, `entalith.imports` and `entalith.leanPrefix`. Enter absolute paths and reload. The [client](../editors/vscode/extension.cjs) ignores workspace choices of installation paths.
 
 Use the Problems panel, hover, Go to Definition, Outline and Trigger Suggest. Select the Entalith commands from the Command Palette.
 
@@ -56,6 +67,7 @@ Analysis follows unsaved text. Save before running a review. The clients ask for
 | VS Code | Neovim | Meaning of a successful result |
 | --- | --- | --- |
 | Entalith: Preview Proof Repairs | `:EntalithRepair` | Compare advisory diffs under one goal. A confirmed choice changes only the buffer |
+| Entalith: Analyze Project Changes | `:EntalithImpact` | Predict work for saved modules and optionally trace the first actual failure in a fresh CLI run |
 | Entalith: Check Types | `:EntalithCheck` | `TYPED` checks the shape. A witness can still be false |
 | Entalith: Verify Contract | `:EntalithVerify` | `ACCEPTED` verifies the selected claim and can create a new `.vproof` |
 | Entalith: Audit Proof Bundle | `:EntalithAudit` | `AUDITED` replays an existing packet and compares the saved source |
@@ -75,6 +87,18 @@ Reopen the reader and change the new line to `claim branchB using later;` as in 
 
 For a [finite trace](LANGUAGE.md#write-an-execution-trace) supply the independent goal and the image to check or verify. Auditing with no image checks embedded bytes. Supplying a local file also compares its exact contents. For a reviewed challenge with a built-in image, see [how to bind a file](AUDIT.md#bind-executable-bytes). No image is executed by the language server. For an end-to-end exercise, [test a ready flag](../experiments/editor/flag/README.md) against two different programs while keeping the required observations fixed.
 
+## Compare two saved observations
+
+Open a copy of [the changed record](../contracts/changes/registry-repair.ent). Select **Preview Proof Repairs**, give the [new independent question](../experiments/application/registry/one/goal.json) and leave the image empty. Choose comparison with evidence transfer and supply the [prior source](../experiments/application/submissions/registry-ent-base/proof.ent) and [its own goal](../experiments/application/registry/base/goal.json). Use absolute paths.
+
+Inspect the broken equation, retained row combinations and proposed witness. Apply only after checking the diff. If either saved input changes, request a new preview. To see where repair stops, repeat with [the loss](../contracts/changes/registry-loss.ent) and [loss question](../experiments/application/registry/two/goal.json). The candidate pair gives different readings. Use [the offline refutation](CHANGE.md) to prove the disagreement.
+
+## Inspect a project change
+
+Follow [Predict an edit](PROJECTS.md#predict-an-edit) through creation of `board.vproof` and the `forecast` directory. Open `forecast/Alarm.ent`. Save all modules. Run **Analyze Project Changes** or `:EntalithImpact`. Supply the absolute paths to `goals/board/roots.json`, `forecast/project.json` and `board.vproof`, in that order. Choose the prediction alone or include fresh replay.
+
+The forecast identifies the changed token in `Board`, its readers and the independent `Pulse`. Replay exposes the epoch mismatch at `Alarm` line 13. The result is a historical explanation. It leaves the local missing-project diagnostic intact, creates no proof or edit and authorizes no other module. A [separate issuance and audit](PROJECTS.md#hand-off-a-project) remain necessary. Reopen or save any out-of-sync module and repeat the request after edits.
+
 ## Inspect a schedule
 
 [Extract the sampler](SAMPLING.md#verify-and-hand-off). Open [early.ent](../contracts/sampling/early.ent) and hover over `cancel` at line 17. Ticket 3 is live before the event. The candidate group remains pending afterwards. At line 21, `narrow` keeps candidate 2 and excludes its rival. Follow `jobs` in the `dispatch` claim to the schedule, then `frame` there to the candidate table.
@@ -93,7 +117,7 @@ The server runs one verification at a time. A second document can queue a verifi
 
 Use local regular files. The server compares the exact synchronized text to disk, including line endings. A client that normalizes a BOM, newline or line endings can require a new save. Review external files as stable inputs. The [delivery checks](ARCHITECTURE.md#editor-and-verifier) sample file metadata on a 200 ms interval and reread content before delivery and on a new hover. Detection can take longer under load. A notification or an open tooltip can still show a past result. These checks cannot establish an atomic snapshot across independent writers. Stop the client before updating an installation. For confidential inputs review the [trust boundary](../SECURITY.md#editor-installations) before using a client.
 
-**Recovery in 0.6.** If the text in a save notification disagrees with the synchronized buffer, the server withdraws the old result and blocks review. Send a newer full replacement or reopen the file. Save matching bytes before verifying. A repeated save notification alone cannot repair the disagreement.
+**Save recovery.** If the text in a save notification disagrees with the synchronized buffer, the server withdraws the old result and blocks review. Send a newer full replacement or reopen the file. Save matching bytes before verifying. A repeated save notification alone cannot repair the disagreement.
 
 Try opening the [paused reader](../contracts/paused.ent) in a second buffer during verification of the [complete reader](../contracts/covered.ent). You can inspect a repair in the second buffer. Cancelling its preview lets an outstanding analysis reply drain before the next query. A worker failure still retires results from its generation. The [two-client check](../experiments/session/README.md#two-open-buffers) exercises both buffers, undo, cancellation and a fresh audit.
 
@@ -107,6 +131,8 @@ For explicit review use `workspace/executeCommand` with `entalith.check`, `ental
 
 The shipped clients require `experimental.entalith.review` equal to 1 and the requested command in the advertised list. A client without this match keeps ordinary navigation and can use the separate CLI. With `experimental.entalith.changes` equal to 1, the repair picker offers [comparison with an earlier observation](REPAIR.md#compare-two-observation-goals). Select the current independent goal first, omit the image, then supply the previous saved source and its own goal. Review the prior consumers, first changed equation, surviving evidence and any candidate refutation. Both old files join the set of watched inputs.
 
+With `experimental.entalith.impact` equal to 1, send `entalith.impact` with `uri`, `version`, absolute `project`, `expect` and `previous` paths and a Boolean `replay`. The open file must belong to the adjacent manifest. Independent roots authorize sibling reads. The [snapshot](../server/impact.py) binds saved inputs and versions of visible modules in this session. With replay requested, a private copy of the selected project and questions goes to a new verifier. The prior packet stays with the predictor. The report contains `approved: false`, `forecast` and a `comparison` or null. Without these capabilities, use [the CLI](PROJECTS.md#predict-an-edit).
+
 For a [repair](REPAIR.md) use `entalith.repair` with `uri`, `version`, `expect` and optional `artifact` and Boolean `generate`. A comparison also requires absolute `previous` and `previousExpect` paths. The optional `retain` choice is `witness` or `evidence`. The response carries a local `offer`, watched paths and an `entalith.repair/1` report. Show the proposal details and diff before asking for confirmation. Send `entalith.resolveRepair` with only `uri`, `version`, `offer` and the selected `proposal` ID. A successful resolution consumes the offer and returns the proposed text. Both responses carry `approved: false`. Compare lifetime, revision, selection, file states and both text digests before changing the active buffer. Never forward an arbitrary replacement, bundle path or changed goal as part of resolution. Treat the local capture and watched paths as private.
 
-The service allows 32 open documents, 64 concurrent requests, one active verifier and one repair preview per server. A [serial analysis queue](ARCHITECTURE.md#editor-and-verifier) coalesces replacements and gives interactive queries bounded priority. Frames are limited to 4 MiB. The [source limits](LANGUAGE.md#contract-grammar) are smaller. Incremental synchronization, semantic tokens, unattended edits, remote workspaces and a package marketplace are outside this release. See the [two-client checks](../experiments/editor/README.md) for tested versions and limitations.
+The service allows 32 open documents, 64 concurrent requests, one active verifier and one analysis preview shared by repair and impact per server. A [serial analysis queue](ARCHITECTURE.md#editor-and-verifier) coalesces replacements and gives interactive queries bounded priority. Frames are limited to 4 MiB. The [source limits](LANGUAGE.md#contract-grammar) are smaller. Incremental synchronization, semantic tokens, unattended edits, remote workspaces and a package marketplace are outside this release. See the [two-client checks](../experiments/editor/README.md) for tested versions and limitations.

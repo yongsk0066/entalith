@@ -26,8 +26,9 @@ def study(ws, name, *args):
 
 def replay(ws):
     ws.stage("language.CodebookTerms")
+    ws.stage("language.AddressTerms")
     ws.compile({f"experiments.projects.{name}": (HERE / f"{name}.lean").read_bytes()
-                for name in ("Fork", "Ground", "Readback", "TableReadback", "Decisions")}, main=None)
+                for name in ("Fork", "Ground", "Readback", "TableReadback", "AddressReadback", "Decisions")}, main=None)
     names = ["board/Alarm", "board/Service", "board/Pulse", "repaired/Service"]
     result = json.loads(study(ws, "Replay", *(ROOT / f"goals/{n}.json" for n in names)))
     require(result["theorems"] == 13 and result["goals"] == 4 and result["refused"] == 12
@@ -36,6 +37,8 @@ def replay(ws):
     require(translation["theorems"] == 6 and translation["axioms"] == ["propext"], translation)
     book = result["codebook"]
     require(book["theorems"] == 5 and book["axioms"] == ["propext"], book)
+    address = result["address"]
+    require(address["theorems"] == 4 and address["axioms"] == ["propext"], address)
     evidence = result["evidence"]
     require(evidence["theorems"] == 3 and evidence["axioms"] == ["propext"], evidence)
     return result

@@ -29,33 +29,13 @@ private def sourceTable (c : Row) (b : Block) : Checked Table := do
   return ⟨epoch, width, ← chunkRows b 0 "map" 1,
     ← chunkRows b 16 "code" width, ← chunkRows b 32 "read" (width + 1)⟩
 
-private def linked (doc : Document) (plan : Plan) (target : Judgment) (model : Json)
-    (rules : List (String × Application)) (offers : Array (Offer Unit))
-    (evidence : Array Json) : Linked Unit NoProposal :=
-  let rule := fun (step : Step) => match rules.lookup step.label with
-    | some app => .ok app
-    | none => .error ⟨.invalid, step.line, "unknown codebook step"⟩
-  let assembly := assemble target rule plan
-  let report := fun (base : Json) =>
-    let detail := Json.mkObj [("target", model), ("certificates", Json.arr evidence)]
-    let info := ((base.setObjVal! "model" detail).setObjVal! "derivation" (trace doc assembly))
-    explainIssue doc assembly info (fun _ => none) (fun _ _ r => r)
-  ⟨target, assembly, report, offers, #[], #[]⟩
-
 private def producer (doc : Document) (b : Block) (exports : Array String) :
     Checked (Linked Unit NoProposal) := do
   let ["table", name, "{"] := b.header.words |
     invalid b.header.span "expected table name {"
   let table ← sourceTable doc.contract b
-  let [l] := doc.steps.toList | invalid doc.contract.span "expected one table claim"
-  unless l.form == "claim" && l.rule == "certify" && l.args == [name] do
-    invalid l.source.span s!"expected claim name using certify({name});"
-  let plan ← proofPlan doc
-  let offers ← exports.mapM fun label => do
-    unless l.label == label do invalid doc.contract.span s!"missing export {label}"
-    pure (⟨label, ()⟩ : Offer Unit)
-  return linked doc plan (premise table) (toJson table)
-    [(l.label, certificate table l.source.span.line)] offers #[]
+  singleClaim doc name exports (premise table) (toJson table) #[] ()
+    (certificate table b.header.span.line)
 
 private structure Reading where
   name : String
@@ -101,7 +81,7 @@ private def consumer (doc : Document) (b : Block) (expected : Expectation)
   let result := decideReading r.target r.witness.span.line r.first r.other
   let evidence := Json.mkObj [("filter", toJson r.name), ("span", location r.witness.span),
     ("witness", toJson (r.first :: r.other.toList))]
-  return linked doc plan (goal expected) (toJson r.target)
+  return localProof doc plan (goal expected) (toJson r.target)
     [(l.label, app), (last.label, result)] #[] #[evidence]
 
 def link (doc : Document) (expected : Option Expectation) (prior : ModuleTable Unit)

@@ -115,12 +115,12 @@ def prove(tmp, repo, review, records):
     folder = tmp / "modules"
     folder.mkdir()
     ws = Workspace(review, folder, installed=installation(None, review), approved_imports=imports)
-    ws.stage("adapters.qristal.FlowCertificate")
+    ws.stage("adapters.qristal.Reduction")
     ws.stage("audit.Kernel")
     base = Path("experiments/callers")
     (folder / base).mkdir(parents=True)
     flags = ["-DautoImplicit=false", "-DwarningAsError=true"]
-    for name in ("Audit", "Directed", "Pinned", "Reduction", "Seam", "SeamTrace", "Words", "Chart", "ChartInput", "Clipped"):
+    for name in ("Audit", "Pinned", "Seam", "SeamTrace", "Words", "Chart", "ChartInput", "Clipped"):
         source = base / f"{name}.lean"
         (folder / source).write_bytes((ROOT / source).read_bytes())
         call([ws.lean, *flags, "-o", source.with_suffix(".olean"), source], folder, ws.env)

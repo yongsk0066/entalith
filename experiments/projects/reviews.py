@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 from contextlib import contextmanager
 from pathlib import Path
 import subprocess
@@ -10,7 +11,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cases import HERE, canonical, cases, change
-from matrix import (Project, Review, ROOT, Selection, Submission, build, changed, codes, digest,
+from matrix import (Inputs, forecast, recorded, Project, Review, ROOT, Selection, Submission, build, changed, codes, digest,
                     issue, packet, publish, refused, require)
 import evidence
 from goals import Goal
@@ -139,17 +140,22 @@ def refuse_translation(ws, filename, interfaces):
 
 
 def compare(label, current, item, previous, initial):
+    inputs = Inputs(current, item.selected, item.project, previous)
+    plan = asyncio.run(forecast(inputs, None))
+    print("Before replay", label, canonical(plan).decode(), flush=True)
     prior = Submission(item.selected, item.project, previous)
     refused(packet.for_audit, "different review", previous, current, item.selected, None)
     if label == "absent":
         refused(packet.dependencies, "unreviewed module", current, item.selected)
-        return dict(refused="missing dependency")
+        require(plan["unknown"] == list(item.project.order), plan)
+        return dict(refused="missing dependency", unknown=plan["unknown"])
     if label == "skew":
         def construct():
             with build(current):
                 raise AssertionError("skewed compiler")
         refused(construct, "unexpected Lean revision")
-        return dict(refused="different compiler")
+        require(plan["unknown"] == list(item.project.order), plan)
+        return dict(refused="different compiler", unknown=plan["unknown"])
     with build(current) as ws:
         report, work, data = issue(ws, prior)
         fresh, _, independent = issue(ws, item, share=False)
@@ -203,6 +209,7 @@ def compare(label, current, item, previous, initial):
         else:
             raise AssertionError(label)
     return dict(codes=codes(report), changed=changed(work), classifications=work["changes"],
+                impact=recorded(inputs, plan, fresh),
                 translation_proofs_refused=failures, recipes=work["recipes"],
                 reason=report.get("reason"), path=first.get("path"),
                 forced_proposals=forced["recipes"], forced_codes=codes(retry),

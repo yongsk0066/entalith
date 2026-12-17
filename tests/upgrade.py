@@ -15,18 +15,21 @@ from fixtures import image
 from images import measured, neighbor
 from reference import checksum_source
 
-OLD = "76d4b9ea9ade9154ed36d14ae4ea0305545da815b5cd2a75cf14d3781525c6fd"
+OLD = "4b623fd4a72630f4906178bfc7d2cda01887fd95b4706c665bb52f578499cb88"
 # Regenerated from the released sources. Keep the previous bytes fixed even
 # if the current producer and auditor both change.
 PACKETS = {
-    "reader": "e7a56f605f9969067c179a9ff0603e26964a016fc22d7bf14e086f10cac8e881",
-    "flag": "0cff7804a3aee78f454c942223303892370db1318e0b47eef4689d17db9c4dac",
-    "neighbor": "a250e1339deb8d2019b407fa8de6c5c4ce73289acb9648cd753998a5eaceef77",
-    "product": "25fec81f5b25cf529a89b2a8eeb53bfe5abf34fbf3b79b61f5a3e8123ce79604",
-    "session": "c9a8a2d82883d85c6f7e4b797070e80f1baff9588e01049abcd992a9a172de4e",
-    "sampling": "b722030d894917a8e2bf8956fb5efc111569a946b55a687e97355f5eeee40356",
+    "reader": "4b31746b2c76ecaa2e442746ae4fce4d1bcf871f7043bb8dfcd774dce2f3184e",
+    "flag": "a05a38cb1e7c42ce7601aec1e044641f8ae17743a0f789577429d13f12e42f4e",
+    "neighbor": "c59821ee25d07735f956e55045ddf8a1f40d0050c1c4422939363973b2649bfc",
+    "product": "ce1e28682fbbde049a5eb1ed06b7c396eec46066c7d96c4d4ec5eaa4e79e7323",
+    "session": "58ed2ce6c629b564cb577e3c81d63957284795004fd4f8e2c209ac0754f7b1aa",
+    "sampling": "dbde90dc312ed1f884802e393f705da402683e90b5c5c47351d31f70880c12a9",
 }
-BOARD = "60340c636b5ce3db09a5ef9b7d8179401dd8ba03e40c16e6b61dc39729e39a3f"
+PROJECTS = {
+    "board": "d258ca49aab60b8f280d5f758fecee6f6a7b5b40684304dc61544e31aec547b8",
+    "literals": "777906af88cc256b188a0e0d1bc471d96adb564264a79059b3021bd3c2c3924b",
+}
 DRIFT = {"review_sha256", "inputs_sha256", "bundle_sha256"}
 
 
@@ -95,7 +98,7 @@ def check(work, previous, name, source, goal, artifact):
         return audited
 
     before = issue(previous, work / f"{name}-old.vproof", ROOT)
-    require(before["bundle_sha256"] == PACKETS[name], (name, "0.7.0 packet changed"))
+    require(before["bundle_sha256"] == PACKETS[name], (name, "0.8.0 packet changed"))
     after = issue(ROOT, work / f"{name}-new.vproof", previous)
     require(before.keys() == after.keys(), (name, "different report shape"))
     changed = {k for k in before if canonical(before[k]) != canonical(after[k])}
@@ -103,9 +106,9 @@ def check(work, previous, name, source, goal, artifact):
     print(name, before["bundle_sha256"], after["bundle_sha256"], flush=True)
 
 
-def project(work, previous):
-    source = ROOT / "contracts/board/project.json"
-    selected = ROOT / "goals/board/roots.json"
+def project(work, previous, name):
+    source = ROOT / "contracts" / name / "project.json"
+    selected = ROOT / "goals" / name / "roots.json"
 
     def invoke(root, mode, path, expected):
         args = [sys.executable, "-ISB", root / "bin/entalith", mode, "--json", "--expect", selected]
@@ -116,7 +119,7 @@ def project(work, previous):
         require(result.returncode == int(not accepted) == row["code"]
                 and row["mode"] == mode and row["approved"] is accepted and row["status"] == expected
                 and row["bundle_sha256"] == digest(path)
-                and row["review_sha256"] == digest(root / "review/inputs.toml"), ("board", mode, expected))
+                and row["review_sha256"] == digest(root / "review/inputs.toml"), (name, mode, expected))
         if not accepted:
             require("different review, policy or toolchain" in row["reason"] and "modules" not in row,
                     "wrong project refusal")
@@ -127,16 +130,16 @@ def project(work, previous):
         audited = invoke(root, "audit-project", path, "AUDITED")
         require(audited["work"] == {"kernel": None, "recipes": []}, "unexpected audit reuse")
         require(canonical(dict(issued, mode="audit-project", status="AUDITED", work=audited["work"]))
-                == canonical(audited), "board audit differs")
+                == canonical(audited), (name, "audit differs"))
         denied = invoke(other, "audit-project", path, "REJECTED")
         for field in ("project_sha256", "selection_sha256"):
-            require(audited[field] == denied[field], ("board", field))
+            require(audited[field] == denied[field], (name, field))
         return audited
 
-    before = issue(previous, work / "board-old.vproof", ROOT)
-    require(before["bundle_sha256"] == BOARD, "0.7.0 board packet changed")
-    after = issue(ROOT, work / "board-new.vproof", previous)
-    print("board", before["bundle_sha256"], after["bundle_sha256"], flush=True)
+    before = issue(previous, work / f"{name}-old.vproof", ROOT)
+    require(before["bundle_sha256"] == PROJECTS[name], (name, "0.8.0 packet changed"))
+    after = issue(ROOT, work / f"{name}-new.vproof", previous)
+    print(name, before["bundle_sha256"], after["bundle_sha256"], flush=True)
     # Compare the audited reports only after each version has checked
     # its original bytes. A new project host changes proof identities.
     for key in ("review_sha256", "bundle_sha256"):
@@ -146,12 +149,7 @@ def project(work, previous):
         require(left.pop("proof_sha256") != right.pop("proof_sha256"), "reused proof identity")
         a, b = left.pop("export_sha256"), right.pop("export_sha256")
         require(a.keys() == b.keys() and all(a[k] != b[k] for k in a), "reused export identity")
-        # In 0.8 an import can name an observation branch or a codebook
-        # filter. Rename only the old key and preserve its value and span.
-        for edge in left["edges"]:
-            require("branch" in edge and "subject" not in edge, "unexpected 0.7 import")
-            edge["subject"] = edge.pop("branch")
-    require(canonical(before) == canonical(after), "board proof or interpretation changed")
+    require(canonical(before) == canonical(after), (name, "proof or interpretation changed"))
 
 
 def compare_reports(previous: Path, current: Path):
@@ -176,8 +174,8 @@ def compare_reports(previous: Path, current: Path):
                 expected.add("inputs_sha256")
                 if case in notices:
                     expected.add("reason")
-                    require(left["reason"] == "expected import affine, wasm, sampling or reviewed name"
-                            and right["reason"] == "expected import affine, wasm, sampling, codebook or reviewed name"
+                    require(left["reason"] == "expected import affine, wasm, sampling, codebook or reviewed name"
+                            and right["reason"] == "expected import affine, wasm, sampling, codebook, address or reviewed name"
                             and right["status"] == "INVALID" and right["approved"] is False,
                             (case, "import diagnostic changed"))
             require(changed == expected, (case, changed, expected))
@@ -187,7 +185,7 @@ def compare_reports(previous: Path, current: Path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("previous", type=Path, nargs="?", help="trusted Entalith 0.7.0 checkout")
+    mode.add_argument("previous", type=Path, nargs="?", help="trusted Entalith 0.8.0 checkout")
     mode.add_argument("--reports", type=Path, nargs=2, metavar=("OLD", "CURRENT"),
                       help="compare two full plan reports and their .contracts.json companions")
     args = parser.parse_args()
@@ -195,7 +193,7 @@ def main():
         compare_reports(*args.reports)
         return
     previous = args.previous.resolve()
-    require(digest(previous / "review/inputs.toml") == OLD, "expected the 0.7.0 review")
+    require(digest(previous / "review/inputs.toml") == OLD, "expected the 0.8.0 review")
     require(digest(ROOT / "review/inputs.toml") != OLD, "expected a new review")
     with tempfile.TemporaryDirectory(prefix="upgrade-") as tmp:
         work = Path(tmp)
@@ -203,8 +201,9 @@ def main():
         require([name for name, *_ in cases] == list(PACKETS), "different upgrade cases")
         for example in cases:
             check(work, previous, *example)
-        project(work, previous)
-    print("Seven packet pairs matched. Both reviews refused every packet from the other.")
+        for name in PROJECTS:
+            project(work, previous, name)
+    print("Eight packet pairs matched. Both reviews refused every packet from the other.")
 
 
 if __name__ == "__main__":

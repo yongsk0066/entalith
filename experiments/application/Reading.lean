@@ -1,20 +1,9 @@
-import library.binary.View
+import library.binary.Sample
 
 namespace Application
 open Entalith Binary Observation
 
-def sample (b : Branch) (n : Nat) : Sample := ⟨b, bits b.source.inputs n⟩
-
-def display (width : Nat) (x : Sample) : Vec width := fun i => read x i.val
-
-def fits (epoch : Nat) (x : Sample) : Bool :=
-  let s := x.branch.source.system
-  x.branch.source.epoch == epoch && same (mul s.a x.input) s.b
-
-theorem valid {epoch : Nat} {x : Sample} (ok : fits epoch x = true) :
-    permitted epoch [x.branch] x := by
-  have ⟨stamp, feasible⟩ := Bool.and_eq_true_iff.mp ok
-  exact ⟨List.mem_cons_self, Nat.eq_of_beq_eq_true stamp, Binary.equal feasible⟩
+export Entalith.Observation.Probe (sample display fits valid)
 
 /-- Supply two explicit witnesses. The epoch, equations and both projections
     for each witness are recomputed under the selected question. -/

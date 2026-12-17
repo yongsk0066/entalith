@@ -1,4 +1,4 @@
-import experiments.callers.Directed
+import adapters.qristal.Directed
 
 /- The four-vertex invocation in axis.rs. The two axes share row order
    and coordinates. Only the second axis needs a nonzero dual. -/

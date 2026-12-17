@@ -13,8 +13,12 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 
 | Document | Purpose |
 | --- | --- |
-| [Audit the release handoffs](../experiments/application/HANDOFF.md) | Check five packets and a numeric capture, then challenge a stale result |
+| [Audit the release handoffs](../experiments/application/HANDOFF.md) | Check twelve packets and a numeric capture, then challenge a stale result |
+| [Install offline](../experiments/distribution/README.md) | Rebuild a verifier from a reviewed archive and compare native product receipts |
+| [Compare change costs](../experiments/maintenance/COSTS.md) | Recalculate original timings, then isolate generator and editor work |
+| [Independent study](../experiments/maintenance/PROTOCOL.md) | Compare two task sets with four pairs of AI participants |
 | [Study a program change](../experiments/application/README.md) | Reproduce the initial guarantee, repair and counterexample in each application |
+| [Carry or refute a guarantee](CHANGE.md) | Recheck a prior theorem, prove its relation to a new model and audit a counterexample |
 | [Check an encoder](CODEBOOK.md) | Share a complete table proof across readers with different filters and questions |
 | [Prove a project](PROJECTS.md) | Use a lemma twice, diagnose a broken dependency, repair one result and hand it off |
 | [Review successive edits](SESSION.md) | Check two proof routes, inspect module reuse and independently audit a session packet |
@@ -23,11 +27,14 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 | [Recover a flag](../experiments/checksum/README.md) | Verify a record with two possible originals and see what changes when one checksum bit is lost |
 | [Earlier plan reader](REPLAY.md) | Inspect a registered proof and compare two repairs using the retained `target` grammar |
 | [Standalone Core](CORE.md) | Build the standalone Lean 4 library, run `leanchecker --fresh` and test an isolated archive |
+| [Check a relative address](ADDRESS.md) | Prove that a vertex can move, strengthen one weight and check when it stays fixed |
+| [Forecast project impact](PROJECTS.md#predict-an-edit) | Trace a change to the first broken premise and compare predictions with fresh replay |
 | [Compare proof edits](REPAIR.md) | Fill a slot, switch routes or correct an affine certificate while holding the goal fixed |
 | [Repair experiment](../experiments/repair/README.md) | Compare manual edits, suggestions and generated evidence on nine matched tasks |
 | [Editor setup](EDITOR.md) | Use VS Code or Neovim to find a missing premise, verify a repair and hand it off |
 | [Analysis](ANALYSIS.md) | Inspect required types, argument positions, source locations and blocked roots |
 | [Current validation](VALIDATION.md) | Repeat the checks and compare statements and dependencies |
+| [Validation for 0.8.0](VALIDATION-080.md) | Three recorded applications, codebooks and the initial independent AI trial |
 | [Validation for 0.7.0](VALIDATION-070.md) | Cross-file projects, projection sharing and two caller certificates |
 | [Validation for 0.6.0](VALIDATION-060.md) | Successive reviews, continuation evidence, scheduling and packet migration |
 | [Validation for 0.5.0](VALIDATION-050.md) | Sampled programs, interrupted controllers, precision and packet migration |
@@ -59,6 +66,7 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 | Document | Purpose |
 | --- | --- |
 | [Verification architecture](ARCHITECTURE.md) | Current checker boundary, repository layout, three identity connections, change matrix and obligations `M1`–`M9` |
+| [Add a project profile](EXTENDING.md) | Follow a question from its semantics to a new driver. Count the shared work across three profiles |
 | [What survives a change?](REUSE.md) | Checked prefix and observation transport, verifier sessions, cross-file evidence and host selection criteria |
 | [Security and trust](../SECURITY.md) | Untrusted contracts, bundles and executable bytes, axiom allowlist, trusted computing base and vulnerability reporting |
 | [Design decisions](DECISIONS.md) | Stable decision IDs, alternatives considered and conditions for reopening each choice |
@@ -70,6 +78,8 @@ The [contribution rules](../CONTRIBUTING.md#how-to-describe-a-result) distinguis
 
 | Document | Purpose |
 | --- | --- |
+| [Installation and upgrades](../experiments/distribution/README.md) | Rebuild a verifier, reject damaged copies and compare old packets |
+| [Three application handoffs](../experiments/application/HANDOFF.md) | Repeat twelve audits and check the links from measurements to contracts |
 | [Project study](../experiments/projects/README.md) | Compare predictions with fresh proofs across edits and reviews. Inspect imports, failed lookups and cumulative cost |
 | [Sampling comparison](../experiments/sampling/README.md) | Repeat a 225-goal precision comparison, application transfer and two-client checks |
 | [Editor checks](../experiments/editor/README.md) | Repeat the repair, program change, delayed response and independent replay tests |

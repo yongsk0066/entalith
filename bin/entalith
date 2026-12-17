@@ -14,7 +14,7 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from evidence import Packet, STATUSES, Submission, SuppliedFiles, pack, refusal, run
-from goals import Goal, decode
+from goals import CLAIMS, Goal, decode
 from replay import CommandLine, Review, ReviewError, Workspace, digest, installation
 from review_session import ReviewSession
 
@@ -28,6 +28,8 @@ def arguments():
                    help=".ent files, a project manifest, or a .vproof for audit. "
                         "Project inputs refuse final symlinks. Single-file audit follows them.")
     p.add_argument("--expect", help="independent goal, challenge name or project root selection")
+    p.add_argument("--claim", choices=tuple(CLAIMS), help="select a separate observation judgment")
+    p.add_argument("--previous-expect", help="earlier independent observation goal for --claim preserve")
     p.add_argument("--reuse", type=Path, help="propose recipes from a regular project packet (no symlink)")
     p.add_argument("--prepared", type=Path, help="trusted analysis installation for analyze only")
     p.add_argument("--artifact", type=Path, help="bind exact Wasm bytes (required for invocation and sampling outside audit)")
@@ -37,11 +39,15 @@ def arguments():
     p.add_argument("--lean-prefix", type=Path, help="installed pinned Lean directory containing bin/lean")
     p.add_argument("--json", action="store_true", help="include full evidence and dependency lists")
     args = p.parse_intermixed_args()
+    if args.claim or args.previous_expect is not None:
+        if (args.command not in ("check", "verify", "audit", "explain") or args.artifact
+                or (args.claim == "preserve") != (args.previous_expect is not None)):
+            p.error("use --claim on an observation, supplying --previous-expect only for preserve")
     if args.reuse and args.command != "project":
         p.error("--reuse requires project")
     if args.command in ("project", "audit-project"):
-        if len(args.inputs) != 1 or not args.expect or args.artifact or args.prepared or args.imports:
-            p.error("a project takes one input, --expect and optional --lean-prefix and --json")
+        if len(args.inputs) != 1 or not args.expect or args.artifact or args.prepared:
+            p.error("a project takes one input, --expect and optional --imports, --lean-prefix and --json")
         if args.source and args.command != "audit-project":
             p.error("--source requires audit-project")
         if args.bundle and args.command != "project":
@@ -69,6 +75,16 @@ def arguments():
     if args.bundle and (args.command != "verify" or len(args.inputs) != 1):
         p.error("--bundle requires verify with one input")
     return args
+
+
+def selected(review, args):
+    goal = Goal.select(review, args.expect)
+    if args.claim is None:
+        if args.previous_expect is not None:
+            raise ValueError("--previous-expect requires --claim preserve")
+        return goal
+    previous = Goal.select(review, args.previous_expect) if args.previous_expect is not None else None
+    return goal.assess(args.claim, previous)
 
 
 def files_for(args) -> SuppliedFiles:
@@ -200,8 +216,9 @@ def session_command(line):
     if "project" in obj:
         if "expect" not in obj or obj.keys() - {"project", "expect", "reuse", "bundle"}:
             raise ValueError("expected project, expect and optional reuse, bundle")
-    elif not {"source", "expect"} <= obj.keys() or obj.keys() - {"source", "expect", "mode", "artifact", "bundle"}:
-        raise ValueError("expected source, expect and optional mode, artifact, bundle")
+    elif not {"source", "expect"} <= obj.keys() or obj.keys() - {
+            "source", "expect", "mode", "artifact", "bundle", "claim", "previous_expect"}:
+        raise ValueError("expected source, expect and optional mode, artifact, bundle, claim, previous_expect")
     if not all(isinstance(x, str) and x and "\x00" not in x and x.encode("utf-8") for x in obj.values()):
         raise ValueError("session fields require nonempty UTF-8 strings without NUL")
     if "project" in obj:
@@ -212,6 +229,7 @@ def session_command(line):
     if mode not in ("check", "verify") or ("bundle" in obj and mode != "verify"):
         raise ValueError("session mode must be check or verify, bundle requires verify")
     return SimpleNamespace(command=mode, inputs=[Path(obj["source"])], expect=obj["expect"],
+                           claim=obj.get("claim"), previous_expect=obj.get("previous_expect"),
                            artifact=Path(obj["artifact"]) if "artifact" in obj else None,
                            bundle=Path(obj["bundle"]) if "bundle" in obj else None)
 
@@ -237,7 +255,7 @@ def serve(args, review):
                     check_destination(command.bundle)
                     report, work, build = projects.execute(command, review, files, session)
                 else:
-                    goal = Goal.select(review, command.expect)
+                    goal = selected(review, command)
                     files = files_for(command)
                     (report,), build = execute(command, review, goal, files, session)
             except FAILURES as exc:
@@ -281,7 +299,7 @@ def main():
                   else projects.render(report, work))
             return report["code"]
         if args.expect:
-            goal = Goal.select(review, args.expect)
+            goal = selected(review, args)
         if args.command == "analyze":
             import asyncio
             from frontend import analyze

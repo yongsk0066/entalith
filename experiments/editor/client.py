@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 HERE = Path(__file__).resolve().parent
@@ -25,12 +26,28 @@ def wait_for(predicate, seconds=90, note="condition"):
     raise TimeoutError(note)
 
 
+def code_host():
+    """Wait on Code itself when the macOS CLI belongs to an application bundle."""
+    if sys.platform == "darwin":
+        launcher = shutil.which("code")
+        if launcher:
+            path = Path(launcher).resolve()
+            for root in path.parents:
+                if root.name == "Contents" and path == root / "Resources/app/bin/code":
+                    host = root / "MacOS/Code"
+                    if host.is_file() and os.access(host, os.X_OK):
+                        return str(host)
+    return "code"
+
+
 class Editor:
-    def __init__(self, kind: str, home: Path, prepared: Path):
+    def __init__(self, kind: str, home: Path, prepared: Path, *, vsix: Path | None = None,
+                 server: Path | None = None):
         self.kind, self.home = kind, home
         self.cases = home / "cases"
         self.cases.mkdir(parents=True)
         self.request = 0
+        self.short = None
         (home / "prepared").write_text(str(prepared))
         (home / "cases/reader.ent").write_bytes((ROOT / "contracts/paused.ent").read_bytes())
         for name in ("family", "repeat", "neighbor", "covered", "gate"):
@@ -50,6 +67,11 @@ class Editor:
                             f"open({str(home/'launched')!r},'a').close()\n"
                             f"os.execv(sys.executable,[sys.executable,'-ISB',{str(HERE/'held.py')!r},"
                             f"{str(home)!r}])\n")
+        if server is not None:
+            # Exercise the real launcher without the delayed test transport.
+            launcher.write_text("#!/usr/bin/env -S python3 -ISB\nimport os,sys\n"
+                                f"cli = {str(server / 'bin/entalith-lsp')!r}\n"
+                                "os.execv(cli, [cli, *sys.argv[1:]])\n")
         launcher.chmod(0o700)
         if kind == "neovim":
             env = dict(os.environ, ENTALITH_TEST_DIR=str(home),
@@ -57,22 +79,53 @@ class Editor:
             cmd = ["nvim", "--headless", "-i", "NONE", "-u", "NONE", "-n", "-l", HERE / "neovim.lua"]
         else:
             env = dict(os.environ)
-            deps = original / "node_modules"
-            if not deps.is_dir():
-                raise ValueError("run npm ci --ignore-scripts under editors/vscode")
-            (adapter / "node_modules").symlink_to(deps, target_is_directory=True)
+            settings, flags = {}, []
+            executable = code_host()
+            if vsix is None:
+                deps = original / "node_modules"
+                if not deps.is_dir():
+                    raise ValueError("run npm ci --ignore-scripts under editors/vscode")
+                (adapter / "node_modules").symlink_to(deps, target_is_directory=True)
+                flags.append("--disable-extensions")
+            else:
+                # Only the inert test host is in development mode. Activate
+                # Entalith by publisher ID from the installed directory.
+                adapter = home / "probe"
+                adapter.mkdir()
+                (adapter / "package.json").write_text(json.dumps({
+                    "name": "installation-probe", "publisher": "local", "version": "0.0.1",
+                    "engines": {"vscode": "^1.91.0"},
+                }))
+                settings = {"entalith.serverRoot": str(server or client), "entalith.prepared": str(prepared)}
             shutil.copy(HERE / "vscode.cjs", home)
-            user = home / "profile/User"
+            profile = home / "profile"
+            # Leave space for Code's Unix socket name on macOS. A long
+            # artifacts path can make the host exit before starting tests.
+            if sys.platform == "darwin" and len(os.fsencode(profile)) > 70:
+                self.short = tempfile.TemporaryDirectory(prefix="entalith-", dir="/tmp")
+                profile = Path(self.short.name) / "profile"
+                if executable == "code":
+                    flags.append("--wait")
+            user = profile / "User"
             user.mkdir(parents=True)
             (user / "settings.json").write_text(json.dumps({
                 "telemetry.telemetryLevel": "off", "update.mode": "none",
                 "workbench.startupEditor": "none", "security.workspace.trust.enabled": False,
                 "extensions.autoCheckUpdates": False, "extensions.autoUpdate": False,
-                "editor.wordBasedSuggestions": "off", "files.hotExit": "off",
+                "editor.wordBasedSuggestions": "off", "files.hotExit": "off", **settings,
             }))
-            cmd = ["code", "--new-window", "--disable-extensions", "--skip-welcome", "--disable-updates",
-                   "--skip-release-notes", f"--user-data-dir={home/'profile'}",
-                   f"--extensions-dir={home/'extensions'}", f"--extensionDevelopmentPath={adapter}",
+            base = ["code", f"--user-data-dir={profile}", f"--extensions-dir={home/'extensions'}"]
+            if vsix:
+                with (home / "install.log").open("wb") as log:
+                    subprocess.run([*base, "--install-extension", vsix], check=True, stdout=log,
+                                   stderr=log, stdin=subprocess.DEVNULL, timeout=120)
+                installed = subprocess.check_output([*base, "--list-extensions", "--show-versions"], text=True)
+                package = json.loads((original / "package.json").read_bytes())
+                if "yongsk0066.entalith@" + package["version"] not in installed.splitlines():
+                    raise RuntimeError("packaged extension missing")
+            # Installation uses the CLI. The development host owns the actual window.
+            cmd = [executable, *base[1:], "--new-window", *flags, "--skip-welcome", "--disable-updates",
+                   "--skip-release-notes", f"--extensionDevelopmentPath={adapter}",
                    f"--extensionTestsPath={home/'vscode.cjs'}", self.cases]
         with (home / "host.log").open("wb") as log:
             self.process = subprocess.Popen(cmd, cwd=self.cases, env=env, stdout=log, stderr=log,
@@ -131,8 +184,15 @@ class Editor:
         (self.home / "hold").unlink(missing_ok=True)
         if self.process.poll() is None or self.kind == "vscode":
             self.call("stop")
-        self.process.wait(timeout=20)
+        if self.process.wait(timeout=20):
+            raise RuntimeError(f"{self.kind} exited with status {self.process.returncode}")
         if (self.home / "started").exists():
             wait_for((self.home / "stopped").exists, 20, "server did not exit")
+        if self.short:
+            # The CLI can finish while the GUI is still flushing its state.
+            profile = Path(self.short.name) / "profile"
+            wait_for(lambda: not os.path.lexists(profile / "SingletonLock"), 30, "profile in use")
+            shutil.move(profile, self.home / "profile")
+            self.short.cleanup()
         if (self.cases / "ran").exists():
             raise AssertionError("workspace code ran")

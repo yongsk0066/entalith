@@ -6,14 +6,6 @@ import language.Affine
 namespace Entalith.Language.RawGoal
 open Lean Entalith.Observation Entalith.Language GoalJSON
 
-private def mask (s : String) (width : Nat) : Result Nat := do
-  unless s.length == width do throw "mask length"
-  let mut n := 0
-  for c in s.toList.reverse do
-    unless c == '1' || c == '0' do throw "bit"
-    n := 2*n + (if c == '1' then 1 else 0)
-  return n
-
 private def matrix (obj : Json) (rows offset : String) (inputs : Nat) :
     Result Entalith.Observation.Map := do
   let a ← (← obj.getObjVal? rows).getArr?

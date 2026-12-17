@@ -9,15 +9,16 @@ import tomllib
 from repair.service import preview
 from replay import ReviewError, digest
 from server.documents import Documents
+from server.impact import Impact, Request
 from server.lifetime import Context
 from server.protocol import RpcError, failure
 from server.submission import Selection
 
-COMMANDS = {f"entalith.{name}": name for name in ("check", "verify", "audit", "repair", "resolveRepair")}
+COMMANDS = {f"entalith.{name}": name for name in ("check", "verify", "audit", "repair", "resolveRepair", "impact")}
 SYNC = {"textDocument/" + name for name in ("didOpen", "didChange", "didSave", "didClose")}
 QUERIES = {"textDocument/" + name for name in ("hover", "definition", "documentSymbol", "completion")}
 CAPABILITIES = {
-    "experimental": {"entalith": {"review": 1, "changes": 1}},
+    "experimental": {"entalith": {"review": 1, "changes": 1, "impact": 1}},
     "positionEncoding": "utf-16",
     "textDocumentSync": {"openClose": True, "change": 1, "save": {"includeText": True}},
     "hoverProvider": True, "definitionProvider": True, "documentSymbolProvider": True,
@@ -66,7 +67,13 @@ class Session:
         data = doc.inputs
         if data is None:
             return False
-        if data.unchanged() and (not full or self.runner.matches(data, doc.text)):
+        if not full:
+            valid = data.unchanged()
+        elif isinstance(data, Impact):
+            valid = data.matches(self.runner, self.docs.opened)
+        else:
+            valid = self.runner.matches(data, doc.text)
+        if valid:
             return True
         self.invalidate(doc)
         doc.publish(self.send)
@@ -122,7 +129,9 @@ class Session:
         doc.publish(self.send)
         arg = arg.copy()
         generate = arg.pop("generate", False) if name == "repair" else False
-        selection = Selection.parse(self.runner.review, name, arg)
+        transport = arg.pop("transport", False) if name == "repair" else False
+        selection = (Request.parse(arg) if name == "impact"
+                     else Selection.parse(self.runner.review, name, arg))
         # Undo can restore the saved bytes without a didSave notification.
         # Runner.capture always compares the exact text with the disk file.
         if not selection.source.is_file():
@@ -131,7 +140,8 @@ class Session:
         await self.docs.ready(doc, version)
         if not self.docs.health() or doc.ledger.serial != reservation:
             raise RpcError(-32801, "request superseded during analysis")
-        data = self.runner.capture(selection, doc.text)
+        data = (Impact.capture(self.runner, selection, self.docs.opened)
+                if name == "impact" else self.runner.capture(selection, doc.text))
         doc.inputs = data
 
         def observed():
@@ -139,19 +149,38 @@ class Session:
 
         ticket = doc.ledger.begin(observed())
         try:
-            async with self.preview_slot if name == "repair" else self.slot:
-                if not self.fresh(doc):
-                    raise RpcError(-32801, "inputs changed before replay")
-                if name == "repair":
-                    offer = await preview(self.docs.queue, self.runner, data, generate=generate)
-                else:
-                    result = await self.runner.run(data)
+            if name in ("impact", "repair"):
+                async with self.preview_slot:
+                    if not self.fresh(doc):
+                        raise RpcError(-32801, "inputs changed before preview")
+                    if name == "impact":
+                        forecast = await data.predict(self.runner, self.docs.queue)
+                    else:
+                        offer = await preview(self.docs.queue, self.runner, data,
+                                              generate=generate, transport=transport)
+            comparison = None
+            if name != "repair" and (name != "impact" or selection.replay):
+                async with self.slot:
+                    if not self.fresh(doc):
+                        raise RpcError(-32801, "inputs changed before replay")
+                    if name == "impact":
+                        comparison = await data.compare(self.runner, forecast)
+                    else:
+                        result = await self.runner.run(data)
             # No await from the last read through commit and response.
             if (not self.docs.current(doc, version) or not self.docs.health()
                     or self.pending.get(request) is not asyncio.current_task()
                     or not self.fresh(doc, full=True)
                     or not doc.ledger.current(ticket, observed())):
                 raise RpcError(-32801, "inputs or request changed during review")
+            if name == "impact":
+                # No lasting badge, edit offer or packet. End this ticket now.
+                doc.ledger.invalidate()
+                doc.inputs = None
+                notes = forecast["notes"] + (comparison["notes"] if comparison else [])
+                return dict(uri=doc.uri, version=version, opened=doc.opened, command=name,
+                            inputs=data.identity, report=dict(approved=False, notes=notes,
+                            source_sha256=digest(doc.text.encode()), forecast=forecast, comparison=comparison))
             if name == "repair":
                 key = secrets.token_hex(24)
                 doc.offer = key, offer

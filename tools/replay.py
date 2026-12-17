@@ -206,6 +206,12 @@ def module_file(module: str) -> Path:
     return Path(*parts).with_suffix(".lean")
 
 
+def installed_reader(directory: Path | None) -> Callable[[str], bytes] | None:
+    if directory is None:
+        return None
+    return lambda name: bounded_read(directory / (name + ".lean"), "import", 4_194_304)
+
+
 class Workspace:
     """Resolve a closed set of reviewed sources and run one selected driver."""
 
@@ -232,16 +238,14 @@ class Workspace:
         if self.commit != review.lock["lean_commit"]:
             raise ReviewError(f"unexpected Lean revision {self.commit}")
 
-    def _external(self, module: str) -> bytes:
+    def reader(self) -> Callable[[str], bytes] | None:
         if not self.offline:
-            return self.review.upstream(self.checkout, module)
-        source = self.approved_imports / (module + ".lean")
-        return bounded_read(source, "import", 4_194_304)
+            return lambda module: self.review.upstream(self.checkout, module)
+        return installed_reader(self.approved_imports)
 
     def sources_for(self, *roots: str) -> dict[str, bytes]:
         """Resolve before building, including pinned imports requested by the reviewer."""
-        read = None if self.offline and self.approved_imports is None else self._external
-        return self.review.resolve(*roots, upstream=read, built=self.built)
+        return self.review.resolve(*roots, upstream=self.reader(), built=self.built)
 
     def stage(self, module: str, *, main: bool = False, emit_c: bool = False) -> None:
         self.compile(self.sources_for(module), main=module if main else None, emit_c=emit_c)

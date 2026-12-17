@@ -1,0 +1,22 @@
+module JoinSuffix;
+import affine;
+contract value = unique bits 1000 at 803;
+branch hit id 3 inputs 12 {
+  equation 100010001000 = 0;
+  equation 010001000100 = 1;
+  equation 001000100010 = 1;
+  equation 000100010001 = 0;
+  equation 000010001000 = 1;
+  equation 000001000100 = 1;
+  equation 000000010001 = 0;
+  project 100000000000 xor 0;
+  project 010000000000 xor 0;
+  project 001000000000 xor 0;
+  project 000100000000 xor 0;
+  observe 1000 xor 0;
+  observe 0100 xor 0;
+  observe 0010 xor 0;
+  observe 0001 xor 0;
+}
+compose result using agree over branches;
+conclude result;

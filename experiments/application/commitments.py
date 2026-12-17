@@ -12,8 +12,8 @@ ROOT = HERE.parents[1]
 SEALED = "1d4120d110c644f40e890fcc9d1bc49543e27b5a1e03c81eb58ac1af5d0532fe"
 
 
-def read(raw):
-    if sha256(raw).hexdigest() != SEALED:
+def read(raw, expected=SEALED):
+    if sha256(raw).hexdigest() != expected:
         raise ValueError("different commitment list")
     entries = {}
     for line in raw.decode("ascii").splitlines():

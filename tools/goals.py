@@ -12,10 +12,18 @@ from replay import Review, ReviewError, bounded_read, digest
 GOAL_LIMIT = 65_536
 RECORD_LIMIT = 256
 OBSERVATION = "entalith.observation/1"
+CHANGE = "entalith.change/1"
+CLAIMS = {
+    "preserve": "A unique public reading under the current observation, using the earlier theorem.",
+    "different": "One feasible reading contradicts the required answer. No claim of ambiguity.",
+    "conflict": "Two feasible inputs give different public readings. No unique answer exists.",
+    "empty": "The selected equations have no permitted input. No answer can be recovered.",
+}
 REVIEWED = "entalith.reviewed/1"
 WASM = "entalith.wasm/1"
 SAMPLING = "entalith.sampling/1"
 CODEBOOK = "entalith.codebook/1"
+ADDRESS = "entalith.address/1"
 IMAGE_LIMIT = 1024
 
 
@@ -233,6 +241,8 @@ class DataGoal:
         # root. A single-file caller can instead select it from the file.
         if schema is not None and description.get("format") != schema:
             raise ValueError(f"expected goal format {schema} for the selected profile")
+        if description.get("format") == CHANGE:
+            raise ValueError("select --claim separately from the observation goal")
         goal = cls(description)
         object.__setattr__(goal, "raw", bytes(data))
         if goal.expected is None:
@@ -252,15 +262,41 @@ class DataGoal:
 class Goal(DataGoal):
     """Single-file goal family. Project-only profiles have their own decoders."""
 
-    __slots__ = ()
+    __slots__ = ("questions",)
+
+    def assess(self, kind: str, previous: Goal | None = None) -> Goal:
+        if (kind not in CLAIMS or self.description["format"] != OBSERVATION
+                or (previous is not None and previous.description["format"] != OBSERVATION)
+                or (kind == "preserve") != (previous is not None)):
+            raise ValueError("select an observation and supply a previous observation only for preserve")
+        result = Goal(dict(format=CHANGE, kind=kind, current=self.description,
+                           previous=previous.description if previous else None))
+        object.__setattr__(result, "questions", (self, previous))
+        return result
 
     def _model(self) -> dict | None:
         obj = self.description
+        if obj.get("format") == CHANGE:
+            fields(obj, {"format", "kind", "current", "previous"}, "change")
+            kind = obj["kind"]
+            if (type(kind) is not str or kind not in CLAIMS
+                    or (kind == "preserve") != (obj["previous"] is not None)):
+                raise ValueError("unsupported observation claim or wrong number of goals")
+            current = observation(obj["current"])
+            previous = observation(obj["previous"]) if kind == "preserve" else None
+            if previous is not None:
+                if any(len(t["branches"]) != 1 for t in (current, previous)):
+                    raise ValueError("transport requires one branch per model")
+                if any(current[key] != previous[key] for key in ("width", "answer")):
+                    raise ValueError("the public answers or widths differ")
+            return dict(kind=kind, current=current, previous=previous)
         if obj.get("format") == REVIEWED:
             fields(obj, {"format", "challenge"}, "reviewed goal")
             if not isinstance(obj["challenge"], str):
                 raise ValueError("expected a registered challenge name")
             return None
+        if obj.get("format") == ADDRESS:
+            raise ValueError("address goals require project or audit-project with independent roots")
         if obj.get("format") == CODEBOOK:
             raise ValueError("codebook goals require project or audit-project with independent roots")
         if obj.get("format") == SAMPLING:
@@ -289,11 +325,15 @@ class Goal(DataGoal):
 
     @property
     def target(self) -> str:
+        if self.description["format"] == CHANGE:
+            return "change"
         if self.uses_image:
             return "wasm" if self.wasm else "sampling"
         return self.description.get("challenge", "observation")
 
     def scope(self, review: Review) -> str:
+        if self.description["format"] == CHANGE:
+            return CLAIMS[self.description["kind"]] + " Limited to the selected models and epochs."
         if self.expected is None:
             return review.challenges[self.target]["scope"]
         if self.sampling:
@@ -313,6 +353,18 @@ class Goal(DataGoal):
         if self.expected is None:
             req = review.request(self.target, source, artifact)
             req["subject"] = {"reviewed": {"artifact": req.pop("artifact")}}
+        elif self.description["format"] == CHANGE:
+            if artifact is not None or not hasattr(self, "questions"):
+                raise ValueError("select change goals independently without an artifact")
+            current, previous = self.questions
+            data = decode(source.encode("ascii"))
+            if (data.get("goal_sha256") != current.identity or
+                    (previous is not None and data.get("previous_goal_sha256") != previous.identity)):
+                raise ReviewError("change evidence refers to a different question")
+            if data.get("kind") != self.description["kind"]:
+                raise ReviewError("evidence differs from the selected claim")
+            profile = review.profiles.select(self.target, CHANGE)
+            req = {"review": profile.interpretation(), "plan": source, "subject": {"change": {"target": self.expected}}}
         elif self.uses_image:
             if artifact is None or not 1 <= len(artifact) <= IMAGE_LIMIT:
                 raise ValueError(f"{self.target} requires --artifact with 1..{IMAGE_LIMIT} bytes")

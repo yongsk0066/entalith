@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from goals import OBSERVATION, Goal, canonical, decode, fields
+from goals import CHANGE, OBSERVATION, Goal, canonical, decode, fields
 from replay import (ARTIFACT_LIMIT, PLAN_LIMIT, POLICY, Review, ReviewError, Workspace,
                     bounded_read, digest)
 
@@ -157,12 +157,38 @@ def _observations(ws: Workspace, requests: list[dict], goals: list[Goal]) -> lis
     return reports
 
 
+def _changes(ws: Workspace, requests: list[dict], goals: list[Goal]) -> list[dict]:
+    profile = ws.review.profiles.select("change", CHANGE)
+    inputs = []
+    for req, g in zip(requests, goals, strict=True):
+        current, previous = g.questions
+        inputs.append(dict(plan=req["plan"], typesOnly=req["typesOnly"], kind=g.description["kind"],
+                           current=current.raw.decode("ascii"),
+                           previous=previous.raw.decode("ascii") if previous else None))
+    rows = ws.run_profile(profile.name, profile.schema, inputs)
+    replies = []
+    for item, req, g, row in zip(inputs, requests, goals, rows, strict=True):
+        current, previous = g.questions
+        texts = dict(current=canonical(current.description).decode("ascii"),
+                     previous=canonical(previous.description).decode("ascii") if previous else None)
+        if (canonical(row.get("input")) != canonical(item) or row.get("canonical") != texts or
+                req["review"] != profile.interpretation() or
+                canonical(row.get("target")) != canonical(req["subject"]["change"]["target"])):
+            raise ReviewError("independent change selections or decoders disagree")
+        replies.append({"input": req, "report": row["report"]})
+    return replies
+
+
 def run(ws: Workspace, submissions: list[Submission], *, aggregate: bool = False) -> list[dict]:
     if not ws.offline:
         raise ValueError("contract verification requires an installed toolchain")
     snapshots = [Snapshot.capture(ws.review, item) for item in submissions]
     requests = [decode(s.payload) for s in snapshots]
-    if not aggregate and requests and all("affine" in item["subject"] for item in requests):
+    if any("change" in req["subject"] for req in requests):
+        if not all("change" in req["subject"] for req in requests):
+            raise ValueError("submit change evidence in a separate batch")
+        replies = _changes(ws, requests, [s.item.goal for s in snapshots])
+    elif not aggregate and requests and all("affine" in item["subject"] for item in requests):
         replies = _observations(ws, requests, [s.item.goal for s in snapshots])
     else:
         replies = ws.run_requests(requests, language=True)

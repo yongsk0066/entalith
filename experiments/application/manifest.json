@@ -1,7 +1,7 @@
 {
   "builds": {
-    "qristal-codec": "b5f0443e9855f00a009cfea57fc5e9fa425a90fe1363dcb564bae2fadae4bc13",
-    "qristal-vision": "7abd7ac0a9e23d3923951e7bcaee04719f4df4cc52883f4c59046d3e303af966"
+    "qristal-codec": "c48658e1ff9a87da4237bf49819ef7f11edebf4cf223b4d64a2e919a9025c957",
+    "qristal-vision": "757a8a86661cfa184007b54f75891c63781ca50ffb8af9857f9423ff84a2f662"
   },
   "commit": "32a1f7aeb52f8fdc4203a1220038c009104d770a",
   "driver": {
@@ -10,18 +10,16 @@
     "Chart.lean": "d8d05f3674434e7da6ca1027c4920930c8127f49361cc6872e07668d37836abc",
     "ChartInput.lean": "45a723c05820e0d87fe2c297abc0d5c092307a298321272eefdf07a901c7bd0f",
     "Clipped.lean": "7e3f73d3fafe749684f83d527e99663af87cf9e02a9cef631ba04e13f5d8a412",
-    "Directed.lean": "79403130e9c31d638010f4f9038a7bd77d00aba77b0e419ae8b325a734fe0951",
     "JoinMain.lean": "b44e37d9be08283ff0af2f3fd7e16e661ad849b7306e1ce82eb94a0f930d13d7",
-    "Pinned.lean": "b21d8c735b6672248e4b661b1324c590c41c5efc71e6532a5ae9f4851d4ada6c",
-    "Reduction.lean": "733709dfb7e29ae41c7ee4acf735f4f10782aa782f77d73619b1bbf44ac1b3d2",
-    "Seam.lean": "94ab150f2bd729978e604c312fd4fcd997e80f278ab975e08cb0abf5d9cc7987",
+    "Pinned.lean": "a9214f14a1e16db71d4bdee3753032e793f65a4266d41093c86b80dd9bd45f66",
+    "Seam.lean": "5dc24b48ce351f896bf115760b0ae3685857c93c0bbf491e2dfc479752b3fb1a",
     "SeamTrace.lean": "92bbb3e799c94591971fc8ef4a78f110d76a736367a196154160efea8352b3c5",
     "Threshold.lean": "1ed3152182c53f77bcece8554657f88f080107415bee234f94847af66333e45b",
     "Words.lean": "cd5c36ca5867e9409c62d4670605cb304db2a96c84f8f0406a90d3b78aa5df6f",
     "axis.rs": "fe41ace10e12617ad9cce3fbf1635c459cd326303bc2c99366c0c15526581106",
     "caps.rs": "952491df309e31d6c3589b30699be0366bcb2b34dd2ebdbcfe8fa0a1e295ea13",
     "chart.rs": "d3fc81bbbe9468a5c226011e976d152737df43d3d5bdbbfb711db7ee33a7f717",
-    "check.py": "701a10a0c95537ed8cd7db9ee1dd6285dc178e5ca5baaff949bb1590579ea7d5",
+    "check.py": "bea9f703b4e1fafea8e34635afadb81733c8b55933437a3de273039d37b7dd11",
     "compare.py": "bfab6a2b5bbd831f3895cf9c5bce7a2efd0a172ae0f45105066761ecc246aaed",
     "controls.py": "56b016a50d7736dc5e50fbee6d8cbd15dde5508412e9919ad353b4a5799bde42",
     "first.rs": "45d9fe3e59cdc7383eef5a55dc83dacb3ceeb16883a1cfa24ac4b3d9bc87de6c",
@@ -36,11 +34,11 @@
     "table.rs": "553d88e2f0cb2e4ed5783ef38e2125532ed848ef2084759e5dac57e335c9e707"
   },
   "files": {
-    "AddressMain.json": "bed8d70537a0677372f11f7185a0dc18bcc79f72313692c1d407408cd5f1d67e",
-    "JoinMain.json": "c6ec8666fbce00125df2a06b04affa1e90c6bdcde2bcb25903a1f9a0392b8cb0"
+    "AddressMain.json": "68f7e29ac382bb46916dec87360b47cac3e3da0beda998b5179ed630e8cc3da8",
+    "JoinMain.json": "208433aa0fa8a46fa70e325b0f2fd0d1d4b78e454a2cf92132748260dcacff24"
   },
   "format": "entalith.caller-study/2",
-  "review": "4b623fd4a72630f4906178bfc7d2cda01887fd95b4706c665bb52f578499cb88",
+  "review": "19664103c2c47ba33c08c204e8058a4eb453d988a27a0ea88c75c8a4ed023c07",
   "rust": [
     "rustc 1.100.0 (0ef1bc386 2026-11-09)",
     "binary: rustc",

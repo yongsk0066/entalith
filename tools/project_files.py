@@ -9,8 +9,9 @@ import os
 from pathlib import Path
 import re
 
+from address import AddressGoal
 from codebook import CodebookGoal
-from goals import CODEBOOK, GOAL_LIMIT, OBSERVATION, DataGoal, Goal, canonical, decode, fields
+from goals import ADDRESS, CODEBOOK, GOAL_LIMIT, OBSERVATION, DataGoal, Goal, canonical, decode, fields
 from replay import PLAN_LIMIT, Review, ReviewError, digest, regular_bytes
 
 PROJECT = "entalith.project/1"
@@ -24,7 +25,7 @@ MANIFEST_LIMIT = 16_384
 
 # The installed registry maps names to schemas. A schema can select a
 # reviewed decoder, never a module to import from the submitted project.
-PROJECT_READERS = {OBSERVATION: Goal, CODEBOOK: CodebookGoal}
+PROJECT_READERS = {OBSERVATION: Goal, CODEBOOK: CodebookGoal, ADDRESS: AddressGoal}
 
 
 def identifier(value) -> str:

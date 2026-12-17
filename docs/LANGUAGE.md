@@ -219,13 +219,33 @@ The [event limit](../language/Sampling.lean) accommodates a complete binary part
 
 A schedule can leave groups pending when all tickets are retired and the [bounds determine the request](SEMANTICS.md#coverage-at-a-pause). A refuted request fails even when there is no single forced answer. A live ticket always leaves `resolve` open. Direct exclusion uses no tickets.
 
+## Select a graph or a change
+
+The [address profile](ADDRESS.md) uses two project modules. A provider certifies a graph request. A consumer supplies a vertex and borrows the **whole** graph premise. The reader independently chooses the run, coordinates, edges, recorded cuts, masks, erasures and required result. Graph representatives and alternative assignments are evidence.
+
+For an affine contract, [select a separate judgment](CHANGE.md) to prove preservation or refute a proposed answer. These evidence files are data in JSON. An ordinary `.ent` source still asks for its original contract. A failure on that contract never selects an alternative goal.
+
 ## Contract grammar
 
 One record per nonblank, noncomment line. A brace ending a block occupies its own line. Spaces and tabs separate words, punctuation may touch words, names are case sensitive, and a comment starts with `--` after optional indentation and occupies the whole line.
 
 ```text
 file      = "module" name ";" ( contract | group )
-contract  = ( affine | wasm | sampling | reviewed | codebook ) "conclude" name ";"
+contract  = ( affine | wasm | sampling | reviewed | codebook | address ) "conclude" name ";"
+address   = "import" "address" ";" "contract" name "=" ( provider | focus )
+scope     = "run" nat "anchor" nat "excess" nat ";"
+provider  = scope "graph" name "revision" hex40 "build" hex64 "{"
+            point+ row+ axis axis "both" bits ";" "erasures" nat* ";" "}"
+            "claim" name "using" "certify" "(" name ")" ";"
+point     = "point" nat signed signed ";"
+row       = "row" nat nat nat signed signed nat signed signed ";"
+axis      = "axis" ( "x" | "y" ) "mask" bits ";" "groups" nat+ ";"
+            arc* "reps" nat nat nat ";" "alternative" signed* ";"
+arc       = "arc" nat nat nat nat nat ";"
+signed    = nat | "n" positive
+focus     = ( "fixed" | "movable" ) scope "focus" name "{" "vertex" nat ";" "}"
+            "claim" name "using" "borrow" "(" name "," name "," name ")" ";"
+            "compose" name "using" "locate" "(" name ")" ";"
 codebook  = "import" "codebook" ";" "contract" name "=" ( encoder | reader )
 encoder   = "encoding" nat "at" nat ";" "table" name "{" chunk+ "}"
             "claim" name "using" "certify" "(" name ")" ";"
@@ -281,7 +301,9 @@ bits      = bit+
 bit       = "0" | "1"
 ```
 
-`registeredGoal` is the literal dotted name from the selected registry entry. The grammar describes complete sources. The driver also diagnoses incomplete proofs. Contract, block and step names share one namespace. The module name labels the document. Arguments refer to earlier proof steps, except for the certificate of `factor` or `contradiction`, the trace of `execute`, the candidates of `calibrate`, the schedule of `dispatch`, the local branch of `infer`, the table of `certify` and the three names supplied to `borrow`. The single-file affine forms are `claim` with `factor`, `infer` or `contradiction`, `bridge` with `observe` on a raw claim, and `compose` with `agree`. Every step must contribute to the conclusion. A missing final premise can leave a proof open. A forward reference is invalid.
+`registeredGoal` is the literal dotted name from the selected registry entry. The grammar describes complete sources. The driver also diagnoses incomplete proofs. Contract, block and step names share one namespace. The module name labels the document. Arguments refer to earlier proof steps, except for the certificate of `factor` or `contradiction`, the trace of `execute`, the candidates of `calibrate`, the schedule of `dispatch`, the local branch of `infer`, the table or graph of `certify` and the three names supplied to `borrow`. The single-file affine forms are `claim` with `factor`, `infer` or `contradiction`, `bridge` with `observe` on a raw claim, and `compose` with `agree`. Every step must contribute to the conclusion. A missing final premise can leave a proof open. A forward reference is invalid.
+
+[Address modules](ADDRESS.md#fields-and-limits) require project mode. Write the x axis before y. The tokens `hex40` and `hex64` use exactly 40 and 64 lowercase hexadecimal digits respectively. A signed negative coordinate uses `n` followed by a positive decimal magnitude without a leading zero. For example `n7` is −7. Use `0` for zero. Goal JSON uses ordinary signed integers.
 
 [Codebook modules](CODEBOOK.md) require project mode. Each `hexbyte+` is a single lowercase hex token. A provider has 16 consecutive chunks of each kind in the order shown, each numbered from 0. Use a width of 1–7 bytes. Each chunk holds sixteen entries. Mapping entries are one byte, codes have the declared width and records have one additional leading byte. Use a single input and `recover` for `unique`, two inputs and `refute` for `conflict`. Witnesses, the numeric answer and the projection after `under` are unsigned bytes. Both filter tokens have exactly the code width. The epoch must fit an unsigned 32-bit integer and agree with the borrowed table.
 
@@ -293,6 +315,7 @@ bit       = "0" | "1"
 | Trace | 1–16 ordered events with at least one `call` or `trap`. Both input and expected result are unsigned i32 bit patterns. Addresses use the same range, bytes use 0–255, page counts use 0–65,536 |
 | Sampling | 1–16 worlds, distinct IDs, 0–124 events, 1–1,024 image bytes and the [recognized code](../library/sampling/Program.lean). All decimal fields are unsigned 32-bit integers |
 | Sampling domain | Taps 0–255, ideals 0–1,020 in quarters within one quarter of each tap, ordered band 0–510 in half codes, two lowercase hexadecimal digits per byte |
+| Address | 25 vertices, 27 tagged rows, 3 groups per axis, at most 54 recorded arcs per axis and 100 erasure indices |
 | Epoch and branch id | Decimal 0 through 4,294,967,295 without redundant leading zeroes |
 | Alternatives | 1–8 branches, distinct numeric identifiers, at most one certificate per branch |
 | Dimensions | 1–32 input bits, 1–16 rows each for equations, projection and observation |

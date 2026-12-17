@@ -1,7 +1,13 @@
 {
   "changes": {
     "absent": {
-      "refused": "missing dependency"
+      "refused": "missing dependency",
+      "unknown": [
+        "Board",
+        "Alarm",
+        "Service",
+        "Pulse"
+      ]
     },
     "addition": {
       "changed": "",
@@ -27,6 +33,20 @@
         "Board.reading",
         "Pulse.tick"
       ],
+      "impact": {
+        "changes": {
+          "Alarm": "same",
+          "Board": "same",
+          "Pulse": "same",
+          "Service": "same"
+        },
+        "excess": [],
+        "failed_roots": [],
+        "forecast": "8d0d5abf7848ec23d0d87505b95775f119c5ceff27a2246414a6e14dbaee3081",
+        "missed": [],
+        "predicted": [],
+        "unknown": []
+      },
       "path": null,
       "reason": null,
       "recipes": [
@@ -51,6 +71,34 @@
         "Board.reading",
         "Pulse.tick"
       ],
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "unproved",
+          "Pulse": "unproved",
+          "Service": "unproved"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm",
+          "Service",
+          "Pulse"
+        ],
+        "forecast": "87c029d316937a12559a1edfb2d3c7d70947dc7eabc2769554c66bc8fc7a8552",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service",
+          "Pulse"
+        ],
+        "unknown": [
+          "Board",
+          "Alarm",
+          "Service",
+          "Pulse"
+        ]
+      },
       "path": [
         "Entalith.Observation.certified",
         "Entalith.Observation.indirect",
@@ -76,6 +124,34 @@
         "Board.reading",
         "Pulse.tick"
       ],
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "unproved",
+          "Pulse": "unproved",
+          "Service": "unproved"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm",
+          "Service",
+          "Pulse"
+        ],
+        "forecast": "5e987dd56ef9b49b1104de4f8d1651b6e4e468e785d18badd9a4fe03cb6dc8f7",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service",
+          "Pulse"
+        ],
+        "unknown": [
+          "Board",
+          "Alarm",
+          "Service",
+          "Pulse"
+        ]
+      },
       "path": null,
       "reason": "certificate reading fails the witness, row combination or output check",
       "recipes": [],
@@ -97,6 +173,20 @@
         "Board.reading",
         "Pulse.tick"
       ],
+      "impact": {
+        "changes": {
+          "Alarm": "same",
+          "Board": "same",
+          "Pulse": "same",
+          "Service": "same"
+        },
+        "excess": [],
+        "failed_roots": [],
+        "forecast": "661554daddf44aa3e9930d211a96d181c2573566e9ca2afdf48f4656b6ef5c71",
+        "missed": [],
+        "predicted": [],
+        "unknown": []
+      },
       "path": null,
       "reason": null,
       "recipes": [
@@ -121,6 +211,30 @@
         "Board.reading",
         "Pulse.tick"
       ],
+      "impact": {
+        "changes": {
+          "Alarm": "derivation",
+          "Board": "derivation",
+          "Pulse": "derivation",
+          "Service": "derivation"
+        },
+        "excess": [],
+        "failed_roots": [],
+        "forecast": "1d7d98ab8a40b3325a6c5947603fad626a3fb68dda6bafa723e16ed2e2ea5ee4",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service",
+          "Pulse"
+        ],
+        "unknown": [
+          "Board",
+          "Alarm",
+          "Service",
+          "Pulse"
+        ]
+      },
       "path": null,
       "reason": null,
       "recipes": [],
@@ -142,6 +256,30 @@
         "Board.reading",
         "Pulse.tick"
       ],
+      "impact": {
+        "changes": {
+          "Alarm": "statement",
+          "Board": "statement",
+          "Pulse": "statement",
+          "Service": "statement"
+        },
+        "excess": [],
+        "failed_roots": [],
+        "forecast": "4e507ac84165e809c5bdf07a145feed1e28aaa2abf71a30ef81401a5ffc71e2c",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service",
+          "Pulse"
+        ],
+        "unknown": [
+          "Board",
+          "Alarm",
+          "Service",
+          "Pulse"
+        ]
+      },
       "path": null,
       "reason": null,
       "recipes": [],
@@ -163,6 +301,30 @@
         "Board.reading",
         "Pulse.tick"
       ],
+      "impact": {
+        "changes": {
+          "Alarm": "derivation",
+          "Board": "derivation",
+          "Pulse": "derivation",
+          "Service": "derivation"
+        },
+        "excess": [],
+        "failed_roots": [],
+        "forecast": "195acc02fcb99825775e9ea44219618ed26f6a75b01419aedf2923db8282f2ed",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service",
+          "Pulse"
+        ],
+        "unknown": [
+          "Board",
+          "Alarm",
+          "Service",
+          "Pulse"
+        ]
+      },
       "path": null,
       "reason": null,
       "recipes": [],
@@ -171,7 +333,13 @@
       "translation_proofs_refused": 0
     },
     "skew": {
-      "refused": "different compiler"
+      "refused": "different compiler",
+      "unknown": [
+        "Board",
+        "Alarm",
+        "Service",
+        "Pulse"
+      ]
     },
     "strict": {
       "changed": "BASP",
@@ -187,6 +355,34 @@
         "Board.reading",
         "Pulse.tick"
       ],
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "unproved",
+          "Pulse": "unproved",
+          "Service": "unproved"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm",
+          "Service",
+          "Pulse"
+        ],
+        "forecast": "5162f9871df0e5e246f47df7c22f38824b546f3a4a242a35206db8d17ae855a3",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service",
+          "Pulse"
+        ],
+        "unknown": [
+          "Board",
+          "Alarm",
+          "Service",
+          "Pulse"
+        ]
+      },
       "path": [
         "Entalith.Observation.agree",
         "funext",
@@ -212,6 +408,30 @@
         "Board.reading",
         "Pulse.tick"
       ],
+      "impact": {
+        "changes": {
+          "Alarm": "statement",
+          "Board": "statement",
+          "Pulse": "statement",
+          "Service": "statement"
+        },
+        "excess": [],
+        "failed_roots": [],
+        "forecast": "00786c7033ed0137678956f2def84904d17a38b8cc7ad0c76d2e280dbbed7466",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service",
+          "Pulse"
+        ],
+        "unknown": [
+          "Board",
+          "Alarm",
+          "Service",
+          "Pulse"
+        ]
+      },
       "path": null,
       "reason": null,
       "recipes": [],
@@ -233,6 +453,20 @@
         "Board.reading",
         "Pulse.tick"
       ],
+      "impact": {
+        "changes": {
+          "Alarm": "same",
+          "Board": "same",
+          "Pulse": "same",
+          "Service": "same"
+        },
+        "excess": [],
+        "failed_roots": [],
+        "forecast": "916d5096c25bf5b6135be8eca42d70748d36d4c9f4e8e27a24c3d9fb66182f39",
+        "missed": [],
+        "predicted": [],
+        "unknown": []
+      },
       "path": null,
       "reason": null,
       "recipes": [
@@ -250,5 +484,5 @@
     "translation_proofs_refused": 2
   },
   "old_packets_refused": 12,
-  "review": "4b623fd4a72630f4906178bfc7d2cda01887fd95b4706c665bb52f578499cb88"
+  "review": "19664103c2c47ba33c08c204e8058a4eb453d988a27a0ea88c75c8a4ed023c07"
 }

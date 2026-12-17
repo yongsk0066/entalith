@@ -50,6 +50,35 @@ conclude result;
 
 [Service](../contracts/board/Service.ent) uses `observe 01 xor 1;`. Both consumers specify the equations and projection they depend on. Entalith compares the actual closed Lean type including the epoch, branch identifier, input width, rows, constants and projected value. Matching labels or matching displayed bits are insufficient. Each consumer then proves the bridge to its own view and accounts for its branches. [Pulse](../contracts/board/Pulse.ent) uses no board premise.
 
+## Predict an edit
+
+Keep the earlier packet and the same questions. Advance only the provider's epoch. Save the [forecast](../repair/project.py) **before** verifying the new project.
+
+```sh
+cp -R contracts/board "$work/forecast"
+sed 's/at 42/at 43/' contracts/board/Board.ent > "$work/forecast/Board.ent"
+bin/entalith-lsp prepare --prepared "$work/frontend"
+bin/entalith-repair --project "$work/forecast/project.json" --expect goals/board/roots.json \
+  --previous "$work/board.vproof" --prepared "$work/frontend" --json > "$work/plan.json"
+```
+
+The first changed token in `Board` is `42` at line 3. Both `Alarm` and `Service` read `Board.reading`. Only `Pulse` is a candidate for an unchanged proof. The forecast uses parsed records, current imports and independent questions. A change of environment, unavailable dependency or unrecognized edge can force `unknown`, counted as a recheck. Even a candidate must pass replay.
+
+Save the answer from a fresh verification. This example deliberately exits with 1. Compare the two records.
+
+```sh
+status=0
+bin/entalith project "$work/forecast/project.json" --expect goals/board/roots.json \
+  --json > "$work/post.json" || status=$?
+test "$status" = 1
+bin/entalith-repair --project "$work/forecast/project.json" --expect goals/board/roots.json \
+  --previous "$work/board.vproof" --compare "$work/plan.json" "$work/post.json" --json
+```
+
+Expect `statement` for the new board, `unproved` for each consumer and `same` for the rechecked heartbeat. `missed` and `excess` are empty here. `first` identifies `Alarm` on line 13 and the definition at `Board` line 14. [See other predictions](../experiments/projects/README.md) for a change that overestimates work.
+
+Both commands from `entalith-repair` return `approved: false`. They compare data supplied by the caller. The comparison checks the earlier selection and source digests, the replay policy and the first failure against the module results. These consistency checks cannot authenticate either report. Independently audit previous evidence before relying on its origin. A separate verification or audit must establish the new answer.
+
 ## Break the binding
 
 Change the producer's epoch while keeping both consumer questions fixed. The following check exits with status 1.
@@ -157,7 +186,7 @@ If two answers can survive different losses, sharing a stronger lemma can hide a
 
 ## Recheck an edit
 
-For repeated edits, start a session. On the [seven-request sequence](../experiments/projects/README.md#what-paid-for-itself) a session beat separate commands in all five pairs. Pass `reuse` when you want a comparison with earlier evidence. This extra input saved time in two of five pairs and increased the paired median cost by 0.197 s. The auditor always starts from scratch.
+For repeated edits, start a session. On the [seven-request sequence](../experiments/projects/README.md#what-paid-for-itself) a session beat separate commands in all five pairs. Pass `reuse` when you want a comparison with earlier evidence. This extra input saved time in two of five pairs. The paired median cost rose by 0.099 s. After omitting the first request, which had no prior packet, the paired median saving was 0.036 s. The auditor always starts from scratch.
 
 `--reuse` is an optional proposal from a prior format-2 envelope. For observations it can supply a feasible input and a row combination for each output, subject to [fresh checks](REUSE.md#recheck-a-project). Its claimed change summary is advisory. Codebooks have no projection recipe. Audit the original separately if its provenance matters. An incompatible inventory is a miss. Malformed envelopes and ill-shaped candidate data can be refused. Omit the option to start without hints.
 

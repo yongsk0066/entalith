@@ -15,7 +15,7 @@ private def subject (s : Observation.Source) : Expr :=
   mkApp6 (mkConst ``Observation.Source.mk) (mkRawNatLit s.epoch) (mkRawNatLit s.branch)
     (mkRawNatLit s.inputs) (masks s.equations) (mkRawNatLit s.rhs) (view s.project)
 
-private def branch (b : Branch) : Expr :=
+def branch (b : Branch) : Expr :=
   mkApp2 (mkConst ``Branch.mk) (subject b.source) (view b.view)
 
 private def evidence (w : Witness) : Expr :=

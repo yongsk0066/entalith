@@ -51,7 +51,9 @@ async function review(doc, command, selection, token) {
   const api = caps?.experimental?.entalith
   if (api?.review !== 1 || !caps.executeCommandProvider?.commands?.includes('entalith.' + command))
     throw new Error('Review protocol unavailable. Use the matching CLI or restart with a compatible server.')
-  if ((selection.previous || selection.previousExpect) && api.changes !== 1)
+  if (command === 'impact' && api.impact !== 1)
+    throw new Error('Project analysis unavailable. Use entalith-repair --project.')
+  if (command === 'repair' && (selection.previous || selection.previousExpect) && api.changes !== 1)
     throw new Error('Change analysis unavailable. Use a matching CLI or request an ordinary repair.')
   const version = doc.version
   const uri = doc.uri.toString()
@@ -71,6 +73,9 @@ async function review(doc, command, selection, token) {
     if ((reply.report.approved || reply.report.source_sha256 !== undefined) &&
         reply.report.source_sha256 !== createHash('sha256').update(doc.getText()).digest('hex'))
       throw new Error('Review returned different text.')
+    if (command === 'impact' && (reply.report.approved !== false || !reply.report.forecast ||
+        selection.replay !== Boolean(reply.report.comparison)))
+      throw new Error('Unexpected impact response.')
     return reply
   } finally {
     listener?.dispose()
@@ -183,10 +188,33 @@ async function repairPrompt(editor, selection, output) {
   void vscode.window.showInformationMessage('Review and save the edits, then verify with the same independent goal.')
 }
 
+async function impactPrompt(editor, output) {
+  const selection = {}
+  for (const [field, title] of [['expect', 'Independent root selection (.json)'],
+    ['project', 'Project manifest beside this module (.json)'], ['previous', 'Earlier project packet (.vproof)']]) {
+    const value = await vscode.window.showInputBox({ title, prompt: 'Absolute path to the saved file' })
+    if (!value || vscode.window.activeTextEditor !== editor) return
+    selection[field] = value
+  }
+  const mode = await vscode.window.showQuickPick([
+    { label: 'Predict impact on saved modules', replay: false },
+    { label: 'Predict and compare with fresh project replay', replay: true }
+  ], { title: 'Analyze project changes' })
+  if (!mode || vscode.window.activeTextEditor !== editor) return
+  const reply = await vscode.window.withProgress({
+    location: vscode.ProgressLocation.Notification, title: 'Entalith project impact', cancellable: true
+  }, (_, token) => review(editor.document, 'impact', { ...selection, replay: mode.replay }, token))
+  output.clear()
+  output.appendLine('Advisory snapshot v' + reply.version + ' · ' + reply.report.forecast.project_sha256)
+  for (const note of reply.report.notes) output.appendLine(note)
+  output.show(true)
+}
+
 async function prompt(command, output) {
   const editor = vscode.window.activeTextEditor
   const doc = editor?.document
   if (!doc || doc.isDirty) throw new Error('Save an Entalith contract first.')
+  if (command === 'impact') return impactPrompt(editor, output)
   const expect = await vscode.window.showInputBox({
     title: 'Independent goal', prompt: 'Challenge name or absolute path of a .json file'
   })
@@ -275,13 +303,13 @@ async function activate(context) {
     vscode.workspace.onDidChangeTextDocument(e => { if (e.contentChanges.length) cancel(e.document) }),
     vscode.commands.registerCommand('entalith.cancel', () => cancel(vscode.window.activeTextEditor?.document))
   )
-  for (const name of ['Check', 'Verify', 'Audit', 'Repair']) {
+  for (const name of ['Check', 'Verify', 'Audit', 'Repair', 'Impact']) {
     context.subscriptions.push(vscode.commands.registerCommand('entalith.run' + name, async () => {
       try {
         await prompt(name.toLowerCase(), output)
       } catch (err) {
         if (!(err instanceof vscode.CancellationError) && err.code !== -32800 &&
-            (name === 'Repair' || err.code !== -32801))
+            (name === 'Repair' || name === 'Impact' || err.code !== -32801))
           void vscode.window.showErrorMessage('Entalith · ' + err.message)
       }
     }))

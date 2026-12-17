@@ -1,4 +1,5 @@
 import language.Index
+import language.AddressInput
 import language.Obligations
 
 namespace Entalith.Language.Analysis
@@ -33,6 +34,13 @@ private def preview (catalogue : Catalogue) (doc : Document) : Checked Request :
     return {review := localProfile, plan := "", subject := .sampling ⟨model.target, []⟩}
   | .codebook =>
     invalid doc.header.span "import codebook requires a project and an independent root"
+  | .address =>
+    let [block] := doc.blocks.toList | invalid doc.contract.span "expected one graph or focus"
+    if block.header.words.head? == some "graph" then
+      discard (Addr.graph doc.contract block)
+    else
+      discard (Addr.focus doc.contract block)
+    invalid doc.header.span "import address requires a project and an independent root"
   | .wasm =>
     let (target, _) ← Invocation.describe doc none
     return {review := localProfile, plan := "", subject := .wasm ⟨target, []⟩}
@@ -44,6 +52,10 @@ private def templates (name : String) : Array Json :=
   | "affine" => #[entry "claim" "factor" "certificate", entry "claim" "contradiction" "certificate",
                    entry "claim" "infer" "branch",
                    entry "bridge" "observe" "raw claim", entry "compose" "agree" "branch proofs"]
+  | "codebook" => #[entry "claim" "certify" "table", entry "claim" "borrow" "provider, export, filter",
+                     entry "compose" "recover" "table proof", entry "compose" "refute" "table proof"]
+  | "address" => #[entry "claim" "certify" "graph", entry "claim" "borrow" "provider, export, focus",
+                    entry "compose" "locate" "graph proof"]
   | "wasm" => #[entry "claim" "execute" "trace"]
   | "sampling" => #[entry "claim" "calibrate" "candidates", entry "claim" "dispatch" "schedule",
                      entry "compose" "cover" "calibration and schedule",

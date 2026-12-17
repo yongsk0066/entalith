@@ -16,6 +16,33 @@ structure Driver (α β ρ : Type) where
 def Driver.identity {α β ρ : Type} (d : Driver α β ρ) : Json :=
   Json.mkObj [("library", toJson d.library.toString), ("goal", toJson d.head.toString)]
 
+def localProof {α : Type} (doc : Document) (plan : Plan) (target : Judgment) (model : Json)
+    (rules : List (String × Application)) (offers : Array (Offer α))
+    (evidence : Array Json) : Linked α NoProposal :=
+  let rule := fun (step : Step) => match rules.lookup step.label with
+    | some app => .ok app
+    | none => .error ⟨.invalid, step.line, "unknown project step"⟩
+  let assembly := assemble target rule plan
+  let report := fun (base : Json) =>
+    let detail := Json.mkObj [("target", model), ("certificates", Json.arr evidence)]
+    let info := ((base.setObjVal! "model" detail).setObjVal! "derivation" (trace doc assembly))
+    explainIssue doc assembly info (fun _ => none) (fun _ _ r => r)
+  ⟨target, assembly, report, offers, #[], #[]⟩
+
+/-- Local data providers have one checked export. Both the graph and
+    the table use this shape. Their evidence and theorem differ. -/
+def singleClaim {α : Type} (doc : Document) (name : String) (exports : Array String)
+    (target : Judgment) (model : Json) (evidence : Array Json) (item : α)
+    (app : Application) : Checked (Linked α NoProposal) := do
+  let [l] := doc.steps.toList | invalid doc.contract.span "expected one provider claim"
+  unless l.form == "claim" && l.rule == "certify" && l.args == [name] do
+    invalid l.source.span s!"expected claim name using certify({name});"
+  let plan ← proofPlan doc
+  let offers ← exports.mapM fun label => do
+    unless l.label == label do invalid doc.contract.span s!"missing export {label}"
+    pure (⟨label, item⟩ : Offer α)
+  return localProof doc plan target model [(l.label, app)] offers evidence
+
 private structure Root where
   contractName : String
   raw : String

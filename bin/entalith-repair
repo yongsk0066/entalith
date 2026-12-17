@@ -12,6 +12,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT)]
 from frontend import Analyzer, Prepared, catalogue, default_dir
+from goals import canonical
 from repair.service import preview
 from replay import PLAN_LIMIT, CommandLine, Review, ReviewError, bounded_read, installation
 from server.submission import Runner, Selection
@@ -22,11 +23,15 @@ def arguments():
     p.add_argument("source", type=Path)
     p.add_argument("--expect", required=True, help="independent goal .json or registered challenge")
     p.add_argument("--generate", action="store_true", help="try the untrusted affine producer")
-    p.add_argument("--previous", type=Path, help="earlier observation source .ent")
+    p.add_argument("--previous", type=Path, help="earlier observation source or project packet")
+    p.add_argument("--project", action="store_true", help="forecast impact using a prior .vproof")
+    p.add_argument("--compare", type=Path, nargs=2, metavar=("FORECAST", "RESULT"),
+                   help="compare an impact forecast and a project result, both saved with --json")
     p.add_argument("--previous-expect", type=Path, help="independent goal for the earlier source")
     p.add_argument("--retain", choices=("witness", "evidence"),
                    help="try only the previous witness or also transform combinations (default)")
     p.add_argument("--counterexample", type=Path, help="write candidate negative evidence to a new .json")
+    p.add_argument("--transport", type=Path, help="write a candidate proof using the earlier theorem to a new .json")
     p.add_argument("--artifact", type=Path)
     p.add_argument("--imports", type=Path)
     p.add_argument("--lean-prefix", type=Path)
@@ -37,23 +42,61 @@ def arguments():
     return p.parse_args()
 
 
-async def inspect(prepared, runner, data, generate):
+async def inspect(prepared, runner, data, generate, transport):
     analyzer = Analyzer(prepared)
     try:
-        return await preview(analyzer, runner, data, generate=generate)
+        return await preview(analyzer, runner, data, generate=generate, transport=transport)
     finally:
         await analyzer.close()
 
 
+def project(args, review):
+    from goals import decode
+    from project_packet import LIMIT
+    from repair.project import Inputs, compare, describe_comparison, describe_forecast, forecast
+    from replay import installed_reader, regular_bytes
+
+    if (not args.previous or any((args.previous_expect, args.retain, args.generate, args.out,
+                                  args.choose, args.artifact, args.counterexample, args.transport))):
+        raise ValueError("use --project with a previous packet and no proof edits")
+
+    def capture():
+        return Inputs.read(review, args.source, Path(args.expect), args.previous)
+
+    async def analyze(inputs):
+        prefix = installation(args.lean_prefix, review)
+        prepared = Prepared.load(review, args.prepared or default_dir(review), prefix)
+        analyzer = Analyzer(prepared)
+        try:
+            return await forecast(inputs, analyzer, upstream=installed_reader(args.imports))
+        finally:
+            await analyzer.close()
+    inputs = capture()
+    if args.compare:
+        prediction, replay = (decode(regular_bytes(p, LIMIT, nofollow=True)) for p in args.compare)
+        result = describe_comparison(compare(inputs, prediction, replay))
+    else:
+        result = describe_forecast(asyncio.run(analyze(inputs)))
+    if inputs != capture() or Review.load() != review:
+        raise ReviewError("project changed, request a fresh forecast")
+    return result
+
+
 def run(args):
+    if args.project:
+        return project(args, Review.load())
+    if args.compare:
+        raise ValueError("--compare requires --project")
     if (args.choose is None) != (args.out is None):
         raise ValueError("--choose and --out must be supplied together")
     if args.choose is not None and not re.fullmatch("[a-f0-9]{64}", args.choose):
         raise ValueError("--choose requires the full 64-character proposal ID from a matching preview")
     if args.out and args.out.suffix != ".ent":
         raise ValueError("select a new .ent file")
-    if args.counterexample and (args.counterexample.suffix != ".json" or args.out or not args.generate):
-        raise ValueError("use --counterexample NEW.json with --generate and without --out")
+    evidence = args.counterexample or args.transport
+    if evidence and (evidence.suffix != ".json" or args.out or not args.generate
+                     or (args.counterexample and args.transport)):
+        raise ValueError("select one new .json output with --generate and without --out")
     review = Review.load()
     prefix = installation(args.lean_prefix, review)
     prepared = Prepared.find(review, args.prepared or default_dir(review), prefix)
@@ -78,16 +121,19 @@ def run(args):
         raise ValueError("open a saved contract")
     text = bounded_read(selected.source, "source", PLAN_LIMIT).decode("ascii")
     data = runner.capture(selected, text)
-    result = asyncio.run(inspect(prepared, runner, data, args.generate))
+    result = asyncio.run(inspect(prepared, runner, data, args.generate, bool(args.transport)))
     response = result.describe()
     if not runner.matches(data, text):
         raise ReviewError("inputs changed, request a fresh preview")
-    if args.counterexample:
-        if not result.obstruction:
-            raise ValueError("no counterexample candidate, request the full preview")
-        with args.counterexample.open("x", encoding="ascii") as out:
-            print(json.dumps(result.obstruction, sort_keys=True), file=out)
-        response["written"] = result.obstruction["kind"]
+    if evidence:
+        candidate = result.transport if args.transport else result.obstruction
+        if not candidate:
+            response["unavailable"] = True
+            response["notes"].append("No matching candidate. No evidence file written.")
+        else:
+            with evidence.open("xb") as out:
+                out.write(canonical(candidate) + b"\n")
+            response["written"] = candidate["kind"]
     if args.out:
         chosen = result.resolve(args.choose, data.identity)
         if os.path.lexists(args.out):
@@ -102,8 +148,9 @@ def main():
     args = arguments()
     try:
         result = run(args)
-        code = 0 if result["proposals"] or "written" in result else 2
-    except (KeyError, ValueError, OSError, ReviewError, RuntimeError, TimeoutError) as exc:
+        code = 0 if args.project or (not result.get("unavailable") and
+                                     (result["proposals"] or "written" in result)) else 2
+    except (KeyError, TypeError, ValueError, OSError, ReviewError, RuntimeError, TimeoutError) as exc:
         result = dict(format="entalith.repair/1", approved=False, notes=[str(exc)], proposals=[])
         code = 3
     if args.json:
@@ -115,7 +162,7 @@ def main():
         for note in result["notes"]:
             print(note)
         if "written" in result:
-            print(f"Wrote candidate {result['written']} to {args.counterexample}. Request separate replay.")
+            print(f"Wrote candidate {result['written']} to {args.counterexample or args.transport}. Request separate replay.")
         for option in result["proposals"]:
             if "selected" in result and option["id"] != result["selected"]:
                 continue

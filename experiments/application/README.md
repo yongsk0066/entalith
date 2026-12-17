@@ -9,7 +9,9 @@ A maintainer has a partial record. Which inputs still fit, and do they all give 
 | [Last nibble of a selected hit](join/TASK.md) | 16 assignments, suffix 1 | A rotation preserves all four bits | 32 assignments, suffix 1 or 5 |
 | [Original bank of a Rust byte literal](registry/README.md) | `42` or `4a` in hex, bank `010` | Bit reversal leaves `42` or `52`, same bank | Case folding allows `010` and `110` |
 
-The [effort study](EFFORT.md) has 12 independently reproduced decisions across two routes, two applications and three versions each. Initial answers came sooner with Entalith on this run. The median time to diagnose and check the **changes** was higher in both applications. Human performance and a recurring advantage remain open.
+The [0.8 effort study](EFFORT.md) used the 0.7 tools. It has 12 independently reproduced decisions across two routes, two applications and three versions each. Initial answers came sooner with Entalith on this run. The median time to diagnose and check the **changes** was higher in both applications. Human performance and a recurring advantage remain open.
+
+The [relative address](../../docs/ADDRESS.md) uses a different question about two axes of a fixed graph. In 0.9 all three applications have packet routes. The [maintenance protocol](../maintenance/PROTOCOL.md) uses separate tasks to study changes.
 
 ## Try a handoff
 
@@ -82,7 +84,7 @@ python3 -ISB experiments/application/report.py --check
 python3 -ISB experiments/application/comparison.py
 ```
 
-To reproduce the original verification under 0.7.0, copy this experiment directory into a separate clean checkout of that release and run the comparison there. Only the comparison of submitted sources needs to run on both revisions. The extra proof transfers below belong to 0.8. The [upgrade job](../../.github/workflows/verification.yml) runs the older comparison at a pinned commit. The [baseline](baseline.json) and [current comparison](comparison.json) have separate review identifiers. The participant times remain observations from the original trial.
+To reproduce the original verification under 0.7.0, copy this experiment directory into a separate clean checkout of that release and run the comparison there. Only the comparison of submitted sources needs to run on both revisions. The finite-table links first appeared in 0.8. The alternative substitution and executable filter checks use 0.9. The [upgrade job](../../.github/workflows/verification.yml) runs the older comparison at a pinned commit. The [baseline](baseline.json) and [current comparison](comparison.json) have separate review identifiers. The participant times remain observations from the original trial.
 
 ## From a finite table to the contract
 
@@ -92,6 +94,8 @@ To reproduce the original verification under 0.7.0, copy this experiment directo
 2. [The bit-plane proof](Planes.lean) constructs the input columns. It proves that the bit for each assignment in a matrix product, affine map or filter agrees with evaluating just that assignment. This lets the kernel check one column operation across thousands of possible inputs.
 3. Compare the filter column with the equations and check the requested field against the composed projection. [Translation](Translation.lean) proves that every assignment comes from an in-range row and that existence and agreement transfer **in both directions**, for every proposed answer.
 4. [The replay driver](Measured.lean) rebuilds the accepted ordinary proof from source. It checks the actual and negative records, transfers both positive proofs, and proves that each submitted pair gives two matching rows with different readings. Substituting a different answer or repeating one witness fails. Changing a retained bit of the observed row breaks the connection. Changing the discarded value bit in the literal table leaves the masked question intact.
+
+The same transfer can now use [a relation between models](../../docs/CHANGE.md) as the positive proof after the edit. On the registry example it also applies [two executable components](registry/README.md#verify-the-consumer-of-the-measured-bytes) to the measured bits. Use the commands in [the handoff](HANDOFF.md) to select each route independently.
 
 The [join table](join/returns.tsv) has 4,096 rows for each of three callers. The [literal table](registry/returns.tsv) has 256 rows per caller. Both use hexadecimal inputs and show bytes in return order. The kernel sees the transposed numeric data. The transpose, executable build and collection still need independent checking. The ordinary contract packet has no authority to add the transfer theorem to its own claim. The [codebook extension](../../docs/CODEBOOK.md) separately checks structural properties of every literal record.
 

@@ -1,0 +1,19 @@
+module LiteralBank;
+import affine;
+contract value = unique bits 010 at 811;
+branch token id 8 inputs 8 {
+  equation 10000000 = 0;
+  equation 01000000 = 1;
+  equation 00100000 = 0;
+  equation 00001000 = 0;
+  equation 00000010 = 1;
+  equation 00000001 = 0;
+  project 00000100 xor 0;
+  project 00000010 xor 0;
+  project 00000001 xor 0;
+  observe 100 xor 0;
+  observe 010 xor 0;
+  observe 001 xor 0;
+}
+compose result using agree over branches;
+conclude result;

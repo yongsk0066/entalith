@@ -94,11 +94,12 @@ def check_review(files):
                 f"{source} differs from the staged review lock")
     modules = sum(name.endswith(".lean") for name in inputs)
     challenges = tomllib.loads(files["review/challenges.toml"])
+    profiles = tomllib.loads(files["review/profiles.toml"])
     page = "docs/VALIDATION.md"
     record = [line for _, line in prose(page, files[page]) if "[review lock]" in line]
     require(len(record) == 1, f"{page} needs one review lock summary")
     for value in (sha256(manifest.encode()).hexdigest(), f"{len(inputs)} local inputs",
-                  f"{modules} Lean modules", f"{len(challenges)} challenges"):
+                  f"{modules} Lean modules", f"{len(challenges)} challenges", f"{len(profiles)} profiles"):
         require(re.search(rf"(?<!\w){re.escape(value)}(?!\w)", record[0]),
                 f"{page} review lock summary should include {value}")
 
@@ -126,6 +127,7 @@ def check_measurements(files):
         ("experiments/projects/scope.json", None),
         ("experiments/callers/results.json", None),
         ("experiments/application/comparison.json", None),
+        ("experiments/address/results.json", None),
     ):
         require(name in files, f"Missing {name}")
         data = json.loads(files[name].partition("\n")[0] if name.endswith(".jsonl") else files[name])
@@ -179,7 +181,11 @@ def check_handoffs(files):
     cases = json.loads(files[folder + "comparison.json"])["cases"]
     packets = {f"{app}-{step}.vproof": cases[f"{app}-{step}"]["proof"]["packet"]
                for app in ("join", "registry") for step in ("base", "one")}
-    expected = set(packets) | {"literals.vproof", "manifest.json", "AddressMain.json", "JoinMain.json"}
+    expected = set(packets) | {"manifest.json", "AddressMain.json", "JoinMain.json",
+                               "entalith-0.9.0.vsix", "entalith-verifier-0.9.0.tar"}
+    expected.update(f"{item}.vproof" for item in (
+        "literals", "address", "join-map", "join-conflict", "registry-map", "registry-conflict",
+        "retain", "equal"))
     digests = {}
     for line in files[folder + "SHA256SUMS"].splitlines():
         value, _, name = line.partition("  ")
@@ -191,6 +197,20 @@ def check_handoffs(files):
             require(packets[name] == value, f"Stale handoff digest {name}")
     require(not expected, f"Missing handoff entries {sorted(expected)}")
     check_capture(files, digests)
+    capture = json.loads(files[folder + "manifest.json"])
+    address = json.loads(files["experiments/address/results.json"])
+    request = json.loads(files["goals/address/Corner.json"])
+    rows = address.get("results", [])
+    require(address.get("manifest") == digests["manifest.json"]
+            and address.get("build") == capture["builds"]["qristal-vision"] == request.get("build")
+            and request.get("revision") == capture["commit"]
+            and address.get("wrong_selection_refused") == 30
+            and [(r.get("run"), r.get("vertex")) for r in rows] ==
+            [(run, vertex) for run in range(3) for vertex in (2, 3)],
+            "Repeat the six address questions against the staged capture")
+    matched = [r for r in rows if (r["run"], r["vertex"]) == (request["run"], request["vertex"])]
+    require(len(matched) == 1 and matched[0].get("fixed") is request["fixed"]
+            and matched[0].get("packet") == digests["address.vproof"], "Stale address packet")
 
 
 def check_text(name, body):
@@ -224,6 +244,13 @@ def check(files):
         "docs/SESSION.md",
         "docs/PROJECTS.md",
         "docs/CODEBOOK.md",
+        "docs/EXTENDING.md",
+        "docs/CHANGE.md",
+        "docs/ADDRESS.md",
+        "docs/VALIDATION-080.md",
+        "experiments/distribution/README.md",
+        "experiments/maintenance/PROTOCOL.md",
+        "experiments/maintenance/COMMITMENTS.sha256",
         "experiments/projects/SCOPE.md",
         "experiments/application/README.md",
         "experiments/application/HANDOFF.md",

@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 
 from evidence import Submission
 from goals import OBSERVATION, Goal, canonical
-from replay import POLICY, ReviewError, digest
+from replay import PLAN_LIMIT, POLICY, ReviewError, digest
 from repair import affine, reviewed, sampling
 from repair.surface import Draft, Source, apply, difference, providers
 
@@ -32,6 +32,7 @@ class Preview:
     notes: tuple[str, ...]
     impact: dict | None = None
     obstruction: dict | None = None
+    transport: dict | None = None
 
     def describe(self) -> dict:
         data = self.source.data
@@ -43,7 +44,7 @@ class Preview:
                     goal_sha256=self.goal.identity, source_sha256=digest(self.source.text.encode()),
                     review_sha256=self.review, policy=POLICY, inputs=self.inputs,
                     generate=self.generate, slots=open_slots, notes=list(self.notes),
-                    impact=self.impact, obstruction=self.obstruction,
+                    impact=self.impact, obstruction=self.obstruction, transport=self.transport,
                     proposals=[p.describe(self.source.text) for p in self.proposals])
 
     def resolve(self, key: str, identity: str) -> Proposal:
@@ -54,7 +55,7 @@ class Preview:
         raise ValueError("stale or unknown repair, request a fresh preview")
 
 
-async def preview(analyzer, runner, data, *, generate: bool) -> Preview:
+async def preview(analyzer, runner, data, *, generate: bool, transport: bool = False) -> Preview:
     selection, files = data.selection, data.supplied
     if (type(generate) is not bool or selection.command != "repair" or selection.bundle is not None
             or files.packet is not None):
@@ -71,7 +72,9 @@ async def preview(analyzer, runner, data, *, generate: bool) -> Preview:
     src = await inspect(text)
     view = src.data
     notes = []
-    evolution = obstruction = None
+    evolution = obstruction = mapped = None
+    if type(transport) is not bool or (transport and not (generate and data.previous)):
+        raise ValueError("transport requires generation and a previous observation")
     if data.previous:
         from repair.change import Evolution
         raw, question = data.previous
@@ -79,6 +82,20 @@ async def preview(analyzer, runner, data, *, generate: bool) -> Preview:
         old = await inspect(raw.decode("ascii"), old_goal)
         evolution = Evolution(old, old_goal, src, goal, selection.retain)
         notes.extend(evolution.notes)
+        if transport:
+            from repair.transport import propose
+            try:
+                if old.data["state"] != "assembled" or not affine.complete(old, old_goal.description):
+                    raise ValueError("supply a complete earlier proof with explicit certificates")
+                carry = evolution.report["branches"][0]["carry"]
+                candidate = propose(old.text, old_goal, goal,
+                                    prior_word=carry["retained_word"] if carry else None)
+                if len(canonical(candidate)) + 1 > PLAN_LIMIT:
+                    raise ValueError("transport evidence exceeds the source limit")
+                mapped = candidate
+                notes.append("Candidate input substitution. Verify both questions with --claim preserve.")
+            except ValueError as exc:
+                notes.append(f"No transport offered. {exc}")
     for issue in view["issues"]:
         span = issue["span"]
         reason = f"{span['line']}:{span['column']}  {issue['reason']}"
@@ -162,4 +179,4 @@ async def preview(analyzer, runner, data, *, generate: bool) -> Preview:
     if not runner.matches(data, text):
         raise ReviewError("saved inputs changed during preview")
     return Preview(src, goal, identity, data.review, generate, tuple(offered), tuple(notes),
-                   evolution.report if evolution else None, obstruction)
+                   evolution.report if evolution else None, obstruction, mapped)

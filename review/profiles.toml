@@ -22,3 +22,15 @@ schema = "entalith.codebook/1"
 library = "library.codebook.Contract"
 goal = "Entalith.Codebook.Contract"
 project = "language.CodebookMain"
+
+[change]
+schema = "entalith.change/1"
+library = "library.binary.Decision"
+goal = "Entalith.Observation.Decision"
+verifier = "language.ChangeMain"
+
+[address]
+schema = "entalith.address/1"
+library = "adapters.qristal.Address"
+goal = "Entalith.Address.Contract"
+project = "language.AddressMain"

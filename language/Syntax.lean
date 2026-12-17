@@ -8,6 +8,7 @@ inductive Profile where
   | wasm
   | sampling
   | codebook
+  | address
   | reviewed (key : String)
   deriving BEq
 
@@ -17,12 +18,13 @@ def Profile.tag : Profile → String
   | .wasm => "wasm"
   | .sampling => "sampling"
   | .codebook => "codebook"
+  | .address => "address"
 
 /-- Only these forms can open a data block, before the first proof step. -/
 def blockProfiles : List (String × String) :=
   [("branch", "affine"), ("certificate", "affine"), ("trace", "wasm"),
    ("candidates", "sampling"), ("schedule", "sampling"),
-   ("table", "codebook"), ("filter", "codebook")]
+   ("table", "codebook"), ("filter", "codebook"), ("graph", "address"), ("focus", "address")]
 
 def blockForm (word : String) : Bool :=
   (blockProfiles.lookup word).isSome
@@ -38,6 +40,8 @@ def dataRole : String → String → Nat → Option String
   | "affine", rule, slot => (claimInputs rule)[slot]?
   | "codebook", "certify", _ => some "table"
   | "codebook", "borrow", slot => (["provider", "export", "filter"] : List String)[slot]?
+  | "address", "certify", _ => some "graph"
+  | "address", "borrow", slot => (["provider", "export", "focus"] : List String)[slot]?
   | "wasm", "execute", _ => some "trace"
   | "sampling", "calibrate", _ => some "candidates"
   | "sampling", "dispatch", _ => some "schedule"
@@ -111,10 +115,11 @@ def parseRows (rows : Array Row) : Checked Document := do
     | ["import", "wasm", ";"] => pure Profile.wasm
     | ["import", "sampling", ";"] => pure Profile.sampling
     | ["import", "codebook", ";"] => pure Profile.codebook
+    | ["import", "address", ";"] => pure Profile.address
     | ["import", "reviewed", key, ";"] => do
       checkName h 2 key
       pure (Profile.reviewed key)
-    | _ => invalid h.span "expected import affine, wasm, sampling, codebook or reviewed name"
+    | _ => invalid h.span "expected import affine, wasm, sampling, codebook, address or reviewed name"
   let some contract := rows[2]? | invalid h.span "missing contract"
   let "contract" :: title :: "=" :: _ := contract.words |
     invalid contract.span "expected a contract with an explicit interpretation"

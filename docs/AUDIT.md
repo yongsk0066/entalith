@@ -12,6 +12,8 @@ elan run --install "$(cat lean-toolchain)" lean --version
 
 The driver uses an installed Lean 4.36.0 with revision `611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9`. It looks under the selected elan home or accepts `--lean-prefix` with the installation directory containing `bin/lean`. A matching revision string alone cannot authenticate binaries. You can run the source CLI as `bin/entalith` or `python3 -ISB bin/entalith`. No Lake build, network access, Git checkout of an application or solver installation is required for local goals after setup.
 
+To install a smaller CLI, check a downloaded verifier, recover from an interruption or exchange packets across platforms, follow the [installation rehearsal](../experiments/distribution/README.md). The [release walkthrough](../experiments/application/HANDOFF.md) supplies twelve examples.
+
 ## Identify a submission
 
 `goal_sha256` names the canonical JSON value of the independently selected goal. A registered goal uses `{"challenge":"reader17","format":"entalith.reviewed/1"}`, for example. The [decoder](../tools/goals.py) retains immutable canonical bytes and, for an external observation goal, the original bytes for [a second decoder](REUSE.md#where-meaning-lives). A formatting change to the goal file preserves this identifier. Errors after selection also carry it. Errors before a successful selection cannot name a decoded goal.
@@ -28,9 +30,15 @@ For successive edits, [start a review session](SESSION.md). Each line selects it
 
 For [projects](PROJECTS.md#hand-off-a-project), select a goal per public root independently. `selection_sha256` binds the profile, ordered root and contract names, canonical questions and permission to read modules. With `roots/1` that permission fixes the full module order. A [`roots/2` selection](PROJECTS.md#allow-a-helper-to-move) binds a finite permission set and separately reports `roots_sha256` and `reads_sha256`. `project_sha256` binds the precise manifest and ordered source texts. Compare these separately from the complete review, module-level derivations, source spans and `bundle_sha256`. Only `audit-project` accepts project evidence. Neither command treats the other format as a fallback.
 
+### Upgrade from 0.8
+
+Keep the [previous review](VALIDATION-080.md) for old evidence. The [compatibility table](../experiments/distribution/README.md#compatibility) and [eight migrations](../tests/upgrade.py) describe which inputs to retain, which fields changed and where each review must refuse an old packet. Formats 1 and 2 retain their separate roles. To obtain a new decision, approve the new definitions and policy, check the intended source and goal and issue a new packet. Prepare an analyzer in a new directory.
+
+Choose a separate [preservation or refutation](CHANGE.md) explicitly. The ordinary question does not change when a recipient omits `--claim`. Only `preserve` accepts `--previous-expect`. It requires both independent questions. [Relative addresses](ADDRESS.md) use the project entry point and a reviewed graph import. For an address import, `modules[].edges[].subject` names the local focus.
+
 ### Upgrade from 0.7
 
-The [previous review](VALIDATION-070.md) remains necessary for 0.7 packets. For a fresh decision, approve this checkout and its lock, keep the intended goal and source, run `verify` or `project` and audit the newly issued packet. Prepare a new analysis installation for the matching client. The [two-way check](VALIDATION.md#reproduce-seven-migrations) covers both evidence formats.
+The [0.7 review](VALIDATION-070.md) remains necessary for 0.7 packets. For a fresh decision, approve this checkout and its lock, keep the intended goal and source, run `verify` or `project` and audit the newly issued packet. Prepare a new analysis installation for the matching client. The [two-way check](VALIDATION-080.md#reproduce-seven-migrations) covers both evidence formats.
 
 Tools that read project reports must use `modules[].edges[].subject` in 0.8. This field names the local branch for observations or the local filter for a codebook. In 0.7 its name was `branch`. The project envelope still uses format 2. Leave old packets intact and audit them with their original installation.
 
@@ -159,7 +167,7 @@ Only required files with the approved hashes can be staged. The contract driver 
 
 ## What a reviewer can inspect
 
-The [evidence driver](../tools/evidence.py) emits `entalith.proof/1`. Its canonical representation is compact, sorted ASCII JSON followed by a single LF. The maximum size is 2,097,152 bytes. The [goal format](LANGUAGE.md#write-a-contract) is `entalith.observation/1` for a new binary model. For a user-selected image the goal uses `entalith.wasm/1` for a trace or `entalith.sampling/1` for a decision. For a named import the bundle records `entalith.reviewed/1` and the challenge name.
+The [evidence driver](../tools/evidence.py) emits `entalith.proof/1`. Its canonical representation is compact, sorted ASCII JSON followed by a single LF. The maximum size is 2,097,152 bytes. The [goal format](LANGUAGE.md#write-a-contract) is `entalith.observation/1` for a new binary model. For a user-selected image the goal uses `entalith.wasm/1` for a trace or `entalith.sampling/1` for a decision. An explicit `--claim` selects `entalith.change/1` over observation questions. For a named import the bundle records `entalith.reviewed/1` and the challenge name.
 
 | Bundle field | Verification |
 | --- | --- |

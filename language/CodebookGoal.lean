@@ -27,9 +27,7 @@ def word (s : String) (width : Nat) : Result Nat := do
     let mut octet := 0
     for j in [0:2] do
       let some d := digits[2 * i + j]? | throw "missing hex digit"
-      let base ← if d.isDigit then pure '0'.toNat else
-        if 'a' ≤ d && d ≤ 'f' then pure ('a'.toNat - 10) else throw "expected lowercase hex"
-      octet := 16 * octet + (d.toNat - base)
+      octet := 16 * octet + (← hexDigit d)
     value := value + octet * 256 ^ i
   return value
 

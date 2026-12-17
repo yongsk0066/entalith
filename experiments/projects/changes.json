@@ -5,6 +5,20 @@
       "codes": "0000",
       "edit": "original",
       "expected": "",
+      "impact": {
+        "changes": {
+          "Alarm": "same",
+          "Board": "same",
+          "Pulse": "same",
+          "Service": "same"
+        },
+        "excess": [],
+        "failed_roots": [],
+        "forecast": "4a90d95d52e9ac429e85e32f482b0ec20c9923f93aa8ad3acb449a89b0666d61",
+        "missed": [],
+        "predicted": [],
+        "unknown": []
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 10,
@@ -13,8 +27,8 @@
         "requested": 6360
       },
       "observed": "",
-      "packet_bytes": 325014,
-      "packet_sha256": "d258ca49aab60b8f280d5f758fecee6f6a7b5b40684304dc61544e31aec547b8",
+      "packet_bytes": 325100,
+      "packet_sha256": "55d24eb1c842d148b82d42773c11601f62afeb09bbedab4becf07dac43565195",
       "recipes": [
         "Board.reading",
         "Pulse.tick"
@@ -25,6 +39,20 @@
       "codes": "0000",
       "edit": "comment",
       "expected": "",
+      "impact": {
+        "changes": {
+          "Alarm": "same",
+          "Board": "source",
+          "Pulse": "same",
+          "Service": "same"
+        },
+        "excess": [],
+        "failed_roots": [],
+        "forecast": "d0c3423e77f5ffe8a2b2742854a5efd0be3dbb92550cb9aecca89eab2d2bcacf",
+        "missed": [],
+        "predicted": [],
+        "unknown": []
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 10,
@@ -33,8 +61,8 @@
         "requested": 6360
       },
       "observed": "",
-      "packet_bytes": 325045,
-      "packet_sha256": "c3459fb0680ea50c282b0cf9ba534a5f89d95a7d492120ed143d711f7fa684b2",
+      "packet_bytes": 325131,
+      "packet_sha256": "56b00881177ccab8a28b6d99681a161d78ebaf735a55945e588170b2a20def54",
       "recipes": [
         "Board.reading",
         "Pulse.tick"
@@ -45,6 +73,20 @@
       "codes": "0000",
       "edit": "move",
       "expected": "",
+      "impact": {
+        "changes": {
+          "Alarm": "source",
+          "Board": "same",
+          "Pulse": "same",
+          "Service": "source"
+        },
+        "excess": [],
+        "failed_roots": [],
+        "forecast": "51f2b5091b8ce09e4618ce8cd799473cc8118846bf044bb6c94dc5e1ac437b4a",
+        "missed": [],
+        "predicted": [],
+        "unknown": []
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 10,
@@ -53,8 +95,8 @@
         "requested": 6360
       },
       "observed": "",
-      "packet_bytes": 325046,
-      "packet_sha256": "814b6e602d3af6f9bb9e21b096938d87093f01604fa99e8b2fb574253a8d97fc",
+      "packet_bytes": 325132,
+      "packet_sha256": "aed8c5b2e57c37f099625da01df08d80eb72a696ada250d90cb925c49ea9450e",
       "recipes": [
         "Board.reading",
         "Pulse.tick"
@@ -65,6 +107,22 @@
       "codes": "0000",
       "edit": "alarm",
       "expected": "A",
+      "impact": {
+        "changes": {
+          "Alarm": "statement",
+          "Board": "same",
+          "Pulse": "same",
+          "Service": "same"
+        },
+        "excess": [],
+        "failed_roots": [],
+        "forecast": "b4de3bea361278254ae03d485535e240d97edb371a77ec37a3104b80e003057c",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "unknown": []
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 8,
@@ -73,8 +131,8 @@
         "requested": 6360
       },
       "observed": "A",
-      "packet_bytes": 325014,
-      "packet_sha256": "460bed04295668b68d845739710b4116c2f1e72ebf696f3acaaed0f86f20652e",
+      "packet_bytes": 325100,
+      "packet_sha256": "3223b83ea3830d7edf0296f51bcb877a3f9e28f83864c4af94227843f0681b86",
       "recipes": [
         "Board.reading",
         "Pulse.tick"
@@ -95,6 +153,24 @@
           "line": 10
         }
       },
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "same",
+          "Pulse": "same",
+          "Service": "same"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm"
+        ],
+        "forecast": "3d65e28de943803d611dc65b080107f005889244bb71af4bf5cd8aaeba438391",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "unknown": []
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 8,
@@ -112,6 +188,22 @@
       "codes": "0000",
       "edit": "heartbeat",
       "expected": "P",
+      "impact": {
+        "changes": {
+          "Alarm": "same",
+          "Board": "same",
+          "Pulse": "statement",
+          "Service": "same"
+        },
+        "excess": [],
+        "failed_roots": [],
+        "forecast": "aec4bb666a1f3d75bb404d9f8a4221f3616d68e6631db701088f8198a649e04c",
+        "missed": [],
+        "predicted": [
+          "Pulse"
+        ],
+        "unknown": []
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 10,
@@ -120,8 +212,8 @@
         "requested": 6360
       },
       "observed": "P",
-      "packet_bytes": 325014,
-      "packet_sha256": "0cf315db1d23ca2b560fa77a83afcfa42bf5d93b708ea4677a69ad8895fa6383",
+      "packet_bytes": 325100,
+      "packet_sha256": "a9e64f32980a086f82aa4cbc87ebed204292baa504cfbf5004574538072b8526",
       "recipes": [
         "Board.reading"
       ],
@@ -131,6 +223,27 @@
       "codes": "0000",
       "edit": "local-view",
       "expected": "B",
+      "impact": {
+        "changes": {
+          "Alarm": "same",
+          "Board": "statement",
+          "Pulse": "same",
+          "Service": "same"
+        },
+        "excess": [
+          "Alarm",
+          "Service"
+        ],
+        "failed_roots": [],
+        "forecast": "bcd3718f26a4ac7453fb17cea116b1730240483f1c6774b77499d2b83897e7fc",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "unknown": []
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 10,
@@ -139,8 +252,8 @@
         "requested": 6360
       },
       "observed": "B",
-      "packet_bytes": 325014,
-      "packet_sha256": "7f0d12eaf1d6dda0e9f1d4f7974cd2d79b42aab4b4d4f5808f327d9b57145dc1",
+      "packet_bytes": 325100,
+      "packet_sha256": "2a6cbc44cce7c180c5fc47bd7a5faf29153d27cd7b20592439baee86364fce69",
       "recipes": [
         "Board.reading",
         "Pulse.tick"
@@ -151,6 +264,24 @@
       "codes": "0000",
       "edit": "replace",
       "expected": "BAS",
+      "impact": {
+        "changes": {
+          "Alarm": "derivation",
+          "Board": "derivation",
+          "Pulse": "same",
+          "Service": "derivation"
+        },
+        "excess": [],
+        "failed_roots": [],
+        "forecast": "dda4c9364f3d12927a92d40f5e1e6b37256450402c15c25579888c11894466ad",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "unknown": []
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 10,
@@ -159,8 +290,8 @@
         "requested": 6360
       },
       "observed": "BAS",
-      "packet_bytes": 324937,
-      "packet_sha256": "10cd663e2be137132162c40d7f23fb910e40e445f0a6feb6c3b19671fb629ece",
+      "packet_bytes": 325023,
+      "packet_sha256": "616e932f2263c6caa76aa44fbff775a8f2240d9cdfcbd6bd8887018f5cd13921",
       "recipes": [
         "Pulse.tick"
       ],
@@ -179,6 +310,27 @@
           "end_column": 15,
           "line": 15
         }
+      },
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "unproved",
+          "Pulse": "same",
+          "Service": "unproved"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm",
+          "Service"
+        ],
+        "forecast": "103252c339a69b8fa35811110b13deb7fd9e69d49f6bce00bd6f24e52dd41dc5",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "unknown": []
       },
       "kernel": {
         "declarations": 1590,
@@ -206,6 +358,27 @@
           "line": 17
         }
       },
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "unproved",
+          "Pulse": "same",
+          "Service": "unproved"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm",
+          "Service"
+        ],
+        "forecast": "6831de899f5f3bdfd502a2e3670b5ace98b801fc5d5df4949c0990f33cba6bf6",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "unknown": []
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 3,
@@ -232,6 +405,27 @@
           "line": 15
         }
       },
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "unproved",
+          "Pulse": "same",
+          "Service": "unproved"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm",
+          "Service"
+        ],
+        "forecast": "75783f06acb8664b4e3f3078867c742a9ef8a14a0816a7aec8fddbcec4282587",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "unknown": []
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 3,
@@ -257,6 +451,27 @@
           "end_column": 39,
           "line": 3
         }
+      },
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "unproved",
+          "Pulse": "same",
+          "Service": "unproved"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm",
+          "Service"
+        ],
+        "forecast": "f7d2ef463afb74f19dd9a9cbfa9358c537949ce1bede0c8381c2e5e403d32491",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "unknown": []
       },
       "kernel": {
         "declarations": 1590,
@@ -285,6 +500,27 @@
           "line": 13
         }
       },
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "derivation",
+          "Pulse": "same",
+          "Service": "unproved"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm",
+          "Service"
+        ],
+        "forecast": "60798abe292d6ce7f2a814fc26851dbf1e237a15ae367086881adfbda8a41142",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "unknown": []
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 6,
@@ -311,6 +547,26 @@
           "end_column": 11,
           "line": 13
         }
+      },
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "same",
+          "Pulse": "same",
+          "Service": "same"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm"
+        ],
+        "forecast": "7dc6a7563c10e523b175dc2abfc4608389b2b5b6ee834f8d2720c6db82a3202b",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "unknown": [
+          "Alarm"
+        ]
       },
       "kernel": {
         "declarations": 1590,
@@ -340,6 +596,26 @@
           "line": 13
         }
       },
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "same",
+          "Pulse": "same",
+          "Service": "same"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm"
+        ],
+        "forecast": "a27f96d22eafcea2cb658d398d2cb6d34f96c25766f37b7f6d421ab271392010",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "unknown": [
+          "Alarm"
+        ]
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 8,
@@ -367,6 +643,24 @@
           "end_column": 40,
           "line": 13
         }
+      },
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "same",
+          "Pulse": "same",
+          "Service": "same"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm"
+        ],
+        "forecast": "c3108ed70a903fa5bac74fe59c5de6d66af2434ba8cadac5a5c40ecd8c37e13b",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "unknown": []
       },
       "kernel": {
         "declarations": 1590,
@@ -404,6 +698,24 @@
           "line": 13
         }
       },
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "same",
+          "Pulse": "same",
+          "Service": "same"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm"
+        ],
+        "forecast": "358b973dce15560834256bc6c83299e41917984d0c079789d80786c4e5e87a41",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "unknown": []
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 8,
@@ -440,6 +752,27 @@
           "line": 13
         }
       },
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "statement",
+          "Pulse": "same",
+          "Service": "unproved"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm",
+          "Service"
+        ],
+        "forecast": "27819bd500e99da9aa8c47b7ff20bdd45c87975cbc122d925360f2f7bca53788",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "unknown": []
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 6,
@@ -466,6 +799,27 @@
           "line": 14
         }
       },
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "unproved",
+          "Pulse": "same",
+          "Service": "unproved"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm",
+          "Service"
+        ],
+        "forecast": "ac9ac8cc8123bd28293c98a603096c7dcecdcafd4cffd6182c42a006e72542a3",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "unknown": []
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 3,
@@ -482,6 +836,24 @@
       "codes": "0000",
       "edit": "advance",
       "expected": "BAS",
+      "impact": {
+        "changes": {
+          "Alarm": "statement",
+          "Board": "statement",
+          "Pulse": "same",
+          "Service": "statement"
+        },
+        "excess": [],
+        "failed_roots": [],
+        "forecast": "2c7d654b4e47e1deba5676874d04d7af8df1c156107f9b8a3cb56a4be3f72970",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "unknown": []
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 10,
@@ -490,8 +862,8 @@
         "requested": 6360
       },
       "observed": "BAS",
-      "packet_bytes": 325014,
-      "packet_sha256": "1feb1b8744454140a65d3d1d11318c15290132d7eb338d06e436d137034dea3c",
+      "packet_bytes": 325100,
+      "packet_sha256": "cbf2292fb5403e6ff7cd0d42ff155e1a23518b2cf931ea5cb2959b2c29d1fbca",
       "recipes": [
         "Pulse.tick"
       ],
@@ -501,6 +873,22 @@
       "codes": "0000",
       "edit": "add",
       "expected": "A",
+      "impact": {
+        "changes": {
+          "Alarm": "statement",
+          "Board": "same",
+          "Pulse": "same",
+          "Service": "same"
+        },
+        "excess": [],
+        "failed_roots": [],
+        "forecast": "8c67b4786e140fa1fca957b575031bb2f446b8bd86a3f63785c586041700bc1c",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "unknown": []
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 12,
@@ -509,8 +897,8 @@
         "requested": 6360
       },
       "observed": "A",
-      "packet_bytes": 326889,
-      "packet_sha256": "0eb322f1c7bda6fd2b9b550c843fbae01263addb3a2222bdd02125b61ee2e63a",
+      "packet_bytes": 326975,
+      "packet_sha256": "794002b0716d51f90b2a6951511de70c5f9342897ae5e102cfbddf160bc8aba5",
       "recipes": [
         "Board.reading",
         "Pulse.tick"
@@ -530,6 +918,24 @@
           "end_column": 33,
           "line": 23
         }
+      },
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "same",
+          "Pulse": "same",
+          "Service": "same"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm"
+        ],
+        "forecast": "6ceafdf65f3e0720303d7a4fa8a7a35267466ac9dc604c6b622140f877b4be5d",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "unknown": []
       },
       "kernel": {
         "declarations": 1590,
@@ -559,6 +965,31 @@
           "line": 14
         }
       },
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "unproved",
+          "Pulse": "same",
+          "Service": "unproved"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm",
+          "Service"
+        ],
+        "forecast": "dc987140a925dea8ba25f8665b6bf0e0a8c1aecefc3694489ae8dbb2aa3e1e60",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "unknown": [
+          "Board",
+          "Alarm",
+          "Service"
+        ]
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 3,
@@ -585,6 +1016,26 @@
           "end_column": 33,
           "line": 13
         }
+      },
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "same",
+          "Pulse": "same",
+          "Service": "same"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm"
+        ],
+        "forecast": "c82bef9bdd52774751a8fe80bf0dce14249eece6e16ecc6ce889307d38cf3ac4",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "unknown": [
+          "Alarm"
+        ]
       },
       "kernel": {
         "declarations": 1590,
@@ -613,6 +1064,24 @@
           "line": 3
         }
       },
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "same",
+          "Pulse": "same",
+          "Service": "same"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm"
+        ],
+        "forecast": "05e1a88407ea44273a293c6366c10ce88cb78c2ff060689bac4442fe6981384d",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "unknown": []
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 8,
@@ -639,6 +1108,24 @@
           "end_column": 13,
           "line": 1
         }
+      },
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "same",
+          "Pulse": "same",
+          "Service": "same"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm"
+        ],
+        "forecast": "9ed1fdf233a2884004341f91f285bc009360c921c017c535d182ecdd9447a182",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "unknown": []
       },
       "kernel": {
         "declarations": 1590,
@@ -667,6 +1154,27 @@
           "line": 15
         }
       },
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "unproved",
+          "Pulse": "same",
+          "Service": "unproved"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm",
+          "Service"
+        ],
+        "forecast": "c03dd2763e92264fa1833387f99e788bbcbb96c34fce9ca9651ed4e5f21a997b",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "unknown": []
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 3,
@@ -692,6 +1200,24 @@
           "end_column": 49,
           "line": 13
         }
+      },
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "same",
+          "Pulse": "same",
+          "Service": "same"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm"
+        ],
+        "forecast": "587947833930cb22a615c7a057d025035ab5e28d3d6511d92d1359b3803be13a",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "unknown": []
       },
       "kernel": {
         "declarations": 1590,
@@ -720,6 +1246,24 @@
           "line": 15
         }
       },
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "same",
+          "Pulse": "same",
+          "Service": "same"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm"
+        ],
+        "forecast": "cf4f83fa598b2860f97b19eb1dff327a18cc30dcb89f207b191d9ce26eece79b",
+        "missed": [],
+        "predicted": [
+          "Alarm"
+        ],
+        "unknown": []
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 8,
@@ -737,6 +1281,23 @@
       "codes": "0000",
       "edit": "relay",
       "expected": "AS",
+      "impact": {
+        "changes": {
+          "Alarm": "derivation",
+          "Board": "same",
+          "Pulse": "same",
+          "Service": "derivation"
+        },
+        "excess": [],
+        "failed_roots": [],
+        "forecast": "86f8529843eab900dcde88532dd6dd8c1ab8b3d288b02b311e6fe11b65dd2d51",
+        "missed": [],
+        "predicted": [
+          "Alarm",
+          "Service"
+        ],
+        "unknown": []
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 10,
@@ -745,8 +1306,8 @@
         "requested": 6360
       },
       "observed": "AS",
-      "packet_bytes": 325250,
-      "packet_sha256": "7b1ed016223d795a29ef07e0503133b85f76daff6c9226398ddf9b4aa0cea9fc",
+      "packet_bytes": 325336,
+      "packet_sha256": "cbde21880caf0bb5fbe210aaff1ee94c0974ccb437fbb3efe93dec8d1770cdc4",
       "recipes": [
         "Board.reading",
         "Pulse.tick"
@@ -767,6 +1328,27 @@
           "line": 15
         }
       },
+      "impact": {
+        "changes": {
+          "Alarm": "unproved",
+          "Board": "unproved",
+          "Pulse": "same",
+          "Service": "unproved"
+        },
+        "excess": [],
+        "failed_roots": [
+          "Alarm",
+          "Service"
+        ],
+        "forecast": "8ddb6cacc22945ae08a4120e850668d436bb0cb15fdc2f3c15c765beef1dc2fe",
+        "missed": [],
+        "predicted": [
+          "Board",
+          "Alarm",
+          "Service"
+        ],
+        "unknown": []
+      },
       "kernel": {
         "declarations": 1590,
         "proofs": 3,
@@ -781,6 +1363,13 @@
     }
   ],
   "excess_invalidation": 0,
+  "impact": {
+    "excess": 2,
+    "failed_roots": 31,
+    "missed": 0,
+    "predicted": 55,
+    "unknown": 6
+  },
   "independently_audited": 11,
   "missed": 0,
   "module_visits": 124,
@@ -819,7 +1408,7 @@
       "service": "823bc7ad9cf60c6233f2fb3c2443806b4b9379c1c0621717725703c33a4bc478"
     }
   ],
-  "repaired_sha256": "9afc172ef60d32ea07de362f29363564eaeff85b47b4c8191285659dbdf1d295",
-  "review": "4b623fd4a72630f4906178bfc7d2cda01887fd95b4706c665bb52f578499cb88",
+  "repaired_sha256": "4321cd3d14a2ac5a668940140a25e4f34e913f5e848d340586c06d6c977cb260",
+  "review": "19664103c2c47ba33c08c204e8058a4eb453d988a27a0ea88c75c8a4ed023c07",
   "unaffected_visits": 71
 }

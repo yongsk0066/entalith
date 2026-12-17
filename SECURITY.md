@@ -1,10 +1,10 @@
 # Security and trust
 
-Entalith is experimental. Version 0.8.0 carries no stability or operational guarantee. Treat a false acceptance, a mismatch between a statement and its target, or an omitted assumption as a correctness issue even if every tool exits successfully.
+Entalith is experimental. Version 0.9.0 carries no stability or operational guarantee. Treat a false acceptance, a mismatch between a statement and its target, or an omitted assumption as a correctness issue even if every tool exits successfully.
 
 Keep sensitive reports out of public issues. Use [Report a vulnerability](https://github.com/yongsk0066/entalith/security/advisories/new) to send a private report to the maintainers on GitHub. Share the smallest synthetic example, expected and observed decisions, target identity and tool versions. Omit credentials, original imagery and decoded messages.
 
-The [release handoffs](experiments/application/HANDOFF.md) contain data. Use the digest list from a separately trusted checkout. A digest cannot establish the origin of a numeric measurement. The research examples run compilers and ordinary programs. Run them only with reviewed inputs and toolchains. They provide no isolation for hostile projects, build scripts or proof extensions.
+The [release handoffs](experiments/application/HANDOFF.md) include data packets and numeric captures. The source verifier archive and VSIX contain executable code. Authenticate their origin before installation. Use the digest list from a separately trusted checkout. A digest cannot establish the origin of a numeric measurement. The research examples run compilers and ordinary programs. Run them only with reviewed inputs and toolchains. They provide no isolation for hostile projects, build scripts or proof extensions.
 
 ## Current replay boundary
 
@@ -46,7 +46,7 @@ The installed compiler, its libraries and the loader must remain trusted through
 
 Use a trusted local checkout, Python search path, Lean installation, editor, clients and dependencies. Keep these and any [prepared analyzer](docs/EDITOR.md#prepare-the-analyzer) separate from untrusted workspaces. Preparation builds reviewed Lean modules and by default links a native executable. The manifest detects changed products relative to the saved manifest. It cannot authenticate itself or protect a directory writable by a different party. An analyzer can execute code with the privileges of your account. Use owner-controlled directories. Never load a cache received with a submission.
 
-The server starts the installed analyzer and reads synchronized text. Opening a file does not authorize a workspace build, local script, goal selection or proof run. An explicit command can read local files and create a new bundle at a user-selected path. Only connect a trusted client over local stdio. Protect the entire editor environment, including unrelated extensions. VS Code limits this extension to highlighting in untrusted windows. Neovim users control startup and plugin trust themselves.
+The server starts the installed analyzer and reads synchronized text. Opening a file does not authorize a workspace build, local script, goal selection or proof run. An explicit command can read local files and create a new bundle at a user-selected path. Project impact requires an explicit prior packet, manifest and independent root selection. The selection can authorize sibling reads. A prior packet can mislead the predictor. Neither the prediction nor its comparison with replay grants approval. Only connect a trusted client over local stdio. Protect the entire editor environment, including unrelated extensions. VS Code limits this extension to highlighting in untrusted windows. Neovim users control startup and plugin trust themselves.
 
 [Delivery checks](docs/ARCHITECTURE.md#editor-and-verifier) reject observed stale results. Concurrent changes can occur between observations, after the final read or while a message is in transit. Keep inputs stable and restart after any installation change. Never rely on an old notification, a screenshot, a status string or a cache as portable evidence. Check sensitive outputs for source text, witnesses, image bytes and identifying information before sharing. For approval use [independent replay](docs/AUDIT.md#hand-off-a-proof) on a trusted copy.
 

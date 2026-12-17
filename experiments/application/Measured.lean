@@ -1,7 +1,6 @@
 import experiments.application.Storage
 import experiments.callers.Audit
-import language.AffineReport
-import language.ObservationGoal
+import language.Change
 
 /- Connect the ordinary submitted evidence to numeric observations using
    the same driver for every application. No program or proposal is run. -/
@@ -46,6 +45,7 @@ structure Study where
   tables : List Records
   readings : List Reading
   disputes : List Dispute
+  transfer : Option String
   deriving FromJson
 
 private def recheck (verifier : GraphVerifier) (reading : Reading) :
@@ -97,8 +97,14 @@ private def stored (k : Kernel.Environment) (layout : Layout) (table : Records)
   if let some hidden := bits.find? (fun j => !layout.mask.testBit j) then flip hidden
   return ⟨kernel, args.push (mkConst `Entalith.Checked.transfer), xs, retained⟩
 
+/-- Optionally apply an additional checked consequence to each actual
+    table result. The selected driver supplies its own fixed theorems. -/
+structure Consequence where
+  recovery : Kernel.Environment → Array Expr → Expr → IO Unit := fun _ _ _ => pure ()
+  disagreement : Kernel.Environment → Array Expr → Expr → IO Unit := fun _ _ _ => pure ()
+
 private def recover (k : Kernel.Environment) (layout : Layout) (table : Records)
-    (q : Expectation) (result : Expr) : IO Unit := do
+    (q : Expectation) (result : Expr) (next : Consequence) : IO Unit := do
   checkTerm k (Terms.goal q).type result
   let use ← stored k layout table q
   let claim := fun n => mkApp3 (mkConst ``Application.Storage.Result)
@@ -107,8 +113,10 @@ private def recover (k : Kernel.Environment) (layout : Layout) (table : Records)
     (use.args ++ #[mkRawNatLit q.answer, result])
   checkTerm use.kernel (claim q.answer) application
   reject use.kernel (claim (q.answer ^^^ 1)) application
+  next.recovery use.kernel #[use.field, use.retained, mkRawNatLit q.answer] application
 
-private def refute (k : Kernel.Environment) (layout : Layout) (table : Records) (pair : Dispute) : IO Unit := do
+private def refute (k : Kernel.Environment) (layout : Layout) (table : Records)
+    (pair : Dispute) (next : Consequence) : IO Unit := do
   let (_, q) ← IO.ofExcept (RawGoal.read pair.raw.toUTF8)
   let [b] := q.branches | throw (IO.userError "one branch required for the pair")
   expect (pair.left < 2^b.source.inputs && pair.right < 2^b.source.inputs) "assignment too large"
@@ -124,28 +132,45 @@ private def refute (k : Kernel.Environment) (layout : Layout) (table : Records) 
   let application := mkAppN (mkConst ``Application.Storage.conflict)
     (use.args ++ #[left, right, Terms.reflTrue, Terms.reflTrue])
   checkTerm use.kernel conflict application
+  next.disagreement use.kernel #[use.field, use.retained, left, right] application
   computes k false (mkAppN (mkConst ``Application.disagrees) (params.push (mkRawNatLit pair.left)))
 
 abbrev Proofs := List (Expectation × Expr)
 
 def prepare (data : Study) (modules roots : Array Name) : IO (Kernel.Environment × Json × Proofs) := do
   initSearchPath (← findSysroot)
-  let env ← importModules #[{module := observationLibrary}] {}
+  let env ← importModules #[{module := Change.library}] {}
   let verifier ← graphVerifier env false
   let proofs ← data.readings.mapM (recheck verifier)
   expect (proofs.length == 2 && data.disputes.length == 2) "missing study results"
+  let proofs ← match data.transfer, proofs with
+    | some text, [(prior, proof), (current, _)] => do
+      let selection : Change.Selection := ⟨"preserve", current, some prior⟩
+      let target ← IO.ofExcept (Change.root selection)
+      let .ok prepared := Change.prepare selection target text |
+        throw (IO.userError "malformed change evidence")
+      let checked ← verifier.check target prepared
+      expect checked.accepted.isSome "unverified change evidence"
+      let .ok term := prepared.root | throw (IO.userError "missing transferred proof")
+      expect (term.appFn!.appArg! == proof) "different prior proof"
+      -- The transferred result replaces the repair in the very same
+      -- chart and numeric table proofs below.
+      pure [(prior, proof), (current, term)]
+    | _, _ => pure proofs
   let required := proofs.foldl (fun names p => names ++ p.2.getUsedConstants)
     (roots ++ #[`Application.conflict, `Application.Storage.connect,
       `Application.Storage.recover, `Application.Storage.conflict])
-  let (k, report) ← kernel (modules.push `experiments.application.Storage)
+  let loads := if data.transfer.isSome then modules.push Change.library else modules
+  let (k, report) ← kernel (loads.push `experiments.application.Storage)
     (required.toList.eraseDups.toArray.qsort Name.lt)
+  let report := if data.transfer.isSome then report.setObjVal! "transferred" (toJson 1) else report
   return (k, report, proofs)
 
 def check (k : Kernel.Environment) (report : Json) (layout : Layout) (data : Study)
-    (proofs : Proofs) : IO Unit := do
+    (proofs : Proofs) (next : Consequence := {}) : IO Unit := do
   let [base, repair, loss] := data.tables | throw (IO.userError "expected three numeric tables")
-  for (q, proof) in proofs, table in [base, repair] do recover k layout table q proof
-  for pair in data.disputes do refute k layout loss pair
+  for (q, proof) in proofs, table in [base, repair] do recover k layout table q proof next
+  for pair in data.disputes do refute k layout loss pair next
   let report := report.setObjVal! "tables" (toJson data.tables.length)
   IO.println ((report.setObjVal! "recovered" (toJson proofs.length)).setObjVal!
     "refuted" (toJson data.disputes.length)).compress

@@ -1,4 +1,4 @@
-import experiments.callers.Directed
+import adapters.qristal.Directed
 
 /- Certify a reduction by its result. Row numbers distinguish occurrences,
    including parallel equal rows. The group numbers need no canonical order. -/
@@ -139,5 +139,50 @@ theorem stable {g : V → G} {rep : G → V} {a b : V} {arcs : List (Arc V G)}
   have eqh : h a = h b := Decidable.byContradiction fun diff => (Int.not_le_of_gt near) (lower diff)
   unfold h at eqh
   omega
+
+-- The implementation groups incidences by source. Keep insertion stable
+-- so an equal source retains the order of its directional slot numbers.
+private def insertBy {α : Type} (key : α → Nat) (a : α) : List α → List α
+  | [] => [a]
+  | x :: xs => if key a ≤ key x then a :: x :: xs else x :: insertBy key a xs
+
+private theorem inserted {α : Type} (key : α → Nat) (a : α) (xs : List α) :
+    (insertBy key a xs).Perm (a :: xs) := by
+  induction xs with
+  | nil => exact .refl _
+  | cons x xs ih =>
+    rw [insertBy]
+    split
+    · exact .refl _
+    · exact (.trans (.cons x ih) (.swap _ _ xs))
+
+def gather {α : Type} (key : α → Nat) (xs : List α) := xs.foldr (insertBy key) []
+
+theorem gathered {α : Type} (key : α → Nat) (xs : List α) : (gather key xs).Perm xs := by
+  induction xs with
+  | nil => exact .refl _
+  | cons x xs ih => exact .trans (inserted key x (gather key xs)) (.cons x ih)
+
+def joined [DecidableEq V] (edges : List (Edge V)) (atPoint : V → Int)
+    (limit : Int) (toRep : V → V) (v : V) : Bool :=
+  let u := toRep v
+  decide (u = v) || edges.any fun e =>
+    decide (e.src = u ∧ e.dst = v ∧ residual atPoint e = 0 ∧
+      limit ≤ e.weight - e.flow ∧ limit ≤ e.weight + e.flow)
+
+theorem groupedBy [DecidableEq V] (vertices : Entalith.Flow.Enumeration V) {rep : V → V}
+    (ok : vertices.vertices.all (joined es z k rep) = true) : Groups es z k rep := by
+  intro v
+  have good := List.all_eq_true.mp ok v (vertices.covers v)
+  unfold joined at good
+  rcases Bool.or_eq_true_iff.mp good with eq | path
+  · rw [of_decide_eq_true eq]
+    exact ⟨.stay _, .stay _⟩
+  obtain ⟨e, mem, test⟩ := List.any_eq_true.mp path
+  obtain ⟨a, d, r, fw, bw⟩ := of_decide_eq_true test
+  have go := Reach.forward (k := k) e mem r fw
+  have back := Reach.backward (k := k) e mem r bw
+  rw [a, d] at go back
+  exact ⟨back, go⟩
 
 end Reduction

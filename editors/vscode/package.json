@@ -2,7 +2,7 @@
   "name": "entalith",
   "displayName": "Entalith",
   "description": "Inspect Entalith contracts and proof plans. Preview proof repairs, verify a saved contract and audit it under an independent goal.",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "publisher": "yongsk0066",
   "license": "(Apache-2.0 OR MIT)",
   "repository": "https://github.com/yongsk0066/entalith",
@@ -33,6 +33,7 @@
       { "command": "entalith.runCheck", "title": "Entalith: Check Types" },
       { "command": "entalith.runVerify", "title": "Entalith: Verify Contract" },
       { "command": "entalith.runAudit", "title": "Entalith: Audit Proof Bundle" },
+      { "command": "entalith.runImpact", "title": "Entalith: Analyze Project Changes" },
       { "command": "entalith.runRepair", "title": "Entalith: Preview Proof Repairs" },
       { "command": "entalith.cancel", "title": "Entalith: Cancel Review" }
     ],

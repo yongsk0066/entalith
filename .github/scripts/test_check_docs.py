@@ -96,6 +96,7 @@ class DocumentationTests(unittest.TestCase):
             "experiments/projects/performance.jsonl": sample,
             "experiments/projects/scope.json": sample,
             "experiments/application/comparison.json": sample,
+            "experiments/address/results.json": sample,
             "experiments/callers/results.json": dict(sample, commit="selected"),
         }
         files = {name: json.dumps(data) + ("\n{}\n" if name.endswith(".jsonl") else "")
@@ -156,30 +157,50 @@ class DocumentationTests(unittest.TestCase):
         study = {"cases": {t: {"proof": {"packet": h}} for t, h in digests.items()}}
         lines = [f"{h}  {t}.vproof" for t, h in digests.items()]
         files, capture = self.capture()
+        question = dict(revision="selected", build="4"*64, run=0, vertex=3, fixed=False)
+        files["goals/address/Corner.json"] = json.dumps(question)
+        address = dict(manifest=capture["manifest.json"], build=question["build"],
+                       wrong_selection_refused=30,
+                       results=[dict(run=r, vertex=v, fixed=v == 2 or r == 2, packet="0"*64)
+                                for r in range(3) for v in (2, 3)])
+        files["experiments/address/results.json"] = json.dumps(address)
         lines += [f"{h}  {name}" for name, h in capture.items()]
-        lines.append("0" * 64 + "  literals.vproof")
+        lines += ["0" * 64 + "  " + name for name in (
+            "literals.vproof", "address.vproof", "join-map.vproof", "join-conflict.vproof",
+            "registry-map.vproof", "registry-conflict.vproof", "retain.vproof", "equal.vproof",
+            "entalith-0.9.0.vsix", "entalith-verifier-0.9.0.tar")]
 
         def check(rows):
             docs.check_handoffs({**files, folder + "comparison.json": json.dumps(study),
                                  folder + "SHA256SUMS": "\n".join(rows)})
 
         check(lines)
+        for change in ({"manifest": ""}, {"build": ""}, {"wrong_selection_refused": 29},
+                       {"results": address["results"][:-1]}):
+            files["experiments/address/results.json"] = json.dumps({**address, **change})
+            with self.assertRaisesRegex(SystemExit, "address"):
+                check(lines)
+        files["experiments/address/results.json"] = json.dumps(address)
+        with self.assertRaisesRegex(SystemExit, "address"):
+            check([line.replace("0"*64, "1"*64) if line.endswith(" address.vproof") else line
+                   for line in lines])
         for invalid in (lines[:-1], lines + lines[:1], lines[1:] + [lines[0].upper()],
                         [digests[tags[1]] + lines[0][64:]] + lines[1:]):
             with self.assertRaises(SystemExit):
                 check(invalid)
 
     def test_lock_and_record_must_agree_with_inputs(self):
-        files = {"a.lean": "import Init\n", "review/challenges.toml": "[x]\n[y]\n"}
+        files = {"a.lean": "import Init\n", "review/challenges.toml": "[x]\n[y]\n",
+                 "review/profiles.toml": "[a]\n[b]\n[c]\n[d]\n"}
         lock = "[local]\n" + "".join(
             f'"{name}" = "{sha256(body.encode()).hexdigest()}"\n' for name, body in files.items()
         )
         files["review/inputs.toml"] = lock
         page = "docs/VALIDATION.md"
         digest = sha256(lock.encode()).hexdigest()
-        files[page] = f"[review lock] {digest} 2 local inputs, 1 Lean modules, 2 challenges"
+        files[page] = f"[review lock] {digest} 3 local inputs, 1 Lean modules, 2 challenges, 4 profiles"
         docs.check_review(files)
-        for phrase in (digest, "2 local", "1 Lean", "2 challenges"):
+        for phrase in (digest, "3 local", "1 Lean", "2 challenges", "4 profiles"):
             changed = files[page].replace(phrase, "1" + phrase)
             with self.subTest(phrase=phrase), self.assertRaisesRegex(SystemExit, "summary"):
                 docs.check_review({**files, page: changed})

@@ -53,9 +53,13 @@ def main (args : List String) : IO Unit := do
   let code ← replay `experiments.projects.TableReadback
     #[`TableReadback.provider_round, `TableReadback.reader_round, `TableReadback.reading_round,
       `TableReadback.reader_injective, `TableReadback.edge_iff]
+  let address ← replay `experiments.projects.AddressReadback
+    #[`AddressReadback.provider_round, `AddressReadback.reader_round,
+      `AddressReadback.reader_injective, `AddressReadback.edge_iff]
   let evidence ← replay `experiments.projects.Decisions
     #[`Decisions.byte_iff, `Decisions.table_iff, `Decisions.evidence_iff]
-  IO.println (Json.mkObj [("translation", affine), ("codebook", code), ("evidence", evidence),
+  IO.println (Json.mkObj [("translation", affine), ("codebook", code), ("address", address),
+    ("evidence", evidence),
     ("theorems", toJson roots.size), ("goals", toJson args.length),
     ("refused", toJson rejected), ("dependencies", toJson deps.size),
     ("axioms", toJson (axiomNames deps).toList)]).compress

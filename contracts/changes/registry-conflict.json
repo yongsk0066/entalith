@@ -1,0 +1,17 @@
+{
+  "format": "entalith.obstruction/1",
+  "goal_sha256": "19bb950b8f419b2e77e05459b875f0eac04c858a34a41f2364fd6cf4636e9821",
+  "kind": "conflict",
+  "samples": [
+    {
+      "branch": 8,
+      "input": "01000010",
+      "reading": "010"
+    },
+    {
+      "branch": 8,
+      "input": "01000110",
+      "reading": "110"
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 A board reports two internal flags. Two files read those flags differently. If the board changes, can a reviewer tell which answer needs new evidence? [Try it with the public commands](../../docs/PROJECTS.md). The [predictions](PROTOCOL.md) and [procedure for the independent trial](AUTHORING.md) preceded their respective studies. See [the handoffs](../application/README.md) for the completed trial.
 
-**Result.** Both consumers use the same checked projection. The heartbeat is independent. In 31 comparisons every affected set matched its prediction. The checker still inspected all 124 module instances, including **71 unchanged instances**. An independent reconstruction without saved calculations returned the same decisions, first failures, reports and successful packets. A failed root never issued a project packet.
+**Result.** Both consumers use the same checked projection. The heartbeat is independent. Across 31 comparisons the advance case labels matched all affected sets after replay. The new [automatic forecast](#predict-before-checking) flagged 55 modules, including all 53 affected modules and two unnecessary rechecks. The checker still inspected all 124 module instances, including **71 unchanged instances**. An independent reconstruction without saved calculations returned the same decisions, first failures, reports and successful packets. A failed root never issued a project packet.
 
 ## Repair one consumer
 
@@ -76,6 +76,22 @@ The theorem applies at any input width. `boardViews` proves separation for the a
 
 All 11 successful variants survived a new build, both with the embedded sources and with an external source comparison. All 30 changes refused the original packet under the currently selected sources or goals. The unchanged case accepts it. There were zero missed and zero excess invalidations on the table's definition. These results describe **impact after checking**. They do not authorize skipping a file. [Separate command tests](../../tests/test_projects.py) cover malformed manifests, duplicate keys, file selection, a 16-module relay and eight named exports that display the same bit. Another test imports the same claim name from **two providers** into one contract. Their possible inputs yield opposite flag pairs. Enumerating all four one-bit linear views, both biases and both demanded answers gives four approvals and twelve refusals. The proposal and inline paths agree on all sixteen.
 
+## Predict before checking
+
+The [case labels](PROTOCOL.md) test what the verifier reports after checking. The separate [predictor](../../repair/project.py) has no access to those labels. The [runner](matrix.py) prints each forecast before invoking the checker on any edited graph. It uses the original packet, selected current questions and parsed records. Each [record](changes.json) includes a digest of the forecast. Compare it with a clean rebuild, using the same definitions of statement and proof changes.
+
+| Result over 31 edits × 4 modules | Visits |
+| --- | ---: |
+| Failed to prove | 39 |
+| Different statement | 8 |
+| Same statement, different derivation | 6 |
+| Same statement and derivation, changed source | 3 |
+| Same throughout | 68 |
+
+The predictor flagged 55 visits, including all **53 affected**. Six unknowns counted as rechecks. These came from shadowing, an unknown module, a cycle and a forward reference. The two excess predictions came from `local-view`. A change to Board's own displayed result reached both readers in the dependency graph. Their imported projection actually stayed the same. A more selective analysis would have to distinguish exported proof dependencies from a provider's local conclusion. Replaying all 71 unchanged visits avoids trusting that approximation. There were 31 failed roots across the edits.
+
+[Profile controls](../../tests/test_impact.py) independently change a board epoch, a codebook byte and an address arc. [Try the saved-file comparison](../../docs/PROJECTS.md#predict-an-edit). Its input bindings can reject a mismatched report but cannot authenticate a forecast. No previous decision enters the issuer or auditor.
+
 ## Count what actually ran
 
 On the original graph four complete dependency traversals requested 6,360 declarations. A fresh kernel per file replayed all of them. The [shared kernel](../../audit/Replay.lean) replayed 1,590 different declarations, checked ten different step terms and used two previously checked steps by reference. It still checked the type at both uses, each Boolean side condition and the final goals. When the alarm calculation became identical to the service calculation, the counts became eight terms and four references. Local kernel names never leave the graph.
@@ -126,6 +142,8 @@ For the runnable cases, copy the new inventory over the previous recipes too. Ev
 
 Staged sources and linked initialization symbols include the driver. Imported modules exclude it. The semantic environment is the separately imported mathematical library. All columns exclude Lean's own toolchain. The last four columns count imports actually rebuilt when unchanged products from a known private build are available. The driver always runs from source in that control. A production session closes on a lock change. The linked executables and cross-review product transfers are experiments. The [standalone decoder](../session/README.md#independent-goal-bytes) and [reference types](../../tests/Reference.lean) give separate checks of goal interpretation.
 
+The [new driver study](extension.py) additionally inspects `language.ChangeMain` (38 staged, 37 loaded, 17 semantic and 38 linked) and `language.AddressMain` (27, 19, 8 and 20). [The address profile](../../docs/EXTENDING.md) needs one pinned dependency in the theorem environment. No graph import enters change verification.
+
 ## Time the edit sequence
 
 Use the [paired protocol](PROTOCOL.md) on one Apple M2 Max with macOS 27.3 and Python 3.15.3. The [measurement](measure.py) rotates ten paths in five rounds. Begin with the original. Reformat Board, change the alarm view, break the epoch binding, replace the proof, advance all relevant epochs and restore the original. Each change is relative to the declared base. Six packets per issuing path per round must match the independent baseline byte for byte. The stale edit must issue none.
@@ -142,30 +160,30 @@ Start the clock after preparing fixture files and reference bytes. Include file 
 
 | Path | Total s | Prepare s | Parent MiB | Children MiB |
 | --- | ---: | ---: | ---: | ---: |
-| fresh | 75.19 / 79.44 | included | 35.52 / 35.86 | 1206.89 / 1212.77 |
-| session | 19.18 / 20.21 | included | 35.39 / 35.56 | 1208.50 / 1208.97 |
-| previous | 19.07 / 21.47 | included | 35.27 / 35.88 | 1208.70 / 1212.34 |
-| inline | 22.88 / 24.96 | 9.42 / 10.45 | 48.83 / 49.59 | 1208.86 / 1212.16 |
-| declarations | 19.20 / 20.44 | 9.41 / 10.06 | 49.25 / 49.55 | 1208.47 / 1209.31 |
-| terms | 18.71 / 21.43 | 9.31 / 10.97 | 48.78 / 49.33 | 1208.78 / 1212.56 |
-| batch-inline | 16.66 / 18.96 | 9.18 / 11.05 | 44.36 / 44.92 | 1203.31 / 1214.31 |
-| batch-declarations | 13.01 / 13.52 | 9.14 / 9.61 | 45.50 / 45.67 | 1205.31 / 1205.81 |
-| batch-terms | 13.02 / 13.39 | 9.33 / 9.56 | 44.81 / 45.34 | 1205.48 / 1206.83 |
-| recipient | 11.45 / 12.07 | included | 33.36 / 33.50 | 1204.45 / 1204.75 |
+| fresh | 77.42 / 80.15 | included | 38.33 / 38.55 | 1205.64 / 1209.08 |
+| session | 19.35 / 19.94 | included | 38.34 / 38.72 | 1206.70 / 1210.81 |
+| previous | 19.33 / 20.21 | included | 38.27 / 38.52 | 1207.19 / 1209.00 |
+| inline | 23.41 / 24.40 | 9.94 / 10.14 | 52.03 / 52.30 | 1209.02 / 1209.53 |
+| declarations | 19.59 / 20.30 | 9.61 / 10.16 | 52.59 / 53.50 | 1207.02 / 1209.20 |
+| terms | 20.05 / 20.48 | 10.07 / 10.42 | 53.22 / 54.42 | 1209.80 / 1212.55 |
+| batch-inline | 17.15 / 18.00 | 9.59 / 10.10 | 48.23 / 49.22 | 1206.17 / 1206.92 |
+| batch-declarations | 13.63 / 14.94 | 9.69 / 10.78 | 47.56 / 48.55 | 1205.33 / 1209.47 |
+| batch-terms | 13.41 / 14.18 | 9.73 / 10.34 | 48.38 / 49.11 | 1205.75 / 1210.28 |
+| recipient | 11.80 / 12.12 | included | 36.38 / 37.02 | 1201.45 / 1205.39 |
 
 ### Cumulative seconds
 
 | Path | original | format | alarm | stale | replace | advance | restore |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| fresh | 10.77 / 11.68 | 21.49 / 22.63 | 32.30 / 33.74 | 43.09 / 45.08 | 53.74 / 56.47 | 64.55 / 67.81 | 75.19 / 79.44 |
-| session | 10.97 / 11.73 | 12.36 / 13.15 | 13.72 / 14.57 | 15.14 / 15.90 | 16.48 / 17.31 | 17.83 / 18.76 | 19.17 / 20.20 |
-| previous | 10.86 / 12.82 | 12.24 / 14.31 | 13.63 / 15.72 | 14.91 / 17.04 | 16.29 / 18.59 | 17.67 / 20.02 | 19.06 / 21.46 |
-| inline | 11.19 / 12.34 | 13.19 / 14.51 | 15.20 / 16.78 | 16.68 / 18.38 | 18.84 / 20.48 | 20.87 / 22.71 | 22.87 / 24.95 |
-| declarations | 10.61 / 11.29 | 12.01 / 12.79 | 13.44 / 14.30 | 14.75 / 15.74 | 16.19 / 17.34 | 17.70 / 18.89 | 19.18 / 20.42 |
-| terms | 10.54 / 12.46 | 11.91 / 13.94 | 13.27 / 15.44 | 14.53 / 16.81 | 15.91 / 18.30 | 17.31 / 19.78 | 18.69 / 21.41 |
-| batch-inline | 16.64 / 18.94 | 16.64 / 18.94 | 16.64 / 18.94 | 16.64 / 18.94 | 16.64 / 18.95 | 16.65 / 18.95 | 16.65 / 18.95 |
-| batch-declarations | 12.99 / 13.50 | 13.00 / 13.50 | 13.00 / 13.50 | 13.00 / 13.50 | 13.00 / 13.50 | 13.00 / 13.51 | 13.01 / 13.51 |
-| batch-terms | 12.99 / 13.37 | 12.99 / 13.37 | 12.99 / 13.38 | 13.00 / 13.38 | 13.00 / 13.38 | 13.00 / 13.38 | 13.00 / 13.38 |
+| fresh | 10.93 / 11.43 | 22.05 / 22.85 | 32.92 / 34.46 | 44.18 / 45.86 | 55.05 / 57.47 | 65.62 / 68.80 | 77.42 / 80.15 |
+| session | 11.06 / 11.24 | 12.48 / 12.77 | 13.93 / 14.28 | 15.20 / 15.60 | 16.58 / 17.03 | 17.97 / 18.45 | 19.34 / 19.93 |
+| previous | 11.01 / 11.82 | 12.39 / 13.21 | 13.78 / 14.64 | 15.05 / 15.94 | 16.47 / 17.37 | 17.86 / 18.79 | 19.32 / 20.20 |
+| inline | 11.74 / 12.02 | 13.78 / 14.15 | 15.81 / 16.25 | 17.35 / 17.82 | 19.38 / 20.04 | 21.37 / 22.13 | 23.40 / 24.38 |
+| declarations | 10.87 / 11.38 | 12.31 / 12.88 | 13.76 / 14.35 | 15.07 / 15.71 | 16.50 / 17.21 | 18.04 / 18.80 | 19.57 / 20.28 |
+| terms | 11.41 / 11.70 | 12.85 / 13.24 | 14.35 / 14.71 | 15.69 / 16.11 | 17.13 / 17.54 | 18.55 / 19.03 | 20.03 / 20.47 |
+| batch-inline | 17.13 / 17.99 | 17.13 / 17.99 | 17.13 / 17.99 | 17.13 / 17.99 | 17.13 / 17.99 | 17.14 / 17.99 | 17.14 / 18.00 |
+| batch-declarations | 13.62 / 14.89 | 13.62 / 14.89 | 13.62 / 14.89 | 13.62 / 14.89 | 13.62 / 14.89 | 13.62 / 14.90 | 13.63 / 14.90 |
+| batch-terms | 13.39 / 14.16 | 13.40 / 14.16 | 13.40 / 14.16 | 13.40 / 14.16 | 13.40 / 14.16 | 13.40 / 14.17 | 13.40 / 14.17 |
 
 Ticks include verification of the reply against the baseline. The batch paths can only deliver results after processing all the inputs. The totals also charge finalization.
 
@@ -173,31 +191,31 @@ Ticks include verification of the reply against the baseline. The batch paths ca
 
 | Baseline | Candidate | Faster pairs | Paired saving s | Median ratio | Meets rule |
 | --- | --- | ---: | ---: | ---: | --- |
-| fresh | session | 5/5 | +56.084 | 3.930× | yes |
-| session | previous | 2/5 | -0.197 | 0.990× | no |
-| inline | declarations | 5/5 | +4.025 | 1.213× | yes |
-| declarations | terms | 4/5 | +0.393 | 1.021× | yes |
-| inline | terms | 5/5 | +3.951 | 1.211× | yes |
-| batch-inline | batch-declarations | 5/5 | +3.698 | 1.285× | yes |
-| batch-declarations | batch-terms | 4/5 | +0.122 | 1.009× | yes |
-| batch-inline | batch-terms | 5/5 | +3.600 | 1.279× | yes |
-| terms | batch-terms | 5/5 | +5.803 | 1.450× | yes |
+| fresh | session | 5/5 | +58.071 | 4.001× | yes |
+| session | previous | 2/5 | -0.099 | 0.995× | no |
+| inline | declarations | 5/5 | +3.913 | 1.195× | yes |
+| declarations | terms | 4/5 | +0.076 | 1.004× | yes |
+| inline | terms | 5/5 | +3.989 | 1.201× | yes |
+| batch-inline | batch-declarations | 5/5 | +3.423 | 1.252× | yes |
+| batch-declarations | batch-terms | 5/5 | +0.392 | 1.030× | yes |
+| batch-inline | batch-terms | 5/5 | +3.761 | 1.289× | yes |
+| terms | batch-terms | 5/5 | +6.157 | 1.443× | yes |
 
 A positive saving means the candidate took less time. The ratio is baseline time divided by candidate time within a pair. The advance rule requires a positive median paired saving and at least four faster pairs out of five. It addresses this workload only. It cannot establish a reduction in independent authoring effort.
 
 ### What paid for itself
 
-**Use a session for successive edits.** The seven public requests took a median of 75.19 s in separate processes and 19.18 s in a session. The first reply ranged from 0.40 s earlier to 0.47 s later. Both paths built the same imports on that first request. By reply two the session led in every pair and stayed ahead. The six successful replies wrote 1,950,041 bytes per run. An independent audit of the initial packet alone took a median of 11.45 s.
+**Use a session for successive edits.** The seven public requests took a median of 77.42 s in separate processes and 19.35 s in a session. The first reply ranged from 0.19 s earlier to 0.46 s later. Both paths built the same imports on that first request. By reply two the session led in every pair and stayed ahead. The six successful replies wrote 1,950,557 bytes per run. An independent audit of the initial packet alone took a median of 11.80 s.
 
-**Share dependencies inside a graph.** Hold compiler reuse fixed in the internal controls. Each sequence of seven graphs requested 41,340 declarations and replayed 11,130 with sharing. The six successful graphs each replayed 1,590 declarations for four modules. In the failed graph only Board and Pulse reached replay. Sharing declarations saved a paired median of 4.025 s against separate kernels. Sharing declarations and terms together saved 3.951 s. Both comparisons won all five pairs.
+**Share dependencies inside a graph.** Hold compiler reuse fixed in the internal controls. Each sequence of seven graphs requested 41,340 declarations and replayed 11,130 with sharing. The six successful graphs each replayed 1,590 declarations for four modules. In the failed graph only Board and Pulse reached replay. Sharing declarations saved a paired median of 3.913 s against separate kernels. Sharing declarations and terms together saved 3.989 s. Both comparisons won all five pairs.
 
-**Term references saved less than declaration sharing.** The seven graphs stored 64 step terms and used 14 repeated steps by reference. Each use still had a type check. Compared with sharing declarations alone, references saved a paired median of 0.393 s on successive requests and 0.122 s in the batch. Each comparison won four of five pairs. The batch needed all inputs before starting and delivered its first response after a median of 12.99 s.
+**Check the cost of term references separately.** The seven graphs stored 64 step terms and used 14 repeated steps by reference. Each use still had a type check. Over declaration sharing alone, references saved a paired median of 0.076 s in successive requests and 0.392 s in a batch. The first comparison won four pairs, the second all five. The batch needed all inputs before starting and delivered its first response after a median of 13.39 s.
 
-The [0.7 trials](https://github.com/yongsk0066/entalith/blob/v0.7.0/experiments/projects/README.md#what-paid-for-itself) found an additional saving from references in all five pairs on each workload. Both releases met the rule for sharing declarations and for adding term references. We measure each contribution separately.
+Adding term references met the paired rule in this trial and the [0.7](https://github.com/yongsk0066/entalith/blob/v0.7.0/experiments/projects/README.md#what-paid-for-itself) and [0.8](https://github.com/yongsk0066/entalith/blob/v0.8.0/experiments/projects/README.md#what-paid-for-itself) trials. The successive comparison is sensitive to a single slow round. In round one references cost 1.410 s extra, including 1.069 s more preparation before the verifier calls. That one loss exceeded the four savings combined. Across all five rounds the extra cost was 0.694 s. In the batch the saving over all rounds was 2.408 s. Each release has its own review lock. Host load and build time vary.
 
-**Use the old packet for comparison.** The `previous` path validated nine proposals per sequence. Including the cost of reading the packet, calculating changes and checking proposals, the paired median cost rose by 0.197 s. Only two pairs were faster. The first reply had no packet to reuse. Subtracting its time from each total gives a secondary comparison of the six remaining requests. Three pairs were faster with the old packet, with a paired median saving of 0.024 s. Keep `--reuse` optional. The `session` command needs no old packet to share compiler products.
+**Use the old packet for comparison.** The `previous` path validated nine proposals per sequence. Including packet reading, change detection and rechecking, the paired median cost **rose by 0.099 s** and only two pairs were faster. Across five sequences the path cost an extra 1.035 s. Only the six later requests can use old evidence. Subtract the first reply time from each total as a secondary comparison. Four pairs then improved, with a median saving of 0.036 s. The full sequence controls the recommendation. Keep `--reuse` optional. The `session` command needs no old packet to share compiler products.
 
-**Why do the medians point in different directions?** The `previous` column has a lower median (19.07 s) than `session` (19.18 s). They come from rounds four and two respectively. Within the [same rounds](performance.jsonl), subtracting `session` time from `previous` time gives +1.258, +0.340, +0.197, −0.037 and −0.623 s. The timing rule uses the middle of these five differences when sorted. All trials finished with OS caches and ordinary desktop activity. The results describe these small graphs on one host.
+**Why compare within rounds?** Subtracting `session` time from `previous` time in [each round](performance.jsonl) gives −0.017, +0.892, +0.099, +0.338 and −0.278 s. The separate column medians, 19.33 and 19.35 s, suggest a small saving. The paired result has the opposite sign. In 0.8 full cost rose by 0.197 s and two pairs won.
 
 ## Repeat the checks
 

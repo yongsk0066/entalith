@@ -75,6 +75,7 @@ class Protocol(unittest.TestCase):
                          tomllib.loads((ROOT / "lakefile.toml").read_text())["version"])
         self.assertEqual(caps["capabilities"]["positionEncoding"], "utf-16")
         self.assertEqual(caps["capabilities"]["textDocumentSync"]["change"], 1)
+        self.assertEqual(caps["capabilities"]["experimental"]["entalith"]["impact"], 1)
         self.s.notify("initialized", {})
 
     def open(self, text):
@@ -242,6 +243,50 @@ class Protocol(unittest.TestCase):
         del partial["previous"]
         self.assertEqual(self.s.receive(self.command("repair", **partial))["error"]["code"], -32602)
 
+    def test_saved_project_impact(self):
+        project = self.cwd / "input"
+        shutil.copytree(ROOT / "contracts/board", project)
+        self.path = project / "Alarm.ent"
+        self.doc["uri"] = self.path.as_uri()
+        self.open(self.path.read_text())
+        old = self.cwd / "base.vproof"
+        manifest = project / "project.json"
+        roots = ROOT / "goals/board/roots.json"
+        subprocess.check_output([ROOT / "bin/entalith", "project", manifest,
+                                 "--expect", roots, "--bundle", old])
+        inputs = dict(expect=str(roots), previous=str(old), project=str(manifest), replay=False)
+        for bad in (dict(replay=1), dict(previous=str(manifest)), dict(project=str(roots)),
+                    dict(generate=True), dict(bundle=str(self.cwd / "unexpected.vproof"))):
+            reply = self.s.receive(self.command("impact", **(inputs | bad)))
+            self.assertEqual(reply["error"]["code"], -32602)
+        other = project / "Board.ent"
+        other.write_text(other.read_text().replace("at 42", "at 43"))
+        dirty = dict(uri=other.as_uri(), version=1)
+        self.s.notify("textDocument/didOpen", {"textDocument": dict(
+            dirty, languageId="entalith", text=other.read_text() + "\n")})
+        refusal = self.s.receive(self.command("impact", **inputs))
+        self.assertIn("save all", refusal["error"]["message"])
+        self.s.notify("textDocument/didClose", {"textDocument": dirty})
+        reply = self.s.receive(self.command("impact", **inputs))["result"]
+        self.assertNotIn("offer", reply)
+        saved = reply["report"]
+        self.assertIs(saved["approved"], False)
+        self.assertIsNone(saved["comparison"])
+        self.assertEqual(saved["forecast"]["predicted"], ["Board", "Alarm", "Service"])
+        self.assertEqual(saved["forecast"]["candidates"], ["Pulse"])
+        replay = dict(inputs, replay=True)
+        cancelled = self.command("impact", **replay)
+        self.s.notify("$/cancelRequest", {"id": cancelled})
+        self.assertEqual(self.s.receive(cancelled)["error"]["code"], -32800)
+        checked = self.s.receive(self.command("impact", **replay))["result"]["report"]
+        self.assertEqual(checked["forecast"], saved["forecast"])
+        self.assertIs(checked["approved"], False)
+        self.assertEqual(checked["comparison"]["first"]["premise"], "Board.reading")
+        self.assertEqual(checked["comparison"]["failed_roots"], ["Alarm", "Service"])
+        self.assertEqual(checked["comparison"]["missed"], [])
+        self.assertIn("borrow needs the project context", self.errors()[0]["message"])
+        self.assertEqual(list(self.cwd.rglob("*.vproof")), [old])
+
     def test_project_roles(self):
         self.open(contract("board/Alarm"))
         problem, = self.errors()
@@ -281,6 +326,31 @@ class Protocol(unittest.TestCase):
             self.assertEqual(self.query("definition", 8, 47)["range"]["start"],
                              {"line": 4, "character": 7})
             self.assertEqual([x["label"] for x in self.query("completion", 8, 47)], ["archive"])
+
+    def test_relative_address_roles(self):
+        text = contract("address/Seam")
+        self.open(text)
+        problem, = self.errors()
+        self.assertIn("import address requires a project and an independent root", problem["message"])
+        self.assertIn("address", [i["label"] for i in self.query("completion", 1, 8)])
+        line = next(i for i, row in enumerate(text.splitlines()) if "using certify" in row)
+        self.assertEqual(self.query("definition", line, 28)["range"]["start"], {"line": 4, "character": 6})
+        self.assertEqual([i["label"] for i in self.query("completion", line, 28)], ["trace"])
+        self.change(text.replace("point 0 0 0;", "point 0 n0 0;"))
+        error, = self.errors()
+        self.assertIn("use 0 for zero", error["message"])
+        self.assertEqual(error["range"]["start"], {"line": 5, "character": 10})
+
+        self.change(contract("address/Corner"))
+        self.assertEqual(self.query("definition", 8, 39)["range"]["start"], {"line": 4, "character": 6})
+        self.assertEqual([i["label"] for i in self.query("completion", 8, 39)], ["corner"])
+        # A provider and its export can never resolve to a coincident local symbol.
+        for col in (26, 32):
+            self.assertIsNone(self.query("definition", 8, col))
+        self.assertEqual(self.query("definition", 9, 31)["range"]["start"], {"line": 8, "character": 6})
+        self.change(contract("address/Corner").replace("vertex 3;", "vertex 25;"))
+        error, = self.errors()
+        self.assertIn("0..24", error["message"])
 
     def test_recovery_and_roles(self):
         self.open(contract("repeat"))

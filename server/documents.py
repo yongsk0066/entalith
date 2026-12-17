@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from frontend import Analyzer
 from repair.service import Preview
 from replay import PLAN_LIMIT
+from server.impact import Impact
 from server.lifetime import Ledger
 from server.navigation import View
 from server.protocol import RpcError
@@ -23,7 +24,7 @@ class Document:
     analysis: Job | None = None
     synchronized: bool = True
     ledger: Ledger = field(default_factory=Ledger)
-    inputs: Inputs | None = None
+    inputs: Inputs | Impact | None = None
     offer: tuple[str, Preview] | None = None
     offer_request: str | int | None = None
 

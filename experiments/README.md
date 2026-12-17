@@ -6,6 +6,10 @@ Run from the Entalith root. The [measurement record](../docs/MEASUREMENTS.md) gi
 
 [Audit the release files](application/HANDOFF.md) or [reissue a result](application/README.md). Compare direct Lean and ordinary Entalith on an interrupted join and a non-QR crate. Follow the [held-out changes](application/EFFORT.md) from disclosure to the recipient's decision. Separately check the [encoder](../docs/CODEBOOK.md) and [helper split](projects/SCOPE.md).
 
+## Compare maintenance
+
+Start with [the original costs](maintenance/COSTS.md#what-was-already-possible). Repeat the [machine comparisons](maintenance/COSTS.md#repeat-the-comparisons) separately from the [independent study](maintenance/PROTOCOL.md) and the [human study proposal](maintenance/HUMAN.md). Use the [distribution guide](distribution/README.md) to rebuild the source archive and inspect the cross-platform checks.
+
 ## Review a change
 
 [Change a shared proof](projects/README.md) and compare every result to a recipient's fresh reconstruction. Examine transitive dependencies, costs and the [protocol for independent authors](projects/AUTHORING.md). Check [caller returns](callers/README.md) at their captured values.

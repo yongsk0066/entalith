@@ -13,7 +13,7 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT)]
 from frontend import Analyzer, Prepared
 from replay import Review, installation
 from server.protocol import send, stream
-from server.session import Session
+from server.session import CAPABILITIES, Session
 from server.submission import Runner, invoke
 
 
@@ -106,6 +106,11 @@ class DelayedSession(Session):
 async def start():
     installation_copy = HOME / "review-copy"
     review = Review.load(installation_copy) if installation_copy.exists() else Review.load()
+    if (HOME / "without-review").exists():
+        CAPABILITIES.pop("experimental")
+    elif (HOME / "without-changes").exists():
+        CAPABILITIES["experimental"]["entalith"].pop("changes")
+        CAPABILITIES["experimental"]["entalith"].pop("impact")
     prefix = installation(None, review)
     analyzer = DelayedAnalyzer(Prepared.load(review, Path((HOME / "prepared").read_text()), prefix))
     runner = Held(review, prefix, None)

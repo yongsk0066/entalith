@@ -1,12 +1,19 @@
 # Changes
 
-## Unreleased
+## 0.9.0
 
-- Revise the [0.9 and 1.0 plan](docs/ROADMAP.md#09--rehearse-independent-distribution-and-upgrades) around checking what survives an edit and [measuring the work](docs/RESEARCH.md#compare-the-work-through-handoff) through independent review.
+2026-12-17 · [Validation](docs/VALIDATION.md) · [Upgrade from 0.8](docs/AUDIT.md#upgrade-from-08)
+
+- [Carry a proof to a changed model](docs/CHANGE.md) by checking its earlier derivation, a current witness and an affine substitution. [See exactly when one exists](docs/SEMANTICS.md#exactly-when-a-substitution-exists). Ask separately for evidence of a rival reading, a conflict or an empty domain.
+- [Predict project impact](docs/PROJECTS.md#predict-an-edit) and compare with full replay. Inspect particular row changes and [preview repairs](docs/REPAIR.md) in the CLI, VS Code and Neovim. Previous approvals cannot cross the change.
+- [Check a corner address](docs/ADDRESS.md) against a selected graph, vertex and budget. The third project profile shares the graph driver with projections and codebooks.
+- [Connect two small executable modules](experiments/application/registry/README.md#verify-the-consumer-of-the-measured-bytes) to the measured literal records. Execution of the full Syn wrapper remains unsupported.
+- [Install and audit offline](experiments/distribution/README.md), reissue eight earlier examples and [exchange twelve packets](experiments/application/HANDOFF.md). The archive includes reviewed sources. Install the optional VSIX separately. Both packet formats retain their versions and refuse the other review.
+- Compare [machine costs](experiments/maintenance/COSTS.md) and [independent maintenance](experiments/maintenance/PROTOCOL.md) on distinct tasks. The [1.0 criteria](docs/ROADMAP.md#10--demonstrate-reuse-and-maintenance) remain open.
 
 ## 0.8.0
 
-2026-12-16 · [Validation](docs/VALIDATION.md) · [Upgrade from 0.7](docs/AUDIT.md#upgrade-from-07)
+2026-12-16 · [Validation](docs/VALIDATION-080.md) · [Upgrade from 0.7](docs/AUDIT.md#upgrade-from-07)
 
 - Check how [two applications](experiments/application/README.md) respond to a reversible change and to loss of information. Replay the submitted contracts, direct Lean proofs and counterexamples. The [independent AI trial](experiments/application/EFFORT.md) found higher median change times with Entalith in both domains. Human effort is unmeasured.
 - [Prove properties of a table](docs/CODEBOOK.md) once and reuse them to certify either a recovered byte field or a conflict. The new project profile runs separately from ordinary observations. The [transfer proof](experiments/application/README.md#from-a-finite-table-to-the-contract) links the original study contracts to the measured tables. Build and collection remain separate checks.

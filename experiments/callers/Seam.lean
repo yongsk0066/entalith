@@ -1,4 +1,4 @@
-import experiments.callers.Reduction
+import adapters.qristal.Reduction
 
 /- Two actual cut networks at the chart's seam proposal. Check the three
    group labels by short paths. Check all eight cuts on those labels instead
@@ -88,50 +88,9 @@ theorem balancedRows (s : Run) (b : Bool) : balanced (rows s b) := by
   apply (circulation (V := V)).sound _ vertices
   cases s <;> cases b <;> rfl
 
-private def joined (s : Run) (b : Bool) (v : V) : Bool :=
-  let u := rep (group s b v)
-  decide (u = v) || (rows s b).any fun e =>
-    decide (e.src = u ∧ e.dst = v ∧ residual (posn b) e = 0 ∧
-      6 ≤ e.weight - e.flow ∧ 6 ≤ e.weight + e.flow)
-
 theorem grouping (s : Run) (b : Bool) : Groups (rows s b) (posn b) 6 (rep ∘ group s b) := by
-  have ok : vertices.vertices.all (joined s b) = true := by cases s <;> cases b <;> rfl
-  intro v
-  have good := List.all_eq_true.mp ok v (vertices.covers v)
-  unfold joined at good
-  rcases Bool.or_eq_true_iff.mp good with eq | path
-  · change Reach _ _ _ v (rep (group s b v)) ∧ Reach _ _ _ (rep (group s b v)) v
-    rw [of_decide_eq_true eq]
-    exact ⟨.stay _, .stay _⟩
-  obtain ⟨e, mem, test⟩ := List.any_eq_true.mp path
-  obtain ⟨a, d, r, fw, bw⟩ := of_decide_eq_true test
-  have go := Reach.forward (k := 6) e mem r fw
-  have back := Reach.backward (k := 6) e mem r bw
-  rw [a, d] at go back
-  exact ⟨back, go⟩
-
--- The implementation groups incidences by source. Keep insertion stable
--- so an equal source retains the order of its directional slot numbers.
-private def insertBy {α : Type} (key : α → Nat) (a : α) : List α → List α
-  | [] => [a]
-  | x :: xs => if key a ≤ key x then a :: x :: xs else x :: insertBy key a xs
-
-private theorem inserted {α : Type} (key : α → Nat) (a : α) (xs : List α) :
-    (insertBy key a xs).Perm (a :: xs) := by
-  induction xs with
-  | nil => exact .refl _
-  | cons x xs ih =>
-    rw [insertBy]
-    split
-    · exact .refl _
-    · exact (.trans (.cons x ih) (.swap _ _ xs))
-
-def gather {α : Type} (key : α → Nat) (xs : List α) := xs.foldr (insertBy key) []
-
-theorem gathered {α : Type} (key : α → Nat) (xs : List α) : (gather key xs).Perm xs := by
-  induction xs with
-  | nil => exact .refl _
-  | cons x xs ih => exact .trans (inserted key x (gather key xs)) (.cons x ih)
+  apply Reduction.groupedBy vertices
+  cases s <;> cases b <;> rfl
 
 def arcs (s : Run) (b : Bool) :=
   gather (·.source.val) (network (posn b) (group s b) 6 (rows s b))

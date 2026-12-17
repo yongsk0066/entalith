@@ -84,9 +84,10 @@ run_meta do
     return local(imports), local(library)
 
 
-def link(ws, driver, requests, original):
+def link(ws, driver, requests, original, *, native=None):
+    native = ws.built if native is None else native
     inputs = sorted(ws.work.rglob("*.c"))
-    require(set(inputs) == {ws.work / module_file(m).with_suffix(".c") for m in ws.built}, driver)
+    require(set(inputs) == {ws.work / module_file(m).with_suffix(".c") for m in native}, driver)
     prefix = Path(ws.lean).parents[1]
     exe = ws.work / "linked"
     call([prefix / "bin/leanc", "-O0", "-leanshared", "-Xlinker", "-rpath", "-Xlinker",
@@ -96,8 +97,9 @@ def link(ws, driver, requests, original):
     raw = subprocess.check_output(["nm", exe], text=True)
     symbols = {t[-1].lstrip("_") for row in raw.splitlines() if len(t := row.split()) >= 3 and t[-2].upper() == "T"}
     candidates = {k[:-5].replace("/", ".") for k in ws.review.sources if k.endswith(".lean")}
+    candidates.update(ws.review.lock["qristal"]["modules"])
     linked = {m for m in candidates if "initialize_" + m.replace(".", "_") in symbols}
-    require(linked == ws.built, ("missing linked initializers", sorted(ws.built - linked)))
+    require(linked == native, ("different linked initializers", sorted(native ^ linked)))
     path = ws.work / "native.json"
     path.write_bytes(canonical(requests))
     rows = [json.loads(s) for s in call([exe, path], ws.work, ws.env).splitlines()]

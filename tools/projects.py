@@ -8,7 +8,8 @@ import tempfile
 import project_packet as packet
 from project_files import Project, Selection, SourceCapture, reading
 from project_report import finish, render as render
-from replay import Review, ReviewError, Workspace, digest, installation, regular_bytes
+from replay import (ImportsRequired, Review, ReviewError, Workspace, digest, installation,
+                    installed_reader, regular_bytes)
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,11 +29,8 @@ def _request(item: Submission, hints: dict, share: bool, intern: bool):
     return dict(files=files, share=share, intern=intern)
 
 
-def _prepare(review: Review, items: list[Submission], share: bool, intern: bool):
-    if not items:
-        raise ValueError("project verification requires a selection")
+def _prepare(scope: dict, items: list[Submission], share: bool, intern: bool):
     profile = items[0].selected.profile
-    scope = packet.dependencies(review, items[0].selected)
     inputs, priors = [], []
     for item in items:
         if item.selected.profile != profile or item.selected.schema != scope["schema"]:
@@ -44,7 +42,7 @@ def _prepare(review: Review, items: list[Submission], share: bool, intern: bool)
                 hints = packet.suggestions(previous, item.project, scope)
         priors.append(previous)
         inputs.append(_request(item, hints, share, intern))
-    return scope, inputs, priors
+    return inputs, priors
 
 
 def _verify(ws: Workspace, items: list[Submission], scope: dict, inputs: list, priors: list):
@@ -66,7 +64,10 @@ def _verify(ws: Workspace, items: list[Submission], scope: dict, inputs: list, p
 def run(ws: Workspace, items: list[Submission], *, share: bool = True,
         intern: bool = True) -> list[tuple[dict, dict]]:
     """Batch only the driver startup. Every graph has a separate kernel and store."""
-    return _verify(ws, items, *_prepare(ws.review, items, share, intern))
+    if not items:
+        raise ValueError("project verification requires a selection")
+    scope = packet.dependencies(ws.review, items[0].selected, upstream=ws.reader())
+    return _verify(ws, items, scope, *_prepare(scope, items, share, intern))
 
 
 @dataclass(slots=True)
@@ -110,6 +111,8 @@ def execute(args, review: Review, capture: Capture, session=None) -> tuple[dict,
     selected, incoming = capture.selected, capture.incoming
     if selected is None:
         raise ValueError("independent project selection required")
+    if session is None and args.imports is not None and selected.profile != "address":
+        raise ValueError("project --imports requires the address profile")
     if incoming is not None:
         with reading(f"audit input {ascii(args.inputs[0].name)}"):
             capture.project = packet.for_audit(incoming, review, selected, capture.project)
@@ -120,7 +123,8 @@ def execute(args, review: Review, capture: Capture, session=None) -> tuple[dict,
     build = None
     if session is None:
         with tempfile.TemporaryDirectory(prefix="entalith-project-") as tmp:
-            ws = Workspace(review, Path(tmp), installed=installation(args.lean_prefix, review))
+            ws = Workspace(review, Path(tmp), installed=installation(args.lean_prefix, review),
+                           approved_imports=args.imports)
             # An independent auditor inlines the evidence in a new kernel for each module.
             (report, work), = run(ws, [item], share=incoming is None)
     else:
@@ -128,9 +132,16 @@ def execute(args, review: Review, capture: Capture, session=None) -> tuple[dict,
             raise ValueError("project audit requires a clean invocation")
         # Invalid candidate data is a command error. A damaged review or
         # build inside the trusted operation ends the session.
-        prepared = _prepare(review, [item], True, True)
+        try:
+            scope = packet.dependencies(review, selected, upstream=installed_reader(session.approved_imports))
+        except ImportsRequired:
+            raise  # No import directory was configured for this session.
+        except (ValueError, OSError, ReviewError):
+            session.close()
+            raise
+        prepared = _prepare(scope, [item], True, True)
         with session.request() as ws:
-            (report, work), = _verify(ws, [item], *prepared)
+            (report, work), = _verify(ws, [item], scope, *prepared)
             build = asdict(ws.build)
     if incoming is not None:
         if not report["approved"]:

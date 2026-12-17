@@ -49,15 +49,24 @@ Use this local interface only with trusted commands. Whoever supplies the paths 
 
 | Field | Interpretation |
 | --- | --- |
-| `source` | Required path to one saved ASCII contract for a single-file request |
+| `source` | Required path to a saved ASCII contract or to JSON evidence for a selected claim |
 | `expect` | Required reviewed challenge name or path to an independent goal JSON file |
+| `claim` | Optional observation judgment, one of `preserve`, `different`, `conflict` or `empty`. Omit for an ordinary contract |
+| `previous_expect` | Path to the earlier independent goal. Required for `preserve` and forbidden otherwise |
 | `mode` | `verify` by default, or `check` for typing only |
 | `artifact` | Path to the specific program bytes when required by the goal |
 | `bundle` | Optional, only with `verify`. Supply a new filename in an existing directory |
 
 Spelling and line endings in the source matter. Each request captures its inputs again. The command size bound is independent of the [file limits](LANGUAGE.md). To switch to sampling, create the [reference image](SAMPLING.md) and send, for example, `{"source":"contracts/sampling/early.ent","expect":"goals/sampling/reader.json","artifact":"pair.wasm"}`.
 
-For [a project](PROJECTS.md#recheck-an-edit), use a separate command shape. Supply `project` and `expect` with the two manifest paths. Only `bundle` and `reuse` are optional. Project commands verify the graph. An observation project may propose recipes from a prior packet. The [codebook profile](CODEBOOK.md) has no reusable recipe. The issuer starts with an empty kernel for each graph. No proof terms or decisions survive to the next request.
+To check [a change](CHANGE.md), select each claim and its goals afresh. These two requests establish preservation after one edit and conflicting readings after the next. Audit any resulting packets in a separate `bin/entalith audit` invocation with the same questions.
+
+```jsonl
+{"source":"contracts/changes/join-map.json","claim":"preserve","previous_expect":"experiments/application/join/base/goal.json","expect":"experiments/application/join/one/goal.json"}
+{"source":"contracts/changes/join-conflict.json","claim":"conflict","expect":"experiments/application/join/two/goal.json"}
+```
+
+For [a project](PROJECTS.md#recheck-an-edit), use a separate command shape. Supply `project` and `expect` with the two manifest paths. Only `bundle` and `reuse` are optional. Project commands verify the graph. An observation project may propose recipes from a prior packet. The [codebook](CODEBOOK.md) and [address](ADDRESS.md) profiles have no reusable recipe. Supply the [pinned imports](ADDRESS.md#verify-a-chosen-address) with `--imports DIR` at session startup for an address request. The issuer starts with an empty kernel for each graph. No proof terms or decisions survive to the next request.
 
 ```jsonl
 {"project":"contracts/board/project.json","expect":"goals/board/roots.json"}
@@ -66,7 +75,7 @@ For [a project](PROJECTS.md#recheck-an-edit), use a separate command shape. Supp
 
 ## Interpret a reply
 
-Each envelope carries a one-based `sequence`, `report`, `build` and `closed`. Apply the [ordinary verdict checks](AUDIT.md) to `report`. Even a successful `check` has `approved: false`. A completed build lists `driver`, `compiled` and `restored`. These module names describe work, carry no proof authority and never enter the packet. The entry point runs from source. A command failure can leave `build` null. A completed project also reports `work`, including same-graph replay and any recipe hits. A cold session compiles 29 imports for the board, 26 for a single [observation](../contracts/parity.ent) and 56 for the registered reader. Switching between them restores their common imports.
+Each envelope carries a one-based `sequence`, `report`, `build` and `closed`. Apply the [ordinary verdict checks](AUDIT.md) to `report`. Even a successful `check` has `approved: false`. A completed build lists `driver`, `compiled` and `restored`. These module names describe work, carry no proof authority and never enter the packet. The entry point runs from source. A command failure can leave `build` null. A completed project also reports `work`, including same-graph replay and any recipe hits. A cold session compiles 34 imports for the board, 31 for a single [observation](../contracts/parity.ent) and 61 for the registered reader. Switching between them restores their common imports.
 
 After an ordinary `OPEN`, `REJECTED` or malformed command, you can submit a correction. If you start without `--imports` and ask for `qristal17`, only that command fails. Expect `INVALID`, no build and `closed: false`. You can still review local goals. Start a new session with `--imports` for the external goal.
 

@@ -2,9 +2,9 @@
 
 Can a reader recover the same answer after a program changes? If the answer is lost, can a reviewer tell which premise failed and see two records that make the loss unavoidable?
 
-**Available in [0.8.0](../CHANGELOG.md#080).** Follow a [selected hit and a Rust literal](../experiments/application/README.md) through a reversible edit and a loss of information. Check an [encoder table](CODEBOOK.md) once for several readers. Reproduce the [two-axis chart result](../experiments/callers/README.md#trace-the-chart-through-graph-reduction) when duplicate rows move. The [first independent trial](../experiments/application/EFFORT.md) succeeded on all twelve decisions but found higher recurring times with Entalith in both domains.
+**Available in [0.9.0](../CHANGELOG.md#090).** [Check a changed guarantee](CHANGE.md), [predict which modules may break](PROJECTS.md#predict-an-edit) and [audit three applications](../experiments/application/HANDOFF.md). [Compare installation and upgrades](../experiments/distribution/README.md) independently of the editor.
 
-**Next in [0.9](#09--rehearse-independent-distribution-and-upgrades).** Follow an edit from the first affected premise to independent review. Reproduce the result on a second platform. For [1.0](#10--demonstrate-reuse-and-maintenance), test whether independent maintainers can finish that work faster than with direct Lean in both domains.
+**For [1.0](#10--demonstrate-reuse-and-maintenance).** Can a maintainer reproduce the claim on another machine, identify a broken premise and hand off the correct result faster than with direct Lean in each domain? The [validation record](VALIDATION.md#milestone-evidence) identifies the gaps.
 
 ## The release promise
 
@@ -100,7 +100,7 @@ The [reuse design](REUSE.md) distinguishes per-graph proofs and session builds f
 - **[Separate a profile](REUSE.md#where-meaning-lives).** The [shared module table](../audit/Modules.lean) can link checked proofs without observation semantics. The initial project profile exposes only projection claims. A [left inverse](../experiments/projects/Readback.lean) recovers the typed data from the actual contract and projection expressions. The observation verifier reads the selected goal independently in Lean and cross-checks it with the host. Fixed reference propositions, the aggregate path, twelve review changes and measured build and link dependencies test that separation. A complete review still governs every decision. The editor host remains Python.
 - **[Follow the callers](QRISTAL.md#production-path).** Prove the selected join on two chart returns and exhibit a permitted solution after a clipped miss. Prove two directed cut bounds for a captured two-axis address result, including a movable unmarked vertex. These proofs still rely on the captured values. [The next application protocol](../experiments/projects/AUTHORING.md) fixes selection, assistance and the primary effort metric.
 
-**Exit for this scope.** The fresh auditor rechecked both consumers and the independent heartbeat without hints. A projection edit made the alarm ambiguous. A separate proof [recovered Service](../experiments/projects/README.md#repair-one-consumer) under the revised model. The failed project issued no packet. In [the 0.7 measurements](https://github.com/yongsk0066/entalith/blob/v0.7.0/experiments/projects/README.md#what-paid-for-itself), shared declarations and proofs reduced the seven-edit total in all five pairs at fixed compiler reuse. Supplying an earlier packet reduced total time in one pair. The [0.8 repeat](../experiments/projects/README.md#what-paid-for-itself) found savings in five and two pairs respectively. S21 still needs the full change matrix and a maintenance comparison. See the [0.8 trial](#08--let-an-independent-author-test-the-language) for the first independent submissions.
+**Exit for this scope.** The fresh auditor rechecked both consumers and the independent heartbeat without hints. A projection edit made the alarm ambiguous. A separate proof [recovered Service](../experiments/projects/README.md#repair-one-consumer) under the revised model. The failed project issued no packet. In [the 0.7 measurements](https://github.com/yongsk0066/entalith/blob/v0.7.0/experiments/projects/README.md#what-paid-for-itself), shared declarations and proofs reduced the seven-edit total in all five pairs at fixed compiler reuse. Supplying an earlier packet reduced total time in one pair. The [0.8 repeat](https://github.com/yongsk0066/entalith/blob/v0.8.0/experiments/projects/README.md#what-paid-for-itself) found savings in five and two pairs respectively. S21 still needs the full change matrix and a maintenance comparison. See the [0.8 trial](#08--let-an-independent-author-test-the-language) for the first independent submissions.
 
 ### 0.8 — Let an independent author test the language
 
@@ -116,43 +116,38 @@ The [reuse design](REUSE.md) distinguishes per-graph proofs and session builds f
 - **Fixed-goal repair.** [Repair one narrowing step](REPAIR.md#repair-one-narrowing-step) without changing the question, reservation or proof route. The scheduler law determines the retained list. Verification rechecks the remaining history and the actual saved result. A correct transition alone cannot establish a final answer.
 - **Independent work.** [Direct Lean and Entalith](../experiments/application/EFFORT.md) each delivered four positive results and two conflicts under the same questions. The median change took 21.685 seconds longer with Entalith on the join and 30.7735 seconds longer on literals. The comparison includes waiting, unsuccessful attempts and recipient checks. Both participants were AI agents on one host. The human study and a reproducible recurring saving are open.
 
-**Exit for this scope.** The [three results](VALIDATION.md#application-controls) can be checked from published inputs. The relative address still uses a direct Lean study. S22 requires an independent distribution rehearsal and review of the measurement assumptions. S23 did not pass. Keep the original study and its direct baseline available for comparison.
+**Exit for this scope.** The [three results](VALIDATION-080.md#application-controls) could be checked from published inputs. The relative address still used a direct Lean study. S22 requires an independent distribution rehearsal and review of the measurement assumptions. S23 did not pass. Keep the original study and its direct baseline available for comparison.
 
 ### 0.9 — Rehearse independent distribution and upgrades
 
-**Proposed.** Reversing the bits in a [Rust literal](../experiments/application/registry/README.md) preserves the requested bank even though one witness stops working. Folding case leaves two banks possible. A maintainer should be able to tell these changes apart, explain the first affected premise and send evidence that a recipient can check offline.
+**Implemented for bounded claims.** Reversing the bits of a [Rust literal](../experiments/application/registry/README.md) preserves the requested bank even though the original author's witness fails. Folding case admits two banks. Both outcomes have [separate, checkable claims](CHANGE.md) in 0.9. A recipient selects the question, including the earlier model for preservation.
 
 #### Start with the cost of a change
 
-Keep the [0.8 trial](../experiments/application/EFFORT.md) as a regression case. It used 0.7 tools and two AI participants. Freeze new tasks, expected effects, independent goals and the [comparison protocol](RESEARCH.md#authoring-and-repair) before trying improvements. Time the whole path through recipient diagnosis. Separate proof edits, compilation, measurement, transfer and review so a faster kernel check cannot hide more work elsewhere.
+[The 0.8 trial](../experiments/application/EFFORT.md) used 0.7 tools. [The 0.8 producer](../experiments/maintenance/COSTS.md#what-was-already-possible) could already preserve a valid witness on both public repairs. [The new protocol](../experiments/maintenance/PROTOCOL.md) uses different inputs for four AI pairs. Keep these results separate from scripted machine trials and [outside human maintenance](../experiments/maintenance/HUMAN.md).
 
 #### Carry evidence across an edit
 
-Give the CLI and editors one account of [what changed](REUSE.md#six-records-with-different-lifetimes). The frontend compares the two interpreted claims and traces dependencies. The repair service proposes edits. The verifier reconstructs the current judgment from saved inputs and the reviewer's question. Record predictions before verification and compare them with clean replay afterwards.
+[The proofs](SEMANTICS.md#when-a-guarantee-survives) factor existence, agreement, coverage and preservation. The [CLI and editors](EDITOR.md) can show the first changed row, retained data, proposed proof and conflicting readings. A user who selects a new goal still needs a new derivation and independent verification. [Fixed-goal repair](REPAIR.md) preserves the original question.
 
-Keep [repair under a fixed goal](REPAIR.md) separate from a change the reviewer authorizes by selecting a new goal. A candidate can supply a new witness. To use an earlier theorem as a premise, check that theorem and prove the relation to the new claim under the current definitions and policy. Neither path inherits approval.
-
-| Change | Evidence to check under the current goal | Control that must stop reuse |
+| Change | Available check | Counterexample or limit |
 | --- | --- | --- |
-| Reorder equations | Match each occurrence with its right-hand side, remap row combinations and recheck the witness | Missing occurrence or changed right-hand side |
-| Restrict or extend feasible inputs | Check that the reading agrees on retained inputs. For a restriction, prove inclusion and exhibit a remaining input. For an extension, cover every added case | Empty restriction or new input with a different reading |
-| Change the observation or encoding | Prove that the required reading survives on the relevant inputs, or rebuild from the new model | A matching example with a rival reading elsewhere |
+| Reorder equations | Map occurrences, coefficients and right sides together. Recheck the witness | Missing duplicates and changed right sides can invalidate a combination |
+| Restrict, extend or partially overlap inputs | Prove agreement on covered inputs. Check a current witness and any additional cases | An empty restriction loses existence. An added rival loses agreement |
+| Replace an encoding | Rebuild an earlier proof and check a single-branch substitution | A [gap in unrestricted readings](SEMANTICS.md#exactly-when-a-substitution-exists) can block transfer even when a fresh proof succeeds |
+| Change a dependency | Forecast, replay the project without the forecast and compare statements, derivations and decisions | [Two consumers](../experiments/projects/README.md#predict-before-checking) were flagged unnecessarily. The verifier visited all modules |
 
-Compare retaining a witness, transforming evidence and starting over on the same obligations. If a relation is missing, fall back to clean reconstruction. To establish ambiguity, check two feasible inputs with different readings. A failed search leaves the question open. Compare [total costs](REUSE.md#how-to-decide) before enabling reuse by default.
+[Measured costs](../experiments/projects/README.md#what-paid-for-itself) support sharing compiled imports and checked terms in the declared workloads. Previous-packet lookup missed the paired threshold. [Using a prior theorem](../experiments/maintenance/COSTS.md#reusing-the-earlier-theorem) cost more than translating evidence on all ten repairs in the comparison. Keep both paths optional.
 
 #### Make the handoff independent
 
-Use the [relative address](../experiments/callers/README.md#trace-the-chart-through-graph-reduction) as a third project profile alongside observations and [codebooks](CODEBOOK.md#what-the-extension-cost). Select the question independently, bind the actual cuts, row occurrences and returned masks in data-only evidence and compare with direct Lean. Measure changes to parsing, editor roles, host decoding, type reconstruction and kernel dependencies before choosing a shared extension interface.
-
-For all three applications, replay the published inputs and repeat collection independently. Compare tables, masks, readings and conflicting witnesses. Identify the executable, measurement tools and remaining assumptions separately from the proved claim. An [unsupported executable](../experiments/application/registry/README.md) can still yield measurements. Show exactly which link a reviewer checked.
+The [relative address](ADDRESS.md) now has a project profile alongside observations and [codebooks](CODEBOOK.md). [Measure the integration](EXTENDING.md) separately from marginal proof cost. [A consumer with two Wasm modules](../experiments/application/registry/README.md#verify-the-consumer-of-the-measured-bytes) takes measured literal records. Proving the filter leaves the producing executable in the assumptions. The [three handoffs](VALIDATION.md#application-controls) identify which link is being checked.
 
 #### Rehearse the release
 
-Install the candidate on macOS arm64 and Linux x86-64. Repeat offline with documented dependencies and the approved toolchain preinstalled, a fresh account and no author cache. Exchange evidence in both directions, compare canonical results and verify each native product against its own build inventory. Exercise old packets, changed policies, interrupted installs and tampered products. Publish provenance, platform dependencies and a compatibility table with explicit refusals or tested migration under a new review.
+[Install the reviewed archive](../experiments/distribution/README.md), check the local native inventory and recover from an interrupted or rejected upgrade. [Reissue eight examples](VALIDATION.md#compare-with-08). Audit exchanged packets under network denial and use the actual [run history](https://github.com/yongsk0066/entalith/actions/workflows/exchange.yml) for macOS arm64 and Linux x86-64. [Test both editors](../experiments/editor/README.md) under stale edits, version skew, fallback, worker loss and restart. Close the client before independent receipt.
 
-Repeat the same judgments in batch and interactive review. Test VS Code and Neovim with capability fallback, version skew, stale edits, worker loss and restart. Close the editor and audit the saved result independently.
-
-**Exit.** A separate installer reproduces all three handoffs, checks a repair, explains a conflict and recovers from a rejected upgrade without private state. Publish the held-out comparisons, failures and status of each condition below. A workload that loses time stays in the record. A missing result keeps the corresponding 1.0 condition open.
+**Exit test for this scope.** A separate installer reproduces all three handoffs, checks a repair, explains a conflict and recovers from a rejected upgrade without private state. Publish the held-out comparisons and failures. Keep each 1.0 condition open until its own test passes.
 
 ## 1.0 — Demonstrate reuse and maintenance
 
@@ -165,9 +160,17 @@ All four conditions are required. Link each decision to its tested scope, contro
 
 **Release test.** Using the public repository, documented revisions, approved toolchain and an independent challenge, a reviewer reproduces all three results without an editor or private files. Change one dependency, locate the broken obligation and audit a repair. Then remove information and independently check the conflicting readings. Require successful positive controls and zero false approvals in the published negative suite. Passing a finite suite does not establish general soundness.
 
+### Next experiments
+
+1. **Identify exports precisely.** The [two excess forecasts](../experiments/projects/README.md#predict-before-checking) came from treating a changed provider as a changed export. Trace the exact proof dependencies of each published step. Exercise a provider with an edited local answer, unchanged export, replacement witness, helper split, altered semantics and a tightened policy. Require a cold replay for controls and include the cost of checking the dependency trace before recommending any shortcut. On a [warm preview](../experiments/maintenance/COSTS.md#inside-a-warm-preview), file capture and rechecking dominated row search. Test an immutable input snapshot and a final freshness check against changes to the toolchain, permissions and saved inputs during analysis.
+2. **Close one measured link at a time.** Ask an independent builder to reproduce the three applications from the named revisions. Vary a recorded byte, a cut occurrence and a field interpretation. Require detection at the corresponding boundary. Extend execution proofs where a caller exposes a precise interface with a usable state invariant. Do not extrapolate from the consumer to the whole program.
+3. **Distinguish a missing map from a lost guarantee.** Test the [affine boundary](VALIDATION.md#coverage-of-the-substitution-rule) on new applications. Evaluate a relation restricted to feasible inputs against a fresh factor. Record which old proof steps actually contribute. A constant map to an earlier witness plus an entire new proof cannot demonstrate useful reuse.
+4. **Test an actual change through receipt.** Reserve new tasks and preregister the [human comparison](../experiments/maintenance/HUMAN.md). Include both a lost guarantee and a repair. Compare the time to identify the first affected premise, check the new evidence and reproduce the result. Account for authoring, verification, handoff, training, setup and fallback individually.
+5. **Freeze the portable parts only after a second distribution trial.** Use separately approved installs and reviewer goals. Bind sources and native inventories to the candidate and document how to authenticate each. Include fresh and interrupted installs, migration, an incompatible reviewer, changed toolchain and rollback. Test the reporting channel and publish exclusions.
+
 ## Scope limits
 
-The CLI and offline audit remain the reference workflow. Editor support remains experimental in 0.8. At 1.0, list a client feature as stable only where the two-client tests, stale-result controls, compatibility checks and independent repair study support that claim. Keep unqualified features experimental. Editor adoption cannot satisfy a missing application proof or waive S21–S24.
+The CLI and offline audit remain the reference workflow. Editor support remains experimental in 0.9. At 1.0, list a client feature as stable only where the two-client tests, stale-result controls, compatibility checks and independent repair study support that claim. Keep unqualified features experimental. Editor adoption cannot satisfy a missing application proof or waive S21–S24.
 
 Native instructions, unrestricted Rust or LLVM refinement, general IEEE arithmetic, whole-camera correctness and distributed liveness remain outside the first stable scope. A missing release condition stays open until satisfied or explicitly revised in a [reviewed decision](DECISIONS.md).
 

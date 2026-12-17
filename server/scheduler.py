@@ -80,10 +80,10 @@ class AnalysisQueue:
                 if not job.reply.done():
                     job.reply.set_result(result)
 
-    async def query(self, text, selected):
+    async def query(self, text, selected=None, *, compact=True):
         """A preview has one consumer. Drop queued calls or drain a late line."""
         key = object()
-        job = self.submit(key, lambda: self.analyzer.query(text, selected, compact=True))
+        job = self.submit(key, lambda: self.analyzer.query(text, selected, compact=compact))
         try:
             return await job.foreground()
         finally:

@@ -42,6 +42,8 @@ The table records what a caller can reuse from the pinned revision. Each row has
 
 **Proved for one captured return in 0.7.** The [four-vertex case](../experiments/callers/README.md#prove-a-two-axis-return) enters the canonical solver and calls `pinned`. Its five ordered rows and both signed flows have a kernel-checked certificate. Feasibility, balance and two directed transfers establish the minimum on each axis and preserve both coordinates relative to the root for the three marked vertices. A permitted move of the last vertex changes one coordinate.
 
+**0.9 independent questions.** [Select a stable or movable address](ADDRESS.md) from these measurements. The project borrows a certified graph and checks the specified vertex at a given budget. The pinned graph semantics are required for replay. Check the measured origin and the extraction of coordinates from the two runs separately.
+
 **0.8 chart captures.** [Trace the chart through graph reduction](../experiments/callers/README.md#trace-the-chart-through-graph-reduction). The kernel checks both passes and each reduced network for three calls at `Proposal::Cut`. Two equal rows retain distinct identities through a reversal. A weight edit changes the two-axis intersection from 24 to 25 fixed vertices and the erasure proposal from four cells to none. A general theorem accounts for the cost of each reduced cut up to its threshold.
 
 **Open.** Relate arbitrary Rust enumerations to the mathematical rows. Prove the implementation respects indexing, arithmetic bounds, caller selection, cancellation and allocation failures in general. The traces use fixed successful executions and trusted instrumentation.

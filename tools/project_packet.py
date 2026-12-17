@@ -14,25 +14,28 @@ LIMIT = 8_388_608
 # are separate from comparing a derivation or proposing a calculation.
 HOST = frozenset(f"tools/{m}.py" for m in (
     "projects", "project_files", "project_packet", "project_report", "evidence", "goals",
-    "profiles", "replay", "codebook",
+    "profiles", "replay", "codebook", "address",
 ))
 
 
-def dependencies(review: Review, selection: Selection) -> dict:
+def dependencies(review: Review, selection: Selection, *, upstream=None) -> dict:
     """Conservative build slice for a recipe candidate. Never replaces the full lock."""
     profile = review.profiles.select(selection.profile, selection.schema)
     driver = profile.driver(project=True)
-    files = {str(module_file(m)) for m in review.resolve(driver, profile.library)}
+    modules = review.resolve(driver, profile.library, upstream=upstream)
+    resolved = {str(module_file(m)): data for m, data in modules.items()}
+    files = set(resolved)
     files.update(HOST)
     # A project cannot select a registered challenge. The complete catalogue
     # still participates in Review.load and every decision and audit.
     files.add("lean-toolchain")
-    library = {name: digest(data) for name, data in review.resolve(profile.library).items()}
+    library = {name: digest(data) for name, data in
+               review.resolve(profile.library, upstream=modules.__getitem__).items()}
     interpretation = dict(profile=profile.name, library=profile.library, schema=profile.schema,
                           goal=profile.goal, lean=review.lock["lean_commit"])
     meaning = digest(canonical(dict(interpretation, definitions=library)))
     return dict(interpretation, driver=driver, policy=POLICY, interpretation_sha256=meaning,
-                files={k: digest(review.sources[k]) for k in sorted(files)})
+                files={k: digest(resolved[k] if k in resolved else review.sources[k]) for k in sorted(files)})
 
 
 def pack(selected: Selection, project: Project, report: dict) -> bytes:

@@ -53,12 +53,12 @@ The runner compiles [the same Lean driver](../../tests/Bands.lean) and the two r
 
 | Route | Source bytes | Charges | Median packet bytes | Median batch seconds | Median fresh CLI seconds |
 | --- | --- | --- | --- | --- | --- |
-| Complete | 951–967 | 6 | 161,656.0 | 13.312 | 12.753 |
-| Direct | 375–377 | No schedule | 137,382.5 | 11.026 | 12.996 |
-| Symmetric | 808–812 | 4 | 158,715.5 | 13.265 | 12.873 |
-| Directed | 807–811 | 4 | 158,713 | 13.198 | 13.007 |
+| Complete | 951–967 | 6 | 161,656.0 | 13.180 | 12.842 |
+| Direct | 375–377 | No schedule | 137,382.5 | 10.980 | 12.693 |
+| Symmetric | 808–812 | 4 | 158,715.5 | 12.939 | 13.241 |
+| Directed | 807–811 | 4 | 158,713 | 13.107 | 12.840 |
 
-**Measurement method.** The [recording](results.json) uses Lean 4.36.0, Python 3.15.3 on Apple Silicon, macOS 27.3. No other Entalith benchmark or test suite ran during these trials. Other desktop work continued under varying load. One temporary workspace staged the reviewed driver in 11.5191 seconds. Each batch then checked 15 submissions of one route, sharing startup and compilation. The order rotated across 15 batches per route. Batch time includes request capture, process startup, kernel replay and reading the reports. It excludes generating test data and serializing completed packets. Source sizes are ranges across all submitted cases. Packet medians include only approved cases. Rejected and open cases have no packet.
+**Measurement method.** The [recording](results.json) uses Lean 4.36.0, Python 3.15.3 on Apple Silicon, macOS 27.3. No other Entalith benchmark or test suite ran during these trials. Other desktop work continued under varying load. One temporary workspace staged the reviewed driver in 10.9761 seconds. Each batch then checked 15 submissions of one route, sharing startup and compilation. The order rotated across 15 batches per route. Batch time includes request capture, process startup, kernel replay and reading the reports. It excludes generating test data and serializing completed packets. Source sizes are ranges across all submitted cases. Packet medians include only approved cases. Rejected and open cases have no packet.
 
 The last column measures a separate experiment on the original [reader goal](../../goals/sampling/reader.json). Four rotations place each route once at each position. Each measurement invokes `verify --json --bundle` for one proof in a fresh process and workspace. It includes module compilation, replay and packet creation. OS caches stay available. The [recording](results.json) also contains the sizes and digests of these four repeatable packets. The direct route uses the fewest source and packet bytes. A smaller reservation count cannot guarantee a faster kernel check or less author effort.
 
@@ -147,7 +147,7 @@ python3 -ISB experiments/sampling/clients.py vscode "$work/code" \
   --prepared "$work/frontend" --reference "$work/cli.json"
 ```
 
-[The test](clients.py) drives the actual client APIs with explicit file selections. Neovim 0.13.0 on macOS arm64 and VS Code 1.150.0 in an isolated Ubuntu 24.04 arm64 desktop each agreed on 15 complete CLI reports. These cover [ten reader fixtures](../../docs/SAMPLING.md#change-the-evidence-or-the-question), the two sides of a schedule edit, a changed image at the same path and two independent audits after shutdown. Both reported the pause and the refutation at 18:3–15, the loose bound at 21:3–42 and the stale epoch at 25:16–18. Positions are one-based with exclusive ends. We also checked offline highlighting, declaration lookup, completion and the hover states around cancellation and narrowing.
+[The test](clients.py) drives the actual client APIs with explicit file selections. Neovim 0.13.0 and VS Code 1.150.0 on macOS 27.3 arm64 each agreed on 15 complete CLI reports. These cover [ten reader fixtures](../../docs/SAMPLING.md#change-the-evidence-or-the-question), the two sides of a schedule edit, a changed image at the same path and two independent audits after shutdown. Both reported the pause and the refutation at 18:3–15, the loose bound at 21:3–42 and the stale epoch at 25:16–18. Positions are one-based with exclusive ends. We also checked offline highlighting, declaration lookup, completion and the hover states around cancellation and narrowing.
 
 The client test also changes `keep 2;` to `keep 2 3;` under the original goal, screen and Wasm bytes. It checks refusal, a single unapproved [edit](../../docs/REPAIR.md#repair-one-narrowing-step), no disk write before saving and fresh approval after saving. [Two additional replay roots](../../library/search/Retention.lean) show uniqueness of the retained IDs and preservation of the issued count, ownership discipline and invariant for that transition. [Ten concrete edits](../../tests/test_repair.py) cover two screens, missing, extra, duplicated and mistyped IDs, an empty result, a later observation, tabs and CRLF. The [independent classifier](../repair/Examples.lean) treats only the contents of the survivor field as editable on a schedule.
 

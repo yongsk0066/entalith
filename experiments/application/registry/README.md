@@ -43,7 +43,7 @@ python3 -ISB "$study/registry/check.py" --emit "$work/tables"
 python3 -ISB "$study/connect.py" --registry
 ```
 
-The [probe runner](check.py) checks every value and spelling, the padding, each filter decision, the bank bits on matching inputs and the [negative input](negative.json). It compares all 768 eight-byte rows with the archived return bytes and the [committed digests](observations.json). The [Wasm runner](run.mjs) calls all 2,048 slots per variant. Each of the 6,144 returns agreed with the native build on each of macOS and Ubuntu arm64. The additional Wasm build remaps the Cargo home to `/cargo` for path strings. The two hosts produced these same images.
+The [probe runner](check.py) checks every value and spelling, the padding, each filter decision, the bank bits on matching inputs and the [negative input](negative.json). It compares all 768 eight-byte rows with the archived return bytes and the [committed digests](observations.json). The [Wasm runner](run.mjs) calls all 2,048 slots per variant. Each of the 6,144 returns agreed with the native build on both macOS and Ubuntu arm64 in the [0.8 study](https://github.com/yongsk0066/entalith/blob/v0.8.0/experiments/application/registry/README.md#rebuild-and-compare). The additional Wasm build remaps the Cargo home to `/cargo` for path strings. The 0.9 macOS repeat reproduced the same images.
 
 | Caller | Wasm bytes | SHA-256 |
 | --- | ---: | --- |
@@ -54,6 +54,34 @@ The [probe runner](check.py) checks every value and spelling, the padding, each 
 **Unsupported execution.** For each image the runner requests verification of eight actual returns for the control input. All three stop with exit 3 at the 16,384-byte artifact limit. No packet is issued. The 1,024-byte invocation limit and instruction checks are never reached. This result gives no information about which instruction would fail first. No limit was raised.
 
 **Kernel result.** The [ordinary proof transfer](../RegistryMain.lean) uses all 64 returned bits per input, masks off the entire value byte and bit 3 of token byte three, and asks for input bits 5 to 7. It checks that the observed filter and the author's selected equations admit exactly the same inputs and preserve the answer. The positive proofs and both counterexample pairs apply to the recorded rows. Replay needs only the archived data and the reviewed Lean and Python sources. The compiler, collection procedure, byte order and relationship to a future run remain assumptions. No QR decoder or Qristal checkout takes part.
+
+## Verify the consumer of the measured bytes
+
+Size is only one obstacle. After WebAssembly validation, [count the section entries](components.py). Each module has 16 types, 138 defined functions, one global and two data segments. The respective code sections contain 35,675, 35,727 and 35,694 bytes. Each data section occupies 7,842 bytes. Even with a larger byte budget these images would exceed the [supported grammar](../../../docs/TARGET.md#supported-binary-grammar). The counts describe the files. They say nothing about which instructions a given input executes.
+
+The archive has a useful interface downstream of the caller. Given an observed word, a mask and the expected masked word, it must decide whether to retain a row. Split that operation between two independently decoded **58-byte images**. `retain` computes bitwise AND. `equal` takes its result and compares it with the expected value. Their memories may differ.
+
+1. [Reconstruct each exact image](../Consumer.lean) from its length-marked encoding. The two proofs establish normal return for all 32-bit arguments and preservation of arbitrary initial memory. The composition theorem `accept_iff` characterizes a successful second call in both directions.
+2. [Connect that theorem](../RegistryMain.lean) to every bit column of the table. `selection` proves that conjunction over those calls has the same feasible inputs as the archive mask. `recover` and `refute` transfer the positive results and the conflicting inputs. The kernel checks each application, including when a [translated proof](../../../docs/CHANGE.md) supplies the current answer.
+3. In the rebuild above, [Node](consumer.mjs) also runs the exact modules on every captured byte and on the individual bits. It compares both decisions with a direct expression. The component pipeline selected the same two, two and four inputs as in [the three questions](#the-three-questions).
+
+Reproduce two narrower packet claims at the repository root. [Retain](../../../contracts/filter/retain.ent) checks three calls, [equality](../../../contracts/filter/equal.ent) checks two. Both observe a sentinel byte after each call. The final command checks the general composition separately.
+
+```sh
+work=$(mktemp -d)
+python3 -ISB experiments/application/registry/components.py "$work/images"
+for name in retain equal
+do
+  src="contracts/filter/$name.ent"
+  goal="goals/filter/$name.json"
+  image="$work/images/$name.wasm"
+  bin/entalith verify "$src" --expect "$goal" --artifact "$image" --bundle "$work/$name.vproof"
+  bin/entalith audit "$work/$name.vproof" --expect "$goal" --source "$src" --artifact "$image"
+done
+python3 -ISB experiments/application/connect.py --registry --transport contracts/changes/registry-map.json
+```
+
+[Negative controls](../../../tests/test_components.py) change an argument, a memory observation and an operation in each module. Even when the altered program is selected afresh, the original trace has to hold. A different ABI, truncated bytes and swapped packet images also fail their bindings. The quantified proof covers this filter. It relies on the table supplied by the measurement and does not prove the execution of Syn, the extraction code or the Node loop.
 
 ## A separate question about the encoder
 

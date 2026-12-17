@@ -34,7 +34,11 @@ function M.review(buf, command, selection, done)
     done({ code = -32601, message = 'Review protocol unavailable. Use the matching CLI or restart the server.' })
     return
   end
-  if (selection.previous or selection.previousExpect) and api.changes ~= 1 then
+  if command == 'impact' and api.impact ~= 1 then
+    done({ code = -32601, message = 'Project analysis unavailable. Use entalith-repair --project.' })
+    return
+  end
+  if command == 'repair' and (selection.previous or selection.previousExpect) and api.changes ~= 1 then
     done({ code = -32601, message = 'Change analysis unavailable. Use the CLI or an ordinary repair.' })
     return
   end
@@ -65,6 +69,11 @@ function M.review(buf, command, selection, done)
     local r = result.report
     if (r.approved or r.source_sha256) and r.source_sha256 ~= source_digest(buf) then
       done({ code = -32801, message = 'Review returned different text' })
+      return
+    end
+    if command == 'impact' and (r.approved ~= false or not r.forecast
+        or selection.replay ~= (type(r.comparison) == 'table')) then
+      done({ code = -32603, message = 'Unexpected impact response' })
       return
     end
     done(nil, result)
@@ -152,12 +161,16 @@ end
 
 local function compare(buf, result)
   local r = result.report
-  local lines = {'Advisory only. Press q to close or a route number to review and apply.',
-                 tostring(r.goal ~= vim.NIL and r.goal or 'Incomplete goal'), r.goal_sha256}
+  local impact = result.command == 'impact'
+  local lines = impact and {('Advisory snapshot v%d. Press q to close.'):format(result.version),
+                            r.forecast.project_sha256}
+    or {'Advisory only. Press q to close or a route number to review and apply.',
+        tostring(r.goal ~= vim.NIL and r.goal or 'Incomplete goal'), r.goal_sha256}
+  local proposals = impact and {} or r.proposals
   for _, note in ipairs(r.notes) do
     vim.list_extend(lines, vim.split(note, '\n', {plain = true}))
   end
-  for i, p in ipairs(r.proposals) do
+  for i, p in ipairs(proposals) do
     table.insert(lines, '')
     table.insert(lines, ('[%d] %s'):format(i, p.route))
     vim.list_extend(lines, vim.split(p.detail .. '\n' .. p.diff, '\n', {plain = true}))
@@ -172,7 +185,7 @@ local function compare(buf, result)
     row = 1, col = 1, width = math.max(1, vim.o.columns - 4), height = math.max(1, vim.o.lines - 5)})
   local function close() vim.api.nvim_win_close(win, true) end
   vim.keymap.set('n', 'q', close, {buffer = scratch})
-  for i, p in ipairs(r.proposals) do
+  for i, p in ipairs(proposals) do
     vim.keymap.set('n', tostring(i), function()
       if vim.fn.confirm('Apply ' .. p.route .. ' to the current buffer?', '&Apply\n&Cancel', 2) ~= 1 then
         return
@@ -187,6 +200,22 @@ local function compare(buf, result)
 end
 
 local function prompt(buf, command)
+  if command == 'impact' then
+    local args = {}
+    for _, field in ipairs({{'expect', 'Independent roots (.json)'}, {'project', 'Adjacent project (.json)'},
+                             {'previous', 'Earlier packet (.vproof)'}}) do
+      args[field[1]] = vim.fn.input(field[2] .. ', absolute path: ', '', 'file')
+      if args[field[1]] == '' then return end
+    end
+    local mode = vim.fn.confirm('Analyze saved project', '&Predict\nPredict and &replay\n&Cancel', 1)
+    if mode ~= 1 and mode ~= 2 then return end
+    args.replay = mode == 2
+    M.review(buf, command, args, function(err, result)
+      if err then vim.notify(err.message, vim.log.levels.WARN) return end
+      compare(buf, result)
+    end)
+    return
+  end
   local expect = vim.fn.input('Independent challenge or absolute goal path: ')
   if expect == '' then return end
   local args = { expect = expect }
@@ -266,7 +295,7 @@ function M.setup(opts)
         end,
       },
     }, { bufnr = buf })
-    for _, name in ipairs({ 'Check', 'Verify', 'Audit', 'Repair' }) do
+    for _, name in ipairs({ 'Check', 'Verify', 'Audit', 'Repair', 'Impact' }) do
       vim.api.nvim_buf_create_user_command(buf, 'Entalith' .. name, function()
         prompt(buf, name:lower())
       end, {})

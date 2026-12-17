@@ -531,6 +531,36 @@ class Repairs(unittest.TestCase):
                 self.assertNotEqual(witness["inputs"], reply["inputs"])
         self.replay(items)
 
+    def test_range_gap(self):
+        # A constant reader and a nonconstant one agree on every feasible
+        # input. Requesting a map must still leave a direct proof available.
+        a = dict(inputs=1, equations=["0"], rhs="0", project=["0"], offset="0",
+                 observe=["1"], bias="1", id=0)
+        b = dict(a, equations=["1"], project=["1"])
+        old = dict(format="entalith.observation/1", epoch=3, answer="1", branches=[a])
+        now = dict(old, branches=[b])
+        self.goal.write_text(json.dumps(now))
+        self.source.write_text(unsolved(now))
+        original = self.folder / "old.json"
+        earlier = self.folder / "old.ent"
+        original.write_text(json.dumps(old))
+        cert = "certificate stable for alt0 at 3 observes 1 {\n  witness 0;\n  mix 0;\n}\n"
+        earlier.write_text(unsolved(old).replace("compose result", cert + "compose result"))
+        wanted = self.folder / "map.json"
+        command = [sys.executable, "-ISB", ROOT / "bin/entalith-repair", self.source, "--json",
+                   "--generate", "--prepared", PREPARED, "--expect", self.goal,
+                   "--previous", earlier, "--previous-expect", original]
+        process = subprocess.run([*command, "--transport", wanted], capture_output=True, timeout=90)
+        self.assertEqual(process.returncode, 2, process.stdout)
+        reply = json.loads(process.stdout)
+        self.assertTrue(reply["unavailable"])
+        self.assertFalse(reply["approved"] or wanted.exists() or reply["obstruction"])
+        self.assertIn("Ignoring the equations, current input 1 reads 0", " ".join(reply["notes"]))
+        proposal, = reply["proposals"]
+        direct = self.folder / "direct.ent"
+        subprocess.check_output([*command, "--choose", proposal["id"], "--out", direct], timeout=90)
+        self.replay([Submission(Goal(old), earlier.read_text()), Submission(Goal(now), direct.read_text())])
+
     def test_empty_and_wrong_answers(self):
         async def check(offer):
             for key, goal, *_ in tiny(observed=True):

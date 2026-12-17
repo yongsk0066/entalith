@@ -13,6 +13,10 @@ let api, editor
 async function perform(input) {
   const { op, name, id, selection, mode } = input
   if (op === 'version') return vs.version
+  if (op === 'installation') {
+    const ext = extension()
+    return { path: fs.realpathSync(ext.extensionPath), version: ext.packageJSON.version, active: ext.isActive }
+  }
   if (op === 'open') {
     const doc = await vs.workspace.openTextDocument(file(name))
     editor = await vs.window.showTextDocument(doc, { preview: false })

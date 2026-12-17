@@ -7,17 +7,9 @@ Entalith is an experimental verification language for composing evidence about e
 
 **Two different words can justify one answer.** Suppose the possible readings are `01` and `10`. Neither bit is fixed, yet their XOR is always `1`. [This contract](contracts/parity.ent) proves the public answer and supplies a feasible input. A [separate Lean proof](proofs/Observation.lean) shows why claiming a unique word would fail.
 
-**New in [0.8.0](CHANGELOG.md#080)** · [Check what survives a program change](experiments/application/README.md). A Rust program spells a byte as a literal. With one particular bit missing, a reader can still recover the original group of 32 inputs even after the writer reverses the input bits. [Which bit is missing matters](experiments/application/registry/README.md#which-bit-can-the-archive-lose). After folding case, `B` and `b` have the same record. [Check both answers](docs/CODEBOOK.md), including a proof that no single bank can be right in the last case.
+**New in [0.9.0](CHANGELOG.md#090)** · A Rust writer reverses the bits of its input. Your original witness fails. Can the reader still recover the same field? [Carry the old theorem to the new model](docs/CHANGE.md) and check the result against all 256 recorded inputs. Change the writer again and [hand off a proof of conflict](#check-a-loss-of-information).
 
-**[Share a proof across files](docs/PROJECTS.md).** One board feeds an alarm and a maintenance indicator. Change one coefficient and the alarm becomes ambiguous. The maintenance indicator still has a proof. Find the first broken premise, repair the surviving claim and give it to a reviewer who has no saved state.
-
-**Work with a paused search.** [Stop a search with work pending](docs/SAMPLING.md). A compiled sampler returns 20. Two different explanations fit that observation, and both give the byte `00`. Prove the answer after one witness by ruling out a rival. Widen the observed band at a new exposure and prove a conflict instead.
-
-**Repair a proof.** [Compare two proof repairs](docs/REPAIR.md) under one fixed goal in the CLI, VS Code or Neovim. Inspect every change before choosing a route. For binary observations you can also request a candidate witness or row combination. Save and verify the actual edit. A reviewer can audit it with the editor and generator removed.
-
-**Try a program change.** Two [73-byte Wasm files](experiments/editor/flag/README.md) write a ready flag and a payload. If the payload write traps, will the flag already be set? One order of stores violates the required observation. Entalith points to the fourth event. A separate proof can certify the failure itself.
-
-[Language](docs/LANGUAGE.md) · [Projects](docs/PROJECTS.md) · [Codebooks](docs/CODEBOOK.md) · [Sessions](docs/SESSION.md) · [Sampling](docs/SAMPLING.md) · [Proof repair](docs/REPAIR.md) · [Editor setup](docs/EDITOR.md) · [Offline audit](docs/AUDIT.md) · [Validation](docs/VALIDATION.md) · [Roadmap](docs/ROADMAP.md) · [All documentation](docs/README.md)
+[Language](docs/LANGUAGE.md) · [Projects](docs/PROJECTS.md) · [Proof repair](docs/REPAIR.md) · [Editor setup](docs/EDITOR.md) · [Offline installation](experiments/distribution/README.md) · [Validation](docs/VALIDATION.md) · [Roadmap](docs/ROADMAP.md) · [All documentation](docs/README.md)
 
 ## Verify a contract
 
@@ -30,11 +22,25 @@ elan run --install "$(cat lean-toolchain)" lean --version
 bin/entalith explain contracts/parity.ent --expect goals/parity.json
 ```
 
-The commands use the default branch. To reproduce [0.8.0](CHANGELOG.md#080), run `git switch --detach v0.8.0` after cloning and before installing Lean. An older bundle needs [its original reviewed checkout](docs/AUDIT.md#upgrade-from-07).
-
-The first build can take tens of seconds. In a [15-request comparison](experiments/session/README.md#successive-reviews) on one Apple M2 Max, the median total fell from 188.05 seconds with separate commands to 34.26 seconds in a session, including preparation. Later replies in the session took a median of 1.64 seconds. In a [separate single-file comparison](docs/VALIDATION.md#fresh-verification-cost-for-the-same-contract), a fresh check of `reader17` took longer on 0.8 than on 0.7 in six of eight pairs. The [editor](docs/EDITOR.md) keeps a separate analyzer for navigation. Each editor verification still starts with a clean build.
+To reproduce [0.9.0](CHANGELOG.md#090), run `git switch --detach v0.9.0` after cloning and before installing Lean. For an older bundle, use [its original installation](docs/AUDIT.md#upgrade-from-08). The first build can take tens of seconds. For several edits, a [session](docs/SESSION.md) shares compiled imports and starts each proof in a fresh verifier. In the [seven-request project study](experiments/projects/README.md#what-paid-for-itself) a session led separate commands by the second result in all five rounds.
 
 The [goal](goals/parity.json) fixes the alternatives, equations, interpretation and answer. The [source](contracts/parity.ent) must agree and provide a proof. `ACCEPTED` covers all satisfying binary assignments at epoch 6. The model cannot establish which physical readings are possible.
+
+## Check a loss of information
+
+An archive kept only part of a printed byte literal. A writer now folds lowercase letters to uppercase. The [two original inputs](contracts/changes/registry-conflict.json) `B` and `b` give identical records and belong to different groups of 32. Ask whether two compatible readings differ.
+
+```sh
+work=$(mktemp -d)
+loss=experiments/application/registry/two/goal.json
+proof=contracts/changes/registry-conflict.json
+bin/entalith verify "$proof" --claim conflict --expect "$loss" --bundle "$work/loss.vproof"
+bin/entalith audit "$work/loss.vproof" --claim conflict --expect "$loss" --source "$proof"
+```
+
+The proof establishes a conflict at epoch 811. Auditing the packet against the positive question without `--claim conflict` must fail. [Rebuild the program](experiments/application/registry/README.md#rebuild-and-compare) to check the measured inputs separately. A packet alone proves the claim about its selected model.
+
+Two more applications use Qristal. [Recover the suffix of a selected hit](experiments/application/README.md#follow-the-hit-to-the-returned-bits) or [check which corner can move](docs/ADDRESS.md). The [release handoff](experiments/application/HANDOFF.md) covers all three applications.
 
 ## Check what a reader can recover
 
@@ -67,7 +73,7 @@ The author supplies [four source files](contracts/board/project.json). The revie
 
 [Infer the heartbeat locally](contracts/board/Pulse.ent) or [borrow its proof from a provider](docs/PROJECTS.md#export-only-the-projections). The question stays the same. The second version introduces a dependency on the provider. [Six translation theorems](experiments/projects/README.md#check-the-translation-itself) show exactly which data the verifier puts into the Lean propositions.
 
-For repeated changes, a [session](docs/PROJECTS.md#recheck-an-edit) can keep compiled imports. In [seven requests](experiments/projects/README.md#what-paid-for-itself), the median total on the same Mac was 19.18 seconds in one session and 75.19 seconds in separate processes. Both issued six packets and refused the stale proof. Supplying an earlier packet helped explain what changed and reduced total time in two of five pairs.
+For repeated changes, a [session](docs/PROJECTS.md#recheck-an-edit) can keep compiled imports. In [seven requests](experiments/projects/README.md#what-paid-for-itself), the median total on the same Mac was 19.35 seconds in one session and 77.42 seconds in separate processes. Both issued six packets and refused the stale proof. Supplying an earlier packet helped explain what changed and reduced total time in only two of five pairs.
 
 See [two fields of a damaged record](experiments/checksum/README.md#recover-two-fields) for a case where one shared proof can fail while a separate answer is still recoverable.
 
@@ -181,6 +187,10 @@ The [seven steps](contracts/product.ent) reconstruct a [contract for a 903-byte 
 [Two calls to the product](contracts/repeat.ent) and a [stateful accumulator](contracts/accumulate.ent) share the same [composition rule](docs/TARGET.md#two-calls). The latter overwrites one byte with its old value XOR the product. Each theorem covers arbitrary i32 inputs before and after permitted host changes. A [concrete session](contracts/session.ent) checks eleven events on the actual 937-byte accumulator file.
 
 ## Evidence and limits
+
+[Predict which proofs need attention](docs/PROJECTS.md#predict-an-edit). On [124 module visits](experiments/projects/README.md#predict-before-checking) the analyzer flagged all 53 affected modules and two others. The verifier still rechecked every module. Reusing a previous packet remains optional.
+
+[Compare maintenance costs](experiments/maintenance/COSTS.md) and inspect the [study design](experiments/maintenance/PROTOCOL.md). The [original AI trial](experiments/application/EFFORT.md) found higher recurring times for Entalith in both domains. A benefit to human maintainers remains untested.
 
 The [paired edit study](experiments/authoring/README.md) checks direct Lean and `.ent` at the same goals. Explicit contracts cost more lines to extend on these fixtures. [Branch expansion](contracts/family.ent) removes repeated proof wiring. A broader authoring advantage remains an [open research question](docs/RESEARCH.md#authoring-and-repair).
 

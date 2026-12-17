@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 from contextlib import contextmanager
 from dataclasses import replace
 import json
@@ -11,7 +12,10 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cases import HERE, ROOT, Goal, Project, Selection, canonical, cases, change
+sys.path.insert(0, str(ROOT))
+from frontend import Analyzer, Prepared
 import project_packet as packet
+from repair.project import Inputs, compare as measure, forecast
 from projects import Submission, run
 from replay import Review, ReviewError, Workspace, digest, installation
 
@@ -87,7 +91,31 @@ def check(case, report, work):
         require(work["recipes"] == expected and work["kernel"]["references"] == references, work)
 
 
-def compare(group, ws, previous):
+def recorded(inputs, prediction, report):
+    score = measure(inputs, prediction, report)
+    require(not score["missed"], score)
+    return dict(forecast=digest(canonical(prediction)), predicted=prediction["predicted"],
+                unknown=prediction["unknown"], missed=score["missed"], excess=score["excess"],
+                changes=score["changes"], failed_roots=score["failed_roots"])
+
+
+async def predict(edits, review, previous):
+    with tempfile.TemporaryDirectory() as temp:
+        prepared = Prepared.stage(review, Path(temp), installation(None, review), None)
+        analyzer = Analyzer(prepared)
+        try:
+            result = {}
+            for case in edits:
+                inputs = Inputs(review, case.selected, case.project, previous)
+                prediction = await forecast(inputs, analyzer)
+                print("Before replay", case.label, canonical(prediction).decode(), flush=True)
+                result[case.label] = inputs, prediction
+            return result
+        finally:
+            await analyzer.close()
+
+
+def compare(group, ws, previous, predictions):
     inputs = [Submission(c.selected, c.project) for c in group]
     proposed = [Submission(i.selected, i.project, previous) for i in inputs]
     warm = run(ws, proposed)
@@ -106,6 +134,7 @@ def compare(group, ws, previous):
             refused(packet.for_audit, reason, previous, ws.review, selection, project)
         row = dict(edit=case.label, expected=case.affected, observed=changed(work),
                    codes=codes(report), recipes=work["recipes"], kernel=work["kernel"])
+        row["impact"] = recorded(*predictions[case.label], clean)
         handoff = None
         if report["approved"]:
             data = packet.pack(selection, project, report)
@@ -183,8 +212,9 @@ def matrix():
         initial, _, previous = issue(ws, original)
         plain, work, plain_data = issue(ws, original, intern=False)
         require(plain_data == previous and plain == initial and work["kernel"]["proofs"] == 0, "no interning")
+        predictions = asyncio.run(predict(edits, ws.review, previous))
         for j in range(0, len(edits), 6):
-            for row, handoff in compare(edits[j:j+6], ws, previous):
+            for row, handoff in compare(edits[j:j+6], ws, previous, predictions):
                 rows.append(row)
                 if handoff:
                     packets.append(handoff)
@@ -201,6 +231,8 @@ def matrix():
     return dict(review=review, comparisons=len(rows), missed=missed, excess_invalidation=excess,
                 module_visits=sum(len(r["codes"]) for r in rows),
                 unaffected_visits=sum(len(r["codes"]) - len(r["expected"]) for r in rows),
+                impact={key: sum(len(row["impact"][key]) for row in rows)
+                        for key in ("predicted", "unknown", "missed", "excess", "failed_roots")},
                 prior_refusals=len(rows) - 1, independently_audited=len(packets),
                 repaired_sha256=digest(packets[-1][-1]), recovery=history, edits=rows)
 

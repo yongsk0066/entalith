@@ -1,6 +1,6 @@
 # Verification architecture
 
-The [contract driver](AUDIT.md) reconstructs proof applications from an observation model, an execution trace, a sampling decision or a reviewed import. The [earlier plan driver](REPLAY.md) shares the assembler and fresh-kernel replay. Each target owns its interpretation. The common checker applies a proof at a specified proposition without knowing the target's domain.
+The [contract driver](AUDIT.md) reconstructs proof applications from a selected observation, an execution trace, a sampling decision, a claim about a change or a reviewed import. [Projects](EXTENDING.md) have their own drivers for typed exports. The [earlier plan driver](REPLAY.md) shares the assembler and fresh-kernel replay. Each target owns its interpretation. The common checker applies a proof at a specified proposition without knowing the target's domain.
 
 A [project](PROJECTS.md) can reuse a proved judgment across files. See [what survives a change](REUSE.md) for the lifetime of each record. The [change matrix](#what-can-change-independently) defines the edits to exercise. The [roadmap](ROADMAP.md#06-to-09--test-changes-across-projects) gives the delivery order.
 
@@ -13,7 +13,7 @@ reviewer selects goal + source lock + policy
                    |
       bind registered or goal-selected bytes <----- file snapshot
                    |
-      compare interpretation and type steps <------- .ent or bundle source
+      compare interpretation and type steps <------- source or evidence data
                    |
       trace types, arguments, bodies and axiom paths
                    |
@@ -68,7 +68,7 @@ The [protocol](SESSION.md) keeps compilation telemetry outside the proof. Neithe
 
 1. The [registry reader](../tools/profiles.py) selects a name and schema from the [locked profiles](../review/profiles.toml). For a project, the selected schema indexes a fixed [host decoder table](../tools/project_files.py). No submitted name can load a Python module. A profile can provide a standalone driver, a project entry point or both. The observation and project drivers report the library they import and the contract declaration used in their goal builder. The launcher checks both against the selected entry. A homogeneous observation verification uses [ObservationMain](../language/ObservationMain.lean). An observation project binds its decoder and linker in [ProjectMain](../language/ProjectMain.lean). A [codebook project](../language/CodebookMain.lean) selects a table decoder and encoder guarantees through the same interface. The [project driver](../language/ProjectDriver.lean) owns the kernel, module table, independent selection and type recording across profiles. Registered challenges, Wasm, sampling and mixed controls use [Main](../language/Main.lean). They share the assembler, closed judgments and [replay policy](../audit/Replay.lean).
 2. The launcher [captures](../tools/project_files.py) the root questions and a read scope. An exact list also fixes the module order. A permission set allows any approved names in dependency order. The loader validates the whole manifest against that selection before opening a sibling source. The [packet](../tools/project_packet.py) binds both reviewer choices and the actual ordered project. A [Lean decoder](../language/ObservationGoal.lean) builds each external observation target from the selected text. The host compares the result and canonical bytes against its own decoder. The [affine frontend](../language/AffineProof.lean) still elaborates the source independently.
-3. The [module table](../audit/Modules.lean) records public names and their checked steps. The [shared linker](../language/Linking.lean) resolves a provider and label, asks the selected profile for the judgment at the local subject and checks exact agreement before returning an application. An accepted module can publish only steps from its own derivation. The table has no observation types. The [observation linker](../language/Project.lean) attaches the projection data and constructs the consumer's requested `Raw` type. Consumers re-establish their own bridges and joins. The driver separates the type of an export from the type of a proposed calculation. For codebooks the export needs only the checked step. The proposal type has no constructors, so even a well-formed table cannot enter as a hint.
+3. The [module table](../audit/Modules.lean) records public names and their checked steps. The [shared linker](../language/Linking.lean) resolves a provider and label, asks the selected profile for the judgment at the local subject and checks exact agreement before returning an application. An accepted module can publish only steps from its own derivation. The table has no observation types. The [observation linker](../language/Project.lean) attaches the projection data and constructs the consumer's requested `Raw` type. Consumers re-establish their own bridges and joins. The driver separates the type of an export from the type of a proposed calculation. For codebooks and [relative addresses](ADDRESS.md) a checked step suffices. These profiles have no proposal constructors. The common driver handles order, single claims, local proofs and publication. Address-specific cut checks live in [the adapter](../adapters/qristal/Address.lean).
 4. The driver first encodes the goal and step judgments for comparison. The current format admits natural literals, constants whose names round-trip and whose universe levels are all zero, and applications of these expressions. A [test driver](../tests/ProjectTypes.lean) wraps a valid proposition in a `let`. This form fails before any kernel work, blocks both imports and leaves the independent subgraphs usable. Extending this format requires a new translation check. The audit layer sees an immutable Lean environment and a sequence of assemblies. For each one, follow dependencies through the **expanded** types, terms and side conditions before sharing. Check the policy over that entire closure. Extend the graph's kernel with missing declarations. A fresh theorem name for a checked expression lets a later proof refer to it. Check each use at its requested type. Publish the extended kernel and names only on module success. Discard the graph at request end.
 5. The [report checker](../tools/project_report.py) compares the echo, selected roots, ordered steps, exports and imported evidence. Each proof edge records the provider, exported label and local `subject`. Reachability runs backwards from the reviewer roots. A [packet](../tools/project_packet.py) binds the resulting graph. An offline audit reconstructs every module in isolation with imported terms inlined, then compares all bytes.
 
@@ -77,6 +77,20 @@ The [protocol](SESSION.md) keeps compilation telemetry outside the proof. Neithe
 The [observation adapter](../language/ProjectionGroup.lean) also supports a conjunction of exported facts with separate epochs. Its [parameterized translation proof](../experiments/projects/Readback.lean) identifies the exact data in each projection and contract expression. For the [codebook profile](CODEBOOK.md), three different objects matter. The table and reader question come from independent data. The proposition is a Lean expression built from them. The proof supplies the table check and the requested witnesses. [Expression tests](../experiments/projects/TableReadback.lean) recover the table and question from the actual terms. [A separate equivalence](../experiments/projects/Decisions.lean) relates the existence of bounded witnesses passing the checks to the meaning of the typed contract. The parser and the observations made by a program remain outside both arguments.
 
 The [study](../experiments/projects/README.md) also runs the checker with declaration sharing alone, without a previous recipe and without any sharing. The proof calculus and Core have no project names, profile dispatch, file IO or session lifetimes.
+
+### One decision for each change
+
+The first question is **what may be selected independently**. An [observation](../language/ObservationGoal.lean) fixes the allowed inputs and the field a recipient wants to recover. The [change rule](../language/Change.lean) can also ask whether a specific answer fails, whether two answers occur, whether there is no possible input, or whether a recovered answer follows from another model. The question includes both models for the last case. A sender may choose how to support that question. Only the reviewer can choose a different one.
+
+| Boundary | Permitted input | Effect |
+| --- | --- | --- |
+| [Producer](../repair/change.py) | Old and current data, a candidate witness, an optional earlier derivation | Suggest unchanged evidence, a new proof, a substitution or an objection. May abstain |
+| [Interpretation](../library/binary/Decision.lean) | Selected kind, ordered branches and reading | Fix a closed proposition independently of the evidence |
+| [Proof construction](../language/Change.lean) | Selected proposition and bounded data | For substitution, check the original argument again and apply the map theorem. For objections, construct the appropriate refutation |
+| [Verifier](../tools/evidence.py) | Selected request and the checked steps | Require the existing replay policy. Bind the independent questions, submitted evidence and result |
+| [Recipient](AUDIT.md) | Own selection, current approved inputs and packet | Reconstruct the steps and compare the complete packet |
+
+The [transport rule](CHANGE.md) derives a new fact inside a single verification. It has no stored theorem handles. The earlier source is data. Both old and new terms must type-check in the current environment. A [previous project packet](PROJECTS.md) has a different use. It may suggest calculation inputs when a matching export is rebuilt. No module imports a prior decision. [The address integration](EXTENDING.md#what-the-address-cost) measures the cost of a new interpretation outside both mechanisms.
 
 ### Repository layout
 
@@ -146,6 +160,8 @@ The [delivery model](../experiments/editor/Delivery.lean) assumes that invalidat
 For a scheduled sample, the [same transition](../library/search/Retention.lean) identifies a unique survivor list after a retention error. The [advisory analyzer](../language/SamplingReport.lean) retries that event and the rest of the schedule against the selected image and goal. The [text check](../repair/sampling.py) preserves both sides of that one field, the earlier events and the current ticket. No repair adds an observation or spends a new reservation. The replay verifier relies on the checked schedule itself.
 
 The local [CLI](../bin/entalith-repair) recomputes a preview for a chosen ID and writes only an exclusive source copy. The [server](../server/session.py) returns diffs and a one-use offer scoped to its document and ticket. It accepts only a proposal ID and the offer for that revision. Before resolving it rechecks the captured inputs and worker. Clients also observe the watched file identities at preview and delivery and check both text digests. A confirmed buffer change still requires a separate save and ordinary verification. [The preservation model](../experiments/repair/README.md#what-is-proved) assumes correct classification and observed invalidations. File sampling cannot rule out all races.
+
+[Project forecasts](../repair/project.py) are advisory too. The CLI and [editor](../server/impact.py) capture selected roots, manifest and authorized sources. They compare the old and new records and follow the current import edges to flag modules and surface unknowns. An explicit replay uses the ordinary project command on a separate snapshot. It receives neither the forecast nor the prior evidence. Compare the observed statements, derivations and failures with the recorded prediction. Discard a stale view even if the changed file is a sibling. The output cannot replace an audit.
 
 ## Three connections
 
@@ -244,6 +260,10 @@ Keep three kinds of records. Use versioned encodings and store full objects for 
 
 | Change | Reuse candidate | Mandatory work |
 | --- | --- | --- |
+| Permute rows, including repeats | Satisfied witness and combinations indexed by occurrence | Map both sides of each equation, check any missing rows and verify the final combination |
+| Restrict allowed inputs | Earlier agreement on a covering set | Prove coverage, unchanged reading and current existence |
+| Extend or partially overlap inputs | Agreement for the covered part | Prove every additional case and separately exhibit a witness |
+| Re-encode a reading | Earlier theorem and a possible substitution | Prove the [change relation](SEMANTICS.md#when-a-guarantee-survives) on every relevant input |
 | Reformat or move source | Unchanged closed statements | Rebuild locations and compare elaboration |
 | Replace a proof tactic | Same proposition and unrelated proofs | Replay the replacement and audit transitive axioms |
 | Change an imported helper or error handler | Independent arithmetic | Re-elaborate dependents, compare meaning and reapprove affected roots |
@@ -253,6 +273,8 @@ Keep three kinds of records. Use versioned encodings and store full objects for 
 | New exposure, same payload | Parser theorem | Re-establish observation identity and feasible cover |
 | Tighten axiom policy | Candidate proofs | Re-evaluate dependency closures and decisions |
 | Unknown schema, missing environment or toolchain change | Reviewed intent and source material | Fail closed and perform a supported migration or clean replay |
+
+**Coverage in 0.9.** [Substitution and objection controls](VALIDATION.md#change-controls) exercise the first four rows with finite inputs and general theorems. [Project changes](VALIDATION.md#project-controls) exercise source, proof and dependency edits. [Component traces](../tests/test_components.py), [scheduling](VALIDATION.md#sampling-controls), [earlier captures](QRISTAL.md) and [policy tests](VALIDATION.md#kernel-controls) cover specific instances of the other rows. Only the measured project edits have a forecast scored against a complete replay for every module. No aggregate miss rate over the matrix is known. S21 requires the full comparison.
 
 Track attempted and detached proofs for repair. A similar goal may suggest a script. Compare incremental results against a fresh audit with caches removed after every controlled edit. A release bundle needs a schema version, root, definitions, target manifest, rules, proof data, dependencies, environment lock and an assumption report. Trusted policy and challenge inputs come from outside the bundle.
 

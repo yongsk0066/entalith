@@ -4,6 +4,8 @@ The [reader](../contracts/paused.ent) establishes that one reading is feasible. 
 
 For [sampled decisions](SAMPLING.md), [repair a rejected list of survivors](#repair-one-narrowing-step) under the original schedule. Use [the optional producer](SAMPLING.md#ask-for-a-draft) for a new source or to resume a pause. Both paths require ordinary verification.
 
+If the program or question changed, [compare two observation goals](#compare-two-observation-goals) or [forecast the affected project modules](PROJECTS.md#predict-an-edit). The proposed edit never selects a different question for a reviewer.
+
 ## See both routes
 
 Use a trusted checkout with [the pinned toolchain](AUDIT.md#prepare-once) and Python 3.11 or later. Start at the repository root. If you already [prepared the default analyzer](EDITOR.md#prepare-the-analyzer), omit the preparation command and the `--prepared` arguments below.
@@ -84,7 +86,7 @@ bin/entalith audit "$work/after.vproof" --expect "$new" --source "$work/after.en
 
 The [comparison](../repair/change.py) matches branch IDs and assumes equal-width columns have corresponding positions. It checks both interpreted models against their goals before comparing. The `impact` object separates the changed question, the written proof route and the need for a fresh decision. It records changes by position and the consumers of each branch. On shared columns, row reduction compares feasible sets by inclusion in both directions. A combined system checks whether they meet and whether the two public readings agree on that intersection. A width change leaves the correspondence unknown. Neither equal readings nor an unchanged route imply that the goal or proof is unchanged.
 
-For each equal pair of coefficients and right-hand side, match its occurrences in order. A changed count disables that class. A combination using an unmatched equation must be rebuilt. Recheck each translated row against the current coefficients and affine constants. Check the witness independently. Never replace a written `gives` obligation with `observes`. Generate missing evidence only on request and check the assembled result again. Old inputs supply data, never a decision. [Inference in projects](PROJECTS.md) has a separate canonical form.
+For each equal pair of coefficients and right-hand side, match its occurrences in order. A changed count disables that class. A combination using an unmatched equation must be rebuilt. Recheck each translated row against the current coefficients and affine constants. Check the witness independently. Never replace a written `gives` obligation with `observes`. Generate missing evidence only on request and check the assembled result again. Old inputs supply data, never a decision. [Rebuild the prior theorem or check a refutation](CHANGE.md) to send a separate proof. [Inference in projects](PROJECTS.md) has a separate canonical form.
 
 If an old certificate has the wrong epoch or size, first finish a declaration for the new question. For a new branch family you can start with `compose result using agree over branches;` and `conclude result;`. The service neither edits the reviewer’s JSON nor migrates malformed headers.
 
